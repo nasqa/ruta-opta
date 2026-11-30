@@ -4,7 +4,7 @@ import { Fragment } from 'react';
 import type { Href } from '@/i18n/coverage';
 import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
-import logo from './assets/opta-horizontal.svg';
+import logo from './assets/opta-horizontal-mono.svg';
 import styles from './site-header.module.css';
 
 // 120 px wide on desktop; the CSS module narrows it to 96 px on phones
