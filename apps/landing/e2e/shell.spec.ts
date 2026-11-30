@@ -27,6 +27,8 @@ for (const { locale, href, path } of pages) {
     const header = page.getByRole('banner');
 
     await expect(header.getByRole('link', { name: SiteShell.home, exact: true })).toHaveAttribute('href', `/${locale}`);
+    // The header takes the one-ink lockup; by tag, since its empty alt gives it no img role
+    await expect(header.locator('img')).toHaveAttribute('src', /opta-horizontal-mono/);
     const switcher = header.getByRole('navigation', { name: SiteShell.languageNav, exact: true });
     for (const language of routing.locales) {
       const link = switcher.getByRole('link', { name: languageName(locale, language), exact: true });
