@@ -34,6 +34,15 @@ html:has(.header) {
   scroll-padding-top: calc(var(--control-height-lg) + 2 * var(--space-4) + var(--border-width-hairline));
 }
 
+/* Everything at the end of the line in one box, so one rule pushes it there: the section links on wide screens, the language switch and,
+   on phones, the menu button */
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline-start: auto;
+}
+
 .brand {
   display: flex;
   flex: none;
@@ -61,11 +70,10 @@ html:has(.header) {
   white-space: nowrap;
 }
 
-/* Right-aligned beside the language switch, with a hairline between the two groups */
+/* Beside the language switch, with a hairline between the two groups */
 .sections {
   display: none;
   align-items: center;
-  margin-inline-start: auto;
   padding-inline-end: var(--space-2);
   border-inline-end: var(--border-width-hairline) solid var(--color-border-subtle);
 }
@@ -94,17 +102,12 @@ html:has(.header) {
     display: flex;
   }
 
-  .switcher {
-    margin-inline-start: 0;
-  }
 }
 
-/* Below 62em the switch and the menu button sit together at the end of the line; from 62em the section links take that place */
 .switcher {
   display: flex;
   flex: none;
   align-items: center;
-  margin-inline-start: auto;
 }
 
 /* The padding makes the tap target (about 42 × 46 px), not the type size */
@@ -193,8 +196,12 @@ html:has(.header) {
 }
 
 @media (max-width: 30em) {
-  .header {
+  .header,
+  .end {
     gap: var(--space-2);
+  }
+
+  .header {
     padding-inline: var(--space-4);
   }
 

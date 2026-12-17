@@ -29,37 +29,39 @@ export const SiteHeader = ({ href, query, sections }: SiteHeaderProps) => {
         <span className={styles.divider} />
         <span className={`${styles.product} t-label`}>{t('product')}</span>
       </Link>
-      {sections && (
-        // Plain fragment links: no client navigation and no JS; hidden below 62em, where they would not fit on one line
-        <nav aria-label={t('sections.label')} className={styles.sections}>
-          {sections.map(({ id, label }) => (
-            <a key={id} href={`#${id}`} className={`${styles.section} t-label`}>
-              {label}
-            </a>
+      <div className={styles.end}>
+        {sections && (
+          // Plain fragment links: no client navigation and no JS; hidden below 62em, where they would not fit on one line
+          <nav aria-label={t('sections.label')} className={styles.sections}>
+            {sections.map(({ id, label }) => (
+              <a key={id} href={`#${id}`} className={`${styles.section} t-label`}>
+                {label}
+              </a>
+            ))}
+          </nav>
+        )}
+        <nav aria-label={t('languageNav')} className={styles.switcher}>
+          {routing.locales.map((language, index) => (
+            <Fragment key={language}>
+              {index > 0 && <span className={styles.dot} />}
+              {/* The name starts with the visible code (WCAG 2.5.3) and names the language in itself. next-intl sets hreflang only on a
+                  link that changes the locale; the current one gets it here */}
+              <Link
+                href={{ pathname: href, query }}
+                locale={language}
+                lang={language}
+                hrefLang={language}
+                aria-label={`${language.toUpperCase()} ${t(`languages.${language}`)}`}
+                aria-current={language === locale ? 'true' : undefined}
+                className={`${styles.language} t-label`}
+              >
+                {language.toUpperCase()}
+              </Link>
+            </Fragment>
           ))}
         </nav>
-      )}
-      <nav aria-label={t('languageNav')} className={styles.switcher}>
-        {routing.locales.map((language, index) => (
-          <Fragment key={language}>
-            {index > 0 && <span className={styles.dot} />}
-            {/* The name starts with the visible code (WCAG 2.5.3) and names the language in itself. next-intl sets hreflang only on a
-                link that changes the locale; the current one gets it here */}
-            <Link
-              href={{ pathname: href, query }}
-              locale={language}
-              lang={language}
-              hrefLang={language}
-              aria-label={`${language.toUpperCase()} ${t(`languages.${language}`)}`}
-              aria-current={language === locale ? 'true' : undefined}
-              className={`${styles.language} t-label`}
-            >
-              {language.toUpperCase()}
-            </Link>
-          </Fragment>
-        ))}
-      </nav>
-      {sections && <MobileMenu sections={sections} label={t('menu')} />}
+        {sections && <MobileMenu sections={sections} label={t('menu')} />}
+      </div>
     </header>
   );
 };
