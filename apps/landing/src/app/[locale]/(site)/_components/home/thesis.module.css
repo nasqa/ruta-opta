@@ -7,7 +7,13 @@
 }
 
 .text {
+  display: grid;
+  gap: var(--space-4);
   max-width: var(--mantine-breakpoint-xs);
+}
+
+.text > p {
+  margin: 0;
 }
 
 /* The founder's sentence: a state-width rule in the action colour on its left, and her name under it */

@@ -96,14 +96,14 @@ describe('the destination policy', () => {
     'https://chat.whatsapp.com/AbC123',
     'https://whatsapp.com/channel/0029Va',
     'https://www.whatsapp.com/channel/0029Va',
-    'https://www.instagram.com/rutaopta',
-    'https://www.instagram.com/rutaopta/',
-    'https://www.instagram.com/rutaopta/?igsh=abc',
-    'https://instagram.com/rutaopta',
-    'https://www.instagram.com/RutaOpta/',
-    'HTTPS://WWW.INSTAGRAM.COM/RUTAOPTA',
-    'https://ig.me/m/rutaopta',
-    'https://ig.me/m/RutaOpta',
+    'https://www.instagram.com/stepha_gestorasocial',
+    'https://www.instagram.com/stepha_gestorasocial/',
+    'https://www.instagram.com/stepha_gestorasocial/?igsh=abc',
+    'https://instagram.com/stepha_gestorasocial',
+    'https://www.instagram.com/Stepha_GestoraSocial/',
+    'HTTPS://WWW.INSTAGRAM.COM/STEPHA_GESTORASOCIAL',
+    'https://ig.me/m/stepha_gestorasocial',
+    'https://ig.me/m/Stepha_GestoraSocial',
   ];
   const conversions = [...contactPages, ...mailtoSpellings('info@rutaopta.org')];
 
@@ -160,12 +160,12 @@ describe('the destination policy', () => {
         'https://wa.me.example.org/573000000000',
         'https://example.org/wa.me/573000000000',
         'https://example.org/?to=https://wa.me/573000000000',
-        'https://www.instagram.com/rutaopta_oficial/',
-        'https://www.instagram.com/rutaoptaco',
-        'https://www.instagram.com/someone-else/rutaopta',
-        'https://ig.me/m/rutaopta_oficial',
-        'https://ig.me/rutaopta',
-        'https://example.org/rutaopta',
+        'https://www.instagram.com/stepha_gestorasocial_oficial/',
+        'https://www.instagram.com/stepha_gestorasocialco',
+        'https://www.instagram.com/someone-else/stepha_gestorasocial',
+        'https://ig.me/m/stepha_gestorasocial_oficial',
+        'https://ig.me/stepha_gestorasocial',
+        'https://example.org/stepha_gestorasocial',
       ]),
     );
   });
@@ -205,13 +205,13 @@ describe('the destination policy', () => {
   test('noEvent on anything but those links is a violation', () => {
     assertViolation(
       'optOut',
-      [undefined, '/es', '#faq', ...elsewhere, 'mailto:privacy@rutaopta.org'].map((href) => ({ href, optedOut: true })),
+      [undefined, '/es', '#about', ...elsewhere, 'mailto:privacy@rutaopta.org'].map((href) => ({ href, optedOut: true })),
     );
     assertViolation('optOut', [{ href: 'https://wa.me/573000000000', goal, optedOut: true }]);
   });
 
   test('everything else is free, tagged or not', () => {
-    const others = [undefined, '/es', '/es/privacidad', '#faq', ...elsewhere, 'mailto:ana@example.com', 'tel:+573000000000'];
+    const others = [undefined, '/es', '/es/privacidad', '#about', ...elsewhere, 'mailto:ana@example.com', 'tel:+573000000000'];
     assertFree(untagged(others));
     assertFree(tagged(others));
   });

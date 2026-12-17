@@ -6,7 +6,7 @@ import { pages, pathFor } from './pages';
 
 const messages = { es, en };
 type Language = (typeof routing.locales)[number];
-const footerSections = ['places', 'method', 'tourism', 'allies', 'faq'] as const;
+const footerSections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
 
 // A language link's accessible name: its visible code first (WCAG 2.5.3), then the language named in itself
 const languageName = (locale: Language, language: Language) => `${language.toUpperCase()} ${messages[locale].SiteShell.languages[language]}`;

@@ -9,10 +9,9 @@ const ogLocales = { es: 'es_CO', en: 'en_US' };
 // The site URL the server was built with (next.config.ts bakes it from URL when the build is not a Netlify preview); the run itself serves on its own port
 const site = new URL(process.env.URL ?? 'http://localhost:3000');
 const meta = (page: Page, selector: string) => page.locator(selector).getAttribute('content');
-// The sections the header and the footer link to, in page order, and the FAQ's questions
-const sections = ['places', 'method', 'tourism', 'allies', 'faq'] as const;
-const questions = ['what', 'when', 'book', 'donate', 'allies', 'data'] as const;
-const routes = ['train', 'link', 'validate', 'drive', 'accompany', 'share'] as const;
+// The sections the header and the footer link to, in page order
+const sections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
+const routes = ['fund', 'join', 'partner'] as const;
 const privacyPaths = { es: '/es/privacidad', en: '/en/privacy' };
 
 for (const locale of locales) {
@@ -41,9 +40,9 @@ for (const locale of locales) {
         Prelaunch.places.title,
         Prelaunch.methodTitle,
         Prelaunch.tourism.title,
+        Prelaunch.infancia.title,
         Prelaunch.allies.title,
         Prelaunch.who.title,
-        Prelaunch.faq.title,
         Prelaunch.listTitle,
       ]);
     });
@@ -54,7 +53,7 @@ for (const locale of locales) {
       expect(await page.locator('main > section[id]').evaluateAll((elements) => elements.map(({ id }) => id))).toEqual([...sections, 'lista']);
     });
 
-    test('the sticky header links to the sections from 62em, lands them below itself, and drops the links on phones', async ({ page }) => {
+    test('the sticky header links to the sections from 62em, lands them below itself, and takes the links off the header on phones', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(`/${locale}`);
       const header = page.getByRole('banner');
@@ -65,16 +64,49 @@ for (const locale of locales) {
       // Targets of at least 44 px (WCAG 2.5.5, well over 2.5.8's 24)
       for (const height of await nav.getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))) expect(height).toBeGreaterThanOrEqual(44);
 
-      await nav.getByRole('link', { name: SiteShell.sections.faq, exact: true }).click();
-      await expect(page).toHaveURL(/#faq$/);
+      await nav.getByRole('link', { name: SiteShell.sections.allies, exact: true }).click();
+      await expect(page).toHaveURL(/#allies$/);
       const bar = await header.boundingBox();
-      const title = await page.locator('#faq-title').boundingBox();
-      if (!bar || !title) throw new Error('no header or FAQ title box');
+      const title = await page.locator('#allies-title').boundingBox();
+      if (!bar || !title) throw new Error('no header or allies title box');
       expect(bar.y, 'the header stays at the top').toBe(0);
       expect(title.y, 'the title lands below the header').toBeGreaterThanOrEqual(bar.y + bar.height);
 
       await page.setViewportSize({ width: 375, height: 667 });
       await expect(header.locator(`nav[aria-label="${SiteShell.sections.label}"]`)).toBeHidden();
+    });
+
+    test('on a phone the section links wait behind the menu button, and the panel closes on a link, on Escape and on a tap outside', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await page.goto(`/${locale}`);
+      const header = page.getByRole('banner');
+      const button = header.getByRole('button', { name: SiteShell.menu, exact: true });
+      const panel = header.getByRole('navigation', { name: SiteShell.menu, exact: true });
+
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel).toBeHidden();
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel.getByRole('link')).toHaveText(sections.map((section) => SiteShell.sections[section]));
+
+      await panel.getByRole('link', { name: SiteShell.sections.tourism, exact: true }).click();
+      await expect(panel).toBeHidden();
+      await expect(page).toHaveURL(/#tourism$/);
+
+      await button.click();
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+      await expect(button).toBeFocused();
+
+      await button.click();
+      await page.mouse.click(8, 400);
+      await expect(panel).toBeHidden();
+
+      // The header stays on one line even at the narrowest phones: a misfit would show as a sideways scroll
+      await page.setViewportSize({ width: 320, height: 568 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
 
     test('the method is three steps in an ordered list, each with its piece', async ({ page }) => {
@@ -86,24 +118,23 @@ for (const locale of locales) {
       await expect(steps.locator('img')).toHaveCount(3);
     });
 
-    test('names the six territories in order: Quindío first with its plan, then the five that come after it', async ({ page }) => {
+    test('names the six prioritized territories in order, each with its piece and nothing else', async ({ page }) => {
       await page.goto(`/${locale}`);
       const territories = page.getByRole('group', { name: Prelaunch.thesis.territoriesLabel, exact: true });
 
-      await expect(territories.getByRole('heading', { level: 3 })).toHaveText(['Quindío', 'Risaralda', 'Caldas', 'Valle del Cauca', 'Chocó', 'Nariño']);
+      await expect(territories.getByRole('heading', { level: 3 })).toHaveText(['Quindío', 'Risaralda', 'Nariño', 'Caldas', 'Valle del Cauca', 'Chocó']);
       await expect(territories.locator('img')).toHaveCount(6);
-      // Quindío has a plan, so it has its own text and its status; the five others share one status and no repeated paragraph
-      await expect(territories.getByText(Prelaunch.places.quindio, { exact: true })).toBeVisible();
-      await expect(territories.getByText(Prelaunch.places.status.design, { exact: true })).toHaveCount(1);
-      const rest = page.getByRole('list', { name: Prelaunch.places.nextLabel, exact: true });
-      await expect(rest.getByRole('listitem')).toHaveCount(5);
-      await expect(rest.getByText(Prelaunch.places.status.upcoming, { exact: true })).toHaveCount(5);
+      // No description and no status: the name and its piece
+      await expect(territories.getByRole('listitem')).toHaveCount(6);
+      for (const item of await territories.getByRole('listitem').all()) await expect(item.locator('p')).toHaveCount(0);
     });
 
     test('the origin comes with its author, and the four commitments are a list of their own', async ({ page }) => {
       await page.goto(`/${locale}`);
       const thesis = page.locator('section[aria-labelledby="thesis-title"]');
 
+      await expect(thesis.getByText(Prelaunch.thesis.text, { exact: true })).toBeVisible();
+      await expect(thesis.getByText(Prelaunch.thesis.text2, { exact: true })).toBeVisible();
       await expect(thesis.locator('figure p')).toHaveText(Prelaunch.thesis.stance);
       await expect(thesis.locator('figure figcaption')).toHaveText(Prelaunch.thesis.stanceAuthor);
       const commitments = thesis.getByRole('list', { name: Prelaunch.thesis.commitmentsLabel, exact: true });
@@ -139,65 +170,58 @@ for (const locale of locales) {
       await expect(page.locator('#allies')).toHaveCount(1);
     });
 
-    test('the allies reach Ruta Opta by WhatsApp and by email', async ({ page }) => {
-      await page.goto(`/${locale}`);
-      const whatsapp = page.getByRole('link', { name: new RegExp(`^${Prelaunch.allies.whatsapp.label}`) });
-      const email = page.getByRole('link', { name: Prelaunch.allies.email.label, exact: true });
-
-      await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/573105874657\?text=/);
-      await expect(whatsapp).toHaveAttribute('target', '_blank');
-      await expect(whatsapp).toHaveAttribute('rel', /noopener/);
-      // The new tab is announced, and the visible label stays inside the accessible name (WCAG 2.5.3)
-      await expect(whatsapp).toHaveAttribute('aria-label', new RegExp(`^${Prelaunch.allies.whatsapp.label} \\(.+\\)$`));
-      await expect(page.locator('section[aria-labelledby="allies-title"]').getByText(Prelaunch.allies.email.address, { exact: true })).toBeVisible();
-      await expect(email).toHaveAttribute('href', /^mailto:info@rutaopta\.org\?subject=/);
-      await expect(page.getByRole('button', { name: Prelaunch.copyEmail, exact: true })).toBeVisible();
-    });
-
-    // Every kind of ally has its own verb, and the message it opens is already written for that kind: the lead arrives qualified
-    test('each ally route opens a WhatsApp message and an email subject written for that kind of ally', async ({ page }) => {
+    // Each way of connecting has its own title, and the message it opens is already written for it: the lead arrives qualified
+    test('each ally route opens a WhatsApp message and an email subject written for it, and collects nothing', async ({ page }) => {
       await page.goto(`/${locale}`);
       const allies = page.locator('section[aria-labelledby="allies-title"]');
       const list = allies.getByRole('list', { name: Prelaunch.allies.title, exact: true });
 
+      await expect(allies.getByText(Prelaunch.allies.text, { exact: true })).toBeVisible();
       await expect(list.getByRole('listitem')).toHaveCount(routes.length);
-      await expect(list.getByRole('heading', { level: 3 })).toHaveText(routes.map((route) => Prelaunch.allies.routes[route].verb));
+      await expect(list.getByRole('heading', { level: 3 })).toHaveText(routes.map((route) => Prelaunch.allies.routes[route].label));
       for (const route of routes) {
         const copy = Prelaunch.allies.routes[route];
-        const whatsapp = list.getByRole('link', { name: new RegExp(`^${copy.cta}`) });
-        const email = list.getByRole('link', { name: `${Prelaunch.allies.byEmail}: ${copy.verb}`, exact: true });
+        const card = list.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: copy.label, exact: true }) });
+        const whatsapp = card.getByRole('link', { name: new RegExp(`^${copy.cta}`) });
+        const email = card.getByRole('link', { name: `${Prelaunch.allies.byEmail}: ${copy.label}`, exact: true });
 
+        await expect(card.getByText(copy.offer, { exact: true })).toBeVisible();
+        await expect(whatsapp).toHaveText(copy.cta);
         await expect(whatsapp).toHaveAttribute('href', `https://wa.me/${Prelaunch.allies.whatsapp.number}?text=${encodeURIComponent(copy.message)}`);
         await expect(whatsapp).toHaveAttribute('target', '_blank');
         await expect(whatsapp).toHaveAttribute('rel', /noopener/);
+        // The new tab is announced, and the visible label stays inside the accessible name (WCAG 2.5.3)
         await expect(whatsapp).toHaveAttribute('aria-label', Prelaunch.allies.whatsapp.opensNewTab.replace('{label}', copy.cta));
         await expect(email).toHaveAttribute('href', `mailto:${Prelaunch.allies.email.address}?subject=${encodeURIComponent(copy.subject)}`);
       }
+      // Three buttons and nothing else to fill in or copy: no "different case" block, no copy control
+      await expect(allies.locator('input, textarea, select, form, button')).toHaveCount(0);
     });
 
-    test('the copy button puts the address on the clipboard and says so, politely', async ({ page, context }) => {
-      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-      await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
-      const allies = page.locator('section[aria-labelledby="allies-title"]');
+    // Under the tourism panel and before the allies; a plain editorial band, with a call to action for adults only
+    test('the childhood section follows tourism, has no picture, and its call to action opens a written WhatsApp message and email', async ({ page }) => {
+      await page.goto(`/${locale}`);
+      const infancia = page.locator('section#infancia');
 
-      await allies.getByRole('button', { name: Prelaunch.copyEmail, exact: true }).click();
-      await expect(allies.getByRole('button', { name: Prelaunch.copiedEmail, exact: true })).toBeVisible();
-      await expect(allies.locator('[aria-live="polite"]')).toHaveText(Prelaunch.copiedEmail);
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(Prelaunch.allies.email.address);
-    });
+      await expect(infancia).toHaveAttribute('aria-labelledby', 'infancia-title');
+      await expect(infancia.getByRole('heading', { level: 2, name: Prelaunch.infancia.title, exact: true })).toBeVisible();
+      await expect(infancia.getByText(Prelaunch.infancia.text, { exact: true })).toBeVisible();
+      await expect(infancia.getByText(Prelaunch.infancia.audience, { exact: true })).toBeVisible();
+      const order = await page.locator('main > section[id]').evaluateAll((elements) => elements.map(({ id }) => id));
+      expect(order.indexOf('infancia')).toBe(order.indexOf('tourism') + 1);
+      // The repository is public and a child's photograph is personal data: the section holds no image at all
+      await expect(infancia.locator('img, picture, svg, video')).toHaveCount(0);
 
-    test('the FAQ answers its six questions as an accordion, and the data answer links the policy', async ({ page }) => {
-      await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
-      const faq = page.locator('#faq');
-
-      await expect(faq.getByRole('heading', { level: 3 })).toHaveText(questions.map((question) => Prelaunch.faq[question].q));
-      const data = faq.getByRole('button', { name: Prelaunch.faq.data.q, exact: true });
-      await expect(data).toHaveAttribute('aria-expanded', 'false');
-      await data.click();
-      await expect(data).toHaveAttribute('aria-expanded', 'true');
-      const answer = faq.getByRole('region', { name: Prelaunch.faq.data.q });
-      await expect(answer).toContainText(Prelaunch.faq.data.a);
-      await expect(answer.getByRole('link', { name: Prelaunch.privacyLink, exact: true })).toHaveAttribute('href', privacyPaths[locale]);
+      const whatsapp = infancia.getByRole('link', { name: new RegExp(`^${Prelaunch.infancia.cta}`) });
+      const email = infancia.getByRole('link', { name: `${Prelaunch.allies.byEmail}: ${Prelaunch.infancia.title}`, exact: true });
+      await expect(whatsapp).toHaveText(Prelaunch.infancia.cta);
+      await expect(whatsapp).toHaveAttribute('href', `https://wa.me/${Prelaunch.allies.whatsapp.number}?text=${encodeURIComponent(Prelaunch.infancia.message)}`);
+      await expect(whatsapp).toHaveAttribute('target', '_blank');
+      await expect(whatsapp).toHaveAttribute('rel', /noopener/);
+      await expect(whatsapp).toHaveAttribute('aria-label', Prelaunch.allies.whatsapp.opensNewTab.replace('{label}', Prelaunch.infancia.cta));
+      await expect(email).toHaveText(Prelaunch.allies.byEmail);
+      await expect(email).toHaveAttribute('href', `mailto:${Prelaunch.allies.email.address}?subject=${encodeURIComponent(Prelaunch.infancia.subject)}`);
+      await expect(infancia.locator('input, textarea, select, form, button')).toHaveCount(0);
     });
 
     test('the sign-up consent starts unchecked, and the notice under it links the localized policy', async ({ page }) => {
@@ -213,8 +237,8 @@ for (const locale of locales) {
       await expect(form.getByRole('link', { name: policyLink, exact: true })).toHaveAttribute('href', privacyPaths[locale]);
     });
 
-    // Who answers: its own section after the allies (Santiago, 2026-11-24), and again in the FAQ's first answer and the footer
-    test('names the foundation in its own section, in the FAQ and in the footer', async ({ page }) => {
+    // Who answers: its own section after the allies (Santiago, 2026-11-24), and again in the footer
+    test('names the foundation in its own section and in the footer', async ({ page }) => {
       await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
       const who = page.locator('section[aria-labelledby="who-title"]');
       await expect(who.getByRole('heading', { level: 2, name: Prelaunch.who.title, exact: true })).toBeVisible();
@@ -222,10 +246,6 @@ for (const locale of locales) {
       await expect(who.getByRole('link', { name: Prelaunch.privacyLink, exact: true })).toHaveAttribute('href', privacyPaths[locale]);
       const order = await page.locator('main > section').evaluateAll((sections) => sections.map((section) => section.id || section.getAttribute('aria-labelledby')));
       expect(order.indexOf('who-title')).toBe(order.indexOf('allies') + 1);
-      const faq = page.locator('#faq');
-
-      await faq.getByRole('button', { name: Prelaunch.faq.what.q, exact: true }).click();
-      await expect(faq.getByRole('region', { name: Prelaunch.faq.what.q })).toContainText(Prelaunch.who.legalName);
       await expect(page.getByRole('contentinfo')).toContainText(Prelaunch.who.legalName);
     });
 
@@ -289,7 +309,8 @@ for (const locale of locales) {
       expect(website['@id']).toBe(`${site.origin}/${locale}#website`);
       expect(website.alternateName).toEqual(['rutaopta.org']);
       expect(website.inLanguage).toBe(locale);
-      expect(organization.sameAs).toEqual([SiteShell.footer.instagramUrl]);
+      // The footer's Instagram account is personal: no profile is declared as the organization's
+      expect(organization).not.toHaveProperty('sameAs');
       expect(organization.contactPoint).toMatchObject({ email: Prelaunch.allies.email.address, telephone: `+${Prelaunch.allies.whatsapp.number}` });
       expect((await request.get(new URL(organization.logo).pathname)).status()).toBe(200);
     });
@@ -353,14 +374,14 @@ for (const locale of locales) {
         }
       });
 
-      // Text beside the art (Turismo Vivo), under it (a territory) and on the footer's dark band, whose tokens re-resolve there
+      // Text beside the art (Turismo Vivo: its two paragraphs come after the overline, the first p of the column), under it (a territory's name) and on the footer's dark band, whose tokens re-resolve there
       test(`the text beside and under the art, and on the dark footer, keeps 7:1 at ${width} px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
         await page.evaluate(() => document.fonts.ready);
 
         const groups = [
-          ['#tourism-title ~ p.t-body-lg', '#places li:first-child p', '#places li:last-child h3', '#places p.t-body-md'],
+          ['#tourism-title ~ p.t-body-lg:nth-of-type(2)', '#tourism-title ~ p.t-body-lg:nth-of-type(3)', '#how li:first-child h3', '#how li:last-child h3'],
           ['footer p.t-body-lg', 'footer nav li:first-child a'],
         ];
         for (const [index, targets] of groups.entries()) {
@@ -393,24 +414,6 @@ test.describe('without JavaScript', () => {
       await page.getByRole('link', { name: messages[locale].Prelaunch.cta, exact: true }).click();
       await expect(page).toHaveURL(/#lista$/);
       await expect(page.locator('#lista')).toBeInViewport();
-    });
-
-    test(`/${locale} shows every FAQ answer as a plain list, to people and to assistive technology`, async ({ page }) => {
-      const { Prelaunch } = messages[locale];
-      await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
-      const faq = page.locator('#faq');
-      const list = faq.locator('dl');
-
-      // The accordion cannot open without scripts, so it gives way to the list
-      await expect(faq.locator('.mantine-Accordion-root')).toBeHidden();
-      await expect(list.locator('dt')).toHaveText(questions.map((question) => Prelaunch.faq[question].q));
-      for (const question of questions) {
-        const answer = list.getByText(Prelaunch.faq[question].a, { exact: true });
-        await expect(answer).toBeVisible();
-        // Visible is not enough: a closed panel's text is also aria-hidden, inert and transparent
-        expect(await answer.evaluate((element) => ({ hidden: !!element.closest('[aria-hidden="true"], [inert]'), opacity: getComputedStyle(element).opacity }))).toEqual({ hidden: false, opacity: '1' });
-      }
-      await expect(list.getByRole('link', { name: Prelaunch.privacyLink, exact: true })).toHaveAttribute('href', privacyPaths[locale]);
     });
   }
 });
@@ -528,7 +531,7 @@ for (const locale of locales) {
       await expect(page.getByRole('main').locator('[role="group"][aria-label]')).toHaveCount(1);
       await expect(page.getByRole('main').locator('ul[role="list"][aria-label]')).toHaveCount(0);
       await expect(page.getByRole('list', { name: Prelaunch.thesis.commitmentsLabel, exact: true }).getByRole('listitem')).toHaveCount(4);
-      const leads = ['#hero-title + p', '#thesis-title + p', '#places-title + p', '#method-title + p', '#tourism-title ~ p.t-body-lg', '#allies-title + p', '#list-title + p'];
+      const leads = ['#hero-title + p', '#thesis-title + div p', '#tourism-title ~ p.t-body-lg', '#infancia-title + div > p', '#allies-title + p', '#list-title + p'];
       for (const selector of leads) {
         const paragraph = await page.locator(selector).first().boundingBox();
         if (!paragraph) throw new Error(`${selector} has no paragraph`);
@@ -537,7 +540,7 @@ for (const locale of locales) {
       }
     });
 
-    test('tab goes from the hero button through the allies, the copy control, the policy link and the FAQ to the form, with a visible focus ring', async ({ page }) => {
+    test('tab goes from the hero button through the childhood and allies buttons and the policy link to the form, with a visible focus ring', async ({ page }) => {
       await page.goto(`/${locale}`);
       const cta = page.getByRole('link', { name: Prelaunch.cta, exact: true });
       await cta.focus();
@@ -561,9 +564,16 @@ for (const locale of locales) {
       expect(ring.width).toBeGreaterThanOrEqual(2);
       expect(contrastRatio(ring.color, ring.page)).toBeGreaterThanOrEqual(3);
 
-      // Closed FAQ panels are inert: their policy link is skipped until its question opens
+      const expected = [
+        '#allies',
+        '#lista',
+        // The childhood section's WhatsApp button, then its email link; then each route's, in the same order
+        ...['infancia', ...routes].flatMap(() => ['whatsapp', 'email']),
+        privacyPaths[locale],
+        'INPUT',
+      ];
       const order: string[] = [];
-      for (let step = 0; step < 25; step++) {
+      for (let step = 0; step < expected.length; step++) {
         await page.keyboard.press('Tab');
         order.push(
           await page.evaluate(() => {
@@ -572,18 +582,7 @@ for (const locale of locales) {
           }),
         );
       }
-      expect(order.map((href) => (href.startsWith('https://wa.me') ? 'whatsapp' : href.startsWith('mailto:') ? 'email' : href))).toEqual([
-        '#allies',
-        '#lista',
-        // Each route: its WhatsApp button, then its email link
-        ...routes.flatMap(() => ['whatsapp', 'email']),
-        'whatsapp',
-        'email',
-        `button:${Prelaunch.copyEmail}`,
-        privacyPaths[locale],
-        ...questions.map((question) => `button:${Prelaunch.faq[question].q}`),
-        'INPUT',
-      ]);
+      expect(order.map((href) => (href.startsWith('https://wa.me') ? 'whatsapp' : href.startsWith('mailto:') ? 'email' : href))).toEqual(expected);
     });
   });
 }

@@ -19,7 +19,7 @@ const ogLocales = { es: 'es_CO', en: 'en_US' } as const;
 
 // The card is a stable file per locale under public/og, never a hashed asset: WhatsApp and Facebook keep the image URL they cached, so a hash
 // that changes with the art orphans every link already shared. A new card is a new version (scripts/brand-images.mjs); old versions stay
-export const ogCard = { width: 1200, height: 630, type: 'image/jpeg', path: (locale: Locale) => `/og/home-${locale}-v2.jpg` } as const;
+export const ogCard = { width: 1200, height: 630, type: 'image/jpeg', path: (locale: Locale) => `/og/home-${locale}-v3.jpg` } as const;
 
 // `languages` is the page's alternates() as is, x-default included; each locale is canonical to itself. The card's title is the headline
 // without the brand, which og:site_name carries, and its description fits a preview (about 110 characters) while the meta description keeps

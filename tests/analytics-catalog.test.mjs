@@ -34,6 +34,14 @@ const goalLedger = [
   'Footer Email',
   'Footer Instagram',
   'Signup Submit',
+  'Infancia WhatsApp',
+  'Infancia Email',
+  'Ally Fund WhatsApp',
+  'Ally Fund Email',
+  'Ally Join WhatsApp',
+  'Ally Join Email',
+  'Ally Partner WhatsApp',
+  'Ally Partner Email',
 ];
 
 const activeGoals = () => Object.values(events).map(({ goal }) => goal);

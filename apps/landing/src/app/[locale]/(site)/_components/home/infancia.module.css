@@ -1,0 +1,60 @@
+/* It continues the tourism panel's band, as the "who" section continues the allies': no top padding of its own, and a hairline marks
+   where it starts */
+.band {
+  padding-block-start: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  padding-block-start: var(--space-7);
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.layout > *,
+.body > * {
+  margin: 0;
+}
+
+.layout > h2 {
+  text-wrap: balance;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  max-width: var(--mantine-breakpoint-sm);
+}
+
+.audience {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.byEmail {
+  color: var(--color-action-text-low);
+}
+
+/* Title left, text right, as in the manifesto */
+@media (min-width: 62em) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+}
+
+/* A full-width button on phones, as in the allies' cards */
+@media (max-width: 30em) {
+  .actions > a:first-child {
+    width: 100%;
+  }
+}

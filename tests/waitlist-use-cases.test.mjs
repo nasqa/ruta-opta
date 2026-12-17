@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import en from '../apps/landing/messages/en.json' with { type: 'json' };
+import es from '../apps/landing/messages/es.json' with { type: 'json' };
 import './support/next-resolution.mjs';
 
 const dir = join(import.meta.dirname, '../apps/landing/src/modules/waitlist');
@@ -11,6 +13,7 @@ const { createConfirmGuard } = await import(join(dir, 'confirm-guard.ts'));
 const { createFakeMailer } = await import(join(dir, 'mailer-fake.ts'));
 const { createFakeAudience } = await import(join(dir, 'audience-fake.ts'));
 const { buildConfirmEmail } = await import(join(dir, 'confirm-email.ts'));
+const { buildContactEmail } = await import(join(dir, 'contact-email.ts'));
 const { sealToken, openToken, confirmTtlMs } = await import(join(dir, 'token.ts'));
 
 const keys = { current: new Uint8Array(32).fill(7) };
@@ -22,6 +25,15 @@ const chrome = {
   logoUrl: 'https://x/email/opta-horizontal-plate@2x.png', logoAlt: 'Opta', privacyUrl: 'https://x/en/privacy', privacyLabel: 'Privacy',
   reason: 'Why you got this.', organization: 'Who sent it.', fallback: 'Copy this link:',
 };
+
+const notice = {
+  sender: 'Ruta Opta', subject: 'Nuevo contacto · Ruta Opta', heading: 'Nuevo contacto desde el sitio', intro: 'Alguien dejó sus datos.',
+  labels: { name: 'Nombre', email: 'Correo', phone: 'Teléfono', entity: 'Entidad', contact: 'Autoriza contacto', newsletter: 'Novedades', language: 'Idioma', form: 'Formulario', policy: 'Política', at: 'Fecha' },
+  yes: 'Sí', no: 'No', empty: '—',
+  firstMessage: { title: 'Primer mensaje', text: 'Hola, {name}.' },
+  links: { email: 'Responder por correo', whatsapp: 'Abrir WhatsApp' },
+};
+const teamAddress = 'info@rutaopta.org';
 
 const setup = (overrides = {}) => {
   const clock = { now: start };
@@ -35,6 +47,8 @@ const setup = (overrides = {}) => {
   const waitlist = createWaitlist({
     mailer, audience, throttle, guard, keys, policyVersion: '2026-01', now: () => clock.now, reference: () => 'ref-1',
     confirmEmail: (locale, url) => buildConfirmEmail(copy, locale, url, chrome),
+    contactEmail: async (contact, meta) => buildContactEmail(notice, contact, meta),
+    teamAddress,
     confirmUrl: (locale, token) => `https://x/${locale}/confirm?t=${token}`,
     log: (event, detail) => logs.push({ event, detail }),
     ...overrides,
@@ -416,4 +430,228 @@ test('an audience that never answers makes a confirmation unavailable within the
   const slow = setup({ deadlineMs: 30, audience: { subscribe: () => new Promise(() => {}) } });
   assert.deepEqual(await slow.waitlist.confirmSubscription(tokenOf(mailer)), { status: 'unavailable' });
   assert.deepEqual(slow.logs, [{ event: 'waitlist:deadline', detail: { where: 'confirm' } }]);
+});
+
+// ---- the contact request: one notice to the team, and the newsletter only on its own box ----
+
+const contact = { name: 'Ana Pérez', email: 'ana@example.com', phone: '+573105874657', entity: 'Cooperativa Quorvantine', contact: true, newsletter: false };
+const secrets = [contact.name, contact.email, contact.phone, '3105874657', contact.entity, ip];
+const mentions = (value, list = secrets) => list.some((secret) => String(value).includes(secret));
+
+test('a contact request sends one notice to the team with everything typed, and nothing to the person', async () => {
+  const { mailer, audience, logs, waitlist } = setup();
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+  assert.equal(mailer.sent.length, 1);
+  const [email] = mailer.sent;
+  assert.deepEqual(email.to, { address: teamAddress });
+  assert.equal(email.subject, 'Nuevo contacto · Ruta Opta');
+  assert.equal(email.reference, 'ref-1');
+  const iso = new Date(start).toISOString();
+  for (const fact of [contact.name, contact.email, contact.phone, contact.entity, 'Novedades: No', 'Idioma: es', 'Formulario: rutaopta.org/es', 'Política: 2026-01', `Fecha: ${iso}`]) {
+    assert.ok(email.text.includes(fact), `text: ${fact}`);
+    assert.ok(email.html.includes(fact.replace(': ', '</td><td>')) || email.html.includes(fact), `html: ${fact}`);
+  }
+  assert.equal(audience.contacts.size, 0);
+  assert.deepEqual(logs, []);
+});
+
+test('an empty entity reads as a dash and the news box reads yes when ticked', async () => {
+  const { mailer, waitlist } = setup();
+  await waitlist.submitContact({ ...contact, entity: '', newsletter: true }, 'en', ip);
+  const [email] = mailer.sent;
+  assert.ok(email.text.includes('Entidad: —'));
+  assert.ok(email.text.includes('Novedades: Sí'));
+  assert.ok(email.text.includes('Idioma: en') && email.text.includes('Formulario: rutaopta.org/en'));
+});
+
+test('what the person typed is escaped in the notice', async () => {
+  const { mailer, waitlist } = setup();
+  await waitlist.submitContact({ ...contact, entity: '<script>alert("x")</script> & Co' }, 'es', ip);
+  assert.ok(!mailer.sent[0].html.includes('<script>'));
+  assert.ok(mailer.sent[0].html.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; Co'));
+});
+
+test('with the news box ticked the team notice goes first, then the confirmation email, and neither carries the other', async () => {
+  const { mailer, waitlist } = setup();
+  assert.deepEqual(await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip), { status: 'sent', newsletter: 'sent' });
+  assert.equal(mailer.sent.length, 2);
+  const [team, person] = mailer.sent;
+  assert.deepEqual(team.to, { address: teamAddress });
+  assert.deepEqual(person.to, { address: contact.email });
+  assert.notEqual(team.reference, undefined);
+  // The person's email greets nobody by name and holds nothing they typed
+  for (const part of [person.html, person.text, person.subject, person.senderName]) assert.ok(!mentions(part), part.slice(0, 80));
+});
+
+test('the phone and the entity never enter the sealed link nor Zoho', async () => {
+  const calls = [];
+  const { mailer, audience, waitlist } = setup();
+  const subscribe = audience.subscribe;
+  audience.subscribe = async (...args) => (calls.push(args), subscribe(...args));
+  await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip, 'ig');
+  const token = tokenOf(mailer, 1);
+  const opened = openToken('confirm', token, keys, start);
+  assert.equal(opened.status, 'valid');
+  assert.deepEqual(Object.keys(opened.payload).toSorted(), ['consentAt', 'email', 'locale', 'name', 'o', 'policyVersion']);
+  assert.ok(!mentions(JSON.stringify(opened.payload), [contact.phone, '3105874657', contact.entity]));
+  assert.deepEqual(await waitlist.confirmSubscription(token), { status: 'subscribed', locale: 'es' });
+  assert.deepEqual(calls, [[{ email: contact.email, name: contact.name }, 'es', 'rutaopta.org/es · 2026-01 · o=ig']]);
+  assert.ok(!mentions(JSON.stringify(calls), [contact.phone, '3105874657', contact.entity]));
+});
+
+test('without the news box nothing is sealed and nobody is subscribed', async () => {
+  const { mailer, audience, waitlist } = setup();
+  await waitlist.submitContact(contact, 'es', ip);
+  assert.equal(mailer.sent.filter(({ to }) => to.address === contact.email).length, 0);
+  assert.equal(audience.contacts.size, 0);
+});
+
+test('when the team notice fails the person is told so, nothing is subscribed and no confirmation goes out', async () => {
+  const sends = [];
+  const { logs, audience, waitlist } = setup({ mailer: { send: async (email) => (sends.push(email), { ok: false, code: 'TM_4001' }) } });
+  assert.deepEqual(await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip), { status: 'unavailable' });
+  assert.equal(sends.length, 1);
+  assert.deepEqual(sends[0].to, { address: teamAddress });
+  assert.equal(audience.contacts.size, 0);
+  assert.deepEqual(logs, [{ event: 'waitlist:contact-notice-failed', detail: { code: 'TM_4001', reference: 'ref-1' } }]);
+  assert.ok(!mentions(JSON.stringify(logs)));
+});
+
+test('after a failed notice an immediate retry for the same address goes through', async () => {
+  for (const failure of [() => ({ ok: false, code: 'TM_4001' }), () => { throw new Error('down'); }]) {
+    const mailer = flaky(failure);
+    const { waitlist } = setup({ mailer });
+    assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+    assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+    assert.equal(mailer.sent.length, 1);
+  }
+});
+
+test('a notice builder or a mailer that throws logs where and the error name, never what was typed', async () => {
+  const builderThrows = setup({ contactEmail: async () => { throw new RangeError(contact.phone); } });
+  assert.deepEqual(await builderThrows.waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.deepEqual(builderThrows.logs, [{ event: 'waitlist:unexpected', detail: { where: 'request', name: 'RangeError' } }]);
+  const mailerThrows = setup({ mailer: { send: async () => { throw new TypeError(contact.entity); } } });
+  assert.deepEqual(await mailerThrows.waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.ok(!mentions(JSON.stringify([builderThrows.logs, mailerThrows.logs])));
+});
+
+test('a failed confirmation email costs only the newsletter: the team already has the request', async () => {
+  const sent = [];
+  let calls = 0;
+  const { logs, waitlist } = setup({ mailer: { send: async (email) => (++calls === 1 ? (sent.push(email), { ok: true }) : { ok: false, code: 'TM_4001' }) } });
+  assert.deepEqual(await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip), { status: 'sent', newsletter: 'failed' });
+  assert.equal(sent.length, 1);
+  assert.deepEqual(logs.map(({ event }) => event), ['waitlist:send-failed']);
+  assert.ok(!mentions(JSON.stringify(logs)));
+});
+
+test('a repeat inside the gap gets the same answer and sends nothing new', async () => {
+  const { mailer, waitlist } = setup();
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+  assert.equal(mailer.sent.length, 1);
+});
+
+test('the throttle refuses a flood from one IP before anything is sent, and logs no personal data', async () => {
+  const { mailer, logs, waitlist } = setup({ throttle: { admit: async () => ({ verdict: 'refuse', reason: 'ip' }) } });
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.equal(mailer.sent.length, 0);
+  assert.deepEqual(logs, [{ event: 'waitlist:throttle-refused', detail: { reason: 'ip' } }]);
+});
+
+test('a store that never answers makes the request unavailable within the deadline', async () => {
+  const slow = setup({ deadlineMs: 30, throttle: { admit: () => new Promise(() => {}) } });
+  const started = performance.now();
+  assert.deepEqual(await slow.waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.ok(performance.now() - started < 1_000);
+  assert.deepEqual(slow.logs, [{ event: 'waitlist:deadline', detail: { where: 'request' } }]);
+});
+
+test('the notice says the data is unverified and never calls itself proof of the authorization', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const wording = {
+    es: { unverified: /sin verificar/, owner: /no han sido confirmados por su titular/, firstContact: /Confirma su autorización y su identidad en el primer contacto/ },
+    en: { unverified: /unverified/, owner: /its owner has not confirmed it/, firstContact: /Confirm their authorization and identity at the first contact/ },
+  };
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    const email = buildContactEmail(ContactNotice, contact, { locale, policyVersion: '2026-12-17-draft', at });
+    for (const part of [email.text, email.html]) {
+      assert.match(part, wording[locale].unverified, `${locale}: says it is unverified`);
+      assert.match(part, wording[locale].owner, `${locale}: says the owner has not confirmed`);
+      assert.match(part, wording[locale].firstContact, `${locale}: asks the team to confirm at first contact`);
+      // When the box was ticked, on which form and under which policy
+      for (const fact of ['2026-12-17T19:30:00.000Z', `rutaopta.org/${locale}`, '2026-12-17-draft']) assert.ok(part.includes(fact), `${locale}: ${fact}`);
+      assert.doesNotMatch(part, /prueba de su autorizaci[oó]n|proof/i, `${locale}: calls the record proof`);
+      assert.doesNotMatch(part, /\{(at|form|policy)\}/, `${locale}: an unfilled placeholder`);
+    }
+  }
+});
+
+const htmlEscaped = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+
+test('the notice ends with a suggested first message that greets the person by the name they typed', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const first = {
+    es: (name) => `Hola, ${name}. Te escribimos de Ruta Opta: dejaste tus datos en nuestra página para conocer más. ¿Fuiste tú? Si no fuiste tú, dinos y borramos tus datos de inmediato.`,
+    en: (name) => `Hi, ${name}. We are writing from Ruta Opta: you left your details on our site to know more. Was it you? If it wasn't you, tell us and we will delete your data right away.`,
+  };
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    const email = buildContactEmail(ContactNotice, contact, { locale, policyVersion: '2026-12-17-draft', at });
+    assert.ok(email.text.endsWith(first[locale](contact.name)), `${locale}: the text ends with the suggested message`);
+    assert.ok(email.html.includes(htmlEscaped(first[locale](contact.name))), `${locale}: the html holds the suggested message`);
+    // A name is inserted as typed, escaped in the html and never read as a replacement pattern
+    const odd = buildContactEmail(ContactNotice, { ...contact, name: '$& <b>Ana</b> {name}' }, { locale, policyVersion: '2026-12-17-draft', at });
+    assert.ok(odd.text.endsWith(first[locale]('$& <b>Ana</b> {name}')), `${locale}: the text keeps the name as typed`);
+    assert.ok(odd.html.includes(htmlEscaped(first[locale]('$& <b>Ana</b> {name}'))), `${locale}: the html escapes the name`);
+  }
+});
+
+const hrefsOf = (html) => [...html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)].map(([, href]) => href);
+
+test('the team notice links to a reply by email and to WhatsApp, built from the address and the digits alone', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    const { html, text } = buildContactEmail(ContactNotice, { ...contact, email: 'ana.perez+ruta@correo.co', phone: '+573001234567' }, { locale, policyVersion: '2026-12-17-draft', at });
+    assert.deepEqual(hrefsOf(html), ['mailto:ana.perez%2Bruta%40correo.co', 'https://wa.me/573001234567'], locale);
+    assert.ok(html.includes(ContactNotice.links.email) && html.includes(ContactNotice.links.whatsapp), `${locale}: the link texts`);
+    assert.doesNotMatch(text, /mailto:|wa\.me/, `${locale}: the plain text has no links`);
+  }
+});
+
+test('a phone without its country code gets no WhatsApp link, because the digits could reach a stranger', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const { html } = buildContactEmail(es.ContactNotice, { ...contact, phone: '3001234567' }, { locale: 'es', policyVersion: '2026-12-17-draft', at });
+  assert.deepEqual(hrefsOf(html), [`mailto:${encodeURIComponent(contact.email)}`]);
+  assert.doesNotMatch(html, /wa\.me/);
+});
+
+test('a hostile name, entity, address or phone cannot break the notice or its links', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const hostile = '"><script>alert(1)</script><a href="javascript:alert(1)" onclick=\'x\'>';
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    // The address passes validation with these characters in it (no space, one @); the phone is a plus and digits once validated
+    const values = { ...contact, name: hostile, entity: `javascript:alert(1)" onmouseover="x ${hostile}`, email: `"><img/src=x/onerror=alert(1)>@x.co`, phone: '+573001234567' };
+    const { html } = buildContactEmail(ContactNotice, values, { locale, policyVersion: '2026-12-17-draft', at });
+    // Only our own tags exist, and none of them carries an attribute besides the ones we write
+    const tags = [...html.matchAll(/<\/?([a-z0-9]+)([^>]*)>/gi)];
+    assert.deepEqual([...new Set(tags.map(([, name]) => name.toLowerCase()))].sort(), ['a', 'body', 'h1', 'html', 'p', 'table', 'td', 'tr'], `${locale}: a tag that is not ours`);
+    for (const [, , attributes] of tags) assert.doesNotMatch(attributes, /\son[a-z]+=|javascript:/i, `${locale}: ${attributes}`);
+    // Exactly the two links we build, with nothing but the encoded address or the digits in them
+    const hrefs = hrefsOf(html);
+    assert.equal((html.match(/<a\s/g) ?? []).length, 2, `${locale}: a link that is not ours`);
+    assert.deepEqual(hrefs, [`mailto:${encodeURIComponent(values.email)}`, 'https://wa.me/573001234567'], locale);
+    for (const href of hrefs) assert.doesNotMatch(href, /["'<>\s]|javascript:/i, `${locale}: ${href}`);
+    // What was typed appears only as escaped text
+    assert.ok(html.includes('&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'), `${locale}: the name is escaped`);
+    assert.ok(html.includes('javascript:alert(1)&quot; onmouseover=&quot;x'), `${locale}: the entity is escaped`);
+  }
+});
+
+test('with the news box ticked nobody is subscribed until the confirmation link is opened', async () => {
+  const { mailer, audience, waitlist } = setup();
+  await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip);
+  assert.equal(audience.contacts.size, 0);
+  await waitlist.confirmSubscription(tokenOf(mailer, 1));
+  assert.deepEqual([...audience.contacts.keys()], [contact.email]);
 });

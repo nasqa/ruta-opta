@@ -9,26 +9,27 @@
   "Prelaunch": {
     "metaTitle": "Ruta Opta · Talent and community tourism in Colombia",
     "metaDescription": "A route to recognize the talent of rural families in six territories of Colombia and connect it with opportunities. In progress.",
-    "ogAlt": "Ruta Opta: “The talent in communities can transform their territories”, over a paper-relief coffee valley with the Ruta Opta sun.",
-    "ogTitle": "The talent in communities can transform their territories",
+    "ogAlt": "Ruta Opta: “Route for transformation and territorial development”, over a paper-relief coffee valley with the Ruta Opta sun.",
+    "ogTitle": "Route for transformation and territorial development",
     "ogDescription": "A route in progress to recognize the talent of rural families and connect it with opportunities.",
-    "title": "The talent in communities can transform their territories.",
-    "lead": "We are designing a route for rural families in six territories of Colombia to recognize their talents and turn them into opportunities. We will start with the 12 municipalities of Quindío. We have not opened yet.",
-    "cta": "Follow the process",
+    "title": "Route for transformation and territorial development",
+    "lead": "At OPTA we connect people, communities, businesses and institutions to turn talents, knowledge and resources into real opportunities. Through education, entrepreneurship, living tourism and social innovation, we drive economic growth, well-being and sustainable development in the territories.",
+    "cta": "I want to know more",
     "thesis": {
       "title": "Why Ruta Opta exists",
-      "text": "Ruta Opta was born after the earthquake of 10 August 2026. Stephania Forero, legal representative of Fundación Embajadores de la Paz, had spent years visiting rural communities and had seen a great deal of talent without tools. She decided to leave behind “isolated interventions” and build a route that connects that talent with opportunities.",
+      "text": "Ruta Opta was born after the earthquake of 10 August 2026, but its purpose goes beyond responding to an emergency. It grew out of years of work in rural communities, where Stephania Forero saw a reality: territories full of talents, knowledge and capabilities that need opportunities, connections and tools to develop.",
+      "text2": "Faced with this reality, she decided to turn isolated interventions into a territorial development route that brings together communities, businesses, institutions and allies to turn local potential into lasting opportunities.",
       "territoriesLabel": "The six territories",
       "territories": {
         "quindio": "Quindío",
         "risaralda": "Risaralda",
+        "narino": "Nariño",
         "caldas": "Caldas",
         "valle": "Valle del Cauca",
-        "choco": "Chocó",
-        "narino": "Nariño"
+        "choco": "Chocó"
       },
-      "stance": "Each territory decides its own path; no route should get communities used to others deciding for them.",
-      "stanceAuthor": "Stephania Forero · Legal representative",
+      "stance": "Each territory has its own history, its own capabilities and its own path. It is not about deciding for communities, but about connecting opportunities so that they can lead their own transformation.",
+      "stanceAuthor": "Stephania Forero · Founder and driving force of Ruta Opta",
       "commitmentsLabel": "Four commitments on how we will work",
       "commitments": {
         "listen": {
@@ -49,27 +50,28 @@
         }
       }
     },
-    "methodTitle": "Grow, create, connect: a path in three steps",
+    "methodTitle": "The OPTA method: Grow, Create and Connect",
     "stages": {
       "grow": {
         "name": "Grow",
-        "tagline": "Recognize who I am, what I feel and what I can contribute.",
-        "text": "Eight weeks of meetings to recognize what each person feels, knows and can contribute. By the end, each participant builds their own map of strengths."
+        "tagline": "Strengthen the self and its potential",
+        "text": "A process of personal recognition and transformation that strengthens the self, confidence, skills and capabilities of each person to discover their potential and grow from within."
       },
       "create": {
         "name": "Create",
-        "tagline": "Turn knowledge and talents into proposals.",
-        "text": "Ten weeks to recover the memory of the territory (recipes, crafts, places) and turn knowledge into proposals, with costs, a price and a presentation."
+        "tagline": "Turn potential into action",
+        "text": "We turn talents, ideas and knowledge into initiatives, projects and experiences that generate solutions and opportunities for the territory."
       },
       "connect": {
         "name": "Connect",
-        "tagline": "Present proposals to the people who can buy and support them.",
-        "text": "Six weeks to validate each proposal and present it to allies and visitors."
+        "tagline": "Weave networks of opportunity",
+        "text": "We bring together people, communities, businesses and institutions to share resources, knowledge and opportunities that drive collective development."
       }
     },
     "tourism": {
-      "title": "Turismo Vivo: rural experiences designed by the people who live there",
-      "text": "A possibility, not a promise to every family: we only design an experience where the community is interested, safety conditions are met and the requirements are in order. A meal, a walk, a craft, told by the people who live it.",
+      "title": "OPTA Turismo Vivo",
+      "text": "We create authentic tourism experiences together with communities, connecting visitors with nature, culture, food and local knowledge, while generating opportunities for the economic development of the territory.",
+      "soon": "Soon you will get to know these experiences.",
       "status": "In progress"
     },
     "who": {
@@ -83,92 +85,51 @@
     },
     "allies": {
       "title": "Join as an ally",
-      "text": "We are looking for allies who will walk the process with us from the start. Pick the way that best matches what you can contribute and write to us: the message is already written.",
+      "text": "There are many ways to transform a territory. Choose how you want to connect with OPTA, and let's make opportunities reach further.",
       "whatsapp": {
-        "title": "WhatsApp",
-        "label": "Message us on WhatsApp",
         "opensNewTab": "{label} (opens in a new tab)",
-        "number": "573105874657",
-        "message": "Hello, I would like to learn about Ruta Opta as an ally."
+        "number": "573105874657"
       },
       "email": {
-        "title": "Email",
-        "label": "Email us",
-        "address": "info@rutaopta.org",
-        "subject": "I want to be an ally of Ruta Opta"
+        "address": "info@rutaopta.org"
       },
       "ask": "In your first message, tell us who you are, what you can contribute and in which territory.",
-      "forLabel": "For",
       "byEmail": "Or by email",
-      "byEmailFor": "{label}: {verb}",
+      "byEmailFor": "{label}: {route}",
       "routes": {
-        "train": {
-          "verb": "Train",
-          "who": "Universities, institutes and training centres",
-          "offer": "You contribute content and teachers. A certificate is only possible with a formal agreement.",
-          "cta": "I want to train",
-          "message": "Hello, I represent a training institution and would like to learn how to take part in Ruta Opta.",
-          "subject": "Partnership to train · Ruta Opta"
+        "fund": {
+          "label": "Funders and sponsors",
+          "offer": "Companies, foundations, organizations and individuals who want to invest, donate or sponsor OPTA's projects and initiatives.",
+          "cta": "I want to fund or sponsor",
+          "message": "Hello, I would like to learn how to fund or sponsor Ruta Opta projects.",
+          "subject": "Fund or sponsor · Ruta Opta"
         },
-        "link": {
-          "verb": "Coordinate",
-          "who": "Mayors' offices, governors' offices and other public bodies",
-          "offer": "You contribute spaces, information and coordination with the territory.",
-          "cta": "I want to coordinate",
-          "message": "Hello, I represent a public body and would like to learn how to coordinate with Ruta Opta.",
-          "subject": "Partnership to coordinate · Ruta Opta"
+        "join": {
+          "label": "Volunteers and communities",
+          "offer": "People who want to contribute their talent and time, as well as communities, families, children, young people and entrepreneurs who want to take part in our programs.",
+          "cta": "I want to volunteer or take part",
+          "message": "Hello, I would like to learn how to volunteer or take part in Ruta Opta programs.",
+          "subject": "Volunteer or take part · Ruta Opta"
         },
-        "validate": {
-          "verb": "Validate",
-          "who": "Agencies, lodgings and tourist guides",
-          "offer": "You review each experience with us before it is offered, and can add it to your own offer.",
-          "cta": "I want to validate experiences",
-          "message": "Hello, I represent a tourism business and would like to learn how to validate experiences with Ruta Opta.",
-          "subject": "Partnership to validate experiences · Ruta Opta"
-        },
-        "drive": {
-          "verb": "Drive",
-          "who": "Businesses and foundations",
-          "offer": "You fund or contribute in kind a specific component, with an objective, a cost and a report.",
-          "cta": "I want to drive a component",
-          "message": "Hello, I represent a business or foundation and would like to learn how to drive a component of Ruta Opta.",
-          "subject": "Partnership to drive a component · Ruta Opta"
-        },
-        "accompany": {
-          "verb": "Accompany",
-          "who": "Social, cultural and environmental organizations",
-          "offer": "You contribute specialized support and networks of trust in the territory.",
-          "cta": "I want to accompany",
-          "message": "Hello, I represent an organization and would like to learn how to accompany the Ruta Opta process.",
-          "subject": "Partnership to accompany · Ruta Opta"
-        },
-        "share": {
-          "verb": "Share",
-          "who": "People with a craft, a skill or a connection",
-          "offer": "You contribute your experience: teaching a craft, guiding a proposal or opening a door.",
-          "cta": "I want to share my experience",
-          "message": "Hello, I am a person with experience and would like to learn how to share it with Ruta Opta.",
-          "subject": "Share my experience · Ruta Opta"
+        "partner": {
+          "label": "Strategic allies",
+          "offer": "Companies, institutions, universities, organizations and professionals interested in creating partnerships and contributing knowledge, services and opportunities.",
+          "cta": "I want to be an ally",
+          "message": "Hello, I would like to learn how to partner with Ruta Opta.",
+          "subject": "Become an ally · Ruta Opta"
         }
       }
     },
-    "listTitle": "Follow the process from the start",
-    "listLead": "Leave us your name and email and we'll write when there is something real to tell.",
+    "listTitle": "I want to know more",
+    "listLead": "Leave us your details and we'll write to you.",
     "privacyLink": "Data protection policy",
     "overline": "Talent and community tourism · in progress",
     "ctaAllies": "I want to be an ally",
-    "ctaNote": "One email when there is something real to tell. Unsubscribe whenever you like.",
+    "ctaNote": "Leave us your details and we'll write to you. News by email is optional.",
     "places": {
-      "title": "Six territories, one route",
-      "lead": "In every territory we start by listening to those who govern and live in it, in their own ways of deciding: mayors' offices, community action boards and families.",
-      "nextLabel": "Next",
-      "quindio": "A detailed 36-month plan across its 12 municipalities: Armenia, Buenavista, Calarcá, Circasia, Córdoba, Filandia, Génova, La Tebaida, Montenegro, Pijao, Quimbaya and Salento.",
-      "status": {
-        "design": "In design",
-        "upcoming": "To start"
-      }
+      "title": "Prioritized territories"
     },
-    "methodLead": "Three steps that start from what each person already knows how to do.",
+    "methodClosing": "Growing transforms from within. Creating turns potential into action. Connecting makes collective transformation possible.",
     "tourismOverline": "What we are building",
     "tourismPrinciples": {
       "label": "How we are designing it",
@@ -177,71 +138,60 @@
       "price": "The price and how it is shared are known before anything is sold."
     },
     "tourismLink": "Tell me when it opens",
-    "copyEmail": "Copy email",
-    "copiedEmail": "Email copied",
-    "faq": {
-      "title": "Frequently asked questions",
-      "what": {
-        "q": "What is Ruta Opta, and what is it not?",
-        "a": "A training and support route that starts from people's talent, driven by Fundación Embajadores de la Paz. It complements the work of the State; it does not replace it in health, housing or protection."
-      },
-      "book": {
-        "q": "Can I book an experience yet?",
-        "a": "Not yet. Turismo Vivo is in progress. Leave us your email and we will let you know when it opens."
-      },
-      "allies": {
-        "q": "How can I become an ally?",
-        "a": "Pick the way that best matches you (train, coordinate, validate, drive, accompany or share) and write to us on WhatsApp or at info@rutaopta.org. Tell us who you are, what you can contribute and in which territory."
-      },
-      "data": {
-        "q": "What do you do with my data?",
-        "a": "We use your name and email only to send you Ruta Opta news and to let you know when we open. You can unsubscribe at any time from any email. The details are in our data processing policy."
-      },
-      "when": {
-        "q": "When do you open?",
-        "a": "There is no public date yet. People on the list hear first."
-      },
-      "donate": {
-        "q": "Can I donate or volunteer?",
-        "a": "Not yet. First we need the process, the reports and the protection protocols in place. If you would like to partner with a specific contribution, write to us."
-      }
+    "infancia": {
+      "title": "OPTA for Childhood",
+      "text": "We promote opportunities for children and teenagers to grow, discover their talents and develop their abilities through educational, artistic and playful experiences that strengthen their well-being, their dreams and their life plans.",
+      "audience": "For families and institutions.",
+      "cta": "I want to take part",
+      "message": "Hello, I would like to learn how my family or institution can take part in OPTA for Childhood.",
+      "subject": "Take part in OPTA for Childhood"
     },
-    "listPromise": "We will tell you how the route is advancing and when Turismo Vivo opens.",
-    "alliesOther": {
-      "title": "Is yours a different case?",
-      "whatsappText": "Write to us, tell us who you are and how you would like to take part.",
-      "emailText": "If you prefer email, write to us at this address."
-    }
+    "listPromise": "If you tick the news box, we'll tell you how the route is advancing and when Turismo Vivo opens."
   },
   "Waitlist": {
     "name": {
-      "label": "What should we call you?",
-      "error": "Tell us what to call you."
+      "label": "Your name",
+      "error": "Enter your name."
     },
     "email": {
       "label": "Your email",
       "placeholder": "name@email.com",
       "error": "Check your email: something seems to be missing. Example: name@email.com."
     },
+    "phone": {
+      "label": "Your phone or WhatsApp",
+      "placeholder": "+57 300 000 0000",
+      "error": "Check the phone number: enter 7 to 15 digits. Example: +57 300 000 0000."
+    },
+    "entity": {
+      "label": "Entity or organization (optional)",
+      "error": "Use 80 characters at most."
+    },
+    "contact": {
+      "label": "I authorize Fundación Embajadores de la Paz (Ruta Opta) to contact me by email, phone or WhatsApp to talk about how to take part or collaborate.",
+      "error": "We need your authorization to write to you."
+    },
     "consent": {
       "label": "I authorize Fundación Embajadores de la Paz (Ruta Opta) to process my data to send me news, let me know when we open and count sign-ups per link.",
-      "notice": "You can access, correct or delete your data and withdraw your permission. privacy@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Data policy</privacy>",
-      "error": "We need your authorization to sign you up."
+      "notice": "You can access, correct or delete your data and withdraw your permission. privacy@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Data policy</privacy>"
     },
-    "submit": "Follow the process",
+    "submit": "Send",
     "note": "Few emails, only the important ones.",
     "sent": {
       "title": "Almost there, {name}.",
-      "text": "We sent you an email to confirm your signup. If you don't see it in a few minutes, check your spam folder."
+      "text": "We sent you an email to confirm your signup. If you don't see it in a few minutes, check your spam folder.",
+      "contactTitle": "Thank you, {name}.",
+      "contact": "We'll write to you soon.",
+      "newsletterFailed": "We couldn't send you the email to confirm the news. Try again in a few minutes."
     },
-    "unavailable": "We couldn't send your signup. Your details are still here: try again in a few minutes."
+    "unavailable": "We couldn't send your details. They are still here: try again in a few minutes."
   },
   "Privacy": {
     "metaTitle": "Data protection policy",
     "overline": "Fundación Embajadores de la Paz",
     "title": "Data protection policy",
-    "intro": "This policy explains what data Ruta Opta collects on its website and its waitlist, what we use it for and how you can exercise your rights.",
-    "effective": "In effect since 25 November 2026. The waitlist database stays in effect for as long as Ruta Opta sends news. Once a year we will email you to remind you, and you can unsubscribe from that email.",
+    "intro": "This policy explains what data Ruta Opta collects on its website, in its contact form and in its waitlist, what we use it for and how you can exercise your rights.",
+    "effective": "In effect since 17 December 2026. The waitlist database stays in effect for as long as Ruta Opta sends news. Once a year we will email you to remind you, and you can unsubscribe from that email.",
     "toc": "On this page",
     "sections": {
       "controller": {
@@ -250,11 +200,11 @@
       },
       "data": {
         "title": "What data we ask for",
-        "text": "For the waitlist we ask for your name and your email address. If you came through one of our links, such as the one on Instagram, we also note which one. We keep them until you unsubscribe; after that we keep them only so we never email you again.\n\nTo protect the form from abuse, we keep codes made from your email address and your IP address, with the date of the attempt. They are only used to limit how many attempts can be made. We don't store your IP address, and your email address can't be read from those codes. For now they are not deleted automatically."
+        "text": "In the form on the site we ask for your name, your email address and your phone number. You can also tell us which entity or organization you come from, but that is optional. If you tick the news box, your name and email address go into our news list, and if you came through one of our links, such as the one on Instagram, we also note which one.\n\nYour name, email address, phone number and entity reach our team by email. We keep them while we stay in touch with you about your participation or collaboration, and we delete them if you ask us to. The ones on the news list we keep until you unsubscribe; after that we keep them only so we never email you again.\n\nThis form is for people over 18. If you want a minor to take part, write to us yourself, as a mother, father or representative.\n\nTo protect the form from abuse, we keep codes made from your email address and your IP address, with the date of the attempt. They are only used to limit how many attempts can be made. We don't store your IP address, and your email address can't be read from those codes. For now they are not deleted automatically."
       },
       "purpose": {
         "title": "What we use it for",
-        "text": "We use your name and email to send you news from Ruta Opta and let you know when we open. We use the link you came through only to count how many people sign up from each one. We don't use this data for anything else."
+        "text": "We use your name, email address and phone number to reply to you and talk with you, by email, phone call or WhatsApp, about how to take part or collaborate with Ruta Opta. If you tick the news box, we also use your name and email address to send you news from Ruta Opta and let you know when we open. We use the link you came through only to count how many people sign up from each one. We don't use this data for anything else."
       },
       "measurement": {
         "title": "How we measure visits",
@@ -262,15 +212,15 @@
       },
       "contact": {
         "title": "If you write to us by WhatsApp or email",
-        "text": "If you write to us on WhatsApp or at info@rutaopta.org, for example to become an ally, we use what you tell us (your name, your organization and your message) only to reply and to talk with you about that collaboration. WhatsApp, from Meta, and your email provider process those messages under their own terms. You can ask us to delete the conversation by writing to privacy@rutaopta.org."
+        "text": "If you write to us on WhatsApp or at info@rutaopta.org, for example to become an ally, we use what you tell us (your name, your organization and your message) only to reply and to talk with you about that collaboration. WhatsApp, from Meta, and your email provider process those messages under their own terms. You can ask us to delete the conversation by writing to privacy@rutaopta.org. If you write to us about a minor, please do so yourself, as a parent or legal guardian."
       },
       "processor": {
         "title": "Who helps us",
-        "text": "We send newsletters with Zoho Campaigns and confirmation emails with Zoho CPaaS, both from Zoho Corporation. The site is hosted on Netlify. Visit data passes through Netlify and is processed by Plausible Insights OÜ, a company in Estonia that stores it on servers in the European Union. These providers may store data on servers outside Colombia."
+        "text": "We send newsletters with Zoho Campaigns, and confirmation emails and new-contact notices with Zoho CPaaS, both from Zoho Corporation. Those notices arrive in our team's mailbox, which is managed by our email provider. The site is hosted on Netlify. Visit data passes through Netlify and is processed by Plausible Insights OÜ, a company in Estonia that stores it on servers in the European Union. These providers may store data on servers outside Colombia."
       },
       "rights": {
         "title": "Your rights",
-        "text": "You can see, update and correct your data, ask us to delete it and withdraw your authorization. You can also ask for proof of the authorization you gave us, ask what we have used your data for and access it free of charge. To stop receiving our news, use the unsubscribe link in those emails."
+        "text": "You can see, update and correct your data, ask us to delete it and withdraw your authorization. You can also ask for proof of the authorization you gave us, ask what we have used your data for and access it free of charge. To stop receiving our news, use the unsubscribe link in those emails. To have us stop contacting you by email, phone or WhatsApp, write to us at privacy@rutaopta.org."
       },
       "requests": {
         "title": "How to exercise your rights",
@@ -343,6 +293,7 @@
   "SiteShell": {
     "home": "Ruta Opta, home",
     "product": "Ruta Opta",
+    "menu": "Menu",
     "languageNav": "Language",
     "languages": {
       "es": "Español",
@@ -359,8 +310,8 @@
       "whatsapp": "WhatsApp +57 310 587 4657",
       "whatsappNumber": "573105874657",
       "infoEmail": "info@rutaopta.org",
-      "instagram": "Instagram @rutaopta",
-      "instagramUrl": "https://www.instagram.com/rutaopta/",
+      "instagram": "Instagram @stepha_gestorasocial",
+      "instagramUrl": "https://www.instagram.com/stepha_gestorasocial/",
       "place": "Armenia, Quindío, Colombia",
       "rights": "© {year} Fundación Embajadores de la Paz"
     },
@@ -370,11 +321,40 @@
     },
     "sections": {
       "label": "On this page",
-      "places": "Territories",
-      "method": "How we work",
-      "tourism": "Turismo Vivo",
-      "allies": "Allies",
-      "faq": "Questions"
+      "about": "Who we are",
+      "how": "How we work",
+      "tourism": "OPTA Turismo",
+      "infancia": "OPTA Childhood",
+      "allies": "Allies"
+    }
+  },
+  "ContactNotice": {
+    "sender": "Ruta Opta",
+    "subject": "New contact · Ruta Opta",
+    "heading": "New contact from the site",
+    "intro": "Data sent through the site's form, unverified: its owner has not confirmed it. Nobody has checked that the email address and the phone number belong to the person who typed them. The authorization box was ticked on {at} on form {form}, under policy {policy}. Confirm their authorization and identity at the first contact, before using the data for anything else.",
+    "labels": {
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone or WhatsApp",
+      "entity": "Entity or organization",
+      "contact": "Ticked the box authorizing us to contact them by email, phone or WhatsApp (unverified)",
+      "newsletter": "Wants news by email",
+      "language": "Language",
+      "form": "Form",
+      "policy": "Policy version",
+      "at": "Date and time (UTC)"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "empty": "—",
+    "firstMessage": {
+      "title": "Suggested first message",
+      "text": "Hi, {name}. We are writing from Ruta Opta: you left your details on our site to know more. Was it you? If it wasn't you, tell us and we will delete your data right away."
+    },
+    "links": {
+      "email": "Reply by email",
+      "whatsapp": "Open WhatsApp"
     }
   }
 }

@@ -9,26 +9,27 @@
   "Prelaunch": {
     "metaTitle": "Ruta Opta · Talento y turismo comunitario en Colombia",
     "metaDescription": "Una ruta para reconocer el talento de familias rurales de seis territorios de Colombia y conectarlo con oportunidades. En construcción.",
-    "ogAlt": "Ruta Opta: «El talento de las comunidades puede transformar sus territorios», sobre un valle cafetero en relieve de papel con el sol de Ruta Opta.",
-    "ogTitle": "El talento de las comunidades puede transformar sus territorios",
+    "ogAlt": "Ruta Opta: «Ruta de transformación y desarrollo territorial», sobre un valle cafetero en relieve de papel con el sol de Ruta Opta.",
+    "ogTitle": "Ruta de transformación y desarrollo territorial",
     "ogDescription": "Una ruta en construcción para reconocer el talento de familias rurales y conectarlo con oportunidades.",
-    "title": "El talento de las comunidades puede transformar sus territorios.",
-    "lead": "Estamos diseñando una ruta para que familias rurales de seis territorios de Colombia reconozcan sus talentos y los conviertan en oportunidades. Vamos a empezar por los 12 municipios del Quindío. Aún no abrimos.",
-    "cta": "Quiero seguir el proceso",
+    "title": "Ruta de transformación y desarrollo territorial",
+    "lead": "En OPTA conectamos personas, comunidades, empresas e instituciones para convertir talentos, saberes y recursos en oportunidades reales. A través de la educación, el emprendimiento, el turismo vivo y la innovación social, impulsamos el crecimiento económico, el bienestar y el desarrollo sostenible de los territorios.",
+    "cta": "Quiero conocer más",
     "thesis": {
       "title": "Por qué existe Ruta Opta",
-      "text": "Ruta Opta nació después del terremoto del 10 de agosto de 2026. Stephania Forero, representante legal de la Fundación Embajadores de la Paz, llevaba años recorriendo comunidades rurales y había visto mucho talento sin herramientas. Decidió dejar atrás las «intervenciones aisladas» y construir una ruta que conecte ese talento con oportunidades.",
+      "text": "Ruta Opta nació tras el terremoto del 10 de agosto de 2026, pero su propósito va más allá de la respuesta a una emergencia. Surge de años de trabajo en comunidades rurales, donde Stephania Forero identificó una realidad: territorios llenos de talentos, saberes y capacidades que necesitan oportunidades, conexiones y herramientas para desarrollarse.",
+      "text2": "Frente a esta realidad, decidió transformar las intervenciones aisladas en una ruta de desarrollo territorial que articula comunidades, empresas, instituciones y aliados para convertir el potencial local en oportunidades sostenibles.",
       "territoriesLabel": "Los seis territorios",
       "territories": {
         "quindio": "Quindío",
         "risaralda": "Risaralda",
+        "narino": "Nariño",
         "caldas": "Caldas",
         "valle": "Valle del Cauca",
-        "choco": "Chocó",
-        "narino": "Nariño"
+        "choco": "Chocó"
       },
-      "stance": "Cada territorio decide su propio camino; ninguna ruta debe acostumbrar a las comunidades a que otros decidan por ellas.",
-      "stanceAuthor": "Stephania Forero · Representante legal",
+      "stance": "Cada territorio tiene su propia historia, sus capacidades y su camino. No se trata de decidir por las comunidades, sino de conectar oportunidades para que ellas mismas lideren su transformación.",
+      "stanceAuthor": "Stephania Forero · Fundadora e impulsora de Ruta Opta",
       "commitmentsLabel": "Cuatro compromisos de cómo vamos a trabajar",
       "commitments": {
         "listen": {
@@ -49,27 +50,28 @@
         }
       }
     },
-    "methodTitle": "Crecer, crear y conectar: una ruta en tres pasos",
+    "methodTitle": "Metodología OPTA: Crecer, Crear y Conectar",
     "stages": {
       "grow": {
         "name": "Crecer",
-        "tagline": "Reconocer quién soy, qué siento y qué puedo aportar.",
-        "text": "Ocho semanas de encuentros para reconocer lo que cada persona siente, sabe y puede aportar. Al final, cada participante construye su mapa de fortalezas."
+        "tagline": "Fortalecer el ser y el potencial",
+        "text": "Un proceso de reconocimiento y transformación personal que fortalece el ser, la confianza, las habilidades y las capacidades de cada persona para descubrir su potencial y crecer desde adentro."
       },
       "create": {
         "name": "Crear",
-        "tagline": "Convertir saberes y talentos en propuestas.",
-        "text": "Diez semanas para recuperar la memoria del territorio (recetas, oficios, lugares) y convertir saberes en propuestas, con costos, precio y presentación."
+        "tagline": "Transformar el potencial en acción",
+        "text": "Convertimos talentos, ideas y saberes en iniciativas, proyectos y experiencias que generan soluciones y oportunidades para el territorio."
       },
       "connect": {
         "name": "Conectar",
-        "tagline": "Presentar las propuestas a quienes pueden comprarlas y apoyarlas.",
-        "text": "Seis semanas para validar cada propuesta y presentarla a aliados y visitantes."
+        "tagline": "Tejer redes de oportunidades",
+        "text": "Articulamos personas, comunidades, empresas e instituciones para compartir recursos, conocimientos y oportunidades que impulsen el desarrollo colectivo."
       }
     },
     "tourism": {
-      "title": "Turismo Vivo: experiencias rurales diseñadas por quienes las habitan",
-      "text": "Una posibilidad, no una promesa para todas las familias: solo diseñamos una experiencia donde hay interés de la comunidad, condiciones de seguridad y los requisitos en regla. Una comida, un recorrido, un oficio, contados por quienes los viven.",
+      "title": "OPTA Turismo Vivo",
+      "text": "Creamos experiencias turísticas auténticas junto a las comunidades, conectando a los visitantes con la naturaleza, la cultura, la gastronomía y los saberes locales, mientras generamos oportunidades para el desarrollo económico del territorio.",
+      "soon": "Pronto conocerás estas experiencias.",
       "status": "En construcción"
     },
     "who": {
@@ -83,92 +85,51 @@
     },
     "allies": {
       "title": "Súmate como aliado",
-      "text": "Buscamos aliados que acompañen el proceso desde el principio. Elige la forma que más se parece a lo que puedes aportar y escríbenos: el mensaje ya viene listo.",
+      "text": "Hay muchas formas de transformar un territorio. Elige cómo quieres conectar con OPTA y hagamos que las oportunidades lleguen más lejos.",
       "whatsapp": {
-        "title": "WhatsApp",
-        "label": "Escríbenos por WhatsApp",
         "opensNewTab": "{label} (se abre en una pestaña nueva)",
-        "number": "573105874657",
-        "message": "Hola, quiero conocer Ruta Opta como aliado."
+        "number": "573105874657"
       },
       "email": {
-        "title": "Correo",
-        "label": "Escríbenos por correo",
-        "address": "info@rutaopta.org",
-        "subject": "Quiero ser aliado de Ruta Opta"
+        "address": "info@rutaopta.org"
       },
       "ask": "En tu primer mensaje cuéntanos quién eres, qué puedes aportar y en qué territorio.",
-      "forLabel": "Para",
       "byEmail": "O por correo",
-      "byEmailFor": "{label}: {verb}",
+      "byEmailFor": "{label}: {route}",
       "routes": {
-        "train": {
-          "verb": "Formar",
-          "who": "Universidades, institutos y centros de formación",
-          "offer": "Aportas contenidos y docentes. Una certificación solo es posible con un acuerdo formal.",
-          "cta": "Quiero formar",
-          "message": "Hola, represento a una institución de formación y quiero conocer cómo formar parte de Ruta Opta.",
-          "subject": "Alianza para formar · Ruta Opta"
+        "fund": {
+          "label": "Financiadores y patrocinadores",
+          "offer": "Empresas, fundaciones, organizaciones y personas que desean invertir, donar o patrocinar proyectos e iniciativas de OPTA.",
+          "cta": "Quiero financiar o patrocinar",
+          "message": "Hola, quiero conocer cómo financiar o patrocinar proyectos de Ruta Opta.",
+          "subject": "Financiar o patrocinar · Ruta Opta"
         },
-        "link": {
-          "verb": "Articular",
-          "who": "Alcaldías, gobernaciones y otras entidades públicas",
-          "offer": "Aportas espacios, información y articulación con el territorio.",
-          "cta": "Quiero articular",
-          "message": "Hola, represento a una entidad pública y quiero conocer cómo articular con Ruta Opta.",
-          "subject": "Alianza para articular · Ruta Opta"
+        "join": {
+          "label": "Voluntarios y comunidades",
+          "offer": "Personas que desean aportar su talento y tiempo, así como comunidades, familias, niños, jóvenes y emprendedores que quieren participar en nuestros programas.",
+          "cta": "Quiero ser voluntario o participar",
+          "message": "Hola, quiero conocer cómo ser voluntario o participar en los programas de Ruta Opta.",
+          "subject": "Ser voluntario o participar · Ruta Opta"
         },
-        "validate": {
-          "verb": "Validar",
-          "who": "Agencias, alojamientos y guías de turismo",
-          "offer": "Revisas con nosotros cada experiencia antes de ofrecerla, y puedes sumarla a tu oferta.",
-          "cta": "Quiero validar experiencias",
-          "message": "Hola, represento a un negocio de turismo y quiero conocer cómo validar experiencias con Ruta Opta.",
-          "subject": "Alianza para validar experiencias · Ruta Opta"
-        },
-        "drive": {
-          "verb": "Impulsar",
-          "who": "Empresas y fundaciones",
-          "offer": "Financias o aportas en especie un componente concreto, con objetivo, costo y reporte.",
-          "cta": "Quiero impulsar",
-          "message": "Hola, represento a una empresa o fundación y quiero conocer cómo impulsar un componente de Ruta Opta.",
-          "subject": "Alianza para impulsar un componente · Ruta Opta"
-        },
-        "accompany": {
-          "verb": "Acompañar",
-          "who": "Organizaciones sociales, culturales y ambientales",
-          "offer": "Aportas acompañamiento especializado y redes de confianza en el territorio.",
-          "cta": "Quiero acompañar",
-          "message": "Hola, represento a una organización y quiero conocer cómo acompañar el proceso de Ruta Opta.",
-          "subject": "Alianza para acompañar · Ruta Opta"
-        },
-        "share": {
-          "verb": "Compartir",
-          "who": "Personas con un oficio, un saber o una conexión",
-          "offer": "Aportas tu experiencia: enseñar un oficio, orientar una propuesta o abrir una puerta.",
-          "cta": "Quiero compartir",
-          "message": "Hola, soy una persona con experiencia y quiero conocer cómo compartirla con Ruta Opta.",
-          "subject": "Compartir mi experiencia · Ruta Opta"
+        "partner": {
+          "label": "Aliados estratégicos",
+          "offer": "Empresas, instituciones, universidades, organizaciones y profesionales interesados en crear alianzas, aportar conocimientos, servicios y oportunidades.",
+          "cta": "Quiero ser aliado",
+          "message": "Hola, quiero conocer cómo ser aliado de Ruta Opta.",
+          "subject": "Ser aliado · Ruta Opta"
         }
       }
     },
-    "listTitle": "Sigue el proceso desde el principio",
-    "listLead": "Déjanos tu nombre y tu correo y te escribimos cuando haya algo real que contar.",
+    "listTitle": "Quiero conocer más",
+    "listLead": "Déjanos tus datos y te escribimos.",
     "privacyLink": "Política de tratamiento de datos",
     "overline": "Talento y turismo comunitario · en construcción",
     "ctaAllies": "Quiero ser aliado",
-    "ctaNote": "Un correo cuando haya algo real que contar. Te das de baja cuando quieras.",
+    "ctaNote": "Déjanos tus datos y te escribimos. Las novedades por correo son opcionales.",
     "places": {
-      "title": "Seis territorios, una misma ruta",
-      "lead": "En cada territorio empezamos escuchando a quienes lo gobiernan y lo habitan, con sus propias formas de decidir: alcaldías, juntas de acción comunal y familias.",
-      "nextLabel": "Después",
-      "quindio": "Plan detallado de 36 meses en sus 12 municipios: Armenia, Buenavista, Calarcá, Circasia, Córdoba, Filandia, Génova, La Tebaida, Montenegro, Pijao, Quimbaya y Salento.",
-      "status": {
-        "design": "En diseño",
-        "upcoming": "Por iniciar"
-      }
+      "title": "Territorios priorizados"
     },
-    "methodLead": "Tres pasos que parten de lo que cada persona ya sabe hacer.",
+    "methodClosing": "Crecer transforma desde adentro. Crear convierte el potencial en acción. Conectar hace posible la transformación colectiva.",
     "tourismOverline": "Lo que estamos construyendo",
     "tourismPrinciples": {
       "label": "Así lo estamos diseñando",
@@ -177,71 +138,60 @@
       "price": "El precio y el reparto se conocen antes de vender."
     },
     "tourismLink": "Avísame cuando abra",
-    "copyEmail": "Copiar correo",
-    "copiedEmail": "Correo copiado",
-    "faq": {
-      "title": "Preguntas frecuentes",
-      "what": {
-        "q": "¿Qué es Ruta Opta y qué no es?",
-        "a": "Una ruta de formación y acompañamiento que parte del talento de las personas, impulsada por la Fundación Embajadores de la Paz. Complementa el trabajo del Estado; no lo reemplaza en salud, vivienda ni protección."
-      },
-      "book": {
-        "q": "¿Ya puedo reservar una experiencia?",
-        "a": "Todavía no. Turismo Vivo está en construcción. Si nos dejas tu correo, te avisamos cuando abra."
-      },
-      "allies": {
-        "q": "¿Cómo puedo ser aliado?",
-        "a": "Elige la forma que más se parece a ti (formar, articular, validar, impulsar, acompañar o compartir) y escríbenos por WhatsApp o a info@rutaopta.org. Cuéntanos quién eres, qué puedes aportar y en qué territorio."
-      },
-      "data": {
-        "q": "¿Qué hacen con mis datos?",
-        "a": "Usamos tu nombre y tu correo solo para enviarte novedades de Ruta Opta y avisarte cuando abramos. Puedes darte de baja cuando quieras desde cualquier correo. Los detalles están en nuestra política de tratamiento de datos."
-      },
-      "when": {
-        "q": "¿Cuándo abren?",
-        "a": "Todavía no hay fecha pública. Quienes se inscriben en la lista se enteran primero."
-      },
-      "donate": {
-        "q": "¿Puedo donar o ser voluntario?",
-        "a": "Todavía no. Antes necesitamos tener listos el proceso, los reportes y los protocolos de protección. Si quieres aliarte con un aporte concreto, escríbenos."
-      }
+    "infancia": {
+      "title": "OPTA por la Infancia",
+      "text": "Impulsamos oportunidades para que niños, niñas y adolescentes crezcan, descubran sus talentos y desarrollen sus capacidades a través de experiencias educativas, artísticas y lúdicas que fortalecen su bienestar, sus sueños y sus proyectos de vida.",
+      "audience": "Para familias e instituciones.",
+      "cta": "Quiero participar",
+      "message": "Hola, quiero conocer cómo mi familia o mi institución puede participar en OPTA por la Infancia.",
+      "subject": "Participar en OPTA por la Infancia"
     },
-    "listPromise": "Te contamos cómo avanza la ruta y cuándo abre Turismo Vivo.",
-    "alliesOther": {
-      "title": "¿Tu caso es otro?",
-      "whatsappText": "Escríbenos, cuéntanos quién eres y cómo te gustaría participar.",
-      "emailText": "Si prefieres el correo, escríbenos a esta dirección."
-    }
+    "listPromise": "Si marcas las novedades, te contamos cómo avanza la ruta y cuándo abre Turismo Vivo."
   },
   "Waitlist": {
     "name": {
-      "label": "¿Cómo te llamamos?",
-      "error": "Dinos cómo te llamamos."
+      "label": "Tu nombre",
+      "error": "Escribe tu nombre."
     },
     "email": {
       "label": "Tu correo",
       "placeholder": "nombre@correo.com",
       "error": "Revisa el correo: parece que le falta algo. Ejemplo: nombre@correo.com."
     },
+    "phone": {
+      "label": "Tu teléfono o WhatsApp",
+      "placeholder": "+57 300 000 0000",
+      "error": "Revisa el teléfono: escribe entre 7 y 15 números. Ejemplo: +57 300 000 0000."
+    },
+    "entity": {
+      "label": "Entidad u organización (opcional)",
+      "error": "Usa máximo 80 caracteres."
+    },
+    "contact": {
+      "label": "Autorizo a la Fundación Embajadores de la Paz (Ruta Opta) a contactarme por correo, teléfono o WhatsApp para hablar de cómo participar o colaborar.",
+      "error": "Para escribirte necesitamos tu autorización."
+    },
     "consent": {
       "label": "Autorizo a la Fundación Embajadores de la Paz (Ruta Opta) a tratar mis datos para enviarme novedades, avisarme cuando abramos y contar inscripciones por enlace.",
-      "notice": "Puedes consultar, corregir o borrar tus datos y retirar tu permiso. privacidad@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Política de datos</privacy>",
-      "error": "Para inscribirte necesitamos tu autorización."
+      "notice": "Puedes consultar, corregir o borrar tus datos y retirar tu permiso. privacidad@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Política de datos</privacy>"
     },
-    "submit": "Quiero seguir el proceso",
+    "submit": "Enviar",
     "note": "Pocos correos, solo los importantes.",
     "sent": {
       "title": "Casi listo, {name}.",
-      "text": "Te enviamos un correo para confirmar tu inscripción. Si no lo ves en unos minutos, revisa la carpeta de correo no deseado."
+      "text": "Te enviamos un correo para confirmar tu inscripción. Si no lo ves en unos minutos, revisa la carpeta de correo no deseado.",
+      "contactTitle": "Gracias, {name}.",
+      "contact": "Te escribiremos pronto.",
+      "newsletterFailed": "No pudimos enviarte el correo para confirmar las novedades. Inténtalo de nuevo en unos minutos."
     },
-    "unavailable": "No pudimos enviar tu inscripción. Tus datos siguen aquí: inténtalo de nuevo en unos minutos."
+    "unavailable": "No pudimos enviar tus datos. Siguen aquí: inténtalo de nuevo en unos minutos."
   },
   "Privacy": {
     "metaTitle": "Política de tratamiento de datos",
     "overline": "Fundación Embajadores de la Paz",
     "title": "Política de tratamiento de datos",
-    "intro": "Esta política explica qué datos recoge Ruta Opta en su sitio y en su lista de espera, para qué los usamos y cómo puedes ejercer tus derechos.",
-    "effective": "Vigente desde el 25 de noviembre de 2026. La base de datos de la lista de espera estará vigente mientras Ruta Opta envíe novedades. Una vez al año te escribiremos para recordártelo, y desde ese correo podrás darte de baja.",
+    "intro": "Esta política explica qué datos recoge Ruta Opta en su sitio, en su formulario de contacto y en su lista de espera, para qué los usamos y cómo puedes ejercer tus derechos.",
+    "effective": "Vigente desde el 17 de diciembre de 2026. La base de datos de la lista de espera estará vigente mientras Ruta Opta envíe novedades. Una vez al año te escribiremos para recordártelo, y desde ese correo podrás darte de baja.",
     "toc": "En esta página",
     "sections": {
       "controller": {
@@ -250,11 +200,11 @@
       },
       "data": {
         "title": "Qué datos pedimos",
-        "text": "Para la lista de espera pedimos tu nombre y tu correo electrónico. Si llegaste desde uno de nuestros enlaces, como el de Instagram, también anotamos cuál fue. Los conservamos hasta que te des de baja; después los guardamos solo para no volver a escribirte.\n\nPara proteger el formulario contra abusos, guardamos códigos creados a partir de tu correo y de tu dirección IP, con la fecha del intento. Solo sirven para limitar cuántas veces se puede intentar. No guardamos la dirección IP, y tu correo no se puede leer a partir de esos códigos. Por ahora no se borran automáticamente."
+        "text": "En el formulario del sitio pedimos tu nombre, tu correo electrónico y tu teléfono. También puedes contarnos de qué entidad u organización vienes, pero es opcional. Si marcas la casilla de novedades, tu nombre y tu correo entran a nuestra lista de novedades, y si llegaste desde uno de nuestros enlaces, como el de Instagram, anotamos cuál fue.\n\nTu nombre, correo, teléfono y entidad llegan por correo a nuestro equipo. Los conservamos mientras sigamos en contacto contigo sobre tu participación o colaboración, y los borramos si nos lo pides. Los de la lista de novedades los conservamos hasta que te des de baja; después los guardamos solo para no volver a escribirte.\n\nEste formulario es para mayores de 18 años. Si quieres que un menor participe, escríbenos tú, como madre, padre o representante.\n\nPara proteger el formulario contra abusos, guardamos códigos creados a partir de tu correo y de tu dirección IP, con la fecha del intento. Solo sirven para limitar cuántas veces se puede intentar. No guardamos la dirección IP, y tu correo no se puede leer a partir de esos códigos. Por ahora no se borran automáticamente."
       },
       "purpose": {
         "title": "Para qué los usamos",
-        "text": "Usamos tu nombre y tu correo para enviarte novedades de Ruta Opta y avisarte cuando abramos. El dato del enlace por el que llegaste lo usamos solo para contar cuántas personas se inscriben desde cada uno. No usamos estos datos para otra cosa."
+        "text": "Usamos tu nombre, tu correo y tu teléfono para responderte y hablar contigo, por correo, llamada o WhatsApp, sobre cómo participar o colaborar con Ruta Opta. Si marcas la casilla de novedades, usamos tu nombre y tu correo también para enviarte novedades de Ruta Opta y avisarte cuando abramos. El dato del enlace por el que llegaste lo usamos solo para contar cuántas personas se inscriben desde cada uno. No usamos estos datos para otra cosa."
       },
       "measurement": {
         "title": "Cómo medimos las visitas",
@@ -262,15 +212,15 @@
       },
       "contact": {
         "title": "Si nos escribes por WhatsApp o correo",
-        "text": "Si nos escribes por WhatsApp o a info@rutaopta.org, por ejemplo para ser aliado, usamos lo que nos cuentes (tu nombre, tu organización y tu mensaje) solo para responderte y hablar contigo de esa colaboración. WhatsApp, de Meta, y tu proveedor de correo procesan esos mensajes con sus propios términos. Puedes pedir que borremos la conversación escribiendo a privacidad@rutaopta.org."
+        "text": "Si nos escribes por WhatsApp o a info@rutaopta.org, por ejemplo para ser aliado, usamos lo que nos cuentes (tu nombre, tu organización y tu mensaje) solo para responderte y hablar contigo de esa colaboración. WhatsApp, de Meta, y tu proveedor de correo procesan esos mensajes con sus propios términos. Puedes pedir que borremos la conversación escribiendo a privacidad@rutaopta.org. Si nos escribes por un menor de edad, hazlo tú, como madre, padre o representante."
       },
       "processor": {
         "title": "Quién nos ayuda",
-        "text": "Enviamos los boletines con Zoho Campaigns y los correos de confirmación con Zoho CPaaS, ambos de Zoho Corporation. El sitio está alojado en Netlify. Los datos de las visitas pasan por Netlify y los procesa Plausible Insights OÜ, una empresa de Estonia que los guarda en servidores de la Unión Europea. Estos proveedores pueden guardar datos en servidores fuera de Colombia."
+        "text": "Enviamos los boletines con Zoho Campaigns, y los correos de confirmación y los avisos de nuevos contactos con Zoho CPaaS, ambos de Zoho Corporation. Esos avisos llegan al buzón de nuestro equipo, que administra nuestro proveedor de correo. El sitio está alojado en Netlify. Los datos de las visitas pasan por Netlify y los procesa Plausible Insights OÜ, una empresa de Estonia que los guarda en servidores de la Unión Europea. Estos proveedores pueden guardar datos en servidores fuera de Colombia."
       },
       "rights": {
         "title": "Tus derechos",
-        "text": "Puedes conocer, actualizar y corregir tus datos, pedir que los eliminemos y retirar tu autorización. También puedes pedir una prueba de la autorización que nos diste, preguntar qué uso les hemos dado y consultarlos gratis. Para dejar de recibir nuestras novedades, usa el enlace para darte de baja que traen esos correos."
+        "text": "Puedes conocer, actualizar y corregir tus datos, pedir que los eliminemos y retirar tu autorización. También puedes pedir una prueba de la autorización que nos diste, preguntar qué uso les hemos dado y consultarlos gratis. Para dejar de recibir nuestras novedades, usa el enlace para darte de baja que traen esos correos. Para que dejemos de contactarte por correo, teléfono o WhatsApp, escríbenos a privacidad@rutaopta.org."
       },
       "requests": {
         "title": "Cómo ejercer tus derechos",
@@ -343,6 +293,7 @@
   "SiteShell": {
     "home": "Ruta Opta, inicio",
     "product": "Ruta Opta",
+    "menu": "Menú",
     "languageNav": "Idioma",
     "languages": {
       "es": "Español",
@@ -359,8 +310,8 @@
       "whatsapp": "WhatsApp +57 310 587 4657",
       "whatsappNumber": "573105874657",
       "infoEmail": "info@rutaopta.org",
-      "instagram": "Instagram @rutaopta",
-      "instagramUrl": "https://www.instagram.com/rutaopta/",
+      "instagram": "Instagram @stepha_gestorasocial",
+      "instagramUrl": "https://www.instagram.com/stepha_gestorasocial/",
       "place": "Armenia, Quindío, Colombia",
       "rights": "© {year} Fundación Embajadores de la Paz"
     },
@@ -370,11 +321,40 @@
     },
     "sections": {
       "label": "En esta página",
-      "places": "Territorios",
-      "method": "Cómo trabajamos",
-      "tourism": "Turismo Vivo",
-      "allies": "Aliados",
-      "faq": "Preguntas"
+      "about": "Quiénes somos",
+      "how": "Cómo trabajamos",
+      "tourism": "OPTA Turismo",
+      "infancia": "OPTA Infancia",
+      "allies": "Aliados"
+    }
+  },
+  "ContactNotice": {
+    "sender": "Ruta Opta",
+    "subject": "Nuevo contacto · Ruta Opta",
+    "heading": "Nuevo contacto desde el sitio",
+    "intro": "Datos enviados por el formulario del sitio, sin verificar: no han sido confirmados por su titular. Nadie ha comprobado que el correo y el teléfono sean de quien los escribió. La casilla de autorización se marcó el {at} en el formulario {form}, con la política {policy}. Confirma su autorización y su identidad en el primer contacto, antes de usar los datos para cualquier otra cosa.",
+    "labels": {
+      "name": "Nombre",
+      "email": "Correo",
+      "phone": "Teléfono o WhatsApp",
+      "entity": "Entidad u organización",
+      "contact": "Marcó la casilla de autorización para que lo contactemos por correo, teléfono o WhatsApp (sin verificar)",
+      "newsletter": "Quiere novedades por correo",
+      "language": "Idioma",
+      "form": "Formulario",
+      "policy": "Versión de la política",
+      "at": "Fecha y hora (UTC)"
+    },
+    "yes": "Sí",
+    "no": "No",
+    "empty": "—",
+    "firstMessage": {
+      "title": "Primer mensaje sugerido",
+      "text": "Hola, {name}. Te escribimos de Ruta Opta: dejaste tus datos en nuestra página para conocer más. ¿Fuiste tú? Si no fuiste tú, dinos y borramos tus datos de inmediato."
+    },
+    "links": {
+      "email": "Responder por correo",
+      "whatsapp": "Abrir WhatsApp"
     }
   }
 }

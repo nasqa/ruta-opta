@@ -28,26 +28,21 @@ Each name in the first column is an event the site sends. The Plausible goal mus
 | Hero Follow | Funnel, Channel, Instagram | Whether the top of the page takes people to the list; by source, where effort goes | Top of the home, main button to the sign-up |
 | Hero Ally | Funnel | Whether the top button takes allies to their section | Top of the home, ally button |
 | Tourism Follow | Funnel, Channel, Instagram | Whether the middle of the page also takes people to the list; by source, where effort goes | Home, tourism panel link to the sign-up |
-| Ally Train WhatsApp | Ally route | Rewrite or push the Train invitation and its message | Train card (training institutions), button |
-| Ally Train Email | Ally route | Rewrite or push the Train invitation and its subject | Train card, e-mail link |
-| Ally Link WhatsApp | Ally route | Rewrite or push the Coordinate invitation and its message | Coordinate card (public bodies), button |
-| Ally Link Email | Ally route | Rewrite or push the Coordinate invitation and its subject | Coordinate card, e-mail link |
-| Ally Validate WhatsApp | Ally route | Rewrite or push the Validate invitation and its message | Validate card (agencies, lodgings, guides), button |
-| Ally Validate Email | Ally route | Rewrite or push the Validate invitation and its subject | Validate card, e-mail link |
-| Ally Drive WhatsApp | Ally route | Rewrite or push the Drive invitation and its message | Drive card (businesses and foundations), button |
-| Ally Drive Email | Ally route | Rewrite or push the Drive invitation and its subject | Drive card, e-mail link |
-| Ally Accompany WhatsApp | Ally route | Rewrite or push the Accompany invitation and its message | Accompany card (organizations), button |
-| Ally Accompany Email | Ally route | Rewrite or push the Accompany invitation and its subject | Accompany card, e-mail link |
-| Ally Share WhatsApp | Ally route | Rewrite or push the Share invitation and its message | Share card (people with a craft, a skill or a connection), button |
-| Ally Share Email | Ally route | Rewrite or push the Share invitation and its subject | Share card, e-mail link |
-| Ally Other WhatsApp | Ally route | Rewrite or push the open invitation and its message | "Is yours a different case?", WhatsApp button |
-| Ally Other Email | Ally route | Rewrite or push the open invitation and its subject | "Is yours a different case?", e-mail button |
-| Copy Email | Ally route | Read it with Ally Other Email; an e-mail sent to a copied address has no written subject | "Is yours a different case?", copy button |
+| Infancia WhatsApp | Ally route | Rewrite or push the childhood section's invitation and its message | Childhood section ("Ruta Opta por la Infancia", for families and institutions), button |
+| Infancia Email | Ally route | Rewrite or push the childhood section's invitation and its subject | Childhood section, e-mail link |
+| Ally Fund WhatsApp | Ally route | Rewrite or push the Fund invitation and its message | Fund card (funders and sponsors), button |
+| Ally Fund Email | Ally route | Rewrite or push the Fund invitation and its subject | Fund card, e-mail link |
+| Ally Join WhatsApp | Ally route | Rewrite or push the Join invitation and its message | Join card (volunteers and communities), button |
+| Ally Join Email | Ally route | Rewrite or push the Join invitation and its subject | Join card, e-mail link |
+| Ally Partner WhatsApp | Ally route | Rewrite or push the Partner invitation and its message | Partner card (strategic allies), button |
+| Ally Partner Email | Ally route | Rewrite or push the Partner invitation and its subject | Partner card, e-mail link |
 | WhatsApp Floating | Ally route | Keep or rewrite the floating button's own message | Floating button, every page |
 | Footer WhatsApp | Ally route | Whether the footer brings contact clicks | Footer, every page; no written message |
 | Footer Email | Ally route | Whether the footer brings contact clicks | Footer, every page; no written subject |
 | Footer Instagram | Instagram | Whether the site sends people to the profile. It does not show what Instagram brings in: tagged links do | Footer, every page |
 | Signup Submit | Funnel, Channel, Instagram | Whether people who reach the form send it; by source, which channel produces attempts | Sign-up form, on submit. Its Total counts every attempt, refused ones included |
+
+Retired on 2026-12-17 (names never reused; `retiredGoals` in `catalog.ts` has the list): the twelve goals of the six old ally cards, `Ally Other WhatsApp`, `Ally Other Email` and `Copy Email`. The site has been sending events since 2026-11-26, so these names may already be among the events Plausible received: when you use the dashboard's step that adds every event already received, leave them out. Add the eight new goals by hand if they have not fired yet.
 
 Not counted, on purpose: menu links to the home's sections (in the header, and under "Explore" in the footer), the privacy e-mail addresses, and the "sign up again" links on the confirm page.
 
@@ -134,26 +129,23 @@ Copy this table into your own sheet, and keep it out of this repository, which i
 
 | Week | Route | Clicks (WhatsApp) | WhatsApp messages received | Clicks (e-mail) | E-mails received | Sign-up attempts | Confirmed |
 |---|---|---|---|---|---|---|---|
-| | Train | | | | | | |
-| | Link | | | | | | |
-| | Validate | | | | | | |
-| | Drive | | | | | | |
-| | Accompany | | | | | | |
-| | Share | | | | | | |
-| | Other | | | | | | |
+| | Fund | | | | | | |
+| | Join | | | | | | |
+| | Partner | | | | | | |
+| | Childhood | | | | | | |
 | | Floating | | | n/a | n/a | | |
 | | Footer | | n/a | | n/a | | |
 | | Unmatched | n/a | | n/a | | | |
 | | Week total | | | | | | |
 
-- **Train to Share:** clicks come from the two `Ally <Route>` goals. "Link" is the card titled Coordinate in English.
-- **Other:** clicks come from the two `Ally Other` goals. Add `Copy Email` apart in the e-mail clicks, as "+ 2 copies".
+- **Fund, Join, Partner:** clicks come from the two `Ally <Route>` goals of each.
+- **Childhood:** clicks come from `Infancia WhatsApp` and `Infancia Email`.
 - **Footer:** clicks come from `Footer WhatsApp` and `Footer Email`. These links write nothing, so their messages cannot be recognised.
 - **Unmatched:** anything without a written message or subject. It may come from a footer link, from a copied or typed address or number, or from someone who edited the text.
 - **Sign-up attempts** (week total only): `Signup Submit`. It replaces issue #14's "List sign-ups", because the list receives only confirmed people.
 - **Confirmed** (week total only): new contacts on the list.
 
-To recognise a route, press its button or link on the live site and read what it writes, in a browser with your own visits excluded so that you add no clicks. In code the texts are in `apps/landing/messages/es.json` and `en.json`: `Prelaunch.allies.routes.<route>.message` and `.subject`; for Other, `Prelaunch.allies.whatsapp.message` and `Prelaunch.allies.email.subject`; for Floating, `SiteShell.whatsappFloat.message`.
+To recognise a route, press its button or link on the live site and read what it writes, in a browser with your own visits excluded so that you add no clicks. In code the texts are in `apps/landing/messages/es.json` and `en.json`: `Prelaunch.allies.routes.<route>.message` and `.subject`; for Childhood, `Prelaunch.infancia.message` and `.subject`; for Floating, `SiteShell.whatsappFloat.message`.
 
 ## What each tool can attribute
 

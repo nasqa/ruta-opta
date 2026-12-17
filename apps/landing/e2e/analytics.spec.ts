@@ -6,7 +6,7 @@ import { type EventId, events } from '../src/modules/analytics/catalog';
 import { goalOf } from '../src/modules/analytics/plausible';
 import { violation } from '../src/modules/analytics/policy';
 import { confirmTtlMs, sealToken } from '../src/modules/waitlist/token';
-import { testTokenKey } from './fixtures';
+import { fillContactForm, testTokenKey } from './fixtures';
 import { pages, pathFor } from './pages';
 
 const messages = { es, en };
@@ -29,8 +29,8 @@ const writtenFor = (event: (typeof events)[EventId], locale: keyof typeof messag
   const { Prelaunch, SiteShell } = messages[locale];
   const whatsapp = event.channel === 'whatsapp';
   if (event.placement === 'floating') return SiteShell.whatsappFloat.message;
+  if (event.placement === 'infancia') return whatsapp ? Prelaunch.infancia.message : Prelaunch.infancia.subject;
   if (!('allyRoute' in event)) return null;
-  if (event.allyRoute === 'other') return whatsapp ? Prelaunch.allies.whatsapp.message : Prelaunch.allies.email.subject;
   const route = Prelaunch.allies.routes[event.allyRoute];
   return whatsapp ? route.message : route.subject;
 };
@@ -46,7 +46,6 @@ const misplacement = (event: (typeof events)[EventId], { tagName, href }: { tagN
     email: () => link.startsWith('mailto:'),
     instagram: () => link === messages[locale].SiteShell.footer.instagramUrl,
     form: () => tagName === 'FORM',
-    copy: () => tagName === 'BUTTON' && href === undefined,
   };
   if (!fits[event.channel]()) return `is on the wrong element for intent "${event.intent}", channel "${event.channel}".`;
   if (event.channel !== 'whatsapp' && event.channel !== 'email') return undefined;
@@ -94,10 +93,8 @@ const walk = async (page: Page, javaScript: boolean, visit: (state: string) => P
 
     const home = pathFor(locale, '/');
     await open(home);
-    await page.getByLabel(Waitlist.name.label).fill('Ana');
     // A new address each time: the throttle counts attempts per address
-    await page.getByLabel(Waitlist.email.label, { exact: true }).fill(`analytics.${crypto.randomUUID()}@example.com`);
-    await page.getByRole('checkbox').check();
+    await fillContactForm(page, Waitlist, { email: `analytics.${crypto.randomUUID()}@example.com`, newsletter: true });
     await page.getByRole('button', { name: Waitlist.submit }).click();
     await expect(page.getByRole('status')).toContainText(Waitlist.sent.text);
     await visit(`${home} (signed up)`);

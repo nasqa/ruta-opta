@@ -5,28 +5,34 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { initialWaitlistState } from '@/modules/waitlist';
-import { joinWaitlist } from '@/modules/waitlist/actions';
+import { sendContact } from '@/modules/waitlist/actions';
 import styles from './waitlist-form.module.css';
 
 // Attributes the page hands down to spread on the form; what they mean is the page's business
 type Tracking = { className?: string; [key: `data-${string}`]: string | undefined };
 
+const emptyValues = { name: '', email: '', phone: '', entity: '', contact: false, newsletter: false };
+
 export const WaitlistForm = ({ tracking }: { tracking: Tracking }) => {
   const t = useTranslations('Waitlist');
   const locale = useLocale();
-  const [state, action, pending] = useActionState(joinWaitlist, initialWaitlistState);
+  const [state, action, pending] = useActionState(sendContact, initialWaitlistState);
 
+  // The person is greeted by name and nothing else they typed comes back. With the news box ticked the confirmation email is the next step
   if (state.status === 'sent') {
+    const confirming = state.newsletter === 'sent';
     return (
       <div role="status" className={styles.done}>
-        <p className="t-title">{t('sent.title', { name: state.name })}</p>
-        <p className="t-body-md">{t('sent.text')}</p>
+        <p className="t-title">{confirming ? t('sent.title', { name: state.name }) : t('sent.contactTitle', { name: state.name })}</p>
+        {confirming && <p className="t-body-md">{t('sent.text')}</p>}
+        <p className="t-body-md">{t('sent.contact')}</p>
+        {state.newsletter === 'failed' && <p className="t-body-md">{t('sent.newsletterFailed')}</p>}
       </div>
     );
   }
 
   // React clears an uncontrolled form after each submit, so what the person typed comes back as the default
-  const values = state.status === 'idle' ? { name: '', email: '', consent: false } : state.values;
+  const values = state.status === 'idle' ? emptyValues : state.values;
   const errors = state.status === 'invalid' ? state.errors : {};
 
   return (
@@ -51,10 +57,36 @@ export const WaitlistForm = ({ tracking }: { tracking: Tracking }) => {
         required
         withAsterisk={false}
       />
+      <TextInput
+        name="phone"
+        type="tel"
+        inputMode="tel"
+        label={t('phone.label')}
+        placeholder={t('phone.placeholder')}
+        autoComplete="tel"
+        defaultValue={values.phone}
+        error={errors.phone && t('phone.error')}
+        required
+        withAsterisk={false}
+      />
+      <TextInput
+        name="entity"
+        label={t('entity.label')}
+        autoComplete="organization"
+        defaultValue={values.entity}
+        error={errors.entity && t('entity.error')}
+      />
       <Checkbox
-        name="consent"
-        defaultChecked={values.consent}
-        error={errors.consent && t('consent.error')}
+        name="contact"
+        defaultChecked={values.contact}
+        error={errors.contact && t('contact.error')}
+        label={t('contact.label')}
+        classNames={{ label: 't-body-sm' }}
+      />
+      {/* The notice under the news box is the fine print of both boxes: the rights and the contact are the same for either */}
+      <Checkbox
+        name="newsletter"
+        defaultChecked={values.newsletter}
         label={t('consent.label')}
         description={t.rich('consent.notice', { privacy: (chunks) => <Link href="/privacy">{chunks}</Link> })}
         classNames={{ label: 't-body-sm', description: `t-caption ${styles.notice}` }}
