@@ -93,12 +93,18 @@ html:has(.header) {
   .sections {
     display: flex;
   }
+
+  .switcher {
+    margin-inline-start: 0;
+  }
 }
 
+/* Below 62em the switch and the menu button sit together at the end of the line; from 62em the section links take that place */
 .switcher {
   display: flex;
   flex: none;
   align-items: center;
+  margin-inline-start: auto;
 }
 
 /* The padding makes the tap target (about 42 × 46 px), not the type size */
