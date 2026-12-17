@@ -283,13 +283,13 @@
     },
     {
       "id": "check-subscribers-2026-12-17-draft",
-      "title": "Check in Zoho Campaigns whether anyone is already on the list. The news box keeps its wording, so a change for them is not expected, but anyone found is a question for counsel before publishing (workbook, case 11, step 6)",
+      "title": "Check in Zoho Campaigns whether anyone is already on the list. The news box keeps its wording, so a change for them is not expected, but anyone found is a question for counsel before publishing (workbook, case 11, step 6). Done 2026-12-17: the owner checked Zoho Campaigns and reported both lists («Boletín» and «Newsletter») with zero contacts and no loose contacts in All Contacts",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
       "blocks": "publish",
       "gates": "2026-12-17-draft",
-      "status": "open",
+      "status": "done",
       "workbook": "#11-publishing-a-policy-version"
     },
     {
