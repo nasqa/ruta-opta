@@ -13,7 +13,7 @@
     "ogTitle": "Route for transformation and territorial development",
     "ogDescription": "A route in progress to recognize the talent of rural families and connect it with opportunities.",
     "title": "Route for transformation and territorial development",
-    "lead": "At Ruta Opta we connect people, communities, businesses and institutions to turn talents, knowledge and resources into real opportunities. Through education, entrepreneurship, living tourism and social innovation, we drive economic growth, well-being and sustainable development in the territories.",
+    "lead": "At OPTA we connect people, communities, businesses and institutions to turn talents, knowledge and resources into real opportunities. Through education, entrepreneurship, living tourism and social innovation, we drive economic growth, well-being and sustainable development in the territories.",
     "cta": "I want to know more",
     "thesis": {
       "title": "Why Ruta Opta exists",
@@ -50,7 +50,7 @@
         }
       }
     },
-    "methodTitle": "The Ruta Opta method: Grow, Create and Connect",
+    "methodTitle": "The OPTA method: Grow, Create and Connect",
     "stages": {
       "grow": {
         "name": "Grow",
@@ -69,7 +69,7 @@
       }
     },
     "tourism": {
-      "title": "Turismo Vivo by Ruta Opta",
+      "title": "OPTA Turismo Vivo",
       "text": "We create authentic tourism experiences together with communities, connecting visitors with nature, culture, food and local knowledge, while generating opportunities for the economic development of the territory.",
       "soon": "Soon you will get to know these experiences.",
       "status": "In progress"
@@ -85,7 +85,7 @@
     },
     "allies": {
       "title": "Join as an ally",
-      "text": "There are many ways to transform a territory. Choose how you want to connect with Ruta Opta, and let's make opportunities reach further.",
+      "text": "There are many ways to transform a territory. Choose how you want to connect with OPTA, and let's make opportunities reach further.",
       "whatsapp": {
         "opensNewTab": "{label} (opens in a new tab)",
         "number": "573105874657"
@@ -99,7 +99,7 @@
       "routes": {
         "fund": {
           "label": "Funders and sponsors",
-          "offer": "Companies, foundations, organizations and individuals who want to invest, donate or sponsor Ruta Opta's projects and initiatives.",
+          "offer": "Companies, foundations, organizations and individuals who want to invest, donate or sponsor OPTA's projects and initiatives.",
           "cta": "I want to fund or sponsor",
           "message": "Hello, I would like to learn how to fund or sponsor Ruta Opta projects.",
           "subject": "Fund or sponsor · Ruta Opta"
@@ -139,12 +139,12 @@
     },
     "tourismLink": "Tell me when it opens",
     "infancia": {
-      "title": "Ruta Opta for Childhood",
+      "title": "OPTA for Childhood",
       "text": "We promote opportunities for children and teenagers to grow, discover their talents and develop their abilities through educational, artistic and playful experiences that strengthen their well-being, their dreams and their life plans.",
       "audience": "For families and institutions.",
       "cta": "I want to take part",
-      "message": "Hello, I would like to learn how my family or institution can take part in Ruta Opta for Childhood.",
-      "subject": "Take part in Ruta Opta for Childhood"
+      "message": "Hello, I would like to learn how my family or institution can take part in OPTA for Childhood.",
+      "subject": "Take part in OPTA for Childhood"
     },
     "listPromise": "If you tick the news box, we'll tell you how the route is advancing and when Turismo Vivo opens."
   },
@@ -322,8 +322,8 @@
       "label": "On this page",
       "about": "Who we are",
       "how": "How we work",
-      "tourism": "Turismo Vivo",
-      "infancia": "Childhood",
+      "tourism": "OPTA Turismo",
+      "infancia": "OPTA Childhood",
       "allies": "Allies"
     }
   },

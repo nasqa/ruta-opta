@@ -151,10 +151,11 @@ test('no Quindío-first line', () => {
 const unnamedWords = new Set(['c64eedc706c31b5866793dbbbc238b8eb5e7fca08d9b2b1f85742d448629029a']);
 const sha256 = (word) => createHash('sha256').update(word).digest('hex');
 
-test('Opta is never written alone, and the course organizer is never named', () => {
+test('Opta alone is always written OPTA, and the course organizer is never named', () => {
   for (const [locale, messages] of Object.entries(locales)) {
     for (const text of strings(messages.Prelaunch)) {
-      assert.doesNotMatch(text, /(?<!Ruta )\bopta\b/i, `${locale}: a bare "Opta" in: ${text}`);
+      const bare = [...text.matchAll(/(?<!Ruta )\bopta\b/gi)].map(([word]) => word).filter((word) => word !== 'OPTA');
+      assert.deepEqual(bare, [], `${locale}: a bare "Opta" that is not OPTA in: ${text}`);
       const named = text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => unnamedWords.has(sha256(word)));
       assert.deepEqual(named, [], `${locale}: names the course organizer in: ${text}`);
     }
@@ -182,19 +183,29 @@ test('every ally route has its own label, message, subject and call to action, a
   }
 });
 
-// The owner's words, kept as written except that a bare "OPTA" reads "Ruta Opta" (the brand guard above): a rewrite is the owner's call
+// The owner's words, kept as written: where they say only "OPTA", it stays OPTA in capitals (the brand guard above)
 test('the owner\'s Spanish wording for the allies\' introduction and the childhood section is kept', () => {
   const { allies, infancia } = es.Prelaunch;
-  assert.equal(allies.text, 'Hay muchas formas de transformar un territorio. Elige cómo quieres conectar con Ruta Opta y hagamos que las oportunidades lleguen más lejos.');
+  assert.equal(allies.text, 'Hay muchas formas de transformar un territorio. Elige cómo quieres conectar con OPTA y hagamos que las oportunidades lleguen más lejos.');
   assert.equal(allies.routes.fund.cta, 'Quiero financiar o patrocinar');
   assert.equal(allies.routes.join.cta, 'Quiero ser voluntario o participar');
   assert.equal(allies.routes.partner.cta, 'Quiero ser aliado');
-  assert.equal(infancia.title, 'Ruta Opta por la Infancia');
+  assert.equal(infancia.title, 'OPTA por la Infancia');
   assert.equal(
     infancia.text,
     'Impulsamos oportunidades para que niños, niñas y adolescentes crezcan, descubran sus talentos y desarrollen sus capacidades a través de experiencias educativas, artísticas y lúdicas que fortalecen su bienestar, sus sueños y sus proyectos de vida.',
   );
-  assert.equal(es.SiteShell.sections.infancia, 'Infancia');
+  assert.equal(es.SiteShell.sections.infancia, 'OPTA Infancia');
+});
+
+// The other places where the owner's text says only "OPTA", in capitals, in the home and in the menu
+test('the owner\'s Spanish wording keeps OPTA in capitals where it stands alone', () => {
+  const { Prelaunch, SiteShell } = es;
+  assert.ok(Prelaunch.lead.startsWith('En OPTA conectamos personas'), 'the hero lead');
+  assert.equal(Prelaunch.methodTitle, 'Metodología OPTA: Crecer, Crear y Conectar');
+  assert.equal(Prelaunch.tourism.title, 'OPTA Turismo Vivo');
+  assert.ok(Prelaunch.allies.routes.fund.offer.endsWith('proyectos e iniciativas de OPTA.'), 'the fund card');
+  assert.equal(SiteShell.sections.tourism, 'OPTA Turismo');
 });
 
 test('the privacy policy covers what an ally tells us by WhatsApp or email, in both locales', () => {

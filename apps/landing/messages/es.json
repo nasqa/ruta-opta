@@ -13,7 +13,7 @@
     "ogTitle": "Ruta de transformación y desarrollo territorial",
     "ogDescription": "Una ruta en construcción para reconocer el talento de familias rurales y conectarlo con oportunidades.",
     "title": "Ruta de transformación y desarrollo territorial",
-    "lead": "En Ruta Opta conectamos personas, comunidades, empresas e instituciones para convertir talentos, saberes y recursos en oportunidades reales. A través de la educación, el emprendimiento, el turismo vivo y la innovación social, impulsamos el crecimiento económico, el bienestar y el desarrollo sostenible de los territorios.",
+    "lead": "En OPTA conectamos personas, comunidades, empresas e instituciones para convertir talentos, saberes y recursos en oportunidades reales. A través de la educación, el emprendimiento, el turismo vivo y la innovación social, impulsamos el crecimiento económico, el bienestar y el desarrollo sostenible de los territorios.",
     "cta": "Quiero conocer más",
     "thesis": {
       "title": "Por qué existe Ruta Opta",
@@ -50,7 +50,7 @@
         }
       }
     },
-    "methodTitle": "Metodología de Ruta Opta: Crecer, Crear y Conectar",
+    "methodTitle": "Metodología OPTA: Crecer, Crear y Conectar",
     "stages": {
       "grow": {
         "name": "Crecer",
@@ -69,7 +69,7 @@
       }
     },
     "tourism": {
-      "title": "Turismo Vivo de Ruta Opta",
+      "title": "OPTA Turismo Vivo",
       "text": "Creamos experiencias turísticas auténticas junto a las comunidades, conectando a los visitantes con la naturaleza, la cultura, la gastronomía y los saberes locales, mientras generamos oportunidades para el desarrollo económico del territorio.",
       "soon": "Pronto conocerás estas experiencias.",
       "status": "En construcción"
@@ -85,7 +85,7 @@
     },
     "allies": {
       "title": "Súmate como aliado",
-      "text": "Hay muchas formas de transformar un territorio. Elige cómo quieres conectar con Ruta Opta y hagamos que las oportunidades lleguen más lejos.",
+      "text": "Hay muchas formas de transformar un territorio. Elige cómo quieres conectar con OPTA y hagamos que las oportunidades lleguen más lejos.",
       "whatsapp": {
         "opensNewTab": "{label} (se abre en una pestaña nueva)",
         "number": "573105874657"
@@ -99,7 +99,7 @@
       "routes": {
         "fund": {
           "label": "Financiadores y patrocinadores",
-          "offer": "Empresas, fundaciones, organizaciones y personas que desean invertir, donar o patrocinar proyectos e iniciativas de Ruta Opta.",
+          "offer": "Empresas, fundaciones, organizaciones y personas que desean invertir, donar o patrocinar proyectos e iniciativas de OPTA.",
           "cta": "Quiero financiar o patrocinar",
           "message": "Hola, quiero conocer cómo financiar o patrocinar proyectos de Ruta Opta.",
           "subject": "Financiar o patrocinar · Ruta Opta"
@@ -139,12 +139,12 @@
     },
     "tourismLink": "Avísame cuando abra",
     "infancia": {
-      "title": "Ruta Opta por la Infancia",
+      "title": "OPTA por la Infancia",
       "text": "Impulsamos oportunidades para que niños, niñas y adolescentes crezcan, descubran sus talentos y desarrollen sus capacidades a través de experiencias educativas, artísticas y lúdicas que fortalecen su bienestar, sus sueños y sus proyectos de vida.",
       "audience": "Para familias e instituciones.",
       "cta": "Quiero participar",
-      "message": "Hola, quiero conocer cómo mi familia o mi institución puede participar en Ruta Opta por la Infancia.",
-      "subject": "Participar en Ruta Opta por la Infancia"
+      "message": "Hola, quiero conocer cómo mi familia o mi institución puede participar en OPTA por la Infancia.",
+      "subject": "Participar en OPTA por la Infancia"
     },
     "listPromise": "Si marcas las novedades, te contamos cómo avanza la ruta y cuándo abre Turismo Vivo."
   },
@@ -322,8 +322,8 @@
       "label": "En esta página",
       "about": "Quiénes somos",
       "how": "Cómo trabajamos",
-      "tourism": "Turismo Vivo",
-      "infancia": "Infancia",
+      "tourism": "OPTA Turismo",
+      "infancia": "OPTA Infancia",
       "allies": "Aliados"
     }
   },
