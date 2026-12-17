@@ -103,17 +103,20 @@
   text-decoration-line: underline;
 }
 
-/* The WhatsApp button: fixed at the bottom end of the window, above the page and its footer. It is the brand's round mark, a little
-   larger than a large control, with the theme's overlay shadow to lift its pale edge off the paper */
+/* The WhatsApp button: a square tab docked to the end edge of the window, above the page and its footer. It is a little larger than a
+   large control. Only the corners facing the page are rounded, with the theme's item shape, and the overlay shadow lifts it off the
+   paper */
 .whatsapp {
   position: fixed;
   inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom));
-  inset-inline-end: var(--space-4);
+  inset-inline-end: 0;
   z-index: var(--mantine-z-index-modal);
   display: block;
   width: calc(var(--control-height-lg) + var(--space-2));
   height: calc(var(--control-height-lg) + var(--space-2));
-  border-radius: var(--radius-full);
+  overflow: hidden;
+  border-start-start-radius: var(--shape-item);
+  border-end-start-radius: var(--shape-item);
   box-shadow: var(--shadow-overlay);
 }
 
@@ -123,9 +126,10 @@ html:has(.whatsapp) {
   scroll-padding-bottom: calc(var(--control-height-lg) + var(--space-2) + 2 * var(--space-4) + env(safe-area-inset-bottom));
 }
 
+/* Inside the edge of the tab, so the ring is not cut off where the tab meets the edge of the window */
 .whatsapp:focus-visible {
   outline: var(--focus-width-normal) solid var(--color-focus-ring);
-  outline-offset: var(--focus-offset);
+  outline-offset: calc(var(--focus-width-normal) * -1);
 }
 
 .whatsappMark {
