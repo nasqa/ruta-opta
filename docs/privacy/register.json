@@ -326,7 +326,7 @@
     },
     {
       "id": "name-contact-inbox-owner",
-      "title": "Name who reads info@rutaopta.org, where the notice of each contact request arrives, and who answers within what time. The form tells people we will write to them soon, and nothing else holds their data",
+      "title": "Named on 2026-12-17: Stephania Forero reads info@rutaopta.org, where the notice of each contact request arrives. Still open: the time within which a contact request is answered, which the owner has not set. The form tells people we will write to them soon, and nothing else holds their data",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
