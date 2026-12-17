@@ -150,8 +150,8 @@
   },
   "Waitlist": {
     "name": {
-      "label": "¿Cómo te llamamos?",
-      "error": "Dinos cómo te llamamos."
+      "label": "Tu nombre",
+      "error": "Escribe tu nombre."
     },
     "email": {
       "label": "Tu correo",
