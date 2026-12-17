@@ -19,8 +19,8 @@
     {
       "version": "2026-12-17-draft",
       "publishedOn": null,
-      "textSha256": "34586fc3ee8d189d6fe93b6dd54927d1a273fac53a8bdc793b316a3a468ec16b",
-      "summary": "Adds the contact request to the one form on the home page: besides name and email it asks for a phone number (required) and the entity or organization (optional), under a new authorization of its own, `Waitlist.contact.label`, to be contacted by email, phone or WhatsApp. What the person types reaches the team in one email through Zoho CPaaS, to a mailbox of the team; nothing is stored in Zoho Campaigns except, when the news box is ticked, name and email as before. The data section now lists the fields, where they go, how long they are kept (while the contact goes on; deleted on request) and says the form is for adults; the purpose section names the contact by email, call or WhatsApp; the providers section adds the team notices; the rights section adds how to stop being contacted. The news box keeps its wording: `Waitlist.consent.label` and `.notice` are unchanged from 2026-11-25-draft. UNPUBLISHED DRAFT: the owner has not approved the exact wording, and textSha256 holds the hash of the draft text, so it changes with every wording edit (the test prints the new one). The fingerprint also covers `Waitlist.contact.label` from this version on.",
+      "textSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "summary": "Adds the contact request to the one form on the home page: besides name and email it asks for a phone number (required) and the entity or organization (optional), under a new authorization of its own, `Waitlist.contact.label`, to be contacted by email, phone or WhatsApp. What the person types reaches the team in one email through Zoho CPaaS, to a mailbox of the team; nothing is stored in Zoho Campaigns except, when the news box is ticked, name and email as before. The data section now lists the fields, where they go, how long they are kept (while the contact goes on; deleted on request) and says the form is for adults; the purpose section names the contact by email, call or WhatsApp; the providers section adds the team notices; the rights section adds how to stop being contacted. The news box keeps its wording: `Waitlist.consent.label` and `.notice` are unchanged from 2026-11-25-draft. UNPUBLISHED DRAFT: the owner has not approved the exact wording, so textSha256 is a placeholder (all zeros) and the fingerprint test fails on purpose until the owner approves; then the hash the test prints goes here. The fingerprint also covers `Waitlist.contact.label` from this version on.",
       "substantial": true,
       "subjectsTold": "No contact form existed before, so nobody has to be told about it. The news list is unaffected: the news box keeps the wording people authorized under 2026-11-25-draft. Whether anyone is already on the list: to check before publishing (check-subscribers-2026-12-17-draft)."
     }
@@ -305,7 +305,7 @@
     },
     {
       "id": "approve-wording-2026-12-17-draft",
-      "title": "Approve the exact wording, in both languages, of the contact authorization (`Waitlist.contact.label`) and of the policy sections data, purpose, processor and rights, then put the hash the test prints in its textSha256. It holds the hash of the draft text now. Counsel has not reviewed it (counsel-review); for 2026-11-25-draft the owner chose to publish before that review",
+      "title": "Approve the exact wording, in both languages, of the contact authorization (`Waitlist.contact.label`) and of the policy sections data, purpose, processor and rights, then put the hash the test prints in its textSha256. Until then textSha256 is a placeholder and the fingerprint test fails on purpose. Counsel has not reviewed it (counsel-review); for 2026-11-25-draft the owner chose to publish before that review",
       "owner": "Santiago",
       "due": null,
       "repeat": null,

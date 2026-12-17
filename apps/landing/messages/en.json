@@ -394,22 +394,22 @@
   },
   "ContactNotice": {
     "sender": "Ruta Opta",
-    "subject": "Nuevo contacto · Ruta Opta",
-    "heading": "Nuevo contacto desde el sitio",
-    "intro": "Datos enviados por el formulario del sitio, sin verificar: no han sido confirmados por su titular. Nadie ha comprobado que el correo y el teléfono sean de quien los escribió. La casilla de autorización se marcó el {at} en el formulario {form}, con la política {policy}. Confirma su autorización y su identidad en el primer contacto, antes de usar los datos para cualquier otra cosa.",
+    "subject": "New contact · Ruta Opta",
+    "heading": "New contact from the site",
+    "intro": "Data sent through the site's form, unverified: its owner has not confirmed it. Nobody has checked that the email address and the phone number belong to the person who typed them. The authorization box was ticked on {at} on form {form}, under policy {policy}. Confirm their authorization and identity at the first contact, before using the data for anything else.",
     "labels": {
-      "name": "Nombre",
-      "email": "Correo",
-      "phone": "Teléfono o WhatsApp",
-      "entity": "Entidad u organización",
-      "contact": "Marcó la casilla de autorización para que lo contactemos por correo, teléfono o WhatsApp (sin verificar)",
-      "newsletter": "Quiere novedades por correo",
-      "language": "Idioma",
-      "form": "Formulario",
-      "policy": "Versión de la política",
-      "at": "Fecha y hora (UTC)"
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone or WhatsApp",
+      "entity": "Entity or organization",
+      "contact": "Ticked the box authorizing us to contact them by email, phone or WhatsApp (unverified)",
+      "newsletter": "Wants news by email",
+      "language": "Language",
+      "form": "Form",
+      "policy": "Policy version",
+      "at": "Date and time (UTC)"
     },
-    "yes": "Sí",
+    "yes": "Yes",
     "no": "No",
     "empty": "—"
   }

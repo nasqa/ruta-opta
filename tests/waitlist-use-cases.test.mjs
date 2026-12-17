@@ -568,12 +568,16 @@ test('a store that never answers makes the request unavailable within the deadli
 
 test('the notice says the data is unverified and never calls itself proof of the authorization', () => {
   const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const wording = {
+    es: { unverified: /sin verificar/, owner: /no han sido confirmados por su titular/, firstContact: /Confirma su autorización y su identidad en el primer contacto/ },
+    en: { unverified: /unverified/, owner: /its owner has not confirmed it/, firstContact: /Confirm their authorization and identity at the first contact/ },
+  };
   for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
     const email = buildContactEmail(ContactNotice, contact, { locale, policyVersion: '2026-12-17-draft', at });
     for (const part of [email.text, email.html]) {
-      assert.match(part, /sin verificar/, `${locale}: says it is unverified`);
-      assert.match(part, /no han sido confirmados por su titular/, `${locale}: says the owner has not confirmed`);
-      assert.match(part, /Confirma su autorización y su identidad en el primer contacto/, `${locale}: asks the team to confirm at first contact`);
+      assert.match(part, wording[locale].unverified, `${locale}: says it is unverified`);
+      assert.match(part, wording[locale].owner, `${locale}: says the owner has not confirmed`);
+      assert.match(part, wording[locale].firstContact, `${locale}: asks the team to confirm at first contact`);
       // When the box was ticked, on which form and under which policy
       for (const fact of ['2026-12-17T19:30:00.000Z', `rutaopta.org/${locale}`, '2026-12-17-draft']) assert.ok(part.includes(fact), `${locale}: ${fact}`);
       assert.doesNotMatch(part, /prueba de su autorizaci[oó]n|proof/i, `${locale}: calls the record proof`);
