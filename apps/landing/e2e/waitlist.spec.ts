@@ -3,7 +3,7 @@ import { expect, type Page, type Request, test } from '@playwright/test';
 import en from '../messages/en.json';
 import es from '../messages/es.json';
 import { confirmTtlMs, sealToken } from '../src/modules/waitlist/token';
-import { testTokenKey } from './fixtures';
+import { fillContactForm, testTokenKey } from './fixtures';
 
 // next start runs with WAITLIST_ADAPTER=fake (playwright.config.ts): the form answers as if Zoho accepted the signup
 test.describe('the waitlist form on /es', () => {
@@ -14,22 +14,46 @@ test.describe('the waitlist form on /es', () => {
 
     await expect(page.getByText(es.Waitlist.name.error)).toBeVisible();
     await expect(page.getByText(es.Waitlist.email.error)).toBeVisible();
-    await expect(page.getByText(es.Waitlist.consent.error)).toBeVisible();
+    await expect(page.getByText(es.Waitlist.phone.error)).toBeVisible();
+    await expect(page.getByText(es.Waitlist.contact.error)).toBeVisible();
     await expect(page.getByLabel(es.Waitlist.email.label, { exact: true })).toHaveValue('no-es-un-correo');
 
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(violations).toEqual([]);
   });
 
-  test('tells the person to confirm their email', async ({ page }) => {
+  test('asks for a real phone number and keeps the optional entity short', async ({ page }) => {
     await page.goto('/es');
-    await page.getByLabel(es.Waitlist.name.label).fill('Ana');
-    await page.getByLabel(es.Waitlist.email.label, { exact: true }).fill('ana@example.com');
-    await page.getByRole('checkbox').check();
+    await fillContactForm(page, es.Waitlist, { phone: 'abc', entity: 'x'.repeat(81) });
+    await page.getByRole('button', { name: es.Waitlist.submit }).click();
+
+    await expect(page.getByText(es.Waitlist.phone.error)).toBeVisible();
+    await expect(page.getByText(es.Waitlist.entity.error)).toBeVisible();
+    await expect(page.getByText(es.Waitlist.contact.error)).toHaveCount(0);
+    await expect(page.getByLabel(es.Waitlist.phone.label)).toHaveValue('abc');
+  });
+
+  test('thanks the person by name and asks for nothing more when only the contact box is ticked', async ({ page }) => {
+    await page.goto('/es');
+    await fillContactForm(page, es.Waitlist, { name: 'Ana', phone: '+57 300 123 4567', entity: 'Cooperativa Quorvantine' });
+    await page.getByRole('button', { name: es.Waitlist.submit }).click();
+
+    const status = page.getByRole('status');
+    await expect(status).toContainText(es.Waitlist.sent.contactTitle.replace('{name}', 'Ana'));
+    await expect(status).toContainText(es.Waitlist.sent.contact);
+    await expect(status).not.toContainText(es.Waitlist.sent.text);
+    // What was typed never comes back, the phone and the entity included
+    for (const typed of ['300', '4567', 'Quorvantine', 'ana@example.com']) await expect(status).not.toContainText(typed);
+  });
+
+  test('tells the person to confirm their email when the news box is ticked too', async ({ page }) => {
+    await page.goto('/es');
+    await fillContactForm(page, es.Waitlist, { newsletter: true });
     await page.getByRole('button', { name: es.Waitlist.submit }).click();
 
     await expect(page.getByRole('status')).toContainText(es.Waitlist.sent.title.replace('{name}', 'Ana'));
     await expect(page.getByRole('status')).toContainText(es.Waitlist.sent.text);
+    await expect(page.getByRole('status')).toContainText(es.Waitlist.sent.contact);
   });
 
   // The action reads the tag from the Referer, which is the tagged page (origin-tag.ts). The fake audience lives in the server process, so the
@@ -38,9 +62,7 @@ test.describe('the waitlist form on /es', () => {
     const response = await page.goto('/es?utm_source=instagram&utm_medium=bio&utm_campaign=lanzamiento-2026-12#lista');
     // Served from the prerender, not rendered per visit: reading the tag in the page would cost every visitor the static home
     expect(response?.headers()['cache-control']).toContain('s-maxage');
-    await page.getByLabel(es.Waitlist.name.label).fill('Ana');
-    await page.getByLabel(es.Waitlist.email.label, { exact: true }).fill('ana.ig@example.com');
-    await page.getByRole('checkbox').check();
+    await fillContactForm(page, es.Waitlist, { email: 'ana.ig@example.com', newsletter: true });
     const signup = page.waitForRequest((request) => request.method() === 'POST' && 'next-action' in request.headers());
     await page.getByRole('button', { name: es.Waitlist.submit }).click();
 
@@ -218,9 +240,7 @@ test('the unsubscribe page exists at /es/baja and is not indexed', async ({ page
 test.describe('the waitlist round trip on /en', () => {
   test('signs up in English, then confirming the English link lands on /en/confirmed', async ({ page }) => {
     await page.goto('/en');
-    await page.getByLabel(en.Waitlist.name.label).fill('Ana');
-    await page.getByLabel(en.Waitlist.email.label, { exact: true }).fill('ana@example.com');
-    await page.getByRole('checkbox').check();
+    await fillContactForm(page, en.Waitlist, { newsletter: true });
     await page.getByRole('button', { name: en.Waitlist.submit }).click();
     await expect(page.getByRole('status')).toContainText(en.Waitlist.sent.title.replace('{name}', 'Ana'));
 

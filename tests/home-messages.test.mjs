@@ -204,3 +204,8 @@ test('the privacy policy covers what an ally tells us by WhatsApp or email, in b
     for (const fact of ['WhatsApp', 'info@rutaopta.org', 'privac']) assert.ok(text.includes(fact), `${locale}: the contact section does not mention ${fact}`);
   }
 });
+
+test('the privacy policy says a minor is written about by a parent or representative, in the channel families use', () => {
+  const ends = { es: 'Si nos escribes por un menor de edad, hazlo tú, como madre, padre o representante.', en: 'If you write to us about a minor, please do so yourself, as a parent or legal guardian.' };
+  for (const [locale, messages] of Object.entries({ es, en })) assert.ok(messages.Privacy.sections.contact.text.endsWith(ends[locale]), `${locale}: the contact section does not end with the minors sentence`);
+});
