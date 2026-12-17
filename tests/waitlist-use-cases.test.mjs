@@ -11,6 +11,7 @@ const { createConfirmGuard } = await import(join(dir, 'confirm-guard.ts'));
 const { createFakeMailer } = await import(join(dir, 'mailer-fake.ts'));
 const { createFakeAudience } = await import(join(dir, 'audience-fake.ts'));
 const { buildConfirmEmail } = await import(join(dir, 'confirm-email.ts'));
+const { buildContactEmail } = await import(join(dir, 'contact-email.ts'));
 const { sealToken, openToken, confirmTtlMs } = await import(join(dir, 'token.ts'));
 
 const keys = { current: new Uint8Array(32).fill(7) };
@@ -22,6 +23,13 @@ const chrome = {
   logoUrl: 'https://x/email/opta-horizontal-plate@2x.png', logoAlt: 'Opta', privacyUrl: 'https://x/en/privacy', privacyLabel: 'Privacy',
   reason: 'Why you got this.', organization: 'Who sent it.', fallback: 'Copy this link:',
 };
+
+const notice = {
+  sender: 'Ruta Opta', subject: 'Nuevo contacto · Ruta Opta', heading: 'Nuevo contacto desde el sitio', intro: 'Alguien dejó sus datos.',
+  labels: { name: 'Nombre', email: 'Correo', phone: 'Teléfono', entity: 'Entidad', contact: 'Autoriza contacto', newsletter: 'Novedades', language: 'Idioma', form: 'Formulario', policy: 'Política', at: 'Fecha' },
+  yes: 'Sí', no: 'No', empty: '—',
+};
+const teamAddress = 'info@rutaopta.org';
 
 const setup = (overrides = {}) => {
   const clock = { now: start };
@@ -35,6 +43,8 @@ const setup = (overrides = {}) => {
   const waitlist = createWaitlist({
     mailer, audience, throttle, guard, keys, policyVersion: '2026-01', now: () => clock.now, reference: () => 'ref-1',
     confirmEmail: (locale, url) => buildConfirmEmail(copy, locale, url, chrome),
+    contactEmail: async (contact, meta) => buildContactEmail(notice, contact, meta),
+    teamAddress,
     confirmUrl: (locale, token) => `https://x/${locale}/confirm?t=${token}`,
     log: (event, detail) => logs.push({ event, detail }),
     ...overrides,
@@ -416,4 +426,140 @@ test('an audience that never answers makes a confirmation unavailable within the
   const slow = setup({ deadlineMs: 30, audience: { subscribe: () => new Promise(() => {}) } });
   assert.deepEqual(await slow.waitlist.confirmSubscription(tokenOf(mailer)), { status: 'unavailable' });
   assert.deepEqual(slow.logs, [{ event: 'waitlist:deadline', detail: { where: 'confirm' } }]);
+});
+
+// ---- the contact request: one notice to the team, and the newsletter only on its own box ----
+
+const contact = { name: 'Ana Pérez', email: 'ana@example.com', phone: '+573105874657', entity: 'Cooperativa Quorvantine', contact: true, newsletter: false };
+const secrets = [contact.name, contact.email, contact.phone, '3105874657', contact.entity, ip];
+const mentions = (value, list = secrets) => list.some((secret) => String(value).includes(secret));
+
+test('a contact request sends one notice to the team with everything typed, and nothing to the person', async () => {
+  const { mailer, audience, logs, waitlist } = setup();
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+  assert.equal(mailer.sent.length, 1);
+  const [email] = mailer.sent;
+  assert.deepEqual(email.to, { address: teamAddress });
+  assert.equal(email.subject, 'Nuevo contacto · Ruta Opta');
+  assert.equal(email.reference, 'ref-1');
+  const iso = new Date(start).toISOString();
+  for (const fact of [contact.name, contact.email, contact.phone, contact.entity, 'Novedades: No', 'Idioma: es', 'Formulario: rutaopta.org/es', 'Política: 2026-01', `Fecha: ${iso}`]) {
+    assert.ok(email.text.includes(fact), `text: ${fact}`);
+    assert.ok(email.html.includes(fact.replace(': ', '</td><td>')) || email.html.includes(fact), `html: ${fact}`);
+  }
+  assert.equal(audience.contacts.size, 0);
+  assert.deepEqual(logs, []);
+});
+
+test('an empty entity reads as a dash and the news box reads yes when ticked', async () => {
+  const { mailer, waitlist } = setup();
+  await waitlist.submitContact({ ...contact, entity: '', newsletter: true }, 'en', ip);
+  const [email] = mailer.sent;
+  assert.ok(email.text.includes('Entidad: —'));
+  assert.ok(email.text.includes('Novedades: Sí'));
+  assert.ok(email.text.includes('Idioma: en') && email.text.includes('Formulario: rutaopta.org/en'));
+});
+
+test('what the person typed is escaped in the notice', async () => {
+  const { mailer, waitlist } = setup();
+  await waitlist.submitContact({ ...contact, entity: '<script>alert("x")</script> & Co' }, 'es', ip);
+  assert.ok(!mailer.sent[0].html.includes('<script>'));
+  assert.ok(mailer.sent[0].html.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; Co'));
+});
+
+test('with the news box ticked the team notice goes first, then the confirmation email, and neither carries the other', async () => {
+  const { mailer, waitlist } = setup();
+  assert.deepEqual(await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip), { status: 'sent', newsletter: 'sent' });
+  assert.equal(mailer.sent.length, 2);
+  const [team, person] = mailer.sent;
+  assert.deepEqual(team.to, { address: teamAddress });
+  assert.deepEqual(person.to, { address: contact.email });
+  assert.notEqual(team.reference, undefined);
+  // The person's email greets nobody by name and holds nothing they typed
+  for (const part of [person.html, person.text, person.subject, person.senderName]) assert.ok(!mentions(part), part.slice(0, 80));
+});
+
+test('the phone and the entity never enter the sealed link nor Zoho', async () => {
+  const calls = [];
+  const { mailer, audience, waitlist } = setup();
+  const subscribe = audience.subscribe;
+  audience.subscribe = async (...args) => (calls.push(args), subscribe(...args));
+  await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip, 'ig');
+  const token = tokenOf(mailer, 1);
+  const opened = openToken('confirm', token, keys, start);
+  assert.equal(opened.status, 'valid');
+  assert.deepEqual(Object.keys(opened.payload).toSorted(), ['consentAt', 'email', 'locale', 'name', 'o', 'policyVersion']);
+  assert.ok(!mentions(JSON.stringify(opened.payload), [contact.phone, '3105874657', contact.entity]));
+  assert.deepEqual(await waitlist.confirmSubscription(token), { status: 'subscribed', locale: 'es' });
+  assert.deepEqual(calls, [[{ email: contact.email, name: contact.name }, 'es', 'rutaopta.org/es · 2026-01 · o=ig']]);
+  assert.ok(!mentions(JSON.stringify(calls), [contact.phone, '3105874657', contact.entity]));
+});
+
+test('without the news box nothing is sealed and nobody is subscribed', async () => {
+  const { mailer, audience, waitlist } = setup();
+  await waitlist.submitContact(contact, 'es', ip);
+  assert.equal(mailer.sent.filter(({ to }) => to.address === contact.email).length, 0);
+  assert.equal(audience.contacts.size, 0);
+});
+
+test('when the team notice fails the person is told so, nothing is subscribed and no confirmation goes out', async () => {
+  const sends = [];
+  const { logs, audience, waitlist } = setup({ mailer: { send: async (email) => (sends.push(email), { ok: false, code: 'TM_4001' }) } });
+  assert.deepEqual(await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip), { status: 'unavailable' });
+  assert.equal(sends.length, 1);
+  assert.deepEqual(sends[0].to, { address: teamAddress });
+  assert.equal(audience.contacts.size, 0);
+  assert.deepEqual(logs, [{ event: 'waitlist:contact-notice-failed', detail: { code: 'TM_4001', reference: 'ref-1' } }]);
+  assert.ok(!mentions(JSON.stringify(logs)));
+});
+
+test('after a failed notice an immediate retry for the same address goes through', async () => {
+  for (const failure of [() => ({ ok: false, code: 'TM_4001' }), () => { throw new Error('down'); }]) {
+    const mailer = flaky(failure);
+    const { waitlist } = setup({ mailer });
+    assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+    assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+    assert.equal(mailer.sent.length, 1);
+  }
+});
+
+test('a notice builder or a mailer that throws logs where and the error name, never what was typed', async () => {
+  const builderThrows = setup({ contactEmail: async () => { throw new RangeError(contact.phone); } });
+  assert.deepEqual(await builderThrows.waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.deepEqual(builderThrows.logs, [{ event: 'waitlist:unexpected', detail: { where: 'request', name: 'RangeError' } }]);
+  const mailerThrows = setup({ mailer: { send: async () => { throw new TypeError(contact.entity); } } });
+  assert.deepEqual(await mailerThrows.waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.ok(!mentions(JSON.stringify([builderThrows.logs, mailerThrows.logs])));
+});
+
+test('a failed confirmation email costs only the newsletter: the team already has the request', async () => {
+  const sent = [];
+  let calls = 0;
+  const { logs, waitlist } = setup({ mailer: { send: async (email) => (++calls === 1 ? (sent.push(email), { ok: true }) : { ok: false, code: 'TM_4001' }) } });
+  assert.deepEqual(await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip), { status: 'sent', newsletter: 'failed' });
+  assert.equal(sent.length, 1);
+  assert.deepEqual(logs.map(({ event }) => event), ['waitlist:send-failed']);
+  assert.ok(!mentions(JSON.stringify(logs)));
+});
+
+test('a repeat inside the gap gets the same answer and sends nothing new', async () => {
+  const { mailer, waitlist } = setup();
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'sent', newsletter: 'none' });
+  assert.equal(mailer.sent.length, 1);
+});
+
+test('the throttle refuses a flood from one IP before anything is sent, and logs no personal data', async () => {
+  const { mailer, logs, waitlist } = setup({ throttle: { admit: async () => ({ verdict: 'refuse', reason: 'ip' }) } });
+  assert.deepEqual(await waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.equal(mailer.sent.length, 0);
+  assert.deepEqual(logs, [{ event: 'waitlist:throttle-refused', detail: { reason: 'ip' } }]);
+});
+
+test('a store that never answers makes the request unavailable within the deadline', async () => {
+  const slow = setup({ deadlineMs: 30, throttle: { admit: () => new Promise(() => {}) } });
+  const started = performance.now();
+  assert.deepEqual(await slow.waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
+  assert.ok(performance.now() - started < 1_000);
+  assert.deepEqual(slow.logs, [{ event: 'waitlist:deadline', detail: { where: 'request' } }]);
 });

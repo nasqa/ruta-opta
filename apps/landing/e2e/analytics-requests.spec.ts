@@ -7,7 +7,7 @@ import { routing } from '../src/i18n/routing';
 import { events } from '../src/modules/analytics/catalog';
 import { goalOf, proxyPaths, scriptTags } from '../src/modules/analytics/plausible';
 import { confirmTtlMs, sealToken } from '../src/modules/waitlist/token';
-import { testTokenKey } from './fixtures';
+import { fillContactForm, testTokenKey } from './fixtures';
 import { pathFor } from './pages';
 
 // Our real per-site script, on real requests. The browser believes it is on the production host, so the server must be the local one:
@@ -412,21 +412,22 @@ for (const locale of routing.locales) {
   test(`a sign-up on ${home} still completes with the script loaded, counted once, and nothing typed is sent`, async ({ page, lab }) => {
     const { Waitlist } = messages[locale];
     const name = 'Quorvantine';
+    const phone = '+57 311 987 6543';
+    const entity = 'Zephyrine Cooperativa';
     const email = `requests.${crypto.randomUUID()}@example.com`;
     await lab.inject();
     await lab.open(home);
     await arrived(lab, 'pageview', home);
 
     lab.expectVetted();
-    await page.getByLabel(Waitlist.name.label).fill(name);
-    await page.getByLabel(Waitlist.email.label, { exact: true }).fill(email);
-    await page.getByRole('checkbox').check();
+    await fillContactForm(page, Waitlist, { name, email, phone, entity, newsletter: true });
     await page.getByRole('button', { name: Waitlist.submit }).click();
     await expect(page.getByRole('status')).toContainText(Waitlist.sent.text);
 
     expect(await probe(page)).toEqual({ status: 202 });
     expect(lab.payloads().filter(({ n }) => n === events['signup-submit'].goal)).toHaveLength(1);
-    const typed = [name, email, encodeURIComponent(email)];
+    // The phone and the entity are what the form now asks besides: nothing the person typed reaches the measurement
+    const typed = [name, email, encodeURIComponent(email), '311 987 6543', '3119876543', entity, encodeURIComponent(entity)];
     const carried = (await lab.seen())
       .filter(({ url }) => isAnalytics(url))
       .flatMap(({ method, url, headers, body }) =>

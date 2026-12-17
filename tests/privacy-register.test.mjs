@@ -48,6 +48,13 @@ const actionPins = {
   'faq-unsubscribe-sentence': null,
   'confirm-link-codes-in-policy': null,
   'verify-zoho-source-after-deploy': null,
+  'check-subscribers-2026-12-17-draft': 'publish:2026-12-17-draft',
+  'confirm-effective-date-2026-12-17-draft': 'publish:2026-12-17-draft',
+  'approve-wording-2026-12-17-draft': 'publish:2026-12-17-draft',
+  'record-publication-2026-12-17-draft': null,
+  'name-contact-inbox-owner': null,
+  'contact-notice-retention': null,
+  'verify-contact-notice-after-deploy': null,
 };
 
 const sortKeys = (value) =>
@@ -58,9 +65,10 @@ const sortKeys = (value) =>
 const sha256 = (value) => createHash('sha256').update(JSON.stringify(sortKeys(value))).digest('hex');
 const scope = ({ blocks, gates }) => (blocks === 'publish' ? `publish:${gates}` : blocks);
 
-// What a person reads before authorizing: the whole Privacy namespace, the consent label and the notice under it, in both locales
+// What a person reads before authorizing: the whole Privacy namespace, the consent label and the notice under it, and (from 2026-12-17-draft) the
+// contact authorization's label, in both locales. The earlier published hashes were computed without the contact label and are never recomputed
 const fingerprintOf = ({ en, es }) => {
-  const text = ({ Privacy, Waitlist: { consent } }) => ({ consent: { label: consent.label, notice: consent.notice }, privacy: Privacy });
+  const text = ({ Privacy, Waitlist: { consent, contact } }) => ({ consent: { label: consent.label, notice: consent.notice }, contact: contact.label, privacy: Privacy });
   return sha256({ en: text(en), es: text(es) });
 };
 const readMessages = async () => {
@@ -230,7 +238,7 @@ test('the fingerprint changes with each text a person reads before authorizing',
   const messages = await readMessages();
   const computed = fingerprintOf(messages);
   for (const locale of ['en', 'es']) {
-    for (const edit of [({ Waitlist }) => (Waitlist.consent.label += '.'), ({ Waitlist }) => (Waitlist.consent.notice += '.'), ({ Privacy }) => (Privacy.effective += '.')]) {
+    for (const edit of [({ Waitlist }) => (Waitlist.consent.label += '.'), ({ Waitlist }) => (Waitlist.consent.notice += '.'), ({ Waitlist }) => (Waitlist.contact.label += '.'), ({ Privacy }) => (Privacy.effective += '.')]) {
       const copy = structuredClone(messages);
       edit(copy[locale]);
       assert.notEqual(fingerprintOf(copy), computed, `${locale}: ${edit}`);

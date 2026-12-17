@@ -3,7 +3,8 @@ import type { Audience } from './audience';
 import type { ConfirmGuard } from './confirm-guard';
 import { withDeadline } from './deadline';
 import type { Mailer, OutgoingEmail } from './mailer';
-import type { WaitlistValues } from './state';
+import type { ContactMeta } from './contact-email';
+import type { NewsletterOutcome, WaitlistValues } from './state';
 import type { Throttle } from './throttle';
 import { confirmTtlMs, openToken, sealToken, type TokenKeys } from './token';
 
@@ -22,6 +23,9 @@ export type WaitlistDeps = {
   keys: TokenKeys;
   policyVersion: string;
   confirmEmail: (locale: Locale, confirmUrl: string) => Promise<Omit<OutgoingEmail, 'to' | 'reference'>>;
+  // The notice for the team about a contact request, and the address it goes to
+  contactEmail: (values: WaitlistValues, meta: ContactMeta) => Promise<Omit<OutgoingEmail, 'to' | 'reference'>>;
+  teamAddress: string;
   confirmUrl: (locale: Locale, token: string) => string;
   now: () => number;
   reference: () => string;
@@ -31,9 +35,11 @@ export type WaitlistDeps = {
 
 // unavailable comes only from a live deploy with broken configuration (server.ts): the link may be fine, so it is not called invalid
 export type ReadResult = { status: 'valid'; name: string; locale: Locale } | { status: 'expired' | 'invalid' | 'unavailable' };
+// The answer to a contact request: the same for a new person and one asking again, and it says only what happened to the newsletter box
+export type ContactResult = { status: 'sent'; newsletter: NewsletterOutcome } | { status: 'unavailable' };
 export type ConfirmResult = { status: 'subscribed'; locale: Locale } | { status: 'blocked' | 'expired' | 'invalid' | 'unavailable' };
 
-export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policyVersion, confirmEmail, confirmUrl, now, reference, log, deadlineMs = useCaseDeadlineMs }: WaitlistDeps) => {
+export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policyVersion, confirmEmail, contactEmail, teamAddress, confirmUrl, now, reference, log, deadlineMs = useCaseDeadlineMs }: WaitlistDeps) => {
   // Past the deadline the work may still finish in the background; the person gets an answer now. Claims are not released then, since the
   // email may still go out
   const timed = <T>(where: 'request' | 'confirm', task: Promise<T>, fallback: T) =>
@@ -42,7 +48,8 @@ export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policy
   // The error's name says what broke; its message may carry the address, so it is never logged
   const unexpected = (where: 'request' | 'confirm', error: unknown) => log('waitlist:unexpected', { where, name: error instanceof Error ? error.name : typeof error });
 
-  const send = async (values: WaitlistValues, locale: Locale, originTag: string | undefined) => {
+  // Only the name and the address can reach the token and Zoho: the phone and the entity stay in the notice for the team
+  const send = async (values: Pick<WaitlistValues, 'name' | 'email'>, locale: Locale, originTag: string | undefined) => {
     const payload: ConfirmPayload = { email: values.email, name: values.name, locale, consentAt: now(), policyVersion, ...(originTag && { o: originTag }) };
     const token = sealToken('confirm', payload, keys, confirmTtlMs, payload.consentAt);
     const message = await confirmEmail(locale, confirmUrl(locale, token));
@@ -53,7 +60,7 @@ export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policy
     return 'unavailable';
   };
 
-  const admitAndSend = async (values: WaitlistValues, locale: Locale, ip: string | undefined, originTag: string | undefined): Promise<'sent' | 'unavailable'> => {
+  const admitAndSend = async (values: Pick<WaitlistValues, 'name' | 'email'>, locale: Locale, ip: string | undefined, originTag: string | undefined): Promise<'sent' | 'unavailable'> => {
     const admission = await throttle.admit(values.email, ip).catch(() => undefined);
     if (!admission) return log('waitlist:throttle-failed', {}), 'unavailable';
     if (admission.verdict === 'refuse') return log('waitlist:throttle-refused', { reason: admission.reason }), 'unavailable';
@@ -64,8 +71,40 @@ export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policy
     return result;
   };
 
-  const requestConfirmation = (values: WaitlistValues, locale: Locale, ip: string | undefined, originTag?: string) =>
+  const requestConfirmation = (values: Pick<WaitlistValues, 'name' | 'email'>, locale: Locale, ip: string | undefined, originTag?: string) =>
     timed('request', admitAndSend(values, locale, ip, originTag), 'unavailable' as const);
+
+  // One email to the team with everything the person typed. Its failure is the whole request's failure: nobody is told it went through, and
+  // nothing is subscribed
+  const notify = async (values: WaitlistValues, locale: Locale) => {
+    const message = await contactEmail(values, { locale, policyVersion, at: now() });
+    const ref = reference();
+    const result = await mailer.send({ ...message, to: { address: teamAddress }, reference: ref });
+    if (result.ok) return true;
+    log('waitlist:contact-notice-failed', { code: result.code, reference: ref });
+    return false;
+  };
+
+  const admitAndContact = async (values: WaitlistValues, locale: Locale, ip: string | undefined, originTag: string | undefined): Promise<ContactResult> => {
+    const newsletter: NewsletterOutcome = values.newsletter ? 'sent' : 'none';
+    const admission = await throttle.admit(values.email, ip).catch(() => undefined);
+    if (!admission) return log('waitlist:throttle-failed', {}), { status: 'unavailable' };
+    if (admission.verdict === 'refuse') return log('waitlist:throttle-refused', { reason: admission.reason }), { status: 'unavailable' };
+    // A repeat inside the gap or past the day's limit gets the same answer and nothing is sent
+    if (admission.verdict === 'skip') return { status: 'sent', newsletter };
+    const notified = await notify(values, locale).catch((error: unknown) => (unexpected('request', error), false));
+    if (!notified) {
+      await admission.release().catch(() => log('waitlist:release-failed', {}));
+      return { status: 'unavailable' };
+    }
+    if (!values.newsletter) return { status: 'sent', newsletter: 'none' };
+    // The team has the request by now: a failed confirmation email costs only the newsletter, and the person is told so
+    const confirmation = await send({ name: values.name, email: values.email }, locale, originTag).catch((error: unknown) => (unexpected('request', error), 'unavailable' as const));
+    return { status: 'sent', newsletter: confirmation === 'sent' ? 'sent' : 'failed' };
+  };
+
+  const submitContact = (values: WaitlistValues, locale: Locale, ip: string | undefined, originTag?: string) =>
+    timed<ContactResult>('request', admitAndContact(values, locale, ip, originTag), { status: 'unavailable' });
 
   const readConfirmation = (token: string): ReadResult => {
     const opened = openToken<ConfirmPayload>('confirm', token, keys, now());
@@ -98,5 +137,5 @@ export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policy
 
   const confirmSubscription = (token: string) => timed<ConfirmResult>('confirm', confirm(token), { status: 'unavailable' });
 
-  return { requestConfirmation, readConfirmation, confirmSubscription };
+  return { requestConfirmation, submitContact, readConfirmation, confirmSubscription };
 };

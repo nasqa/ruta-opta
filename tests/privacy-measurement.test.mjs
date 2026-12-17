@@ -7,6 +7,7 @@ const locales = {
   es: {
     policy: es.Privacy,
     consent: es.Waitlist.consent,
+    contact: es.Waitlist.contact,
     address: 'privacidad@rutaopta.org',
     businessDays: 'días hábiles',
     yearly: 'Una vez al año',
@@ -15,10 +16,16 @@ const locales = {
     ourNews: 'Para dejar de recibir nuestras novedades',
     everyEmail: /dejar de recibir correos|que trae cada uno/,
     linkCount: 'contar inscripciones por enlace',
+    fields: ['nombre', 'correo electrónico', 'teléfono', 'entidad u organización'],
+    adults: 'mayores de 18 años',
+    channels: ['correo', 'teléfono', 'WhatsApp'],
+    notices: 'avisos de nuevos contactos',
+    stopContact: 'dejemos de contactarte por correo, teléfono o WhatsApp',
   },
   en: {
     policy: en.Privacy,
     consent: en.Waitlist.consent,
+    contact: en.Waitlist.contact,
     address: 'privacy@rutaopta.org',
     businessDays: 'business days',
     yearly: 'Once a year',
@@ -27,6 +34,11 @@ const locales = {
     ourNews: 'To stop receiving our news',
     everyEmail: /stop receiving emails|link in any of them/,
     linkCount: 'count sign-ups per link',
+    fields: ['name', 'email address', 'phone number', 'entity or organization'],
+    adults: 'over 18',
+    channels: ['email', 'phone', 'WhatsApp'],
+    notices: 'new-contact notices',
+    stopContact: 'stop contacting you by email, phone or WhatsApp',
   },
 };
 
@@ -71,12 +83,30 @@ test('the controller section ends with the privacy address', () => {
   }
 });
 
-test('the data section ends with the sign-up protection: it names the IP address and says the codes stay', () => {
-  for (const [locale, { policy, ipAddress, notDeleted }] of Object.entries(locales)) {
-    const [, protection, ...rest] = paragraphs(policy.sections.data.text);
-    assert.deepEqual(rest, [], `${locale}: more than two paragraphs`);
-    assert.ok(protection?.includes(ipAddress), `${locale}: the second paragraph does not name the IP address`);
-    assert.ok(protection.includes(notDeleted), `${locale}: the second paragraph does not say the codes are not deleted automatically`);
+// The form asks for four things and the second paragraph says where they go; the policy is for adults; the sign-up protection stays last
+test('the data section names what the form asks, says it is for adults and ends with the sign-up protection', () => {
+  for (const [locale, { policy, ipAddress, notDeleted, fields, adults }] of Object.entries(locales)) {
+    const [asked, kept, forAdults, protection, ...rest] = paragraphs(policy.sections.data.text);
+    assert.deepEqual(rest, [], `${locale}: more than four paragraphs`);
+    for (const field of fields) assert.ok(asked?.includes(field), `${locale}: the first paragraph does not name "${field}"`);
+    assert.ok(kept?.includes(fields[3]) || kept?.includes(fields[2]), `${locale}: the second paragraph does not say what reaches the team`);
+    assert.ok(forAdults?.includes(adults), `${locale}: the third paragraph does not say the form is for adults`);
+    assert.ok(protection?.includes(ipAddress), `${locale}: the last paragraph does not name the IP address`);
+    assert.ok(protection.includes(notDeleted), `${locale}: the last paragraph does not say the codes are not deleted automatically`);
+  }
+});
+
+test('the purpose and the providers say the contact request, the channels and the team notice', () => {
+  for (const [locale, { policy, channels, notices }] of Object.entries(locales)) {
+    for (const channel of channels) assert.ok(policy.sections.purpose.text.includes(channel), `${locale}: the purpose section does not name ${channel}`);
+    assert.ok(policy.sections.processor.text.includes(notices), `${locale}: the providers section does not say "${notices}"`);
+  }
+});
+
+test('the rights section says how to stop being contacted', () => {
+  for (const [locale, { policy, stopContact, address }] of Object.entries(locales)) {
+    assert.ok(policy.sections.rights.text.includes(stopContact), `${locale}: the rights section does not say "${stopContact}"`);
+    assert.ok(policy.sections.rights.text.endsWith(`${address}.`), `${locale}: the rights section must end with the privacy address`);
   }
 });
 
@@ -95,6 +125,15 @@ test('the consent label names Ruta Opta and the count per link, with no link or 
   }
 });
 
+test('the contact authorization names Ruta Opta, every channel and no tag', () => {
+  for (const [locale, { contact, channels }] of Object.entries(locales)) {
+    assert.ok(contact.label.includes('(Ruta Opta)'), `${locale}: the contact label does not name Ruta Opta`);
+    assert.ok(contact.label.includes('Fundación Embajadores de la Paz'), `${locale}: the contact label does not name the foundation`);
+    for (const channel of channels) assert.ok(contact.label.includes(channel), `${locale}: the contact label does not name ${channel}`);
+    assert.doesNotMatch(contact.label, /[<>]/, `${locale}: the contact label holds a tag`);
+  }
+});
+
 test('the consent notice holds the privacy address, the phone and one link to the policy', () => {
   for (const [locale, { consent, address }] of Object.entries(locales)) {
     assert.ok(consent.notice?.includes(address), `${locale}: the consent notice does not hold ${address}`);
@@ -106,7 +145,7 @@ test('the consent notice holds the privacy address, the phone and one link to th
 });
 
 test('the consent messages never write OPTA without Ruta', () => {
-  for (const [locale, { consent }] of Object.entries(locales)) assert.doesNotMatch(JSON.stringify(consent), /(?<!Ruta )OPTA/, locale);
+  for (const [locale, { consent, contact }] of Object.entries(locales)) assert.doesNotMatch(JSON.stringify([consent, contact]), /(?<!Ruta )OPTA/, locale);
 });
 
 test('the effective line is dated and promises the yearly reminder', () => {

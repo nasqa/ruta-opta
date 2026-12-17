@@ -5,15 +5,15 @@ import { headers } from 'next/headers';
 import { redirect } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import { readOriginTag } from './origin-tag';
-import { confirmSubscription, requestConfirmation } from './server';
+import { confirmSubscription, submitContact } from './server';
 import { signupLocales } from './signup-locales';
 import type { ConfirmState, WaitlistState } from './state';
 import { validateWaitlist } from './validate';
 
-export const joinWaitlist = async (_previous: WaitlistState, form: FormData): Promise<WaitlistState> => {
+export const sendContact = async (_previous: WaitlistState, form: FormData): Promise<WaitlistState> => {
   // A person never sees this field; a bot that fills every input does. It gets the same answer and nothing is sent
   const trap = form.get('company');
-  if (typeof trap === 'string' && trap !== '') return { status: 'sent', name: '' };
+  if (typeof trap === 'string' && trap !== '') return { status: 'sent', name: '', newsletter: 'none' };
 
   const validation = validateWaitlist(form);
   if (!validation.ok) return { status: 'invalid', errors: validation.errors, values: validation.values };
@@ -25,9 +25,9 @@ export const joinWaitlist = async (_previous: WaitlistState, form: FormData): Pr
 
   const request = await headers();
   const ip = request.get('x-nf-client-connection-ip') ?? undefined;
-  const result = await requestConfirmation(validation.values, locale, ip, readOriginTag(request.get('referer')));
+  const result = await submitContact(validation.values, locale, ip, readOriginTag(request.get('referer')));
   // The same answer for a new address and one already on the list: the form never reveals who is subscribed
-  return result === 'sent' ? { status: 'sent', name: validation.values.name } : { status: 'unavailable', values: validation.values };
+  return result.status === 'sent' ? { status: 'sent', name: validation.values.name, newsletter: result.newsletter } : { status: 'unavailable', values: validation.values };
 };
 
 export const confirmWaitlist = async (_previous: ConfirmState, form: FormData): Promise<ConfirmState> => {

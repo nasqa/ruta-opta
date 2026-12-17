@@ -14,7 +14,7 @@
     "ogDescription": "A route in progress to recognize the talent of rural families and connect it with opportunities.",
     "title": "The talent in communities can transform their territories.",
     "lead": "We are designing a route for rural families in six territories of Colombia to recognize their talents and turn them into opportunities. We will start with the 12 municipalities of Quindío. We have not opened yet.",
-    "cta": "Follow the process",
+    "cta": "I want to know more",
     "thesis": {
       "title": "Why Ruta Opta exists",
       "text": "Ruta Opta was born after the earthquake of 10 August 2026. Stephania Forero, legal representative of Fundación Embajadores de la Paz, had spent years visiting rural communities and had seen a great deal of talent without tools. She decided to leave behind “isolated interventions” and build a route that connects that talent with opportunities.",
@@ -152,12 +152,12 @@
         }
       }
     },
-    "listTitle": "Follow the process from the start",
-    "listLead": "Leave us your name and email and we'll write when there is something real to tell.",
+    "listTitle": "I want to know more",
+    "listLead": "Leave us your details and we'll write to you.",
     "privacyLink": "Data protection policy",
     "overline": "Talent and community tourism · in progress",
     "ctaAllies": "I want to be an ally",
-    "ctaNote": "One email when there is something real to tell. Unsubscribe whenever you like.",
+    "ctaNote": "Leave us your details and we'll write to you. News by email is optional.",
     "places": {
       "title": "Six territories, one route",
       "lead": "In every territory we start by listening to those who govern and live in it, in their own ways of deciding: mayors' offices, community action boards and families.",
@@ -206,7 +206,7 @@
         "a": "Not yet. First we need the process, the reports and the protection protocols in place. If you would like to partner with a specific contribution, write to us."
       }
     },
-    "listPromise": "We will tell you how the route is advancing and when Turismo Vivo opens.",
+    "listPromise": "If you tick the news box, we'll tell you how the route is advancing and when Turismo Vivo opens.",
     "alliesOther": {
       "title": "Is yours a different case?",
       "whatsappText": "Write to us, tell us who you are and how you would like to take part.",
@@ -223,18 +223,33 @@
       "placeholder": "name@email.com",
       "error": "Check your email: something seems to be missing. Example: name@email.com."
     },
+    "phone": {
+      "label": "Your phone or WhatsApp",
+      "placeholder": "+57 300 000 0000",
+      "error": "Check the phone number: enter 7 to 15 digits. Example: +57 300 000 0000."
+    },
+    "entity": {
+      "label": "Entity or organization (optional)",
+      "error": "Use 80 characters at most."
+    },
+    "contact": {
+      "label": "I authorize Fundación Embajadores de la Paz (Ruta Opta) to contact me by email, phone or WhatsApp to talk about how to take part or collaborate.",
+      "error": "We need your authorization to write to you."
+    },
     "consent": {
       "label": "I authorize Fundación Embajadores de la Paz (Ruta Opta) to process my data to send me news, let me know when we open and count sign-ups per link.",
-      "notice": "You can access, correct or delete your data and withdraw your permission. privacy@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Data policy</privacy>",
-      "error": "We need your authorization to sign you up."
+      "notice": "You can access, correct or delete your data and withdraw your permission. privacy@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Data policy</privacy>"
     },
-    "submit": "Follow the process",
+    "submit": "Send",
     "note": "Few emails, only the important ones.",
     "sent": {
       "title": "Almost there, {name}.",
-      "text": "We sent you an email to confirm your signup. If you don't see it in a few minutes, check your spam folder."
+      "text": "We sent you an email to confirm your signup. If you don't see it in a few minutes, check your spam folder.",
+      "contactTitle": "Thank you, {name}.",
+      "contact": "We'll write to you soon.",
+      "newsletterFailed": "We couldn't send you the email to confirm the news. Try again in a few minutes."
     },
-    "unavailable": "We couldn't send your signup. Your details are still here: try again in a few minutes."
+    "unavailable": "We couldn't send your details. They are still here: try again in a few minutes."
   },
   "Privacy": {
     "metaTitle": "Data protection policy",
@@ -250,11 +265,11 @@
       },
       "data": {
         "title": "What data we ask for",
-        "text": "For the waitlist we ask for your name and your email address. If you came through one of our links, such as the one on Instagram, we also note which one. We keep them until you unsubscribe; after that we keep them only so we never email you again.\n\nTo protect the form from abuse, we keep codes made from your email address and your IP address, with the date of the attempt. They are only used to limit how many attempts can be made. We don't store your IP address, and your email address can't be read from those codes. For now they are not deleted automatically."
+        "text": "In the form on the site we ask for your name, your email address and your phone number. You can also tell us which entity or organization you come from, but that is optional. If you tick the news box, your name and email address go into our news list, and if you came through one of our links, such as the one on Instagram, we also note which one.\n\nYour name, email address, phone number and entity reach our team by email. We keep them while we stay in touch with you about your participation or collaboration, and we delete them if you ask us to. The ones on the news list we keep until you unsubscribe; after that we keep them only so we never email you again.\n\nThis form is for people over 18. If you want a minor to take part, write to us yourself, as a mother, father or representative.\n\nTo protect the form from abuse, we keep codes made from your email address and your IP address, with the date of the attempt. They are only used to limit how many attempts can be made. We don't store your IP address, and your email address can't be read from those codes. For now they are not deleted automatically."
       },
       "purpose": {
         "title": "What we use it for",
-        "text": "We use your name and email to send you news from Ruta Opta and let you know when we open. We use the link you came through only to count how many people sign up from each one. We don't use this data for anything else."
+        "text": "We use your name, email address and phone number to reply to you and talk with you, by email, phone call or WhatsApp, about how to take part or collaborate with Ruta Opta. If you tick the news box, we also use your name and email address to send you news from Ruta Opta and let you know when we open. We use the link you came through only to count how many people sign up from each one. We don't use this data for anything else."
       },
       "measurement": {
         "title": "How we measure visits",
@@ -266,11 +281,11 @@
       },
       "processor": {
         "title": "Who helps us",
-        "text": "We send newsletters with Zoho Campaigns and confirmation emails with Zoho CPaaS, both from Zoho Corporation. The site is hosted on Netlify. Visit data passes through Netlify and is processed by Plausible Insights OÜ, a company in Estonia that stores it on servers in the European Union. These providers may store data on servers outside Colombia."
+        "text": "We send newsletters with Zoho Campaigns, and confirmation emails and new-contact notices with Zoho CPaaS, both from Zoho Corporation. Those notices arrive in our team's mailbox, which is managed by our email provider. The site is hosted on Netlify. Visit data passes through Netlify and is processed by Plausible Insights OÜ, a company in Estonia that stores it on servers in the European Union. These providers may store data on servers outside Colombia."
       },
       "rights": {
         "title": "Your rights",
-        "text": "You can see, update and correct your data, ask us to delete it and withdraw your authorization. You can also ask for proof of the authorization you gave us, ask what we have used your data for and access it free of charge. To stop receiving our news, use the unsubscribe link in those emails."
+        "text": "You can see, update and correct your data, ask us to delete it and withdraw your authorization. You can also ask for proof of the authorization you gave us, ask what we have used your data for and access it free of charge. To stop receiving our news, use the unsubscribe link in those emails. To have us stop contacting you by email, phone or WhatsApp, write to us at privacy@rutaopta.org."
       },
       "requests": {
         "title": "How to exercise your rights",
@@ -376,5 +391,26 @@
       "allies": "Allies",
       "faq": "Questions"
     }
+  },
+  "ContactNotice": {
+    "sender": "Ruta Opta",
+    "subject": "Nuevo contacto · Ruta Opta",
+    "heading": "Nuevo contacto desde el sitio",
+    "intro": "Alguien dejó sus datos en el formulario de rutaopta.org y autorizó que le escribamos. Responde por el medio que prefieras. Este correo es también la prueba de su autorización.",
+    "labels": {
+      "name": "Nombre",
+      "email": "Correo",
+      "phone": "Teléfono o WhatsApp",
+      "entity": "Entidad u organización",
+      "contact": "Autoriza que lo contactemos por correo, teléfono o WhatsApp",
+      "newsletter": "Quiere novedades por correo",
+      "language": "Idioma",
+      "form": "Formulario",
+      "policy": "Versión de la política",
+      "at": "Fecha y hora (UTC)"
+    },
+    "yes": "Sí",
+    "no": "No",
+    "empty": "—"
   }
 }

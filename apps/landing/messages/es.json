@@ -14,7 +14,7 @@
     "ogDescription": "Una ruta en construcción para reconocer el talento de familias rurales y conectarlo con oportunidades.",
     "title": "El talento de las comunidades puede transformar sus territorios.",
     "lead": "Estamos diseñando una ruta para que familias rurales de seis territorios de Colombia reconozcan sus talentos y los conviertan en oportunidades. Vamos a empezar por los 12 municipios del Quindío. Aún no abrimos.",
-    "cta": "Quiero seguir el proceso",
+    "cta": "Quiero conocer más",
     "thesis": {
       "title": "Por qué existe Ruta Opta",
       "text": "Ruta Opta nació después del terremoto del 10 de agosto de 2026. Stephania Forero, representante legal de la Fundación Embajadores de la Paz, llevaba años recorriendo comunidades rurales y había visto mucho talento sin herramientas. Decidió dejar atrás las «intervenciones aisladas» y construir una ruta que conecte ese talento con oportunidades.",
@@ -152,12 +152,12 @@
         }
       }
     },
-    "listTitle": "Sigue el proceso desde el principio",
-    "listLead": "Déjanos tu nombre y tu correo y te escribimos cuando haya algo real que contar.",
+    "listTitle": "Quiero conocer más",
+    "listLead": "Déjanos tus datos y te escribimos.",
     "privacyLink": "Política de tratamiento de datos",
     "overline": "Talento y turismo comunitario · en construcción",
     "ctaAllies": "Quiero ser aliado",
-    "ctaNote": "Un correo cuando haya algo real que contar. Te das de baja cuando quieras.",
+    "ctaNote": "Déjanos tus datos y te escribimos. Las novedades por correo son opcionales.",
     "places": {
       "title": "Seis territorios, una misma ruta",
       "lead": "En cada territorio empezamos escuchando a quienes lo gobiernan y lo habitan, con sus propias formas de decidir: alcaldías, juntas de acción comunal y familias.",
@@ -206,7 +206,7 @@
         "a": "Todavía no. Antes necesitamos tener listos el proceso, los reportes y los protocolos de protección. Si quieres aliarte con un aporte concreto, escríbenos."
       }
     },
-    "listPromise": "Te contamos cómo avanza la ruta y cuándo abre Turismo Vivo.",
+    "listPromise": "Si marcas las novedades, te contamos cómo avanza la ruta y cuándo abre Turismo Vivo.",
     "alliesOther": {
       "title": "¿Tu caso es otro?",
       "whatsappText": "Escríbenos, cuéntanos quién eres y cómo te gustaría participar.",
@@ -223,18 +223,33 @@
       "placeholder": "nombre@correo.com",
       "error": "Revisa el correo: parece que le falta algo. Ejemplo: nombre@correo.com."
     },
+    "phone": {
+      "label": "Tu teléfono o WhatsApp",
+      "placeholder": "+57 300 000 0000",
+      "error": "Revisa el teléfono: escribe entre 7 y 15 números. Ejemplo: +57 300 000 0000."
+    },
+    "entity": {
+      "label": "Entidad u organización (opcional)",
+      "error": "Usa máximo 80 caracteres."
+    },
+    "contact": {
+      "label": "Autorizo a la Fundación Embajadores de la Paz (Ruta Opta) a contactarme por correo, teléfono o WhatsApp para hablar de cómo participar o colaborar.",
+      "error": "Para escribirte necesitamos tu autorización."
+    },
     "consent": {
       "label": "Autorizo a la Fundación Embajadores de la Paz (Ruta Opta) a tratar mis datos para enviarme novedades, avisarme cuando abramos y contar inscripciones por enlace.",
-      "notice": "Puedes consultar, corregir o borrar tus datos y retirar tu permiso. privacidad@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Política de datos</privacy>",
-      "error": "Para inscribirte necesitamos tu autorización."
+      "notice": "Puedes consultar, corregir o borrar tus datos y retirar tu permiso. privacidad@rutaopta.org · +57\u00a0310\u00a0587\u00a04657 <privacy>Política de datos</privacy>"
     },
-    "submit": "Quiero seguir el proceso",
+    "submit": "Enviar",
     "note": "Pocos correos, solo los importantes.",
     "sent": {
       "title": "Casi listo, {name}.",
-      "text": "Te enviamos un correo para confirmar tu inscripción. Si no lo ves en unos minutos, revisa la carpeta de correo no deseado."
+      "text": "Te enviamos un correo para confirmar tu inscripción. Si no lo ves en unos minutos, revisa la carpeta de correo no deseado.",
+      "contactTitle": "Gracias, {name}.",
+      "contact": "Te escribiremos pronto.",
+      "newsletterFailed": "No pudimos enviarte el correo para confirmar las novedades. Inténtalo de nuevo en unos minutos."
     },
-    "unavailable": "No pudimos enviar tu inscripción. Tus datos siguen aquí: inténtalo de nuevo en unos minutos."
+    "unavailable": "No pudimos enviar tus datos. Siguen aquí: inténtalo de nuevo en unos minutos."
   },
   "Privacy": {
     "metaTitle": "Política de tratamiento de datos",
@@ -250,11 +265,11 @@
       },
       "data": {
         "title": "Qué datos pedimos",
-        "text": "Para la lista de espera pedimos tu nombre y tu correo electrónico. Si llegaste desde uno de nuestros enlaces, como el de Instagram, también anotamos cuál fue. Los conservamos hasta que te des de baja; después los guardamos solo para no volver a escribirte.\n\nPara proteger el formulario contra abusos, guardamos códigos creados a partir de tu correo y de tu dirección IP, con la fecha del intento. Solo sirven para limitar cuántas veces se puede intentar. No guardamos la dirección IP, y tu correo no se puede leer a partir de esos códigos. Por ahora no se borran automáticamente."
+        "text": "En el formulario del sitio pedimos tu nombre, tu correo electrónico y tu teléfono. También puedes contarnos de qué entidad u organización vienes, pero es opcional. Si marcas la casilla de novedades, tu nombre y tu correo entran a nuestra lista de novedades, y si llegaste desde uno de nuestros enlaces, como el de Instagram, anotamos cuál fue.\n\nTu nombre, correo, teléfono y entidad llegan por correo a nuestro equipo. Los conservamos mientras sigamos en contacto contigo sobre tu participación o colaboración, y los borramos si nos lo pides. Los de la lista de novedades los conservamos hasta que te des de baja; después los guardamos solo para no volver a escribirte.\n\nEste formulario es para mayores de 18 años. Si quieres que un menor participe, escríbenos tú, como madre, padre o representante.\n\nPara proteger el formulario contra abusos, guardamos códigos creados a partir de tu correo y de tu dirección IP, con la fecha del intento. Solo sirven para limitar cuántas veces se puede intentar. No guardamos la dirección IP, y tu correo no se puede leer a partir de esos códigos. Por ahora no se borran automáticamente."
       },
       "purpose": {
         "title": "Para qué los usamos",
-        "text": "Usamos tu nombre y tu correo para enviarte novedades de Ruta Opta y avisarte cuando abramos. El dato del enlace por el que llegaste lo usamos solo para contar cuántas personas se inscriben desde cada uno. No usamos estos datos para otra cosa."
+        "text": "Usamos tu nombre, tu correo y tu teléfono para responderte y hablar contigo, por correo, llamada o WhatsApp, sobre cómo participar o colaborar con Ruta Opta. Si marcas la casilla de novedades, usamos tu nombre y tu correo también para enviarte novedades de Ruta Opta y avisarte cuando abramos. El dato del enlace por el que llegaste lo usamos solo para contar cuántas personas se inscriben desde cada uno. No usamos estos datos para otra cosa."
       },
       "measurement": {
         "title": "Cómo medimos las visitas",
@@ -266,11 +281,11 @@
       },
       "processor": {
         "title": "Quién nos ayuda",
-        "text": "Enviamos los boletines con Zoho Campaigns y los correos de confirmación con Zoho CPaaS, ambos de Zoho Corporation. El sitio está alojado en Netlify. Los datos de las visitas pasan por Netlify y los procesa Plausible Insights OÜ, una empresa de Estonia que los guarda en servidores de la Unión Europea. Estos proveedores pueden guardar datos en servidores fuera de Colombia."
+        "text": "Enviamos los boletines con Zoho Campaigns, y los correos de confirmación y los avisos de nuevos contactos con Zoho CPaaS, ambos de Zoho Corporation. Esos avisos llegan al buzón de nuestro equipo, que administra nuestro proveedor de correo. El sitio está alojado en Netlify. Los datos de las visitas pasan por Netlify y los procesa Plausible Insights OÜ, una empresa de Estonia que los guarda en servidores de la Unión Europea. Estos proveedores pueden guardar datos en servidores fuera de Colombia."
       },
       "rights": {
         "title": "Tus derechos",
-        "text": "Puedes conocer, actualizar y corregir tus datos, pedir que los eliminemos y retirar tu autorización. También puedes pedir una prueba de la autorización que nos diste, preguntar qué uso les hemos dado y consultarlos gratis. Para dejar de recibir nuestras novedades, usa el enlace para darte de baja que traen esos correos."
+        "text": "Puedes conocer, actualizar y corregir tus datos, pedir que los eliminemos y retirar tu autorización. También puedes pedir una prueba de la autorización que nos diste, preguntar qué uso les hemos dado y consultarlos gratis. Para dejar de recibir nuestras novedades, usa el enlace para darte de baja que traen esos correos. Para que dejemos de contactarte por correo, teléfono o WhatsApp, escríbenos a privacidad@rutaopta.org."
       },
       "requests": {
         "title": "Cómo ejercer tus derechos",
@@ -376,5 +391,26 @@
       "allies": "Aliados",
       "faq": "Preguntas"
     }
+  },
+  "ContactNotice": {
+    "sender": "Ruta Opta",
+    "subject": "Nuevo contacto · Ruta Opta",
+    "heading": "Nuevo contacto desde el sitio",
+    "intro": "Alguien dejó sus datos en el formulario de rutaopta.org y autorizó que le escribamos. Responde por el medio que prefieras. Este correo es también la prueba de su autorización.",
+    "labels": {
+      "name": "Nombre",
+      "email": "Correo",
+      "phone": "Teléfono o WhatsApp",
+      "entity": "Entidad u organización",
+      "contact": "Autoriza que lo contactemos por correo, teléfono o WhatsApp",
+      "newsletter": "Quiere novedades por correo",
+      "language": "Idioma",
+      "form": "Formulario",
+      "policy": "Versión de la política",
+      "at": "Fecha y hora (UTC)"
+    },
+    "yes": "Sí",
+    "no": "No",
+    "empty": "—"
   }
 }
