@@ -112,9 +112,9 @@ test('the footer, the allies and the policy agree on every contact, in both loca
     for (const { cta } of sectionButtons) {
       assert.notEqual(SiteShell.whatsappFloat.label, Prelaunch.allies.whatsapp.opensNewTab.replace('{label}', cta), `${locale}: the floating WhatsApp button needs a name of its own`);
     }
-    // The profile is @rutaopta; the visible text names the handle and the link goes to that profile
-    assert.equal(footer.instagramUrl, 'https://www.instagram.com/rutaopta/', `${locale}: footer.instagramUrl`);
-    assert.ok(footer.instagram.includes('@rutaopta'), `${locale}: the visible Instagram handle`);
+    // The profile is @stepha_gestorasocial; the visible text names the handle and the link goes to that profile
+    assert.equal(footer.instagramUrl, 'https://www.instagram.com/stepha_gestorasocial/', `${locale}: footer.instagramUrl`);
+    assert.ok(footer.instagram.includes('@stepha_gestorasocial'), `${locale}: the visible Instagram handle`);
     assert.ok(footer.place.startsWith(`${Prelaunch.who.locality}, ${Prelaunch.who.region}`), `${locale}: footer.place`);
   }
 });

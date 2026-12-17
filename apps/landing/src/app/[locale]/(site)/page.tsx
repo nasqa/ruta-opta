@@ -73,7 +73,7 @@ const PrelaunchPage = () => {
     email: t('allies.email.address'),
     phone: t('allies.whatsapp.number'),
     parent: t('who.legalName'),
-    sameAs: [shell('footer.instagramUrl')],
+    // No sameAs: the footer's Instagram account is personal, not a profile the owner declared as the organization's
   });
 
   return (

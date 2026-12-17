@@ -3,7 +3,7 @@
 
 // The addresses the site shows; the tests compare them with the messages
 export const infoEmail = 'info@rutaopta.org';
-export const instagramUrl = 'https://www.instagram.com/rutaopta/';
+export const instagramUrl = 'https://www.instagram.com/stepha_gestorasocial/';
 export const rightsEmails = ['privacidad@rutaopta.org', 'privacy@rutaopta.org'];
 
 // href is the attribute as written (getAttribute), not the resolved address: resolved, #lista would take the host and path of its page

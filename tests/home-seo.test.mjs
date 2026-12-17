@@ -20,7 +20,6 @@ const org = {
   email: 'info@rutaopta.org',
   phone: '573105874657',
   parent: 'Fundación Embajadores de la Paz',
-  sameAs: ['https://www.instagram.com/rutaopta/'],
 };
 
 const keysDeep = (value) =>
@@ -76,9 +75,17 @@ test('Ruta Opta is an initiative of the foundation, not the foundation: the lega
   assert.deepEqual(organization.parentOrganization, { '@type': 'Organization', name: 'Fundación Embajadores de la Paz', address });
 });
 
-test('the Organization lists its Instagram profile as sameAs, the one profile the owner confirmed, and the WebSite lists none', () => {
-  assert.deepEqual(organization.sameAs, ['https://www.instagram.com/rutaopta/']);
+test('no profile is confirmed as Ruta Opta\'s own, so sameAs is left out rather than empty, and the WebSite lists none either', () => {
+  assert.ok(!('sameAs' in organization), 'the Organization carries no sameAs');
+  assert.ok(!('sameAs' in node(homeJsonLd({ ...org, sameAs: [] }), 'Organization')), 'an empty list is omitted, not emitted');
   assert.ok(!('sameAs' in website), 'the WebSite carries no sameAs');
+});
+
+test('a profile the owner confirms is listed as sameAs on the Organization only', () => {
+  const profiles = ['https://example.org/ruta-opta'];
+  const confirmed = homeJsonLd({ ...org, sameAs: profiles });
+  assert.deepEqual(node(confirmed, 'Organization').sameAs, profiles);
+  assert.ok(!('sameAs' in node(confirmed, 'WebSite')));
 });
 
 test('every node is a plain schema.org type: no NGO, whose status we have not confirmed, and no FAQPage or Tourist* type', () => {
