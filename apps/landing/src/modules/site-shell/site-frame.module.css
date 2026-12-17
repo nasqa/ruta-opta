@@ -103,7 +103,7 @@
   text-decoration-line: underline;
 }
 
-/* The WhatsApp button: a square tab docked to the end edge of the window, above the page and its footer. It is a little larger than a
+/* The WhatsApp button: a square tab docked to the end edge of the window, above the page and its footer. It is as large as a
    large control. Only the corners facing the page are rounded, with the theme's item shape, and the overlay shadow lifts it off the
    paper */
 .whatsapp {
@@ -112,8 +112,8 @@
   inset-inline-end: 0;
   z-index: var(--mantine-z-index-modal);
   display: block;
-  width: calc(var(--control-height-lg) + var(--space-2));
-  height: calc(var(--control-height-lg) + var(--space-2));
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
   overflow: hidden;
   border-start-start-radius: var(--shape-item);
   border-end-start-radius: var(--shape-item);
@@ -123,7 +123,7 @@
 /* Focus stops above the button, as it stops below the header: a control that takes focus near the bottom of the window is scrolled
    clear of the button's height, its offset from the edge and the same gap again */
 html:has(.whatsapp) {
-  scroll-padding-bottom: calc(var(--control-height-lg) + var(--space-2) + 2 * var(--space-4) + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(var(--control-height-lg) + 2 * var(--space-4) + env(safe-area-inset-bottom));
 }
 
 /* Inside the edge of the tab, so the ring is not cut off where the tab meets the edge of the window */

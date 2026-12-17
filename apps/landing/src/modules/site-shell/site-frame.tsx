@@ -12,7 +12,7 @@ import styles from './site-frame.module.css';
 const { props: logoProps } = getImageProps({ src: logo, alt: '', width: 176, loading: 'lazy' });
 
 // WhatsApp's own round mark, green included: its colour is the brand's, so it lives in the file and not in the theme
-const { props: whatsappProps } = getImageProps({ src: whatsapp, alt: '', width: 56, height: 56 });
+const { props: whatsappProps } = getImageProps({ src: whatsapp, alt: '', width: 48, height: 48 });
 
 // Attributes the route hands down for the links that reach Ruta Opta; what they mean is the route's business
 type Tracking = { className?: string; [key: `data-${string}`]: string | undefined };
