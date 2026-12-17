@@ -12,7 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Show figures as goals until evidence backs them.
 - Text over a photo always gets a scrim (a veil).
-- Every form returns a request number and reaches an owner. The waitlist form is the exception to the number: our own confirmation email is its receipt, and the list belongs to Fundación Embajadores de la Paz (OPTA).
+- Every form returns a request number and reaches an owner. The waitlist form is the exception to the number: our own confirmation email is its receipt, and the list belongs to Fundación Embajadores de la Paz (OPTA). The contact form is a second exception, decided by the owner on 2026-12-17: its receipt is the on-screen thank-you, no e-mail goes to an address nobody has verified, and it reaches the team inbox (info@rutaopta.org), whose reader is named in the register action `name-contact-inbox-owner`.
 
 ## Client islands
 
