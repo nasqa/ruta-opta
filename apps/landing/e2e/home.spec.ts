@@ -53,7 +53,7 @@ for (const locale of locales) {
       expect(await page.locator('main > section[id]').evaluateAll((elements) => elements.map(({ id }) => id))).toEqual([...sections, 'lista']);
     });
 
-    test('the sticky header links to the sections from 62em, lands them below itself, and drops the links on phones', async ({ page }) => {
+    test('the sticky header links to the sections from 62em, lands them below itself, and takes the links off the header on phones', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(`/${locale}`);
       const header = page.getByRole('banner');
@@ -74,6 +74,39 @@ for (const locale of locales) {
 
       await page.setViewportSize({ width: 375, height: 667 });
       await expect(header.locator(`nav[aria-label="${SiteShell.sections.label}"]`)).toBeHidden();
+    });
+
+    test('on a phone the section links wait behind the menu button, and the panel closes on a link, on Escape and on a tap outside', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await page.goto(`/${locale}`);
+      const header = page.getByRole('banner');
+      const button = header.getByRole('button', { name: SiteShell.menu, exact: true });
+      const panel = header.getByRole('navigation', { name: SiteShell.menu, exact: true });
+
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel).toBeHidden();
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
+      await button.click();
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel.getByRole('link')).toHaveText(sections.map((section) => SiteShell.sections[section]));
+
+      await panel.getByRole('link', { name: SiteShell.sections.tourism, exact: true }).click();
+      await expect(panel).toBeHidden();
+      await expect(page).toHaveURL(/#tourism$/);
+
+      await button.click();
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+      await expect(button).toBeFocused();
+
+      await button.click();
+      await page.mouse.click(8, 400);
+      await expect(panel).toBeHidden();
+
+      // The header stays on one line even at the narrowest phones: a misfit would show as a sideways scroll
+      await page.setViewportSize({ width: 320, height: 568 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
 
     test('the method is three steps in an ordered list, each with its piece', async ({ page }) => {

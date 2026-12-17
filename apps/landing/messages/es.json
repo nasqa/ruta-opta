@@ -293,6 +293,7 @@
   "SiteShell": {
     "home": "Ruta Opta, inicio",
     "product": "Ruta Opta",
+    "menu": "Menú",
     "languageNav": "Idioma",
     "languages": {
       "es": "Español",

@@ -5,6 +5,7 @@ import type { Href } from '@/i18n/coverage';
 import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import logo from './assets/opta-horizontal-mono.svg';
+import { MobileMenu } from './mobile-menu';
 import styles from './site-header.module.css';
 
 // 120 px wide on desktop; the CSS module narrows it to 96 px on phones
@@ -14,7 +15,7 @@ type Section = { id: string; label: string };
 type SiteHeaderProps = { href: Href; query?: Record<string, string>; sections?: Section[] };
 
 // The switch opens this same page in each locale, query included (/confirm's token), so the page passes its own href. A long page
-// passes its sections, which become in-page links on wide screens
+// passes its sections, which become in-page links on wide screens and a menu on phones
 export const SiteHeader = ({ href, query, sections }: SiteHeaderProps) => {
   const locale = useLocale();
   const t = useTranslations('SiteShell');
@@ -58,6 +59,7 @@ export const SiteHeader = ({ href, query, sections }: SiteHeaderProps) => {
           </Fragment>
         ))}
       </nav>
+      {sections && <MobileMenu sections={sections} label={t('menu')} />}
     </header>
   );
 };
