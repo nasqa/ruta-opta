@@ -10,8 +10,8 @@ const ogLocales = { es: 'es_CO', en: 'en_US' };
 const site = new URL(process.env.URL ?? 'http://localhost:3000');
 const meta = (page: Page, selector: string) => page.locator(selector).getAttribute('content');
 // The sections the header and the footer link to, in page order
-const sections = ['about', 'how', 'tourism', 'allies'] as const;
-const routes = ['train', 'link', 'validate', 'drive', 'accompany', 'share'] as const;
+const sections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
+const routes = ['fund', 'join', 'partner'] as const;
 const privacyPaths = { es: '/es/privacidad', en: '/en/privacy' };
 
 for (const locale of locales) {
@@ -40,6 +40,7 @@ for (const locale of locales) {
         Prelaunch.places.title,
         Prelaunch.methodTitle,
         Prelaunch.tourism.title,
+        Prelaunch.infancia.title,
         Prelaunch.allies.title,
         Prelaunch.who.title,
         Prelaunch.listTitle,
@@ -136,51 +137,58 @@ for (const locale of locales) {
       await expect(page.locator('#allies')).toHaveCount(1);
     });
 
-    test('the allies reach Ruta Opta by WhatsApp and by email', async ({ page }) => {
-      await page.goto(`/${locale}`);
-      const whatsapp = page.getByRole('link', { name: new RegExp(`^${Prelaunch.allies.whatsapp.label}`) });
-      const email = page.getByRole('link', { name: Prelaunch.allies.email.label, exact: true });
-
-      await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/573105874657\?text=/);
-      await expect(whatsapp).toHaveAttribute('target', '_blank');
-      await expect(whatsapp).toHaveAttribute('rel', /noopener/);
-      // The new tab is announced, and the visible label stays inside the accessible name (WCAG 2.5.3)
-      await expect(whatsapp).toHaveAttribute('aria-label', new RegExp(`^${Prelaunch.allies.whatsapp.label} \\(.+\\)$`));
-      await expect(page.locator('section[aria-labelledby="allies-title"]').getByText(Prelaunch.allies.email.address, { exact: true })).toBeVisible();
-      await expect(email).toHaveAttribute('href', /^mailto:info@rutaopta\.org\?subject=/);
-      await expect(page.getByRole('button', { name: Prelaunch.copyEmail, exact: true })).toBeVisible();
-    });
-
-    // Every kind of ally has its own verb, and the message it opens is already written for that kind: the lead arrives qualified
-    test('each ally route opens a WhatsApp message and an email subject written for that kind of ally', async ({ page }) => {
+    // Each way of connecting has its own title, and the message it opens is already written for it: the lead arrives qualified
+    test('each ally route opens a WhatsApp message and an email subject written for it, and collects nothing', async ({ page }) => {
       await page.goto(`/${locale}`);
       const allies = page.locator('section[aria-labelledby="allies-title"]');
       const list = allies.getByRole('list', { name: Prelaunch.allies.title, exact: true });
 
+      await expect(allies.getByText(Prelaunch.allies.text, { exact: true })).toBeVisible();
       await expect(list.getByRole('listitem')).toHaveCount(routes.length);
-      await expect(list.getByRole('heading', { level: 3 })).toHaveText(routes.map((route) => Prelaunch.allies.routes[route].verb));
+      await expect(list.getByRole('heading', { level: 3 })).toHaveText(routes.map((route) => Prelaunch.allies.routes[route].label));
       for (const route of routes) {
         const copy = Prelaunch.allies.routes[route];
-        const whatsapp = list.getByRole('link', { name: new RegExp(`^${copy.cta}`) });
-        const email = list.getByRole('link', { name: `${Prelaunch.allies.byEmail}: ${copy.verb}`, exact: true });
+        const card = list.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: copy.label, exact: true }) });
+        const whatsapp = card.getByRole('link', { name: new RegExp(`^${copy.cta}`) });
+        const email = card.getByRole('link', { name: `${Prelaunch.allies.byEmail}: ${copy.label}`, exact: true });
 
+        await expect(card.getByText(copy.offer, { exact: true })).toBeVisible();
+        await expect(whatsapp).toHaveText(copy.cta);
         await expect(whatsapp).toHaveAttribute('href', `https://wa.me/${Prelaunch.allies.whatsapp.number}?text=${encodeURIComponent(copy.message)}`);
         await expect(whatsapp).toHaveAttribute('target', '_blank');
         await expect(whatsapp).toHaveAttribute('rel', /noopener/);
+        // The new tab is announced, and the visible label stays inside the accessible name (WCAG 2.5.3)
         await expect(whatsapp).toHaveAttribute('aria-label', Prelaunch.allies.whatsapp.opensNewTab.replace('{label}', copy.cta));
         await expect(email).toHaveAttribute('href', `mailto:${Prelaunch.allies.email.address}?subject=${encodeURIComponent(copy.subject)}`);
       }
+      // Three buttons and nothing else to fill in or copy: no "different case" block, no copy control
+      await expect(allies.locator('input, textarea, select, form, button')).toHaveCount(0);
     });
 
-    test('the copy button puts the address on the clipboard and says so, politely', async ({ page, context }) => {
-      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-      await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
-      const allies = page.locator('section[aria-labelledby="allies-title"]');
+    // Under the tourism panel and before the allies; a plain editorial band, with a call to action for adults only
+    test('the childhood section follows tourism, has no picture, and its call to action opens a written WhatsApp message and email', async ({ page }) => {
+      await page.goto(`/${locale}`);
+      const infancia = page.locator('section#infancia');
 
-      await allies.getByRole('button', { name: Prelaunch.copyEmail, exact: true }).click();
-      await expect(allies.getByRole('button', { name: Prelaunch.copiedEmail, exact: true })).toBeVisible();
-      await expect(allies.locator('[aria-live="polite"]')).toHaveText(Prelaunch.copiedEmail);
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(Prelaunch.allies.email.address);
+      await expect(infancia).toHaveAttribute('aria-labelledby', 'infancia-title');
+      await expect(infancia.getByRole('heading', { level: 2, name: Prelaunch.infancia.title, exact: true })).toBeVisible();
+      await expect(infancia.getByText(Prelaunch.infancia.text, { exact: true })).toBeVisible();
+      await expect(infancia.getByText(Prelaunch.infancia.audience, { exact: true })).toBeVisible();
+      const order = await page.locator('main > section[id]').evaluateAll((elements) => elements.map(({ id }) => id));
+      expect(order.indexOf('infancia')).toBe(order.indexOf('tourism') + 1);
+      // The repository is public and a child's photograph is personal data: the section holds no image at all
+      await expect(infancia.locator('img, picture, svg, video')).toHaveCount(0);
+
+      const whatsapp = infancia.getByRole('link', { name: new RegExp(`^${Prelaunch.infancia.cta}`) });
+      const email = infancia.getByRole('link', { name: `${Prelaunch.allies.byEmail}: ${Prelaunch.infancia.title}`, exact: true });
+      await expect(whatsapp).toHaveText(Prelaunch.infancia.cta);
+      await expect(whatsapp).toHaveAttribute('href', `https://wa.me/${Prelaunch.allies.whatsapp.number}?text=${encodeURIComponent(Prelaunch.infancia.message)}`);
+      await expect(whatsapp).toHaveAttribute('target', '_blank');
+      await expect(whatsapp).toHaveAttribute('rel', /noopener/);
+      await expect(whatsapp).toHaveAttribute('aria-label', Prelaunch.allies.whatsapp.opensNewTab.replace('{label}', Prelaunch.infancia.cta));
+      await expect(email).toHaveText(Prelaunch.allies.byEmail);
+      await expect(email).toHaveAttribute('href', `mailto:${Prelaunch.allies.email.address}?subject=${encodeURIComponent(Prelaunch.infancia.subject)}`);
+      await expect(infancia.locator('input, textarea, select, form, button')).toHaveCount(0);
     });
 
     test('the sign-up consent starts unchecked, and the notice under it links the localized policy', async ({ page }) => {
@@ -489,7 +497,7 @@ for (const locale of locales) {
       await expect(page.getByRole('main').locator('[role="group"][aria-label]')).toHaveCount(1);
       await expect(page.getByRole('main').locator('ul[role="list"][aria-label]')).toHaveCount(0);
       await expect(page.getByRole('list', { name: Prelaunch.thesis.commitmentsLabel, exact: true }).getByRole('listitem')).toHaveCount(4);
-      const leads = ['#hero-title + p', '#thesis-title + div p', '#tourism-title ~ p.t-body-lg', '#allies-title + p', '#list-title + p'];
+      const leads = ['#hero-title + p', '#thesis-title + div p', '#tourism-title ~ p.t-body-lg', '#infancia-title + div > p', '#allies-title + p', '#list-title + p'];
       for (const selector of leads) {
         const paragraph = await page.locator(selector).first().boundingBox();
         if (!paragraph) throw new Error(`${selector} has no paragraph`);
@@ -498,7 +506,7 @@ for (const locale of locales) {
       }
     });
 
-    test('tab goes from the hero button through the allies, the copy control and the policy link to the form, with a visible focus ring', async ({ page }) => {
+    test('tab goes from the hero button through the childhood and allies buttons and the policy link to the form, with a visible focus ring', async ({ page }) => {
       await page.goto(`/${locale}`);
       const cta = page.getByRole('link', { name: Prelaunch.cta, exact: true });
       await cta.focus();
@@ -525,11 +533,8 @@ for (const locale of locales) {
       const expected = [
         '#allies',
         '#lista',
-        // Each route: its WhatsApp button, then its email link
-        ...routes.flatMap(() => ['whatsapp', 'email']),
-        'whatsapp',
-        'email',
-        `button:${Prelaunch.copyEmail}`,
+        // The childhood section's WhatsApp button, then its email link; then each route's, in the same order
+        ...['infancia', ...routes].flatMap(() => ['whatsapp', 'email']),
         privacyPaths[locale],
         'INPUT',
       ];

@@ -85,72 +85,38 @@
     },
     "allies": {
       "title": "Join as an ally",
-      "text": "We are looking for allies who will walk the process with us from the start. Pick the way that best matches what you can contribute and write to us: the message is already written.",
+      "text": "There are many ways to transform a territory. Choose how you want to connect with Ruta Opta, and let's make opportunities reach further.",
       "whatsapp": {
-        "title": "WhatsApp",
-        "label": "Message us on WhatsApp",
         "opensNewTab": "{label} (opens in a new tab)",
-        "number": "573105874657",
-        "message": "Hello, I would like to learn about Ruta Opta as an ally."
+        "number": "573105874657"
       },
       "email": {
-        "title": "Email",
-        "label": "Email us",
-        "address": "info@rutaopta.org",
-        "subject": "I want to be an ally of Ruta Opta"
+        "address": "info@rutaopta.org"
       },
       "ask": "In your first message, tell us who you are, what you can contribute and in which territory.",
-      "forLabel": "For",
       "byEmail": "Or by email",
-      "byEmailFor": "{label}: {verb}",
+      "byEmailFor": "{label}: {route}",
       "routes": {
-        "train": {
-          "verb": "Train",
-          "who": "Universities, institutes and training centres",
-          "offer": "You contribute content and teachers. A certificate is only possible with a formal agreement.",
-          "cta": "I want to train",
-          "message": "Hello, I represent a training institution and would like to learn how to take part in Ruta Opta.",
-          "subject": "Partnership to train · Ruta Opta"
+        "fund": {
+          "label": "Funders and sponsors",
+          "offer": "Companies, foundations, organizations and individuals who want to invest, donate or sponsor Ruta Opta's projects and initiatives.",
+          "cta": "I want to fund or sponsor",
+          "message": "Hello, I would like to learn how to fund or sponsor Ruta Opta projects.",
+          "subject": "Fund or sponsor · Ruta Opta"
         },
-        "link": {
-          "verb": "Coordinate",
-          "who": "Mayors' offices, governors' offices and other public bodies",
-          "offer": "You contribute spaces, information and coordination with the territory.",
-          "cta": "I want to coordinate",
-          "message": "Hello, I represent a public body and would like to learn how to coordinate with Ruta Opta.",
-          "subject": "Partnership to coordinate · Ruta Opta"
+        "join": {
+          "label": "Volunteers and communities",
+          "offer": "People who want to contribute their talent and time, as well as communities, families, children, young people and entrepreneurs who want to take part in our programs.",
+          "cta": "I want to volunteer or take part",
+          "message": "Hello, I would like to learn how to volunteer or take part in Ruta Opta programs.",
+          "subject": "Volunteer or take part · Ruta Opta"
         },
-        "validate": {
-          "verb": "Validate",
-          "who": "Agencies, lodgings and tourist guides",
-          "offer": "You review each experience with us before it is offered, and can add it to your own offer.",
-          "cta": "I want to validate experiences",
-          "message": "Hello, I represent a tourism business and would like to learn how to validate experiences with Ruta Opta.",
-          "subject": "Partnership to validate experiences · Ruta Opta"
-        },
-        "drive": {
-          "verb": "Drive",
-          "who": "Businesses and foundations",
-          "offer": "You fund or contribute in kind a specific component, with an objective, a cost and a report.",
-          "cta": "I want to drive a component",
-          "message": "Hello, I represent a business or foundation and would like to learn how to drive a component of Ruta Opta.",
-          "subject": "Partnership to drive a component · Ruta Opta"
-        },
-        "accompany": {
-          "verb": "Accompany",
-          "who": "Social, cultural and environmental organizations",
-          "offer": "You contribute specialized support and networks of trust in the territory.",
-          "cta": "I want to accompany",
-          "message": "Hello, I represent an organization and would like to learn how to accompany the Ruta Opta process.",
-          "subject": "Partnership to accompany · Ruta Opta"
-        },
-        "share": {
-          "verb": "Share",
-          "who": "People with a craft, a skill or a connection",
-          "offer": "You contribute your experience: teaching a craft, guiding a proposal or opening a door.",
-          "cta": "I want to share my experience",
-          "message": "Hello, I am a person with experience and would like to learn how to share it with Ruta Opta.",
-          "subject": "Share my experience · Ruta Opta"
+        "partner": {
+          "label": "Strategic allies",
+          "offer": "Companies, institutions, universities, organizations and professionals interested in creating partnerships and contributing knowledge, services and opportunities.",
+          "cta": "I want to be an ally",
+          "message": "Hello, I would like to learn how to partner with Ruta Opta.",
+          "subject": "Become an ally · Ruta Opta"
         }
       }
     },
@@ -172,14 +138,15 @@
       "price": "The price and how it is shared are known before anything is sold."
     },
     "tourismLink": "Tell me when it opens",
-    "copyEmail": "Copy email",
-    "copiedEmail": "Email copied",
-    "listPromise": "We will tell you how the route is advancing and when Turismo Vivo opens.",
-    "alliesOther": {
-      "title": "Is yours a different case?",
-      "whatsappText": "Write to us, tell us who you are and how you would like to take part.",
-      "emailText": "If you prefer email, write to us at this address."
-    }
+    "infancia": {
+      "title": "Ruta Opta for Childhood",
+      "text": "We promote opportunities for children and teenagers to grow, discover their talents and develop their abilities through educational, artistic and playful experiences that strengthen their well-being, their dreams and their life plans.",
+      "audience": "For families and institutions.",
+      "cta": "I want to take part",
+      "message": "Hello, I would like to learn how my family or institution can take part in Ruta Opta for Childhood.",
+      "subject": "Take part in Ruta Opta for Childhood"
+    },
+    "listPromise": "We will tell you how the route is advancing and when Turismo Vivo opens."
   },
   "Waitlist": {
     "name": {
@@ -341,6 +308,7 @@
       "about": "Who we are",
       "how": "How we work",
       "tourism": "Turismo Vivo",
+      "infancia": "Childhood",
       "allies": "Allies"
     }
   }

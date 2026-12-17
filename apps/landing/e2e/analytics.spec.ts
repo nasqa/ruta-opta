@@ -29,8 +29,8 @@ const writtenFor = (event: (typeof events)[EventId], locale: keyof typeof messag
   const { Prelaunch, SiteShell } = messages[locale];
   const whatsapp = event.channel === 'whatsapp';
   if (event.placement === 'floating') return SiteShell.whatsappFloat.message;
+  if (event.placement === 'infancia') return whatsapp ? Prelaunch.infancia.message : Prelaunch.infancia.subject;
   if (!('allyRoute' in event)) return null;
-  if (event.allyRoute === 'other') return whatsapp ? Prelaunch.allies.whatsapp.message : Prelaunch.allies.email.subject;
   const route = Prelaunch.allies.routes[event.allyRoute];
   return whatsapp ? route.message : route.subject;
 };
@@ -46,7 +46,6 @@ const misplacement = (event: (typeof events)[EventId], { tagName, href }: { tagN
     email: () => link.startsWith('mailto:'),
     instagram: () => link === messages[locale].SiteShell.footer.instagramUrl,
     form: () => tagName === 'FORM',
-    copy: () => tagName === 'BUTTON' && href === undefined,
   };
   if (!fits[event.channel]()) return `is on the wrong element for intent "${event.intent}", channel "${event.channel}".`;
   if (event.channel !== 'whatsapp' && event.channel !== 'email') return undefined;

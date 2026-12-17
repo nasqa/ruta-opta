@@ -85,72 +85,38 @@
     },
     "allies": {
       "title": "Súmate como aliado",
-      "text": "Buscamos aliados que acompañen el proceso desde el principio. Elige la forma que más se parece a lo que puedes aportar y escríbenos: el mensaje ya viene listo.",
+      "text": "Hay muchas formas de transformar un territorio. Elige cómo quieres conectar con Ruta Opta y hagamos que las oportunidades lleguen más lejos.",
       "whatsapp": {
-        "title": "WhatsApp",
-        "label": "Escríbenos por WhatsApp",
         "opensNewTab": "{label} (se abre en una pestaña nueva)",
-        "number": "573105874657",
-        "message": "Hola, quiero conocer Ruta Opta como aliado."
+        "number": "573105874657"
       },
       "email": {
-        "title": "Correo",
-        "label": "Escríbenos por correo",
-        "address": "info@rutaopta.org",
-        "subject": "Quiero ser aliado de Ruta Opta"
+        "address": "info@rutaopta.org"
       },
       "ask": "En tu primer mensaje cuéntanos quién eres, qué puedes aportar y en qué territorio.",
-      "forLabel": "Para",
       "byEmail": "O por correo",
-      "byEmailFor": "{label}: {verb}",
+      "byEmailFor": "{label}: {route}",
       "routes": {
-        "train": {
-          "verb": "Formar",
-          "who": "Universidades, institutos y centros de formación",
-          "offer": "Aportas contenidos y docentes. Una certificación solo es posible con un acuerdo formal.",
-          "cta": "Quiero formar",
-          "message": "Hola, represento a una institución de formación y quiero conocer cómo formar parte de Ruta Opta.",
-          "subject": "Alianza para formar · Ruta Opta"
+        "fund": {
+          "label": "Financiadores y patrocinadores",
+          "offer": "Empresas, fundaciones, organizaciones y personas que desean invertir, donar o patrocinar proyectos e iniciativas de Ruta Opta.",
+          "cta": "Quiero financiar o patrocinar",
+          "message": "Hola, quiero conocer cómo financiar o patrocinar proyectos de Ruta Opta.",
+          "subject": "Financiar o patrocinar · Ruta Opta"
         },
-        "link": {
-          "verb": "Articular",
-          "who": "Alcaldías, gobernaciones y otras entidades públicas",
-          "offer": "Aportas espacios, información y articulación con el territorio.",
-          "cta": "Quiero articular",
-          "message": "Hola, represento a una entidad pública y quiero conocer cómo articular con Ruta Opta.",
-          "subject": "Alianza para articular · Ruta Opta"
+        "join": {
+          "label": "Voluntarios y comunidades",
+          "offer": "Personas que desean aportar su talento y tiempo, así como comunidades, familias, niños, jóvenes y emprendedores que quieren participar en nuestros programas.",
+          "cta": "Quiero ser voluntario o participar",
+          "message": "Hola, quiero conocer cómo ser voluntario o participar en los programas de Ruta Opta.",
+          "subject": "Ser voluntario o participar · Ruta Opta"
         },
-        "validate": {
-          "verb": "Validar",
-          "who": "Agencias, alojamientos y guías de turismo",
-          "offer": "Revisas con nosotros cada experiencia antes de ofrecerla, y puedes sumarla a tu oferta.",
-          "cta": "Quiero validar experiencias",
-          "message": "Hola, represento a un negocio de turismo y quiero conocer cómo validar experiencias con Ruta Opta.",
-          "subject": "Alianza para validar experiencias · Ruta Opta"
-        },
-        "drive": {
-          "verb": "Impulsar",
-          "who": "Empresas y fundaciones",
-          "offer": "Financias o aportas en especie un componente concreto, con objetivo, costo y reporte.",
-          "cta": "Quiero impulsar",
-          "message": "Hola, represento a una empresa o fundación y quiero conocer cómo impulsar un componente de Ruta Opta.",
-          "subject": "Alianza para impulsar un componente · Ruta Opta"
-        },
-        "accompany": {
-          "verb": "Acompañar",
-          "who": "Organizaciones sociales, culturales y ambientales",
-          "offer": "Aportas acompañamiento especializado y redes de confianza en el territorio.",
-          "cta": "Quiero acompañar",
-          "message": "Hola, represento a una organización y quiero conocer cómo acompañar el proceso de Ruta Opta.",
-          "subject": "Alianza para acompañar · Ruta Opta"
-        },
-        "share": {
-          "verb": "Compartir",
-          "who": "Personas con un oficio, un saber o una conexión",
-          "offer": "Aportas tu experiencia: enseñar un oficio, orientar una propuesta o abrir una puerta.",
-          "cta": "Quiero compartir",
-          "message": "Hola, soy una persona con experiencia y quiero conocer cómo compartirla con Ruta Opta.",
-          "subject": "Compartir mi experiencia · Ruta Opta"
+        "partner": {
+          "label": "Aliados estratégicos",
+          "offer": "Empresas, instituciones, universidades, organizaciones y profesionales interesados en crear alianzas, aportar conocimientos, servicios y oportunidades.",
+          "cta": "Quiero ser aliado",
+          "message": "Hola, quiero conocer cómo ser aliado de Ruta Opta.",
+          "subject": "Ser aliado · Ruta Opta"
         }
       }
     },
@@ -172,14 +138,15 @@
       "price": "El precio y el reparto se conocen antes de vender."
     },
     "tourismLink": "Avísame cuando abra",
-    "copyEmail": "Copiar correo",
-    "copiedEmail": "Correo copiado",
-    "listPromise": "Te contamos cómo avanza la ruta y cuándo abre Turismo Vivo.",
-    "alliesOther": {
-      "title": "¿Tu caso es otro?",
-      "whatsappText": "Escríbenos, cuéntanos quién eres y cómo te gustaría participar.",
-      "emailText": "Si prefieres el correo, escríbenos a esta dirección."
-    }
+    "infancia": {
+      "title": "Ruta Opta por la Infancia",
+      "text": "Impulsamos oportunidades para que niños, niñas y adolescentes crezcan, descubran sus talentos y desarrollen sus capacidades a través de experiencias educativas, artísticas y lúdicas que fortalecen su bienestar, sus sueños y sus proyectos de vida.",
+      "audience": "Para familias e instituciones.",
+      "cta": "Quiero participar",
+      "message": "Hola, quiero conocer cómo mi familia o mi institución puede participar en Ruta Opta por la Infancia.",
+      "subject": "Participar en Ruta Opta por la Infancia"
+    },
+    "listPromise": "Te contamos cómo avanza la ruta y cuándo abre Turismo Vivo."
   },
   "Waitlist": {
     "name": {
@@ -341,6 +308,7 @@
       "about": "Quiénes somos",
       "how": "Cómo trabajamos",
       "tourism": "Turismo Vivo",
+      "infancia": "Infancia",
       "allies": "Aliados"
     }
   }

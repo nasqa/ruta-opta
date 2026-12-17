@@ -22,7 +22,7 @@ export type SiteTracking = Record<'floating' | 'whatsapp' | 'email' | 'instagram
 const tagged = (slot: Tracking, className?: string) => ({ ...slot, className: [className, slot.className].filter(Boolean).join(' ') || undefined });
 
 // The home's sections, in page order: the footer links to them from every page
-const sections = ['about', 'how', 'tourism', 'allies'] as const;
+const sections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
 
 // Plain HTML instead of Mantine's Container, Group or Anchor: on every route they add client JS (Group measured 33 B), and the budget
 // only goes down. Every link is a plain anchor too: the sticky footer always sits in the viewport (covered, which IntersectionObserver

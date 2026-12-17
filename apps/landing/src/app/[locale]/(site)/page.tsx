@@ -10,6 +10,7 @@ import { eventProps } from '@/modules/analytics/server';
 import { SiteHeader } from '@/modules/site-shell';
 import { Allies } from './_components/home/allies';
 import { Hero } from './_components/home/hero';
+import { Infancia } from './_components/home/infancia';
 import layout from './_components/home/layout.module.css';
 import { homeMetadata, ogCard } from './_components/home/metadata';
 import { Method } from './_components/home/method';
@@ -27,7 +28,7 @@ const logoPath = '/brand/opta-icon-512.png';
 const territories = ['quindio', 'risaralda', 'narino', 'caldas', 'valle', 'choco'] as const;
 
 // The sections the header links to, in page order (their ids are the section ids below)
-const sections = ['about', 'how', 'tourism', 'allies'] as const;
+const sections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
 
 export const generateMetadata = async (): Promise<Metadata> => {
   const locale = await getLocale();
@@ -85,6 +86,7 @@ const PrelaunchPage = () => {
         <Places />
         <Method />
         <Tourism />
+        <Infancia />
         <Allies />
         <Who />
         {/* The closing band fades to the canvas at its foot, where the footer's horizon begins */}
