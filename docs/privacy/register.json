@@ -183,7 +183,7 @@
     },
     {
       "id": "consent-proof",
-      "title": "Keep proof of when each person authorized (Decree 1074, art. 2.2.2.25.2.5). The list's source carries the policy version and the link tag but not the moment of consent, which stays sealed in the token. Check whether Zoho keeps and can export the date a contact was added; if not, send the consent date (a code change)",
+      "title": "Keep proof of when each person authorized (Decree 1074, art. 2.2.2.25.2.5). The list's source carries the policy version and the link tag but not the moment of consent, which stays sealed in the token. Check whether Zoho keeps and can export the date a contact was added; if not, send the consent date (a code change). For contact requests (2026-12-17-draft) nothing verifies the address or the phone: what the team notice holds is a record of the claimed authorization (unverified), and the team confirms consent and identity at the first contact. Whether that is enough: counsel",
       "owner": "Santiago",
       "due": null,
       "repeat": null,

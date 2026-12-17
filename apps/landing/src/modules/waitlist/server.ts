@@ -86,7 +86,8 @@ const contactEmail: WaitlistDeps['contactEmail'] = async (values, meta) => {
     sender: t('sender'),
     subject: t('subject'),
     heading: t('heading'),
-    intro: t('intro'),
+    // Raw: the template's {at}, {form} and {policy} are filled in by the builder, which also keeps them testable
+    intro: t.raw('intro') as string,
     labels: {
       name: t('labels.name'),
       email: t('labels.email'),

@@ -1,0 +1,22 @@
+# 0004. One form: a contact request that notifies the team, and an optional newsletter
+
+Status: proposed (Claude, 2026-12-17). Accepted when Santiago merges the branch.
+
+## Context
+
+The stakeholders asked to capture a phone number and the entity of people who want to know more (`CAMBIOS.docx`, 2026-12-17). Zoho Campaigns documents only first name, last name and e-mail for `listsubscribe`; custom fields are unproven (ADR 0003, "Open questions"), and the double opt-in step had an unverified defect on 2026-11-28. The owner decided on one form, not two, with no extra step for the person.
+
+## Decision
+
+- **One form at `#lista`.** Name, e-mail and phone are required; the entity is optional (80 characters). Box 1 (required) authorizes being contacted by e-mail, phone or WhatsApp. Box 2 (optional) is the newsletter, with the consent wording of 2026-11-25-draft unchanged.
+- **The team gets one e-mail.** `submitContact` (`use-cases.ts`) admits through the same throttle as before, then sends one notice through the existing mailer (Zoho CPaaS) to `info@rutaopta.org` (`CONTACT_TO_ADDRESS` replaces it). Nothing is stored by us. If the notice fails the person sees the unavailable message, keeps what they typed, and nothing is subscribed.
+- **The newsletter stays behind the double opt-in.** Only with box 2 ticked, and only after the notice went out, the existing confirmation e-mail is sent with name and e-mail alone. The phone and the entity never enter the sealed token or Zoho (a test asserts it). If that e-mail fails the person is told only the news is pending.
+- **The notice is a record of a claim, not proof.** Nobody verifies that the e-mail or the phone belong to the person who typed them, and box 1 has no confirmation step on purpose. The notice says "sin verificar", holds when the box was ticked, the form path and the policy version, and asks the team to confirm consent and identity at the first contact before using the data for anything else. It is written in Spanish for the team whatever the visitor's language; `ContactNotice` repeats the Spanish text in `en.json` because the namespaces must match.
+- **Nothing typed comes back.** The thanks greet by name; the phone, the entity and the e-mail are never echoed, logged or sent to measurement.
+- **The policy.** Version `2026-12-17-draft` (data, purpose, providers and rights sections, and the contact authorization `Waitlist.contact.label`). It is unpublished until the owner approves the exact wording (`approve-wording-2026-12-17-draft`).
+
+## Consequences
+
+- The data lives only in a mailbox. Who reads it, how long it stays and who deletes it are open (`name-contact-inbox-owner`, `contact-notice-retention`). A CRM or Zoho custom fields would replace the mailbox later; that is a new provider or a proven Zoho call, and a new policy version.
+- A person can type someone else's contact data and the team will write to them once: the first-contact confirmation is the safeguard, and counsel has not reviewed it.
+- `requestConfirmation` (the news-only path) stays in `use-cases.ts` with its tests; the form no longer reaches it.

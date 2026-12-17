@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import en from '../apps/landing/messages/en.json' with { type: 'json' };
+import es from '../apps/landing/messages/es.json' with { type: 'json' };
 import './support/next-resolution.mjs';
 
 const dir = join(import.meta.dirname, '../apps/landing/src/modules/waitlist');
@@ -562,4 +564,28 @@ test('a store that never answers makes the request unavailable within the deadli
   assert.deepEqual(await slow.waitlist.submitContact(contact, 'es', ip), { status: 'unavailable' });
   assert.ok(performance.now() - started < 1_000);
   assert.deepEqual(slow.logs, [{ event: 'waitlist:deadline', detail: { where: 'request' } }]);
+});
+
+test('the notice says the data is unverified and never calls itself proof of the authorization', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    const email = buildContactEmail(ContactNotice, contact, { locale, policyVersion: '2026-12-17-draft', at });
+    for (const part of [email.text, email.html]) {
+      assert.match(part, /sin verificar/, `${locale}: says it is unverified`);
+      assert.match(part, /no han sido confirmados por su titular/, `${locale}: says the owner has not confirmed`);
+      assert.match(part, /Confirma su autorización y su identidad en el primer contacto/, `${locale}: asks the team to confirm at first contact`);
+      // When the box was ticked, on which form and under which policy
+      for (const fact of ['2026-12-17T19:30:00.000Z', `rutaopta.org/${locale}`, '2026-12-17-draft']) assert.ok(part.includes(fact), `${locale}: ${fact}`);
+      assert.doesNotMatch(part, /prueba de su autorizaci[oó]n|proof/i, `${locale}: calls the record proof`);
+      assert.doesNotMatch(part, /\{(at|form|policy)\}/, `${locale}: an unfilled placeholder`);
+    }
+  }
+});
+
+test('with the news box ticked nobody is subscribed until the confirmation link is opened', async () => {
+  const { mailer, audience, waitlist } = setup();
+  await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip);
+  assert.equal(audience.contacts.size, 0);
+  await waitlist.confirmSubscription(tokenOf(mailer, 1));
+  assert.deepEqual([...audience.contacts.keys()], [contact.email]);
 });
