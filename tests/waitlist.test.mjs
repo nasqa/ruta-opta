@@ -108,3 +108,10 @@ test('a locale takes signups only when its email, its layout strings, confirm pa
     assert.deepEqual(signupLocales({ es, en }), ['es'], `without ${missing}`);
   }
 });
+
+test('an address with quotes and angle brackets passes, and a phone is a plus and digits whatever was typed around them', () => {
+  const result = validateWaitlist(form({ ...ok, email: '"><img/src=x/onerror=alert(1)>@x.co', phone: ' +57 (300) 123-4567 ' }));
+  assert.equal(result.ok, true);
+  assert.equal(result.values.email, '"><img/src=x/onerror=alert(1)>@x.co');
+  assert.equal(result.values.phone, '+573001234567');
+});

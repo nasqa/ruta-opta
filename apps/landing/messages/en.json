@@ -255,8 +255,8 @@
     "metaTitle": "Data protection policy",
     "overline": "Fundación Embajadores de la Paz",
     "title": "Data protection policy",
-    "intro": "This policy explains what data Ruta Opta collects on its website and its waitlist, what we use it for and how you can exercise your rights.",
-    "effective": "In effect since 25 November 2026. The waitlist database stays in effect for as long as Ruta Opta sends news. Once a year we will email you to remind you, and you can unsubscribe from that email.",
+    "intro": "This policy explains what data Ruta Opta collects on its website, in its contact form and in its waitlist, what we use it for and how you can exercise your rights.",
+    "effective": "In effect since 17 December 2026. The waitlist database stays in effect for as long as Ruta Opta sends news. Once a year we will email you to remind you, and you can unsubscribe from that email.",
     "toc": "On this page",
     "sections": {
       "controller": {
@@ -277,7 +277,7 @@
       },
       "contact": {
         "title": "If you write to us by WhatsApp or email",
-        "text": "If you write to us on WhatsApp or at info@rutaopta.org, for example to become an ally, we use what you tell us (your name, your organization and your message) only to reply and to talk with you about that collaboration. WhatsApp, from Meta, and your email provider process those messages under their own terms. You can ask us to delete the conversation by writing to privacy@rutaopta.org."
+        "text": "If you write to us on WhatsApp or at info@rutaopta.org, for example to become an ally, we use what you tell us (your name, your organization and your message) only to reply and to talk with you about that collaboration. WhatsApp, from Meta, and your email provider process those messages under their own terms. You can ask us to delete the conversation by writing to privacy@rutaopta.org. If you write to us about a minor, please do so yourself, as a parent or legal guardian."
       },
       "processor": {
         "title": "Who helps us",
@@ -411,6 +411,14 @@
     },
     "yes": "Yes",
     "no": "No",
-    "empty": "—"
+    "empty": "—",
+    "firstMessage": {
+      "title": "Suggested first message",
+      "text": "Hi, {name}. We are writing from Ruta Opta: you left your details on our site to know more. Was it you? If it wasn't you, tell us and we will delete your data right away."
+    },
+    "links": {
+      "email": "Reply by email",
+      "whatsapp": "Open WhatsApp"
+    }
   }
 }

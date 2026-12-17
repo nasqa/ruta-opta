@@ -103,6 +103,9 @@ const contactEmail: WaitlistDeps['contactEmail'] = async (values, meta) => {
     yes: t('yes'),
     no: t('no'),
     empty: t('empty'),
+    // Raw: {name} is filled in by the builder
+    firstMessage: { title: t('firstMessage.title'), text: t.raw('firstMessage.text') as string },
+    links: { email: t('links.email'), whatsapp: t('links.whatsapp') },
   };
   return buildContactEmail(copy, values, meta);
 };

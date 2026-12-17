@@ -30,6 +30,8 @@ const notice = {
   sender: 'Ruta Opta', subject: 'Nuevo contacto · Ruta Opta', heading: 'Nuevo contacto desde el sitio', intro: 'Alguien dejó sus datos.',
   labels: { name: 'Nombre', email: 'Correo', phone: 'Teléfono', entity: 'Entidad', contact: 'Autoriza contacto', newsletter: 'Novedades', language: 'Idioma', form: 'Formulario', policy: 'Política', at: 'Fecha' },
   yes: 'Sí', no: 'No', empty: '—',
+  firstMessage: { title: 'Primer mensaje', text: 'Hola, {name}.' },
+  links: { email: 'Responder por correo', whatsapp: 'Abrir WhatsApp' },
 };
 const teamAddress = 'info@rutaopta.org';
 
@@ -583,6 +585,66 @@ test('the notice says the data is unverified and never calls itself proof of the
       assert.doesNotMatch(part, /prueba de su autorizaci[oó]n|proof/i, `${locale}: calls the record proof`);
       assert.doesNotMatch(part, /\{(at|form|policy)\}/, `${locale}: an unfilled placeholder`);
     }
+  }
+});
+
+const htmlEscaped = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+
+test('the notice ends with a suggested first message that greets the person by the name they typed', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const first = {
+    es: (name) => `Hola, ${name}. Te escribimos de Ruta Opta: dejaste tus datos en nuestra página para conocer más. ¿Fuiste tú? Si no fuiste tú, dinos y borramos tus datos de inmediato.`,
+    en: (name) => `Hi, ${name}. We are writing from Ruta Opta: you left your details on our site to know more. Was it you? If it wasn't you, tell us and we will delete your data right away.`,
+  };
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    const email = buildContactEmail(ContactNotice, contact, { locale, policyVersion: '2026-12-17-draft', at });
+    assert.ok(email.text.endsWith(first[locale](contact.name)), `${locale}: the text ends with the suggested message`);
+    assert.ok(email.html.includes(htmlEscaped(first[locale](contact.name))), `${locale}: the html holds the suggested message`);
+    // A name is inserted as typed, escaped in the html and never read as a replacement pattern
+    const odd = buildContactEmail(ContactNotice, { ...contact, name: '$& <b>Ana</b> {name}' }, { locale, policyVersion: '2026-12-17-draft', at });
+    assert.ok(odd.text.endsWith(first[locale]('$& <b>Ana</b> {name}')), `${locale}: the text keeps the name as typed`);
+    assert.ok(odd.html.includes(htmlEscaped(first[locale]('$& <b>Ana</b> {name}'))), `${locale}: the html escapes the name`);
+  }
+});
+
+const hrefsOf = (html) => [...html.matchAll(/<a\s[^>]*?href="([^"]*)"/g)].map(([, href]) => href);
+
+test('the team notice links to a reply by email and to WhatsApp, built from the address and the digits alone', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    const { html, text } = buildContactEmail(ContactNotice, { ...contact, email: 'ana.perez+ruta@correo.co', phone: '+573001234567' }, { locale, policyVersion: '2026-12-17-draft', at });
+    assert.deepEqual(hrefsOf(html), ['mailto:ana.perez%2Bruta%40correo.co', 'https://wa.me/573001234567'], locale);
+    assert.ok(html.includes(ContactNotice.links.email) && html.includes(ContactNotice.links.whatsapp), `${locale}: the link texts`);
+    assert.doesNotMatch(text, /mailto:|wa\.me/, `${locale}: the plain text has no links`);
+  }
+});
+
+test('a phone without its country code gets no WhatsApp link, because the digits could reach a stranger', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const { html } = buildContactEmail(es.ContactNotice, { ...contact, phone: '3001234567' }, { locale: 'es', policyVersion: '2026-12-17-draft', at });
+  assert.deepEqual(hrefsOf(html), [`mailto:${encodeURIComponent(contact.email)}`]);
+  assert.doesNotMatch(html, /wa\.me/);
+});
+
+test('a hostile name, entity, address or phone cannot break the notice or its links', () => {
+  const at = Date.UTC(2026, 11, 17, 19, 30, 0);
+  const hostile = '"><script>alert(1)</script><a href="javascript:alert(1)" onclick=\'x\'>';
+  for (const [locale, { ContactNotice }] of Object.entries({ es, en })) {
+    // The address passes validation with these characters in it (no space, one @); the phone is a plus and digits once validated
+    const values = { ...contact, name: hostile, entity: `javascript:alert(1)" onmouseover="x ${hostile}`, email: `"><img/src=x/onerror=alert(1)>@x.co`, phone: '+573001234567' };
+    const { html } = buildContactEmail(ContactNotice, values, { locale, policyVersion: '2026-12-17-draft', at });
+    // Only our own tags exist, and none of them carries an attribute besides the ones we write
+    const tags = [...html.matchAll(/<\/?([a-z0-9]+)([^>]*)>/gi)];
+    assert.deepEqual([...new Set(tags.map(([, name]) => name.toLowerCase()))].sort(), ['a', 'body', 'h1', 'html', 'p', 'table', 'td', 'tr'], `${locale}: a tag that is not ours`);
+    for (const [, , attributes] of tags) assert.doesNotMatch(attributes, /\son[a-z]+=|javascript:/i, `${locale}: ${attributes}`);
+    // Exactly the two links we build, with nothing but the encoded address or the digits in them
+    const hrefs = hrefsOf(html);
+    assert.equal((html.match(/<a\s/g) ?? []).length, 2, `${locale}: a link that is not ours`);
+    assert.deepEqual(hrefs, [`mailto:${encodeURIComponent(values.email)}`, 'https://wa.me/573001234567'], locale);
+    for (const href of hrefs) assert.doesNotMatch(href, /["'<>\s]|javascript:/i, `${locale}: ${href}`);
+    // What was typed appears only as escaped text
+    assert.ok(html.includes('&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'), `${locale}: the name is escaped`);
+    assert.ok(html.includes('javascript:alert(1)&quot; onmouseover=&quot;x'), `${locale}: the entity is escaped`);
   }
 });
 

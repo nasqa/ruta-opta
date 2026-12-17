@@ -13,12 +13,22 @@ export type ContactNoticeCopy = {
   yes: string;
   no: string;
   empty: string;
+  // text is a template: {name} is filled in with what the person typed
+  firstMessage: { title: string; text: string };
+  links: { email: string; whatsapp: string };
 };
 
 export type ContactMeta = { locale: Locale; policyVersion: string; at: number };
 
 const escapeHtml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+
+// A WhatsApp link needs the full international number: only one typed with its leading + gets it, because a number without a country code could
+// open a chat with a stranger. The digits come from the validated phone and nothing else
+const whatsappLink = (phone: string) => {
+  const digits = phone.replace(/\D/g, '');
+  return phone.startsWith('+') && /^\d{7,15}$/.test(digits) ? `https://wa.me/${digits}` : undefined;
+};
 
 // What the person typed goes only into this notice, for the people who answer. Nobody has checked that the address or the phone belong to the
 // person who typed them, so the notice says so and is only a record of the claimed authorization (unverified): when the box was ticked,
@@ -41,14 +51,27 @@ export const buildContactEmail = (copy: ContactNoticeCopy, values: WaitlistValue
     [labels.at, iso],
   ];
 
-  const text = [copy.heading, '', intro, '', ...rows.map(([label, value]) => `${label}: ${value}`)].join('\n');
+  // A function replacer, so a name that holds "$&" or "$1" is inserted as typed
+  const firstMessage = copy.firstMessage.text.replaceAll('{name}', () => values.name);
+  // Links are built from the address and the digits alone, both encoded, and escaped again for the attribute; the name and the entity never enter one
+  const linkStyle = 'color:#8A3B1E;font-weight:bold';
+  const whatsapp = whatsappLink(values.phone);
+  const links = [
+    `<a href="${escapeHtml(`mailto:${encodeURIComponent(values.email)}`)}" style="${linkStyle}">${escapeHtml(copy.links.email)}</a>`,
+    ...(whatsapp ? [`<a href="${escapeHtml(whatsapp)}" style="${linkStyle}">${escapeHtml(copy.links.whatsapp)}</a>`] : []),
+  ].join(' · ');
+  const text = [copy.heading, '', intro, '', ...rows.map(([label, value]) => `${label}: ${value}`), '', `${copy.firstMessage.title}:`, firstMessage].join('\n');
   const html = [
     '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#2B2521;line-height:1.5">',
     `<h1 style="font-size:20px;margin:0 0 8px">${escapeHtml(copy.heading)}</h1>`,
     `<p style="margin:0 0 16px">${escapeHtml(intro)}</p>`,
     '<table role="presentation" cellpadding="6" cellspacing="0" style="border-collapse:collapse">',
     ...rows.map(([label, value]) => `<tr><td style="font-weight:bold;vertical-align:top">${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`),
-    '</table></body></html>',
+    '</table>',
+    `<p style="margin:16px 0 0">${links}</p>`,
+    `<p style="margin:16px 0 4px;font-weight:bold">${escapeHtml(copy.firstMessage.title)}</p>`,
+    `<p style="margin:0">${escapeHtml(firstMessage)}</p>`,
+    '</body></html>',
   ].join('');
 
   return { senderName: copy.sender, subject: copy.subject, html, text };

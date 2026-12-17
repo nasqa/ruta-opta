@@ -255,8 +255,8 @@
     "metaTitle": "Política de tratamiento de datos",
     "overline": "Fundación Embajadores de la Paz",
     "title": "Política de tratamiento de datos",
-    "intro": "Esta política explica qué datos recoge Ruta Opta en su sitio y en su lista de espera, para qué los usamos y cómo puedes ejercer tus derechos.",
-    "effective": "Vigente desde el 25 de noviembre de 2026. La base de datos de la lista de espera estará vigente mientras Ruta Opta envíe novedades. Una vez al año te escribiremos para recordártelo, y desde ese correo podrás darte de baja.",
+    "intro": "Esta política explica qué datos recoge Ruta Opta en su sitio, en su formulario de contacto y en su lista de espera, para qué los usamos y cómo puedes ejercer tus derechos.",
+    "effective": "Vigente desde el 17 de diciembre de 2026. La base de datos de la lista de espera estará vigente mientras Ruta Opta envíe novedades. Una vez al año te escribiremos para recordártelo, y desde ese correo podrás darte de baja.",
     "toc": "En esta página",
     "sections": {
       "controller": {
@@ -277,7 +277,7 @@
       },
       "contact": {
         "title": "Si nos escribes por WhatsApp o correo",
-        "text": "Si nos escribes por WhatsApp o a info@rutaopta.org, por ejemplo para ser aliado, usamos lo que nos cuentes (tu nombre, tu organización y tu mensaje) solo para responderte y hablar contigo de esa colaboración. WhatsApp, de Meta, y tu proveedor de correo procesan esos mensajes con sus propios términos. Puedes pedir que borremos la conversación escribiendo a privacidad@rutaopta.org."
+        "text": "Si nos escribes por WhatsApp o a info@rutaopta.org, por ejemplo para ser aliado, usamos lo que nos cuentes (tu nombre, tu organización y tu mensaje) solo para responderte y hablar contigo de esa colaboración. WhatsApp, de Meta, y tu proveedor de correo procesan esos mensajes con sus propios términos. Puedes pedir que borremos la conversación escribiendo a privacidad@rutaopta.org. Si nos escribes por un menor de edad, hazlo tú, como madre, padre o representante."
       },
       "processor": {
         "title": "Quién nos ayuda",
@@ -411,6 +411,14 @@
     },
     "yes": "Sí",
     "no": "No",
-    "empty": "—"
+    "empty": "—",
+    "firstMessage": {
+      "title": "Primer mensaje sugerido",
+      "text": "Hola, {name}. Te escribimos de Ruta Opta: dejaste tus datos en nuestra página para conocer más. ¿Fuiste tú? Si no fuiste tú, dinos y borramos tus datos de inmediato."
+    },
+    "links": {
+      "email": "Responder por correo",
+      "whatsapp": "Abrir WhatsApp"
+    }
   }
 }
