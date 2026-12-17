@@ -4,17 +4,20 @@ import styles from './thesis.module.css';
 
 const commitments = ['listen', 'recognize', 'connect', 'decide'] as const;
 
-// The page's pause: why Ruta Opta exists, in the founder's own words, and the four commitments of how it will work
+// The page's pause, and the header's "who we are": why Ruta Opta exists, in the founder's own words, and the four commitments of how it will work
 export const Thesis = () => {
   const t = useTranslations('Prelaunch');
 
   return (
-    <section className={`${layout.band} ${layout.subtle}`} aria-labelledby="thesis-title">
+    <section id="about" className={`${layout.band} ${layout.subtle}`} aria-labelledby="thesis-title">
       <div className={`${layout.inner} ${styles.layout}`}>
         <h2 id="thesis-title" className={`${styles.title} t-display-md`}>
           {t('thesis.title')}
         </h2>
-        <p className={`${styles.text} t-body-lg`}>{t('thesis.text')}</p>
+        <div className={styles.text}>
+          <p className="t-body-lg">{t('thesis.text')}</p>
+          <p className="t-body-lg">{t('thesis.text2')}</p>
+        </div>
         <figure className={styles.stance}>
           {/* A signed statement approved by its author, not a quotation of something she said: no blockquote */}
           <div className={`${styles.quote} t-heading-sm`}>

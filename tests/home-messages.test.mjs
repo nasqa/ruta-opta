@@ -9,16 +9,16 @@ const locales = { es, en };
 const strings = (value) => (typeof value === 'object' ? Object.values(value).flatMap(strings) : [value]);
 const at = (messages, path) => path.split('.').reduce((node, key) => node?.[key], messages);
 
-const territoryKeys = ['quindio', 'risaralda', 'caldas', 'valle', 'choco', 'narino'];
+const territoryKeys = ['quindio', 'risaralda', 'narino', 'caldas', 'valle', 'choco'];
 const commitmentKeys = ['listen', 'recognize', 'connect', 'decide'];
 const routeKeys = ['train', 'link', 'validate', 'drive', 'accompany', 'share'];
 const homeKeys = [
   'metaTitle', 'metaDescription', 'ogAlt', 'ogTitle', 'ogDescription', 'title', 'lead', 'cta',
-  'thesis.title', 'thesis.text', 'thesis.territoriesLabel',
+  'thesis.title', 'thesis.text', 'thesis.text2', 'thesis.territoriesLabel',
   ...territoryKeys.map((key) => `thesis.territories.${key}`),
   'methodTitle',
   ...['grow', 'create', 'connect'].flatMap((stage) => ['name', 'tagline', 'text'].map((field) => `stages.${stage}.${field}`)),
-  'tourism.title', 'tourism.text', 'tourism.status',
+  'tourism.title', 'tourism.text', 'tourism.soon', 'tourism.status',
   'who.title', 'who.text', 'who.legalName', 'who.nit', 'who.representative', 'who.locality', 'who.region',
   'allies.title', 'allies.text', 'allies.ask', 'allies.forLabel', 'allies.byEmail', 'allies.byEmailFor',
   ...routeKeys.flatMap((route) => ['verb', 'who', 'offer', 'cta', 'message', 'subject'].map((field) => `allies.routes.${route}.${field}`)),
@@ -29,16 +29,15 @@ const homeKeys = [
   'overline', 'ctaAllies', 'ctaNote',
   'thesis.stance', 'thesis.stanceAuthor', 'thesis.commitmentsLabel',
   ...commitmentKeys.flatMap((key) => ['title', 'text'].map((field) => `thesis.commitments.${key}.${field}`)),
-  'places.title', 'places.lead', 'places.nextLabel', 'places.quindio', 'places.status.design', 'places.status.upcoming',
-  'methodLead', 'tourismOverline', 'tourismLink',
+  'places.title',
+  'methodClosing', 'tourismOverline', 'tourismLink',
   ...['label', 'designed', 'decides', 'price'].map((field) => `tourismPrinciples.${field}`),
   'copyEmail', 'copiedEmail',
-  'faq.title', ...['what', 'when', 'book', 'donate', 'allies', 'data'].flatMap((question) => [`faq.${question}.q`, `faq.${question}.a`]),
   'listPromise',
 ];
 
 const shellKeys = [
-  ...['label', 'places', 'method', 'tourism', 'allies', 'faq'].map((key) => `sections.${key}`),
+  ...['label', 'about', 'how', 'tourism', 'allies'].map((key) => `sections.${key}`),
   'whatsappFloat.label', 'whatsappFloat.message',
   ...['initiative', 'privacy', 'email', 'mission', 'explore', 'contact', 'legal', 'whatsapp', 'whatsappNumber', 'infoEmail', 'instagram', 'instagramUrl', 'place', 'rights'].map(
     (key) => `footer.${key}`,
@@ -52,7 +51,10 @@ test('every home key is a non-empty string in both locales, and the retired keys
       assert.ok(typeof value === 'string' && value.trim() !== '', `${locale}: Prelaunch.${key} is missing or empty`);
     }
     for (const retired of ['buildingTitle', 'territory', 'alliesFor', 'alliesWhatsappText', 'alliesEmailText', 'methodNote']) assert.ok(!(retired in messages.Prelaunch), `${locale}: Prelaunch.${retired} must be removed`);
-    for (const retired of ['risaralda', 'caldas', 'valle', 'choco', 'narino']) assert.ok(!(retired in messages.Prelaunch.places), `${locale}: Prelaunch.places.${retired} is one line repeated six times and must stay removed`);
+    // The territories carry no description and no status: only their names, which live under thesis.territories
+    assert.deepEqual(Object.keys(messages.Prelaunch.places), ['title'], `${locale}: Prelaunch.places is only its title`);
+    for (const retired of ['faq', 'methodLead']) assert.ok(!(retired in messages.Prelaunch), `${locale}: Prelaunch.${retired} was removed with its section`);
+    for (const retired of ['places', 'method', 'faq']) assert.ok(!(retired in messages.SiteShell.sections), `${locale}: SiteShell.sections.${retired} was removed`);
   }
 });
 
@@ -69,7 +71,7 @@ test('six territories in order in both locales', () => {
   for (const [locale, messages] of Object.entries(locales)) {
     const { territories } = messages.Prelaunch.thesis;
     assert.deepEqual(Object.keys(territories), territoryKeys, `${locale}: territory keys and their order`);
-    assert.deepEqual(Object.values(territories), ['Quindío', 'Risaralda', 'Caldas', 'Valle del Cauca', 'Chocó', 'Nariño'], `${locale}: territory names`);
+    assert.deepEqual(Object.values(territories), ['Quindío', 'Risaralda', 'Nariño', 'Caldas', 'Valle del Cauca', 'Chocó'], `${locale}: territory names`);
   }
 });
 
@@ -88,9 +90,9 @@ test('contact constants identical across locales and well formed', () => {
   assert.match(es.Prelaunch.allies.email.address, /^[^\s@]+@rutaopta\.org$/);
 });
 
-// The footer, the allies' cards, the FAQ and the privacy policy name the same number and addresses: one changed alone would send
+// The footer, the allies' cards and the privacy policy name the same number and addresses: one changed alone would send
 // people to a dead end
-test('the footer, the allies, the FAQ and the policy agree on every contact, in both locales', () => {
+test('the footer, the allies and the policy agree on every contact, in both locales', () => {
   for (const [locale, { Prelaunch, SiteShell, Privacy }] of Object.entries(locales)) {
     const { footer } = SiteShell;
     assert.equal(footer.whatsappNumber, Prelaunch.allies.whatsapp.number, `${locale}: footer.whatsappNumber`);
@@ -100,7 +102,6 @@ test('the footer, the allies, the FAQ and the policy agree on every contact, in 
     assert.equal(footer.email, locale === 'es' ? Privacy.emailEs : Privacy.emailEn, `${locale}: footer.email is the policy's address`);
     const phone = footer.whatsapp.match(/\+[\d ]+\d/)?.[0];
     assert.ok(phone && Privacy.sections.controller.text.includes(phone), `${locale}: the policy names the phone ${phone}`);
-    assert.ok(Prelaunch.faq.allies.a.includes(footer.infoEmail), `${locale}: the FAQ names ${footer.infoEmail}`);
     assert.ok(footer.rights.includes(Prelaunch.who.legalName) && footer.rights.includes('{year}'), `${locale}: footer.rights`);
     // The floating button names WhatsApp and warns that it opens a new tab
     assert.ok(SiteShell.whatsappFloat.label.includes('WhatsApp'), `${locale}: the floating WhatsApp button's label names WhatsApp`);

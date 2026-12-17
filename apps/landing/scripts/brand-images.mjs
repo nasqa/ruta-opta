@@ -13,7 +13,7 @@ import { chromium } from '@playwright/test';
 import en from '../messages/en.json' with { type: 'json' };
 import es from '../messages/es.json' with { type: 'json' };
 
-const version = 2;
+const version = 3;
 const card = { width: 1200, height: 630, inset: 60, maxBytes: 300_000 };
 // The headline ends above this line, which keeps a margin of paper over the mountains on the left and the palms on the right
 const skyFloor = 300;

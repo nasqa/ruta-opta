@@ -26,6 +26,7 @@ export const Tourism = () => {
             </h2>
             <Badge className={styles.status}>{t('tourism.status')}</Badge>
             <p className="t-body-lg">{t('tourism.text')}</p>
+            <p className="t-body-lg">{t('tourism.soon')}</p>
             <div className={styles.principles}>
               <p id="tourism-principles" className="t-label">
                 {t('tourismPrinciples.label')}

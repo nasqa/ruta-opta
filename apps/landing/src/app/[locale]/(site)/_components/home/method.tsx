@@ -16,13 +16,12 @@ export const Method = () => {
   const t = useTranslations('Prelaunch');
 
   return (
-    <section id="method" className={`${layout.band} ${layout.subtle}`} aria-labelledby="method-title">
+    <section className={`${layout.band} ${layout.subtle}`} aria-labelledby="method-title">
       <div className={layout.inner}>
         <div className={layout.head}>
           <h2 id="method-title" className="t-heading-lg">
             {t('methodTitle')}
           </h2>
-          <p className="t-body-lg">{t('methodLead')}</p>
         </div>
         {/* list-style: none drops the list role in Safari; the step numbers are drawn by CSS counters */}
         <ol className={styles.steps} role="list">
@@ -37,6 +36,7 @@ export const Method = () => {
             </li>
           ))}
         </ol>
+        <p className={`${styles.closing} t-heading-sm`}>{t('methodClosing')}</p>
       </div>
     </section>
   );

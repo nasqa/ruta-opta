@@ -245,12 +245,12 @@
     },
     {
       "id": "faq-unsubscribe-sentence",
-      "title": "The home FAQ, in both languages, says people can unsubscribe from any e-mail, but the confirmation e-mail has no unsubscribe link. New wording needs the owner's approval",
+      "title": "The home FAQ, in both languages, says people can unsubscribe from any e-mail, but the confirmation e-mail has no unsubscribe link. Done 2026-12-17: moot, the home FAQ was removed in the stakeholder change request, so the sentence is no longer published; the policy's own wording is unchanged",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
       "blocks": null,
-      "status": "open",
+      "status": "done",
       "workbook": "#5-a-wording-change"
     },
     {

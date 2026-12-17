@@ -9,7 +9,6 @@ import { siteUrl } from '@/shared/env';
 import { eventProps } from '@/modules/analytics/server';
 import { SiteHeader } from '@/modules/site-shell';
 import { Allies } from './_components/home/allies';
-import { Faq } from './_components/home/faq';
 import { Hero } from './_components/home/hero';
 import layout from './_components/home/layout.module.css';
 import { homeMetadata, ogCard } from './_components/home/metadata';
@@ -25,10 +24,10 @@ import styles from './page.module.css';
 // The logo is a stable file under public/, not a hashed asset: search engines keep the URL for a long time
 const logoPath = '/brand/opta-icon-512.png';
 
-const territories = ['quindio', 'risaralda', 'caldas', 'valle', 'choco', 'narino'] as const;
+const territories = ['quindio', 'risaralda', 'narino', 'caldas', 'valle', 'choco'] as const;
 
 // The sections the header links to, in page order (their ids are the section ids below)
-const sections = ['places', 'method', 'tourism', 'allies', 'faq'] as const;
+const sections = ['about', 'how', 'tourism', 'allies'] as const;
 
 export const generateMetadata = async (): Promise<Metadata> => {
   const locale = await getLocale();
@@ -88,7 +87,6 @@ const PrelaunchPage = () => {
         <Tourism />
         <Allies />
         <Who />
-        <Faq />
         {/* The closing band fades to the canvas at its foot, where the footer's horizon begins */}
         <section id="lista" className={`${layout.band} ${styles.list}`} aria-labelledby="list-title">
           <div className={`${layout.inner} ${styles.listInner}`}>

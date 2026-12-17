@@ -1,3 +1,9 @@
+.closing {
+  margin: 0;
+  max-width: var(--mantine-breakpoint-sm);
+  text-wrap: balance;
+}
+
 .steps {
   display: grid;
   gap: var(--space-8);

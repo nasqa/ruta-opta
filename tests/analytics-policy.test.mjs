@@ -205,13 +205,13 @@ describe('the destination policy', () => {
   test('noEvent on anything but those links is a violation', () => {
     assertViolation(
       'optOut',
-      [undefined, '/es', '#faq', ...elsewhere, 'mailto:privacy@rutaopta.org'].map((href) => ({ href, optedOut: true })),
+      [undefined, '/es', '#about', ...elsewhere, 'mailto:privacy@rutaopta.org'].map((href) => ({ href, optedOut: true })),
     );
     assertViolation('optOut', [{ href: 'https://wa.me/573000000000', goal, optedOut: true }]);
   });
 
   test('everything else is free, tagged or not', () => {
-    const others = [undefined, '/es', '/es/privacidad', '#faq', ...elsewhere, 'mailto:ana@example.com', 'tel:+573000000000'];
+    const others = [undefined, '/es', '/es/privacidad', '#about', ...elsewhere, 'mailto:ana@example.com', 'tel:+573000000000'];
     assertFree(untagged(others));
     assertFree(tagged(others));
   });

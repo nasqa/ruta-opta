@@ -9,26 +9,27 @@
   "Prelaunch": {
     "metaTitle": "Ruta Opta · Talento y turismo comunitario en Colombia",
     "metaDescription": "Una ruta para reconocer el talento de familias rurales de seis territorios de Colombia y conectarlo con oportunidades. En construcción.",
-    "ogAlt": "Ruta Opta: «El talento de las comunidades puede transformar sus territorios», sobre un valle cafetero en relieve de papel con el sol de Ruta Opta.",
-    "ogTitle": "El talento de las comunidades puede transformar sus territorios",
+    "ogAlt": "Ruta Opta: «Ruta de transformación y desarrollo territorial», sobre un valle cafetero en relieve de papel con el sol de Ruta Opta.",
+    "ogTitle": "Ruta de transformación y desarrollo territorial",
     "ogDescription": "Una ruta en construcción para reconocer el talento de familias rurales y conectarlo con oportunidades.",
-    "title": "El talento de las comunidades puede transformar sus territorios.",
-    "lead": "Estamos diseñando una ruta para que familias rurales de seis territorios de Colombia reconozcan sus talentos y los conviertan en oportunidades. Vamos a empezar por los 12 municipios del Quindío. Aún no abrimos.",
+    "title": "Ruta de transformación y desarrollo territorial",
+    "lead": "En Ruta Opta conectamos personas, comunidades, empresas e instituciones para convertir talentos, saberes y recursos en oportunidades reales. A través de la educación, el emprendimiento, el turismo vivo y la innovación social, impulsamos el crecimiento económico, el bienestar y el desarrollo sostenible de los territorios.",
     "cta": "Quiero seguir el proceso",
     "thesis": {
       "title": "Por qué existe Ruta Opta",
-      "text": "Ruta Opta nació después del terremoto del 10 de agosto de 2026. Stephania Forero, representante legal de la Fundación Embajadores de la Paz, llevaba años recorriendo comunidades rurales y había visto mucho talento sin herramientas. Decidió dejar atrás las «intervenciones aisladas» y construir una ruta que conecte ese talento con oportunidades.",
+      "text": "Ruta Opta nació tras el terremoto del 10 de agosto de 2026, pero su propósito va más allá de la respuesta a una emergencia. Surge de años de trabajo en comunidades rurales, donde Stephania Forero identificó una realidad: territorios llenos de talentos, saberes y capacidades que necesitan oportunidades, conexiones y herramientas para desarrollarse.",
+      "text2": "Frente a esta realidad, decidió transformar las intervenciones aisladas en una ruta de desarrollo territorial que articula comunidades, empresas, instituciones y aliados para convertir el potencial local en oportunidades sostenibles.",
       "territoriesLabel": "Los seis territorios",
       "territories": {
         "quindio": "Quindío",
         "risaralda": "Risaralda",
+        "narino": "Nariño",
         "caldas": "Caldas",
         "valle": "Valle del Cauca",
-        "choco": "Chocó",
-        "narino": "Nariño"
+        "choco": "Chocó"
       },
-      "stance": "Cada territorio decide su propio camino; ninguna ruta debe acostumbrar a las comunidades a que otros decidan por ellas.",
-      "stanceAuthor": "Stephania Forero · Representante legal",
+      "stance": "Cada territorio tiene su propia historia, sus capacidades y su camino. No se trata de decidir por las comunidades, sino de conectar oportunidades para que ellas mismas lideren su transformación.",
+      "stanceAuthor": "Stephania Forero · Fundadora e impulsora de Ruta Opta",
       "commitmentsLabel": "Cuatro compromisos de cómo vamos a trabajar",
       "commitments": {
         "listen": {
@@ -49,27 +50,28 @@
         }
       }
     },
-    "methodTitle": "Crecer, crear y conectar: una ruta en tres pasos",
+    "methodTitle": "Metodología de Ruta Opta: Crecer, Crear y Conectar",
     "stages": {
       "grow": {
         "name": "Crecer",
-        "tagline": "Reconocer quién soy, qué siento y qué puedo aportar.",
-        "text": "Ocho semanas de encuentros para reconocer lo que cada persona siente, sabe y puede aportar. Al final, cada participante construye su mapa de fortalezas."
+        "tagline": "Fortalecer el ser y el potencial",
+        "text": "Un proceso de reconocimiento y transformación personal que fortalece el ser, la confianza, las habilidades y las capacidades de cada persona para descubrir su potencial y crecer desde adentro."
       },
       "create": {
         "name": "Crear",
-        "tagline": "Convertir saberes y talentos en propuestas.",
-        "text": "Diez semanas para recuperar la memoria del territorio (recetas, oficios, lugares) y convertir saberes en propuestas, con costos, precio y presentación."
+        "tagline": "Transformar el potencial en acción",
+        "text": "Convertimos talentos, ideas y saberes en iniciativas, proyectos y experiencias que generan soluciones y oportunidades para el territorio."
       },
       "connect": {
         "name": "Conectar",
-        "tagline": "Presentar las propuestas a quienes pueden comprarlas y apoyarlas.",
-        "text": "Seis semanas para validar cada propuesta y presentarla a aliados y visitantes."
+        "tagline": "Tejer redes de oportunidades",
+        "text": "Articulamos personas, comunidades, empresas e instituciones para compartir recursos, conocimientos y oportunidades que impulsen el desarrollo colectivo."
       }
     },
     "tourism": {
-      "title": "Turismo Vivo: experiencias rurales diseñadas por quienes las habitan",
-      "text": "Una posibilidad, no una promesa para todas las familias: solo diseñamos una experiencia donde hay interés de la comunidad, condiciones de seguridad y los requisitos en regla. Una comida, un recorrido, un oficio, contados por quienes los viven.",
+      "title": "Turismo Vivo de Ruta Opta",
+      "text": "Creamos experiencias turísticas auténticas junto a las comunidades, conectando a los visitantes con la naturaleza, la cultura, la gastronomía y los saberes locales, mientras generamos oportunidades para el desarrollo económico del territorio.",
+      "soon": "Pronto conocerás estas experiencias.",
       "status": "En construcción"
     },
     "who": {
@@ -159,16 +161,9 @@
     "ctaAllies": "Quiero ser aliado",
     "ctaNote": "Un correo cuando haya algo real que contar. Te das de baja cuando quieras.",
     "places": {
-      "title": "Seis territorios, una misma ruta",
-      "lead": "En cada territorio empezamos escuchando a quienes lo gobiernan y lo habitan, con sus propias formas de decidir: alcaldías, juntas de acción comunal y familias.",
-      "nextLabel": "Después",
-      "quindio": "Plan detallado de 36 meses en sus 12 municipios: Armenia, Buenavista, Calarcá, Circasia, Córdoba, Filandia, Génova, La Tebaida, Montenegro, Pijao, Quimbaya y Salento.",
-      "status": {
-        "design": "En diseño",
-        "upcoming": "Por iniciar"
-      }
+      "title": "Territorios priorizados"
     },
-    "methodLead": "Tres pasos que parten de lo que cada persona ya sabe hacer.",
+    "methodClosing": "Crecer transforma desde adentro. Crear convierte el potencial en acción. Conectar hace posible la transformación colectiva.",
     "tourismOverline": "Lo que estamos construyendo",
     "tourismPrinciples": {
       "label": "Así lo estamos diseñando",
@@ -179,33 +174,6 @@
     "tourismLink": "Avísame cuando abra",
     "copyEmail": "Copiar correo",
     "copiedEmail": "Correo copiado",
-    "faq": {
-      "title": "Preguntas frecuentes",
-      "what": {
-        "q": "¿Qué es Ruta Opta y qué no es?",
-        "a": "Una ruta de formación y acompañamiento que parte del talento de las personas, impulsada por la Fundación Embajadores de la Paz. Complementa el trabajo del Estado; no lo reemplaza en salud, vivienda ni protección."
-      },
-      "book": {
-        "q": "¿Ya puedo reservar una experiencia?",
-        "a": "Todavía no. Turismo Vivo está en construcción. Si nos dejas tu correo, te avisamos cuando abra."
-      },
-      "allies": {
-        "q": "¿Cómo puedo ser aliado?",
-        "a": "Elige la forma que más se parece a ti (formar, articular, validar, impulsar, acompañar o compartir) y escríbenos por WhatsApp o a info@rutaopta.org. Cuéntanos quién eres, qué puedes aportar y en qué territorio."
-      },
-      "data": {
-        "q": "¿Qué hacen con mis datos?",
-        "a": "Usamos tu nombre y tu correo solo para enviarte novedades de Ruta Opta y avisarte cuando abramos. Puedes darte de baja cuando quieras desde cualquier correo. Los detalles están en nuestra política de tratamiento de datos."
-      },
-      "when": {
-        "q": "¿Cuándo abren?",
-        "a": "Todavía no hay fecha pública. Quienes se inscriben en la lista se enteran primero."
-      },
-      "donate": {
-        "q": "¿Puedo donar o ser voluntario?",
-        "a": "Todavía no. Antes necesitamos tener listos el proceso, los reportes y los protocolos de protección. Si quieres aliarte con un aporte concreto, escríbenos."
-      }
-    },
     "listPromise": "Te contamos cómo avanza la ruta y cuándo abre Turismo Vivo.",
     "alliesOther": {
       "title": "¿Tu caso es otro?",
@@ -370,11 +338,10 @@
     },
     "sections": {
       "label": "En esta página",
-      "places": "Territorios",
-      "method": "Cómo trabajamos",
+      "about": "Quiénes somos",
+      "how": "Cómo trabajamos",
       "tourism": "Turismo Vivo",
-      "allies": "Aliados",
-      "faq": "Preguntas"
+      "allies": "Aliados"
     }
   }
 }

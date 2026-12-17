@@ -9,26 +9,27 @@
   "Prelaunch": {
     "metaTitle": "Ruta Opta · Talent and community tourism in Colombia",
     "metaDescription": "A route to recognize the talent of rural families in six territories of Colombia and connect it with opportunities. In progress.",
-    "ogAlt": "Ruta Opta: “The talent in communities can transform their territories”, over a paper-relief coffee valley with the Ruta Opta sun.",
-    "ogTitle": "The talent in communities can transform their territories",
+    "ogAlt": "Ruta Opta: “Route for transformation and territorial development”, over a paper-relief coffee valley with the Ruta Opta sun.",
+    "ogTitle": "Route for transformation and territorial development",
     "ogDescription": "A route in progress to recognize the talent of rural families and connect it with opportunities.",
-    "title": "The talent in communities can transform their territories.",
-    "lead": "We are designing a route for rural families in six territories of Colombia to recognize their talents and turn them into opportunities. We will start with the 12 municipalities of Quindío. We have not opened yet.",
+    "title": "Route for transformation and territorial development",
+    "lead": "At Ruta Opta we connect people, communities, businesses and institutions to turn talents, knowledge and resources into real opportunities. Through education, entrepreneurship, living tourism and social innovation, we drive economic growth, well-being and sustainable development in the territories.",
     "cta": "Follow the process",
     "thesis": {
       "title": "Why Ruta Opta exists",
-      "text": "Ruta Opta was born after the earthquake of 10 August 2026. Stephania Forero, legal representative of Fundación Embajadores de la Paz, had spent years visiting rural communities and had seen a great deal of talent without tools. She decided to leave behind “isolated interventions” and build a route that connects that talent with opportunities.",
+      "text": "Ruta Opta was born after the earthquake of 10 August 2026, but its purpose goes beyond responding to an emergency. It grew out of years of work in rural communities, where Stephania Forero saw a reality: territories full of talents, knowledge and capabilities that need opportunities, connections and tools to develop.",
+      "text2": "Faced with this reality, she decided to turn isolated interventions into a territorial development route that brings together communities, businesses, institutions and allies to turn local potential into lasting opportunities.",
       "territoriesLabel": "The six territories",
       "territories": {
         "quindio": "Quindío",
         "risaralda": "Risaralda",
+        "narino": "Nariño",
         "caldas": "Caldas",
         "valle": "Valle del Cauca",
-        "choco": "Chocó",
-        "narino": "Nariño"
+        "choco": "Chocó"
       },
-      "stance": "Each territory decides its own path; no route should get communities used to others deciding for them.",
-      "stanceAuthor": "Stephania Forero · Legal representative",
+      "stance": "Each territory has its own history, its own capabilities and its own path. It is not about deciding for communities, but about connecting opportunities so that they can lead their own transformation.",
+      "stanceAuthor": "Stephania Forero · Founder and driving force of Ruta Opta",
       "commitmentsLabel": "Four commitments on how we will work",
       "commitments": {
         "listen": {
@@ -49,27 +50,28 @@
         }
       }
     },
-    "methodTitle": "Grow, create, connect: a path in three steps",
+    "methodTitle": "The Ruta Opta method: Grow, Create and Connect",
     "stages": {
       "grow": {
         "name": "Grow",
-        "tagline": "Recognize who I am, what I feel and what I can contribute.",
-        "text": "Eight weeks of meetings to recognize what each person feels, knows and can contribute. By the end, each participant builds their own map of strengths."
+        "tagline": "Strengthen the self and its potential",
+        "text": "A process of personal recognition and transformation that strengthens the self, confidence, skills and capabilities of each person to discover their potential and grow from within."
       },
       "create": {
         "name": "Create",
-        "tagline": "Turn knowledge and talents into proposals.",
-        "text": "Ten weeks to recover the memory of the territory (recipes, crafts, places) and turn knowledge into proposals, with costs, a price and a presentation."
+        "tagline": "Turn potential into action",
+        "text": "We turn talents, ideas and knowledge into initiatives, projects and experiences that generate solutions and opportunities for the territory."
       },
       "connect": {
         "name": "Connect",
-        "tagline": "Present proposals to the people who can buy and support them.",
-        "text": "Six weeks to validate each proposal and present it to allies and visitors."
+        "tagline": "Weave networks of opportunity",
+        "text": "We bring together people, communities, businesses and institutions to share resources, knowledge and opportunities that drive collective development."
       }
     },
     "tourism": {
-      "title": "Turismo Vivo: rural experiences designed by the people who live there",
-      "text": "A possibility, not a promise to every family: we only design an experience where the community is interested, safety conditions are met and the requirements are in order. A meal, a walk, a craft, told by the people who live it.",
+      "title": "Turismo Vivo by Ruta Opta",
+      "text": "We create authentic tourism experiences together with communities, connecting visitors with nature, culture, food and local knowledge, while generating opportunities for the economic development of the territory.",
+      "soon": "Soon you will get to know these experiences.",
       "status": "In progress"
     },
     "who": {
@@ -159,16 +161,9 @@
     "ctaAllies": "I want to be an ally",
     "ctaNote": "One email when there is something real to tell. Unsubscribe whenever you like.",
     "places": {
-      "title": "Six territories, one route",
-      "lead": "In every territory we start by listening to those who govern and live in it, in their own ways of deciding: mayors' offices, community action boards and families.",
-      "nextLabel": "Next",
-      "quindio": "A detailed 36-month plan across its 12 municipalities: Armenia, Buenavista, Calarcá, Circasia, Córdoba, Filandia, Génova, La Tebaida, Montenegro, Pijao, Quimbaya and Salento.",
-      "status": {
-        "design": "In design",
-        "upcoming": "To start"
-      }
+      "title": "Prioritized territories"
     },
-    "methodLead": "Three steps that start from what each person already knows how to do.",
+    "methodClosing": "Growing transforms from within. Creating turns potential into action. Connecting makes collective transformation possible.",
     "tourismOverline": "What we are building",
     "tourismPrinciples": {
       "label": "How we are designing it",
@@ -179,33 +174,6 @@
     "tourismLink": "Tell me when it opens",
     "copyEmail": "Copy email",
     "copiedEmail": "Email copied",
-    "faq": {
-      "title": "Frequently asked questions",
-      "what": {
-        "q": "What is Ruta Opta, and what is it not?",
-        "a": "A training and support route that starts from people's talent, driven by Fundación Embajadores de la Paz. It complements the work of the State; it does not replace it in health, housing or protection."
-      },
-      "book": {
-        "q": "Can I book an experience yet?",
-        "a": "Not yet. Turismo Vivo is in progress. Leave us your email and we will let you know when it opens."
-      },
-      "allies": {
-        "q": "How can I become an ally?",
-        "a": "Pick the way that best matches you (train, coordinate, validate, drive, accompany or share) and write to us on WhatsApp or at info@rutaopta.org. Tell us who you are, what you can contribute and in which territory."
-      },
-      "data": {
-        "q": "What do you do with my data?",
-        "a": "We use your name and email only to send you Ruta Opta news and to let you know when we open. You can unsubscribe at any time from any email. The details are in our data processing policy."
-      },
-      "when": {
-        "q": "When do you open?",
-        "a": "There is no public date yet. People on the list hear first."
-      },
-      "donate": {
-        "q": "Can I donate or volunteer?",
-        "a": "Not yet. First we need the process, the reports and the protection protocols in place. If you would like to partner with a specific contribution, write to us."
-      }
-    },
     "listPromise": "We will tell you how the route is advancing and when Turismo Vivo opens.",
     "alliesOther": {
       "title": "Is yours a different case?",
@@ -370,11 +338,10 @@
     },
     "sections": {
       "label": "On this page",
-      "places": "Territories",
-      "method": "How we work",
+      "about": "Who we are",
+      "how": "How we work",
       "tourism": "Turismo Vivo",
-      "allies": "Allies",
-      "faq": "Questions"
+      "allies": "Allies"
     }
   }
 }

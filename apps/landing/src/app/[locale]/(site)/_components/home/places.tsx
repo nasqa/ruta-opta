@@ -9,49 +9,35 @@ import valle from '../../_art/home-place-valle.webp';
 import layout from './layout.module.css';
 import styles from './places.module.css';
 
-// The first territory has a plan; the other five do not yet, and the page says so by giving the first one its own place instead of
-// repeating one line six times. In the order the tests guard; each with its own cut-paper piece
-const next = [
+// The six prioritized territories: a name and its cut-paper piece each, with no status and no description. In the order the tests guard
+const territories = [
+  ['quindio', quindio],
   ['risaralda', risaralda],
+  ['narino', narino],
   ['caldas', caldas],
   ['valle', valle],
   ['choco', choco],
-  ['narino', narino],
 ] as const;
 
+// "How we work" starts here (the header's link lands on this section), and the method follows it
 export const Places = () => {
   const t = useTranslations('Prelaunch');
 
   return (
-    <section id="places" className={`${layout.band} ${layout.canvas}`} aria-labelledby="places-title">
+    <section id="how" className={`${layout.band} ${layout.canvas}`} aria-labelledby="places-title">
       <div className={layout.inner}>
         <div className={layout.head}>
           <h2 id="places-title" className="t-heading-lg">
             {t('places.title')}
           </h2>
-          <p className="t-body-lg">{t('places.lead')}</p>
         </div>
-        <div role="group" aria-label={t('thesis.territoriesLabel')} className={styles.group}>
-          <div className={styles.first}>
-            <ArtImage src={quindio} sizes="(min-width: 48em) 30vw, 60vw" className={layout.piece} />
-            <div className={styles.firstText}>
-              <p className="t-label">{t('places.status.design')}</p>
-              <h3 className="t-heading-md">{t('thesis.territories.quindio')}</h3>
-              <p className="t-body-md">{t('places.quindio')}</p>
-            </div>
-          </div>
-          <p id="places-next" className={`${styles.nextLabel} t-label`}>
-            {t('places.nextLabel')}
-          </p>
+        <div role="group" aria-label={t('thesis.territoriesLabel')}>
           {/* list-style: none drops the list role in Safari */}
-          <ul className={styles.grid} role="list" aria-labelledby="places-next">
-            {next.map(([territory, art]) => (
+          <ul className={styles.grid} role="list">
+            {territories.map(([territory, art]) => (
               <li key={territory} className={styles.place}>
-                <ArtImage src={art} sizes="(min-width: 75em) 216px, (min-width: 48em) 30vw, 45vw" className={layout.piece} />
-                <div className={styles.caption}>
-                  <h3 className="t-heading-sm">{t(`thesis.territories.${territory}`)}</h3>
-                  <p className="t-label">{t('places.status.upcoming')}</p>
-                </div>
+                <ArtImage src={art} sizes="(min-width: 75em) 170px, (min-width: 48em) 30vw, 45vw" className={layout.piece} />
+                <h3 className="t-heading-sm">{t(`thesis.territories.${territory}`)}</h3>
               </li>
             ))}
           </ul>
