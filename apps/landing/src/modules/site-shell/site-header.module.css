@@ -148,20 +148,11 @@ html:has(.header) {
   height: var(--control-height-lg);
   margin-inline: calc(var(--space-3) * -1);
   padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text-primary);
-  cursor: pointer;
 }
 
 .menuButton:focus-visible {
   outline: var(--focus-width-normal) solid var(--color-focus-ring);
   outline-offset: calc(var(--focus-offset) * -1);
-}
-
-.menuIcon {
-  width: var(--space-5);
-  height: var(--space-5);
 }
 
 .panel {

@@ -1,5 +1,6 @@
 'use client';
 
+import { Burger } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import styles from './site-header.module.css';
 
@@ -32,14 +33,10 @@ export const MobileMenu = ({ sections, label }: MobileMenuProps) => {
 
   return (
     <div ref={root} className={styles.menu}>
-      <button ref={button} type="button" className={styles.menuButton} aria-label={label} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(!open)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" className={styles.menuIcon}>
-          <path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} />
-        </svg>
-      </button>
+      <Burger ref={button} opened={open} onClick={() => setOpen(!open)} aria-label={label} aria-expanded={open} aria-controls="site-menu" className={styles.menuButton} />
       <nav id="site-menu" aria-label={label} hidden={!open} className={styles.panel}>
         {sections.map(({ id, label: text }) => (
-          <a key={id} href={`#${id}`} className={`${styles.panelLink} t-label`} onClick={() => setOpen(false)}>
+          <a key={id} href={`#${id}`} className={`${styles.panelLink} t-body-md`} onClick={() => setOpen(false)}>
             {text}
           </a>
         ))}
