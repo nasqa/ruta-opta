@@ -13,6 +13,12 @@ const meta = (page: Page, selector: string) => page.locator(selector).getAttribu
 const sections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
 const routes = ['fund', 'join', 'partner'] as const;
 const privacyPaths = { es: '/es/privacidad', en: '/en/privacy' };
+// The media switch the build was made with (NEXT_PUBLIC_MEDIA_BASE_URL is inlined at build time). The run must use the same value,
+// or the first structural check below fails: CI builds and tests with it unset, the media-on run uses /media-dev (docs/media.md)
+const mediaBase = process.env.NEXT_PUBLIC_MEDIA_BASE_URL ?? '';
+const mediaOn = mediaBase !== '';
+const fromMediaHost = (id: string) => new RegExp(`^${mediaBase.replaceAll('.', '\\.')}/p/${id}\\.`);
+const isMedia = (url: URL) => mediaOn && url.href.startsWith(new URL(`${mediaBase}/`, url.origin).href);
 
 for (const locale of locales) {
   const { Prelaunch, SiteShell } = messages[locale];
@@ -129,7 +135,7 @@ for (const locale of locales) {
       for (const item of await territories.getByRole('listitem').all()) await expect(item.locator('p')).toHaveCount(0);
     });
 
-    test('the origin comes with its author, and the four commitments are a list of their own', async ({ page }) => {
+    test('the origin comes with its author, and the four ways of working are a list of their own', async ({ page }) => {
       await page.goto(`/${locale}`);
       const thesis = page.locator('section[aria-labelledby="thesis-title"]');
 
@@ -137,27 +143,33 @@ for (const locale of locales) {
       await expect(thesis.getByText(Prelaunch.thesis.text2, { exact: true })).toBeVisible();
       await expect(thesis.locator('figure p')).toHaveText(Prelaunch.thesis.stance);
       await expect(thesis.locator('figure figcaption')).toHaveText(Prelaunch.thesis.stanceAuthor);
-      const commitments = thesis.getByRole('list', { name: Prelaunch.thesis.commitmentsLabel, exact: true });
-      await expect(commitments.getByRole('listitem')).toHaveCount(4);
-      await expect(commitments.getByRole('heading', { level: 3 })).toHaveText(
-        (['listen', 'recognize', 'connect', 'decide'] as const).map((key) => Prelaunch.thesis.commitments[key].title),
+      const approach = thesis.getByRole('list', { name: Prelaunch.thesis.approachLabel, exact: true });
+      await expect(approach.getByRole('listitem')).toHaveCount(4);
+      await expect(approach.getByRole('heading', { level: 3 })).toHaveText(
+        (['listen', 'recognize', 'connect', 'decide'] as const).map((key) => Prelaunch.thesis.approach[key].title),
       );
     });
 
-    test('only the hero art is fetched first; every other piece is lazy, decorative and sized before it loads', async ({ page }) => {
+    test('only the hero art is fetched first; every other piece is lazy and sized before it loads, and only the photos are described', async ({ page }) => {
       await page.goto(`/${locale}`);
       const hero = page.locator('section[aria-labelledby="hero-title"] img:not([src*="sun"])');
 
       await expect(hero).toHaveAttribute('fetchpriority', 'high');
       await expect(hero).not.toHaveAttribute('loading', 'lazy');
-      const art = await page.locator('main img, footer img').evaluateAll((images) =>
-        images
+      const images = await page.locator('main img, footer img').evaluateAll((elements) =>
+        elements
           .filter((image) => !image.closest('section[aria-labelledby="hero-title"]'))
-          .map((image) => ({ loading: image.getAttribute('loading'), alt: image.getAttribute('alt'), width: image.getAttribute('width'), height: image.getAttribute('height') })),
+          .map((image) => ({ src: image.getAttribute('src') ?? '', loading: image.getAttribute('loading'), alt: image.getAttribute('alt'), width: image.getAttribute('width'), height: image.getAttribute('height') })),
       );
-      // Six territories, three steps and Turismo Vivo; the footer's horizon and mark
-      expect(art).toHaveLength(12);
-      for (const image of art) expect(image).toMatchObject({ loading: 'lazy', alt: '', width: expect.stringMatching(/^\d+$/), height: expect.stringMatching(/^\d+$/) });
+      const photos = images.filter(({ src }) => isMedia(new URL(src, page.url())));
+      const art = images.filter((image) => !photos.includes(image));
+      const sized = { loading: 'lazy', width: expect.stringMatching(/^\d+$/), height: expect.stringMatching(/^\d+$/) };
+      // Six territories, three steps and Turismo Vivo (a photo takes its place when the media are on); the footer's horizon and mark
+      expect(art).toHaveLength(mediaOn ? 11 : 12);
+      for (const image of art) expect(image).toMatchObject({ ...sized, alt: '' });
+      // Method, Turismo Vivo and Infancia, each described in the messages
+      expect(photos.map(({ alt }) => alt)).toEqual(mediaOn ? [Prelaunch.media.method, Prelaunch.media.tourism, Prelaunch.media.infancia] : []);
+      for (const photo of photos) expect(photo).toMatchObject(sized);
     });
 
     test('the hero buttons jump to the sign-up form and to the allies', async ({ page }) => {
@@ -199,7 +211,7 @@ for (const locale of locales) {
     });
 
     // Under the tourism panel and before the allies; a plain editorial band, with a call to action for adults only
-    test('the childhood section follows tourism, has no picture, and its call to action opens a written WhatsApp message and email', async ({ page }) => {
+    test('the childhood section follows tourism, shows a photo only from the media host, and its call to action opens a written WhatsApp message and email', async ({ page }) => {
       await page.goto(`/${locale}`);
       const infancia = page.locator('section#infancia');
 
@@ -209,8 +221,14 @@ for (const locale of locales) {
       await expect(infancia.getByText(Prelaunch.infancia.audience, { exact: true })).toBeVisible();
       const order = await page.locator('main > section[id]').evaluateAll((elements) => elements.map(({ id }) => id));
       expect(order.indexOf('infancia')).toBe(order.indexOf('tourism') + 1);
-      // The repository is public and a child's photograph is personal data: the section holds no image at all
-      await expect(infancia.locator('img, picture, svg, video')).toHaveCount(0);
+      // A child's photograph is personal data and the repository is public: one photo, served from the media host only when the media
+      // are on (docs/decisions/0006-photos-of-people.md), described in the messages; nothing else
+      await expect(infancia.locator('svg, video')).toHaveCount(0);
+      if (mediaOn) {
+        await expect(infancia.locator('img')).toHaveCount(1);
+        await expect(infancia.locator('img')).toHaveAttribute('src', fromMediaHost('infancia'));
+        await expect(infancia.locator('img')).toHaveAttribute('alt', Prelaunch.media.infancia);
+      } else await expect(infancia.locator('img, picture')).toHaveCount(0);
 
       const whatsapp = infancia.getByRole('link', { name: new RegExp(`^${Prelaunch.infancia.cta}`) });
       const email = infancia.getByRole('link', { name: `${Prelaunch.allies.byEmail}: ${Prelaunch.infancia.title}`, exact: true });
@@ -418,6 +436,63 @@ test.describe('without JavaScript', () => {
   }
 });
 
+// The photos live on a media host (docs/media.md) and are switched on at build time. Off, the home is exactly what it was; on, each
+// photo sits in its own place and nothing else changes
+for (const locale of locales) {
+  const { Prelaunch } = messages[locale];
+
+  test.describe(`/${locale} media (${mediaOn ? 'on' : 'off'})`, () => {
+    if (!mediaOn) {
+      test('with the media off: no photo, the tourism illustration, and nothing asked of a media host', async ({ page }) => {
+        const asked: string[] = [];
+        page.on('request', (request) => (/\/media-dev\/|media\.rutaopta\.org/.test(request.url()) ? asked.push(request.url()) : undefined));
+        await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
+        await scrollThrough(page);
+        await page.waitForLoadState('networkidle');
+
+        await expect(page.locator('main video, main picture')).toHaveCount(0);
+        await expect(page.locator('#tourism img[src*="home-tourism"]')).toHaveCount(1);
+        expect(asked).toEqual([]);
+      });
+      return;
+    }
+
+    test('each photo sits in its place and is described: Metodología has none, and nothing moves', async ({ page }) => {
+      await page.goto(`/${locale}`);
+      const photo = (section: string, id: string) => page.locator(`section#${section} picture img[src*="/p/${id}."]`);
+
+      await expect(page.locator('video')).toHaveCount(0);
+      await expect(photo('about', 'method')).toHaveAttribute('alt', Prelaunch.media.method);
+      await expect(photo('tourism', 'tourism')).toHaveAttribute('alt', Prelaunch.media.tourism);
+      await expect(photo('infancia', 'infancia')).toHaveAttribute('alt', Prelaunch.media.infancia);
+      await expect(page.locator('section#how picture')).toHaveCount(0);
+      await expect(page.locator('section[aria-labelledby="hero-title"] picture')).toHaveCount(0);
+    });
+
+    // From 62em the text of both bands relates to its photo, not to the top of a title: the foot of "Por qué existe" and the childhood band
+    test('on a wide screen the text sits beside its photo, on the same row', async ({ page }, { project }) => {
+      test.skip(!project.name.startsWith('desktop'), 'a wide-screen layout');
+      await page.goto(`/${locale}`);
+      const box = async (selector: string) => {
+        const found = await page.locator(selector).first().boundingBox();
+        if (!found) throw new Error(`${selector} has no box`);
+        return found;
+      };
+
+      const [aboutPhoto, approach, text] = await Promise.all([box('section#about figure:has(picture)'), box('#thesis-approach'), box('#thesis-title + div')]);
+      expect(Math.abs(approach.x - text.x), 'the ways of working line up with the text above them').toBeLessThanOrEqual(1);
+      expect(Math.abs(aboutPhoto.y - approach.y), 'the ways of working start where the photo starts').toBeLessThanOrEqual(1);
+      expect(approach.x).toBeGreaterThan(aboutPhoto.x + aboutPhoto.width);
+
+      const [title, body, picture] = await Promise.all([box('#infancia-title'), box('#infancia-title + div'), box('section#infancia figure')]);
+      expect(body.y, 'the text is below the title, not beside it').toBeGreaterThanOrEqual(title.y + title.height);
+      expect(body.x).toBeGreaterThan(picture.x + picture.width);
+      const gap = Math.abs(body.y + body.height / 2 - (picture.y + picture.height / 2));
+      expect(gap, 'the text is centred on the photo').toBeLessThanOrEqual(2);
+    });
+  });
+}
+
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
 
 const watchLayoutShift = (page: Page) =>
@@ -470,6 +545,7 @@ for (const locale of locales) {
     test('every lazy piece keeps its box when its image never arrives', async ({ page }) => {
       await watchLayoutShift(page);
       await page.route(/\/_next\/image/, (route) => route.abort());
+      await page.route(isMedia, (route) => route.abort());
       await page.goto(`/${locale}`, { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
       const before = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -479,8 +555,9 @@ for (const locale of locales) {
       const pieces = await page.locator('main img[loading="lazy"], footer img[src*="/_next/image"]').evaluateAll((images) =>
         (images as HTMLImageElement[]).map((image) => ({ failed: image.complete && image.naturalWidth === 0, height: image.getBoundingClientRect().height })),
       );
-      // Ten pieces in main (six territories, three steps, Turismo Vivo) and the footer's horizon (its mark is a static SVG, not an optimised image)
-      expect(pieces).toHaveLength(11);
+      // Ten pieces in main (six territories, three steps, Turismo Vivo) and the footer's horizon (its mark is a static SVG, not an optimised
+      // image); with the media on, Turismo Vivo's photo replaces its piece and Method's and Infancia's photos join them
+      expect(pieces).toHaveLength(mediaOn ? 13 : 11);
       for (const { failed, height } of pieces) {
         expect(failed, 'the piece really failed').toBe(true);
         expect(height, 'a failed piece keeps the height its file gives it').toBeGreaterThan(0);
@@ -523,14 +600,14 @@ for (const locale of locales) {
   const { Prelaunch } = messages[locale];
 
   test.describe(`/${locale} reading and keyboard`, () => {
-    test('the territories and the commitments keep their list roles and the paragraphs keep a readable measure', async ({ page }) => {
+    test('the territories and the ways of working keep their list roles and the paragraphs keep a readable measure', async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(`/${locale}`);
 
       // The territories are one named group; the lists are named by a heading or a visible label
       await expect(page.getByRole('main').locator('[role="group"][aria-label]')).toHaveCount(1);
       await expect(page.getByRole('main').locator('ul[role="list"][aria-label]')).toHaveCount(0);
-      await expect(page.getByRole('list', { name: Prelaunch.thesis.commitmentsLabel, exact: true }).getByRole('listitem')).toHaveCount(4);
+      await expect(page.getByRole('list', { name: Prelaunch.thesis.approachLabel, exact: true }).getByRole('listitem')).toHaveCount(4);
       const leads = ['#hero-title + p', '#thesis-title + div p', '#tourism-title ~ p.t-body-lg', '#infancia-title + div > p', '#allies-title + p', '#list-title + p'];
       for (const selector of leads) {
         const paragraph = await page.locator(selector).first().boundingBox();

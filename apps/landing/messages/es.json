@@ -30,11 +30,11 @@
       },
       "stance": "Cada territorio tiene su propia historia, sus capacidades y su camino. No se trata de decidir por las comunidades, sino de conectar oportunidades para que ellas mismas lideren su transformación.",
       "stanceAuthor": "Stephania Forero · Fundadora e impulsora de Ruta Opta",
-      "commitmentsLabel": "Cuatro compromisos de cómo vamos a trabajar",
-      "commitments": {
+      "approachLabel": "Así entendemos el trabajo con los territorios",
+      "approach": {
         "listen": {
           "title": "Escuchar primero",
-          "text": "Cada ciclo empieza con reuniones con la alcaldía, líderes y familias, y con acuerdos por escrito."
+          "text": "Todo empieza por conversar con las comunidades, sus líderes y sus familias."
         },
         "recognize": {
           "title": "Reconocer",
@@ -42,11 +42,11 @@
         },
         "connect": {
           "title": "Conectar con cuidado",
-          "text": "Una experiencia solo se ofrece después de validarla con la familia anfitriona y con aliados."
+          "text": "Las experiencias se construyen junto con las familias anfitrionas y los aliados."
         },
         "decide": {
           "title": "Decidir juntos",
-          "text": "La comunidad puede aceptar, modificar o rechazar cualquier actividad."
+          "text": "Las comunidades participan en las decisiones sobre las actividades que las involucran."
         }
       }
     },
@@ -146,7 +146,12 @@
       "message": "Hola, quiero conocer cómo mi familia o mi institución puede participar en OPTA por la Infancia.",
       "subject": "Participar en OPTA por la Infancia"
     },
-    "listPromise": "Si marcas las novedades, te contamos cómo avanza la ruta y cuándo abre Turismo Vivo."
+    "listPromise": "Si marcas las novedades, te contamos cómo avanza la ruta y cuándo abre Turismo Vivo.",
+    "media": {
+      "method": "Niñas, niños y personas adultas posan juntos frente a una ventana en abanico de vidrios de colores.",
+      "tourism": "Mujeres sentadas en unas gradas de concreto saludan con la mano; a un lado descansa un perro.",
+      "infancia": "Niñas y niños sentados en el pasto muestran dibujos y paletas de papel con forma de algodón de azúcar."
+    }
   },
   "Waitlist": {
     "name": {

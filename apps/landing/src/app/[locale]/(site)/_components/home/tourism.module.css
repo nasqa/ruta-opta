@@ -24,6 +24,16 @@
   object-position: 70% 50%;
 }
 
+/* The photo fills the same slot; the people sit a little below the middle */
+.photo {
+  position: absolute;
+  inset: 0;
+}
+
+.photo > img {
+  object-position: 50% 55%;
+}
+
 .body {
   display: grid;
   gap: var(--space-4);

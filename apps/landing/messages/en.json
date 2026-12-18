@@ -30,11 +30,11 @@
       },
       "stance": "Each territory has its own history, its own capabilities and its own path. It is not about deciding for communities, but about connecting opportunities so that they can lead their own transformation.",
       "stanceAuthor": "Stephania Forero · Founder and driving force of Ruta Opta",
-      "commitmentsLabel": "Four commitments on how we will work",
-      "commitments": {
+      "approachLabel": "How we understand working with the territories",
+      "approach": {
         "listen": {
           "title": "Listen first",
-          "text": "Every cycle starts with meetings with the mayor's office, leaders and families, and with written agreements."
+          "text": "Everything starts by talking with the communities, their leaders and their families."
         },
         "recognize": {
           "title": "Recognize",
@@ -42,11 +42,11 @@
         },
         "connect": {
           "title": "Connect with care",
-          "text": "An experience is offered only after it has been validated with the host family and with allies."
+          "text": "Experiences are built together with host families and allies."
         },
         "decide": {
           "title": "Decide together",
-          "text": "The community can accept, change or turn down any activity."
+          "text": "Communities take part in the decisions about the activities that involve them."
         }
       }
     },
@@ -146,7 +146,12 @@
       "message": "Hello, I would like to learn how my family or institution can take part in OPTA for Childhood.",
       "subject": "Take part in OPTA for Childhood"
     },
-    "listPromise": "If you tick the news box, we'll tell you how the route is advancing and when Turismo Vivo opens."
+    "listPromise": "If you tick the news box, we'll tell you how the route is advancing and when Turismo Vivo opens.",
+    "media": {
+      "method": "Girls, boys and adults pose together in front of a fan-shaped window of colored glass.",
+      "tourism": "Women sitting on concrete bleachers wave; to one side, a dog rests.",
+      "infancia": "Girls and boys sitting on the grass show drawings and paper paddles shaped like cotton candy."
+    }
   },
   "Waitlist": {
     "name": {

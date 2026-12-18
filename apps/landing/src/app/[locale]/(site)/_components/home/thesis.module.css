@@ -38,15 +38,33 @@
   color: var(--color-text-secondary);
 }
 
-/* The four commitments between hairlines: two columns from tablets, one row of four on wide screens */
-.commitments {
+/* How the work is understood, between hairlines: one column on phones, two from tablets, one row of four on wide screens. With the media on,
+   a photo comes first and the orientations go two by two beside it, so the text relates to the photo and not to the title */
+.foot {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
+  align-items: start;
   padding-block-start: var(--space-5);
   border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
-.commitmentsLabel {
+.photo {
+  margin: 0;
+  max-inline-size: var(--mantine-breakpoint-sm);
+}
+
+.picture {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--shape-container);
+}
+
+.approach {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.approachLabel {
   margin: 0;
   color: var(--color-text-secondary);
 }
@@ -60,17 +78,17 @@
   list-style: none;
 }
 
-.commitment {
+.item {
   display: grid;
   gap: var(--space-2);
   align-content: start;
 }
 
-.commitment > * {
+.item > * {
   margin: 0;
 }
 
-.commitment > p {
+.item > p {
   color: var(--color-text-secondary);
 }
 
@@ -80,7 +98,7 @@
   }
 }
 
-/* The origin and its argument side by side, the founder's sentence under the argument, the commitments across the foot */
+/* The origin and its argument side by side, the founder's sentence under the argument, the foot across both columns on the page's own tracks */
 @media (min-width: 62em) {
   .layout {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -92,11 +110,30 @@
     grid-column: 2;
   }
 
-  .commitments {
+  /* The subgrid keeps the page's gap between columns (normal), so the foot lines up with the text above it */
+  .foot {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: normal;
+  }
+
+  .approach {
     grid-column: 1 / -1;
   }
 
   .list {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .withPhoto > .photo {
+    grid-column: 1;
+  }
+
+  .withPhoto > .approach {
+    grid-column: 2;
+  }
+
+  .withPhoto .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
