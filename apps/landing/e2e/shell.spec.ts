@@ -102,6 +102,30 @@ for (const { locale, href, path } of pages) {
     expect(await isFocused(), 'focus reaches the floating button, the last stop').toBe(true);
     expect(covered).toEqual([]);
   });
+
+  // At the end of the page the button sits in the middle of the strip of the last line of the footer, with the same room above and
+  // below, and the line shares its centre, so the button reads as part of that row
+  test(`${path}: at the end of the page the floating WhatsApp button sits in the middle of the rights strip`, async ({ page }) => {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForFunction(() => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1);
+    const rightsLine = page.locator('footer p', { hasText: '©' });
+    const stripBox = rightsLine.locator('xpath=..');
+    const [button, strip, line, hairline] = await Promise.all([
+      page.getByRole('link', { name: SiteShell.whatsappFloat.label, exact: true }).boundingBox(),
+      stripBox.boundingBox(),
+      rightsLine.boundingBox(),
+      stripBox.evaluate((element) => parseFloat(getComputedStyle(element).borderTopWidth)),
+    ]);
+    if (!button || !strip || !line) throw new Error('the button, the strip or the rights line has no box');
+    const centre = (box: { y: number; height: number }) => box.y + box.height / 2;
+    const roomAbove = button.y - (strip.y + hairline);
+    const roomBelow = strip.y + strip.height - (button.y + button.height);
+
+    expect(Math.abs(roomAbove - roomBelow), 'the room above the button, under the hairline, equals the room below').toBeLessThanOrEqual(1);
+    expect(Math.abs(centre(button) - centre(line)), 'the button and the rights line share a centre line').toBeLessThanOrEqual(1);
+  });
 }
 
 test('the language switch on /confirm keeps the token', async ({ page }) => {

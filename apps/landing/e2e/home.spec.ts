@@ -124,6 +124,18 @@ for (const locale of locales) {
       await expect(steps.locator('img')).toHaveCount(3);
     });
 
+    test('on a phone each piece of the method sits in the middle of its step', async ({ page }, { project }) => {
+      test.skip(!project.name.startsWith('phone'), 'a one-column layout');
+      await page.goto(`/${locale}`);
+
+      for (const step of await page.locator('section[aria-labelledby="method-title"] ol > li').all()) {
+        const [step_, piece] = await Promise.all([step.boundingBox(), step.locator('img').boundingBox()]);
+        if (!step_ || !piece) throw new Error('a step or its piece has no box');
+        expect(Math.abs(piece.x + piece.width / 2 - (step_.x + step_.width / 2))).toBeLessThanOrEqual(1);
+        expect(piece.width).toBeLessThan(step_.width);
+      }
+    });
+
     test('names the six prioritized territories in order, each with its piece and nothing else', async ({ page }) => {
       await page.goto(`/${locale}`);
       const territories = page.getByRole('group', { name: Prelaunch.thesis.territoriesLabel, exact: true });
