@@ -13,7 +13,7 @@
   counter-reset: step;
 }
 
-/* Phones: the piece above its step, smaller than the column. From 48em: half the row each, the piece changing sides every step */
+/* Phones: the piece above its step, centred and smaller than the column. From 48em: half the row each, the piece changing sides every step */
 .step {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -23,6 +23,7 @@
 }
 
 .art {
+  justify-self: center;
   width: 60%;
 }
 
@@ -63,7 +64,6 @@
   }
 
   .art {
-    justify-self: center;
     width: 100%;
     max-width: calc(4.5 * var(--space-9));
   }
