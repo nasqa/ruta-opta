@@ -154,12 +154,15 @@ html:has(.whatsapp) {
 }
 
 /* The hairline spans the columns' content, not their padding (on a box without a text style: the breakpoint is in em).
-   Where the page ends, this line and the WhatsApp button share one centre line: the button's centre is its offset from the edge plus
-   half its height, so the line's is lifted by the same, less half of its own height (the button's safe-area offset included) */
+   Where the page ends, the WhatsApp button sits in the middle of this strip, with the same room above and below, and the line
+   shares its centre: the button's centre is its offset from the edge plus half its height, so each side of the line takes that,
+   less half of the line's own height (the button's safe-area offset included) */
 .rights {
   margin: 0 max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
-  padding-block: var(--space-4)
-    calc(var(--space-4) + (var(--control-height-lg) - var(--text-body-sm-font-size) * var(--text-body-sm-line-height)) / 2 + env(safe-area-inset-bottom));
+  padding-block: calc(
+    var(--space-4) + (var(--control-height-lg) - var(--text-body-sm-font-size) * var(--text-body-sm-line-height)) / 2 +
+      env(safe-area-inset-bottom)
+  );
   border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
