@@ -102,6 +102,21 @@ for (const { locale, href, path } of pages) {
     expect(await isFocused(), 'focus reaches the floating button, the last stop').toBe(true);
     expect(covered).toEqual([]);
   });
+
+  // At the end of the page the last line of the footer and the button share one centre line, so the button reads as part of that row
+  test(`${path}: at the end of the page the floating WhatsApp button is level with the rights line`, async ({ page }) => {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForFunction(() => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1);
+    const [button, rights] = await Promise.all([
+      page.getByRole('link', { name: SiteShell.whatsappFloat.label, exact: true }).boundingBox(),
+      page.locator('footer p', { hasText: '©' }).boundingBox(),
+    ]);
+    if (!button || !rights) throw new Error('the button or the rights line has no box');
+
+    expect(Math.abs(button.y + button.height / 2 - (rights.y + rights.height / 2))).toBeLessThanOrEqual(1);
+  });
 }
 
 test('the language switch on /confirm keeps the token', async ({ page }) => {
