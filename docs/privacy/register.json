@@ -30,7 +30,7 @@
       "textSha256": "6904b579546989662cc2ad89681a9d2be9cbea54f42791081ebdc583074547cb",
       "summary": "Sends the phone number and, when written, the entity to the news list too, only for people who tick the news box and confirm their email address. The data section says so; the purpose section says both are used there only to know who signed up and to talk with them about taking part or collaborating, and that the news arrives by email; the providers section says the news list is kept with Zoho Campaigns. Both consent boxes are unchanged. The owner approved the design and the exact wording, in both languages, on 2026-12-17. Links sealed before this change carry neither and subscribe as before (docs/decisions/0005). `Privacy.effective` is unchanged (confirm-effective-date-2026-12-17-2-draft). NOT PUBLISHED YET: publishedOn stays null and there is no published pin until `record-publication-2026-12-17-2-draft` is done after the deploy.",
       "substantial": true,
-      "subjectsTold": "Nobody has been told yet. New data reaches the news list and serves a new use, so whether anyone on it has to be told is checked before publishing (check-subscribers-2026-12-17-2-draft). Nothing changes for data already held: phone and entity reach the list only with a new sign-up under this text."
+      "subjectsTold": "Not needed: on 2026-12-17 the owner reported being the only subscriber. Nothing changes for data already held: phone and entity reach the list only with a new sign-up under this text."
     }
   ],
   "actions": [
@@ -364,24 +364,24 @@
     },
     {
       "id": "check-subscribers-2026-12-17-2-draft",
-      "title": "Before publishing, check in Zoho Campaigns who is already on the list, in both languages; do not assume it is empty, since a sign-up through the site reached it in the 2026-12-17 live test. The version is substantial (new data on the list and a new use of it): anyone found is told before it applies, and gives a new authorization before any phone or entity of theirs is added other than by signing up again (workbook, case 2 and case 11, step 6). How: counsel",
+      "title": "Before publishing, check in Zoho Campaigns who is already on the list, in both languages; do not assume it is empty, since a sign-up through the site reached it in the 2026-12-17 live test. The version is substantial (new data on the list and a new use of it): anyone found is told before it applies, and gives a new authorization before any phone or entity of theirs is added other than by signing up again (workbook, case 2 and case 11, step 6). How: counsel. Done 2026-12-17: the owner reported being the only subscriber, so nobody else has to be told",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
       "blocks": "publish",
       "gates": "2026-12-17-2-draft",
-      "status": "open",
+      "status": "done",
       "workbook": "#11-publishing-a-policy-version"
     },
     {
       "id": "confirm-effective-date-2026-12-17-2-draft",
-      "title": "Confirm the effective line of the policy (`Privacy.effective`). It still says 17 December 2026, unchanged because no new wording for it was approved. If this version publishes on a later day, approve the new date (textSha256 changes with it) or decide to keep the line",
+      "title": "Confirm the effective line of the policy (`Privacy.effective`). It still says 17 December 2026, unchanged because no new wording for it was approved. If this version publishes on a later day, approve the new date (textSha256 changes with it) or decide to keep the line. Done 2026-12-17: the owner confirmed 17 December 2026 for a publication on that day; a later day needs a new date",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
       "blocks": "publish",
       "gates": "2026-12-17-2-draft",
-      "status": "open",
+      "status": "done",
       "workbook": "#11-publishing-a-policy-version"
     },
     {
