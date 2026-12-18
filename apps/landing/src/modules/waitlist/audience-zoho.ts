@@ -126,8 +126,10 @@ export const createZohoAudience = ({
 
   return {
     // At most four calls: token, subscribe, and after a rejected token one more of each. Timeouts are never retried
-    subscribe: async ({ email, name }, locale, source) => {
-      const params = { resfmt: 'JSON', listkey: listKeys[locale], contactinfo: JSON.stringify({ 'Contact Email': email, 'First Name': name }), source };
+    subscribe: async ({ email, name, phone, entity }, locale, source) => {
+      // Phone and Company Name are standard Zoho fields. Never Mobile: Zoho uses it for SMS and WhatsApp
+      const contactinfo = JSON.stringify({ 'Contact Email': email, 'First Name': name, ...(phone && { Phone: phone }), ...(entity && { 'Company Name': entity }) });
+      const params = { resfmt: 'JSON', listkey: listKeys[locale], contactinfo, source };
       try {
         const auth = await grant();
         if ('code' in auth) return unavailable(auth.code);

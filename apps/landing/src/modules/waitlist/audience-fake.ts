@@ -1,7 +1,9 @@
 import type { Locale } from 'next-intl';
-import type { Audience } from './audience';
+import type { Audience, Contact } from './audience';
 
-export const createFakeAudience = (): Audience & { contacts: Map<string, { name: string; locale: Locale }> } => {
-  const contacts = new Map<string, { name: string; locale: Locale }>();
-  return { contacts, subscribe: async ({ email, name }, locale) => (contacts.set(email, { name, locale }), { status: 'subscribed' }) };
+type Listed = Omit<Contact, 'email'> & { locale: Locale };
+
+export const createFakeAudience = (): Audience & { contacts: Map<string, Listed> } => {
+  const contacts = new Map<string, Listed>();
+  return { contacts, subscribe: async ({ email, ...contact }, locale) => (contacts.set(email, { ...contact, locale }), { status: 'subscribed' }) };
 };

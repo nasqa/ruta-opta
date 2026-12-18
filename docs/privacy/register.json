@@ -23,6 +23,14 @@
       "summary": "Adds the contact request to the one form on the home page: besides name and email it asks for a phone number (required) and the entity or organization (optional), under a new authorization of its own, `Waitlist.contact.label`, to be contacted by email, phone or WhatsApp. What the person types reaches the team in one email through Zoho CPaaS, to a mailbox of the team; nothing is stored in Zoho Campaigns except, when the news box is ticked, name and email as before. The data section now lists the fields, where they go, how long they are kept (while the contact goes on; deleted on request) and says the form is for adults; the purpose section names the contact by email, call or WhatsApp; the providers section adds the team notices; the rights section adds how to stop being contacted. The news box keeps its wording: `Waitlist.consent.label` and `.notice` are unchanged from 2026-11-25-draft. The intro and the effective line (`Privacy.intro`, `Privacy.effective`) now name the contact form and say \"in effect since 17 December 2026\". The section on writing by WhatsApp or e-mail (`Privacy.sections.contact`) ends with a sentence asking that a minor be written about by a parent or representative. The owner approved the exact wording on 2026-12-17, in both languages, and chose to publish before counsel's review (`counsel-review`). textSha256 holds the hash of that approved text. Published on 2026-12-17: pull request #21, merged as 52f2636, live the same day as the owner reported. The fingerprint also covers `Waitlist.contact.label` from this version on.",
       "substantial": true,
       "subjectsTold": "No contact form existed before, so nobody had to be told about it. The news list is unaffected: the news box keeps the wording people authorized under 2026-11-25-draft. Before publishing, the owner checked Zoho Campaigns and reported both lists with zero contacts (2026-12-17, check-subscribers-2026-12-17-draft), so there was nobody to tell."
+    },
+    {
+      "version": "2026-12-17-2-draft",
+      "publishedOn": null,
+      "textSha256": "6904b579546989662cc2ad89681a9d2be9cbea54f42791081ebdc583074547cb",
+      "summary": "Sends the phone number and, when written, the entity to the news list too, only for people who tick the news box and confirm their email address. The data section says so; the purpose section says both are used there only to know who signed up and to talk with them about taking part or collaborating, and that the news arrives by email; the providers section says the news list is kept with Zoho Campaigns. Both consent boxes are unchanged. The owner approved the design and the exact wording, in both languages, on 2026-12-17. Links sealed before this change carry neither and subscribe as before (docs/decisions/0005). `Privacy.effective` is unchanged (confirm-effective-date-2026-12-17-2-draft). NOT PUBLISHED YET: publishedOn stays null and there is no published pin until `record-publication-2026-12-17-2-draft` is done after the deploy.",
+      "substantial": true,
+      "subjectsTold": "Nobody has been told yet. New data reaches the news list and serves a new use, so whether anyone on it has to be told is checked before publishing (check-subscribers-2026-12-17-2-draft). Nothing changes for data already held: phone and entity reach the list only with a new sign-up under this text."
     }
   ],
   "actions": [
@@ -133,7 +141,7 @@
     },
     {
       "id": "counsel-review",
-      "title": "Counsel reviews the interim policy: prior authorization for cookieless measurement, the transfer, notice and authorization for anyone already listed, the consent wording, whether counting sign-ups per link needs its own box, the yearly reminder. The owner ships before counsel. On 2026-12-17 the owner also chose to publish `2026-12-17-draft` before counsel's review. New questions for counsel: (1) the contact authorization (`Waitlist.contact.label`) is unverified when it is given: nobody confirms that the address or the phone belong to the person who typed them, and the team confirms consent and identity at the first contact (the notice says so); is that enough for Decree 1074, art. 2.2.2.25.2.5; (2) how long the contact data may stay in the team mailbox and who deletes it (`contact-notice-retention`); (3) Zoho CPaaS now also carries the notice of each contact request, with name, address, phone and entity, to a mailbox of the team: is that a new use of the processor that needs anything more",
+      "title": "Counsel reviews the interim policy: prior authorization for cookieless measurement, the transfer, notice and authorization for anyone already listed, the consent wording, whether counting sign-ups per link needs its own box, the yearly reminder. The owner ships before counsel. On 2026-12-17 the owner also chose to publish `2026-12-17-draft` before counsel's review. New questions for counsel: (1) the contact authorization (`Waitlist.contact.label`) is unverified when it is given: nobody confirms that the address or the phone belong to the person who typed them, and the team confirms consent and identity at the first contact (the notice says so); is that enough for Decree 1074, art. 2.2.2.25.2.5; (2) how long the contact data may stay in the team mailbox and who deletes it (`contact-notice-retention`); (3) Zoho CPaaS now also carries the notice of each contact request, with name, address, phone and entity, to a mailbox of the team: is that a new use of the processor that needs anything more. With `2026-12-17-2-draft`: (4) whether Zoho keeping the phone and entity of someone who unsubscribed fits the text that says what is kept is only to avoid writing again; (5) whether naming the phone, the entity and their use only in the linked policy, not beside the news box, is enough. Whether that version also publishes before this review: the owner has not said",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
@@ -353,6 +361,48 @@
       "blocks": null,
       "status": "open",
       "workbook": "#11-publishing-a-policy-version"
+    },
+    {
+      "id": "check-subscribers-2026-12-17-2-draft",
+      "title": "Before publishing, check in Zoho Campaigns who is already on the list, in both languages; do not assume it is empty, since a sign-up through the site reached it in the 2026-12-17 live test. The version is substantial (new data on the list and a new use of it): anyone found is told before it applies, and gives a new authorization before any phone or entity of theirs is added other than by signing up again (workbook, case 2 and case 11, step 6). How: counsel",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": "publish",
+      "gates": "2026-12-17-2-draft",
+      "status": "open",
+      "workbook": "#11-publishing-a-policy-version"
+    },
+    {
+      "id": "confirm-effective-date-2026-12-17-2-draft",
+      "title": "Confirm the effective line of the policy (`Privacy.effective`). It still says 17 December 2026, unchanged because no new wording for it was approved. If this version publishes on a later day, approve the new date (textSha256 changes with it) or decide to keep the line",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": "publish",
+      "gates": "2026-12-17-2-draft",
+      "status": "open",
+      "workbook": "#11-publishing-a-policy-version"
+    },
+    {
+      "id": "record-publication-2026-12-17-2-draft",
+      "title": "Record the publication of 2026-12-17-2-draft: set publishedOn, bring subjectsTold and summary up to date, pin the entry in publishedPins and close this action (workbook, case 11, step 17)",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#11-publishing-a-policy-version"
+    },
+    {
+      "id": "zoho-unsubscribed-phone-entity",
+      "title": "Check what Zoho Campaigns keeps of a contact's phone and entity after they unsubscribe. The policy says what is kept then is only to avoid writing again, and it is unverified whether those two fields stay. If they do, delete them or change the text (counsel)",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#questions-for-counsel"
     }
   ]
 }

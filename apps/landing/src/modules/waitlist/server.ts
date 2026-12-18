@@ -20,8 +20,8 @@ import { deriveKey, parseTokenKeys, type TokenKeys } from './token';
 import { type ConfirmResult, type ContactResult, createWaitlist, type ReadResult, type WaitlistDeps } from './use-cases';
 
 // The privacy policy version a subscriber consents to; the token carries it to Zoho. Bump it whenever the policy's fields or purposes change
-// (2026-12-17: the contact form with phone and entity, and the team notice)
-const policyVersion = '2026-12-17-draft';
+// (2026-12-17-2: the phone and the entity also join the news list)
+const policyVersion = '2026-12-17-2-draft';
 
 // Where the notice about a contact request goes. CONTACT_TO_ADDRESS overrides it; a blank one takes this
 const defaultTeamAddress = 'info@rutaopta.org';

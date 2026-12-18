@@ -77,6 +77,18 @@ test('subscribes to the list of the locale', async () => {
   assert.equal(enBody.get('source'), 'rutaopta.org/en');
 });
 
+// Both are standard Zoho fields, proven by live calls on 2026-12-17. Never Mobile: Zoho uses it for SMS and WhatsApp
+test('the phone and the entity go as Phone and Company Name, and only when present', async () => {
+  const api = zoho();
+  const audience = audienceWith(api.fetch);
+  const entity = 'Cooperativa "La Unión", Café & Cía';
+  await audience.subscribe({ ...contact, phone: '+573105874657', entity }, 'es', 'src');
+  await audience.subscribe({ ...contact, phone: '3105874657' }, 'es', 'src');
+  const [, both, phoneOnly] = api.calls.map(({ init }) => JSON.parse(new URLSearchParams(init.body).get('contactinfo') ?? 'null'));
+  assert.deepEqual(both, { 'Contact Email': 'ana@example.com', 'First Name': 'Ana', Phone: '+573105874657', 'Company Name': entity });
+  assert.deepEqual(phoneOnly, { 'Contact Email': 'ana@example.com', 'First Name': 'Ana', Phone: '3105874657' });
+});
+
 test('code "0" and code 0 are subscribed', async () => {
   for (const code of ['0', 0]) {
     const api = zoho({ subscribes: [[200, JSON.stringify({ code, status: 'success' })]] });

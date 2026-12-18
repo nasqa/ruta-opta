@@ -37,9 +37,11 @@ With about 250 visitors, an A/B test measures noise. Do not run split tests. Cou
 - Deliverability: SPF, DKIM and DMARC are in place for Zoho Campaigns; DMARC is still `p=none` and tightening is the owner's call. Resend's examples use Amazon SES records; ours differ.
 - WhatsApp is not covered by the email consent. Any WhatsApp outreach needs its own opt-in and a research pass first (not yet done).
 
-## Zoho Campaigns facts (read from the official docs, 2026-11-24)
-- `listsubscribe` documents `contactinfo` with three standard fields only: `First Name`, `Last Name`, `Contact Email`.
-- The docs do NOT say whether custom fields can be sent in `contactinfo`, how they are keyed, or what error an unknown field returns. Do not build on it until one real call proves it. Fallbacks, in order: encode the actor type in the documented `source` parameter; one list per audience.
+## Zoho Campaigns facts (official docs read 2026-11-24; live calls 2026-12-17)
+- The `listsubscribe` docs show `First Name`, `Last Name` and `Contact Email` in `contactinfo`. Live calls proved that the standard fields `Phone` and `Company Name` are saved too, a leading `+` and an 80-character value with quotes, a comma, an ampersand and an accent included. We send both only for the news box, after the double opt-in (ADR 0005). Never send `Mobile`: Zoho uses it for SMS and WhatsApp.
+- A second `listsubscribe` updates a contact already on the list, and a new sign-up through the site lands on the news list.
+- An address containing `+` is rejected with code 2004. Cause unknown; open follow-up.
+- Custom fields are still unproven: the docs do not say whether they can be sent in `contactinfo`, how they are keyed, or what error an unknown field returns. Do not build on them until one real call proves it. Fallbacks, in order: encode the actor type in the documented `source` parameter; one list per audience.
 - For signup-form-enabled lists Zoho sends its own confirmation email. Ours does the confirming, so the list must be the form-disabled kind (check before launch).
 
 ## When to open each reference

@@ -56,6 +56,10 @@ const actionPins = {
   'name-contact-inbox-owner': null,
   'contact-notice-retention': null,
   'verify-contact-notice-after-deploy': null,
+  'check-subscribers-2026-12-17-2-draft': 'publish:2026-12-17-2-draft',
+  'confirm-effective-date-2026-12-17-2-draft': 'publish:2026-12-17-2-draft',
+  'record-publication-2026-12-17-2-draft': null,
+  'zoho-unsubscribed-phone-entity': null,
 };
 
 const sortKeys = (value) =>
