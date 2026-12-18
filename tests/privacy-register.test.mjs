@@ -55,6 +55,11 @@ const actionPins = {
   'name-contact-inbox-owner': null,
   'contact-notice-retention': null,
   'verify-contact-notice-after-deploy': null,
+  'media-policy-photos-section': null,
+  'media-host-provider': null,
+  'media-ai-processors': null,
+  'media-authorizations-record': null,
+  'media-removal-on-request': null,
 };
 
 const sortKeys = (value) =>
