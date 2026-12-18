@@ -18,11 +18,11 @@
     },
     {
       "version": "2026-12-17-draft",
-      "publishedOn": null,
+      "publishedOn": "2026-12-17",
       "textSha256": "982bac66fa2f635b751da7215640cbae9ae9d802c081ae0295aa8b4ea0321104",
-      "summary": "Adds the contact request to the one form on the home page: besides name and email it asks for a phone number (required) and the entity or organization (optional), under a new authorization of its own, `Waitlist.contact.label`, to be contacted by email, phone or WhatsApp. What the person types reaches the team in one email through Zoho CPaaS, to a mailbox of the team; nothing is stored in Zoho Campaigns except, when the news box is ticked, name and email as before. The data section now lists the fields, where they go, how long they are kept (while the contact goes on; deleted on request) and says the form is for adults; the purpose section names the contact by email, call or WhatsApp; the providers section adds the team notices; the rights section adds how to stop being contacted. The news box keeps its wording: `Waitlist.consent.label` and `.notice` are unchanged from 2026-11-25-draft. The intro and the effective line (`Privacy.intro`, `Privacy.effective`) now name the contact form and say \"in effect since 17 December 2026\". The section on writing by WhatsApp or e-mail (`Privacy.sections.contact`) ends with a sentence asking that a minor be written about by a parent or representative. The owner approved the exact wording on 2026-12-17, in both languages, and chose to publish before counsel's review (`counsel-review`). textSha256 holds the hash of that approved text. NOT PUBLISHED YET: publishedOn stays null and there is no published pin until `record-publication-2026-12-17-draft` is done after the deploy. The fingerprint also covers `Waitlist.contact.label` from this version on.",
+      "summary": "Adds the contact request to the one form on the home page: besides name and email it asks for a phone number (required) and the entity or organization (optional), under a new authorization of its own, `Waitlist.contact.label`, to be contacted by email, phone or WhatsApp. What the person types reaches the team in one email through Zoho CPaaS, to a mailbox of the team; nothing is stored in Zoho Campaigns except, when the news box is ticked, name and email as before. The data section now lists the fields, where they go, how long they are kept (while the contact goes on; deleted on request) and says the form is for adults; the purpose section names the contact by email, call or WhatsApp; the providers section adds the team notices; the rights section adds how to stop being contacted. The news box keeps its wording: `Waitlist.consent.label` and `.notice` are unchanged from 2026-11-25-draft. The intro and the effective line (`Privacy.intro`, `Privacy.effective`) now name the contact form and say \"in effect since 17 December 2026\". The section on writing by WhatsApp or e-mail (`Privacy.sections.contact`) ends with a sentence asking that a minor be written about by a parent or representative. The owner approved the exact wording on 2026-12-17, in both languages, and chose to publish before counsel's review (`counsel-review`). textSha256 holds the hash of that approved text. Published on 2026-12-17: pull request #21, merged as 52f2636, live the same day as the owner reported. The fingerprint also covers `Waitlist.contact.label` from this version on.",
       "substantial": true,
-      "subjectsTold": "No contact form existed before, so nobody has to be told about it. The news list is unaffected: the news box keeps the wording people authorized under 2026-11-25-draft. Whether anyone is already on the list: to check before publishing (check-subscribers-2026-12-17-draft)."
+      "subjectsTold": "No contact form existed before, so nobody had to be told about it. The news list is unaffected: the news box keeps the wording people authorized under 2026-11-25-draft. Before publishing, the owner checked Zoho Campaigns and reported both lists with zero contacts (2026-12-17, check-subscribers-2026-12-17-draft), so there was nobody to tell."
     }
   ],
   "actions": [
@@ -316,12 +316,12 @@
     },
     {
       "id": "record-publication-2026-12-17-draft",
-      "title": "Record the publication of 2026-12-17-draft: set publishedOn, bring subjectsTold and summary up to date, pin the entry in publishedPins and close this action (workbook, case 11, step 17)",
+      "title": "Record the publication of 2026-12-17-draft: set publishedOn, bring subjectsTold and summary up to date, pin the entry in publishedPins and close this action (workbook, case 11, step 17). Done 2026-12-17",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
       "blocks": null,
-      "status": "open",
+      "status": "done",
       "workbook": "#11-publishing-a-policy-version"
     },
     {
