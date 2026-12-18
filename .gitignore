@@ -15,3 +15,6 @@ test-results
 
 # Agent worktrees (separate checkouts)
 .claude/worktrees/
+
+# Synthetic media stand-ins (scripts/media/placeholders.mjs); real media never enters this public repository
+apps/landing/public/media-dev/

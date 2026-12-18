@@ -15,6 +15,8 @@
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.mjs\"",
     "e2e": "npm run e2e --workspaces --if-present",
     "check:pending": "node scripts/check-pending.mjs",
+    "media:build": "node scripts/media/build.mjs",
+    "media:placeholders": "node scripts/media/placeholders.mjs",
     "build": "npm run build --workspaces --if-present",
     "prepare": "simple-git-hooks"
   },
@@ -25,6 +27,7 @@
     "eslint-plugin-boundaries": "^7.4.4",
     "eslint-plugin-check-file": "^3.3.2",
     "lint-staged": "^17.6.1",
+    "sharp": "^0.35.5",
     "simple-git-hooks": "^2.14.0",
     "stylelint": "^18.1.0",
     "typescript": "~6.0.3"

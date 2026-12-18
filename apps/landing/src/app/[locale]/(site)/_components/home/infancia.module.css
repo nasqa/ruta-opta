@@ -52,6 +52,42 @@
   }
 }
 
+/* With the photo: on phones it closes the band after the calls to action. From 62em the title takes its own row and the text sits beside
+   the photo, centred on it, so the text relates to the photo and not to the top of the title */
+.photo {
+  margin: 0;
+}
+
+.picture {
+  aspect-ratio: 3 / 2;
+  border-radius: var(--shape-container);
+}
+
+.picture > img {
+  object-position: 50% 55%;
+}
+
+@media (min-width: 62em) {
+  .withPhoto {
+    grid-template-areas:
+      'title title'
+      'photo body';
+  }
+
+  .withPhoto > h2 {
+    grid-area: title;
+  }
+
+  .withPhoto > .body {
+    grid-area: body;
+    align-self: center;
+  }
+
+  .photo {
+    grid-area: photo;
+  }
+}
+
 /* A full-width button on phones, as in the allies' cards */
 @media (max-width: 30em) {
   .actions > a:first-child {

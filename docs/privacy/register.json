@@ -403,6 +403,56 @@
       "blocks": null,
       "status": "open",
       "workbook": "#questions-for-counsel"
+    },
+    {
+      "id": "media-policy-photos-section",
+      "title": "Photos of identifiable people, children among them, are ready to show on the home from a media host (docs/media.md, decision 0006). Before they go live, a published policy version needs a section on photographs (growth-opta, rule 2): which images, what for, that anyone visiting sees them, how long they stay and how to ask for one to be removed, and the consent wording checked against it. The owner approves the exact wording. Once that version is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. NEXT_PUBLIC_MEDIA_BASE_URL stays unset in Netlify until this is done",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "media-host-provider",
+      "title": "Cloudflare R2 behind media.rutaopta.org is a new provider: it keeps the photo files and, since each visitor's browser fetches them, receives the visitor's IP address and request headers (cases 3 and 4). From its own privacy page and data processing terms, record its legal name, country, what it keeps and where, with the link and the date read; complete the rows in What we hold and where and draft the providers section. NEXT_PUBLIC_MEDIA_BASE_URL stays unset in Netlify until this is done",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#3-a-new-or-changed-provider-or-data-going-to-a-new-country"
+    },
+    {
+      "id": "media-ai-processors",
+      "title": "Before publication the media passed through AI services: the group photo of the session in the community hall was retouched to remove one object in an ElevenLabs flow that ran a Google image model, and an opening video of the same people was upscaled by a model whose provider is unrecorded. The video will not be published, but its images already went to that service. Record which services received the images of these people, what their terms say they keep, and ask counsel whether the policy or the authorizations must name them. NEXT_PUBLIC_MEDIA_BASE_URL stays unset in Netlify until this is done",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#3-a-new-or-changed-provider-or-data-going-to-a-new-country"
+    },
+    {
+      "id": "media-authorizations-record",
+      "title": "The owner said on 2026-12-17 that every identifiable person in the three photos, and a parent or representative for each child, signed a written authorization, held offline. Record where they are kept (Records kept outside this repository), list them by file, and check each against the people in the pictures; nobody has done that yet. NEXT_PUBLIC_MEDIA_BASE_URL stays unset in Netlify until this is done",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#records-kept-outside-this-repository"
+    },
+    {
+      "id": "media-removal-on-request",
+      "title": "Decide who removes a photo when a person or a family asks, and how fast: unset NEXT_PUBLIC_MEDIA_BASE_URL or take that slot off the page, redeploy, delete its files from the bucket and purge Cloudflare's cache (docs/media.md). Write it into 9, A person writes about their data. NEXT_PUBLIC_MEDIA_BASE_URL stays unset in Netlify until this is done",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#9-a-person-writes-about-their-data"
     }
   ]
 }

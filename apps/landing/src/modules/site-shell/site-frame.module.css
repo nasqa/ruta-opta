@@ -72,9 +72,12 @@
   margin: 0;
 }
 
+/* The file's own ratio: the rounded height attribute (176 by 65) is a hair shorter, so the footer grew a fraction of a pixel when the
+   lazy file arrived */
 .logo {
   display: block;
   height: auto;
+  aspect-ratio: 698 / 258;
 }
 
 .mission {

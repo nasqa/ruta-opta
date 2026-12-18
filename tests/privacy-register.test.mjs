@@ -60,6 +60,11 @@ const actionPins = {
   'confirm-effective-date-2026-12-17-2-draft': 'publish:2026-12-17-2-draft',
   'record-publication-2026-12-17-2-draft': null,
   'zoho-unsubscribed-phone-entity': null,
+  'media-policy-photos-section': null,
+  'media-host-provider': null,
+  'media-ai-processors': null,
+  'media-authorizations-record': null,
+  'media-removal-on-request': null,
 };
 
 const sortKeys = (value) =>
