@@ -1,0 +1,63 @@
+{
+  "photos": {
+    "method": {
+      "hash": "ae90a6bb5d",
+      "alt": "Prelaunch.media.method",
+      "crops": {
+        "3x2": {
+          "width": 2336,
+          "height": 1557,
+          "widths": [
+            480,
+            768,
+            1080,
+            1600,
+            2336
+          ]
+        }
+      }
+    },
+    "tourism": {
+      "hash": "960d23aa40",
+      "alt": "Prelaunch.media.tourism",
+      "crops": {
+        "3x2": {
+          "width": 1152,
+          "height": 768,
+          "widths": [
+            480,
+            768,
+            1080,
+            1152
+          ]
+        },
+        "3x4": {
+          "width": 1152,
+          "height": 1536,
+          "widths": [
+            480,
+            768,
+            1080,
+            1152
+          ]
+        }
+      }
+    },
+    "infancia": {
+      "hash": "a1bd479e35",
+      "alt": "Prelaunch.media.infancia",
+      "crops": {
+        "3x2": {
+          "width": 1152,
+          "height": 768,
+          "widths": [
+            480,
+            768,
+            1080,
+            1152
+          ]
+        }
+      }
+    }
+  }
+}

@@ -20,6 +20,7 @@ const locales = {
     adults: 'mayores de 18 años',
     channels: ['correo', 'teléfono', 'WhatsApp'],
     notices: 'avisos de nuevos contactos',
+    newsList: ['confirmas tu correo', 'En esa lista tu teléfono y tu entidad', 'Guardamos la lista de novedades'],
     stopContact: 'dejemos de contactarte por correo, teléfono o WhatsApp',
   },
   en: {
@@ -38,6 +39,7 @@ const locales = {
     adults: 'over 18',
     channels: ['email', 'phone', 'WhatsApp'],
     notices: 'new-contact notices',
+    newsList: ['confirm your email address', 'On that list your phone number and entity', 'We keep the news list'],
     stopContact: 'stop contacting you by email, phone or WhatsApp',
   },
 };
@@ -100,6 +102,12 @@ test('the purpose and the providers say the contact request, the channels and th
   for (const [locale, { policy, channels, notices }] of Object.entries(locales)) {
     for (const channel of channels) assert.ok(policy.sections.purpose.text.includes(channel), `${locale}: the purpose section does not name ${channel}`);
     assert.ok(policy.sections.processor.text.includes(notices), `${locale}: the providers section does not say "${notices}"`);
+  }
+});
+
+test('the data, purpose and providers sections say the phone and the entity join the news list, once confirmed', () => {
+  for (const [locale, { policy, newsList }] of Object.entries(locales)) {
+    ['data', 'purpose', 'processor'].forEach((section, index) => assert.ok(policy.sections[section].text.includes(newsList[index]), `${locale}: ${section}`));
   }
 });
 

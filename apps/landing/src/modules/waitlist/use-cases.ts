@@ -11,9 +11,9 @@ import { confirmTtlMs, openToken, sealToken, type TokenKeys } from './token';
 // Netlify ends a synchronous Function at 60 s. Each use case answers within this, whatever its store and providers do
 export const useCaseDeadlineMs = 20_000;
 
-// o is the origin tag of the link that brought the signup (see origin-tag.ts). Its key is one letter and it is left out when there is none,
-// because every byte here lengthens the emailed link
-export type ConfirmPayload = { email: string; name: string; locale: Locale; consentAt: number; policyVersion: string; o?: string };
+// o is the origin tag of the link that brought the signup (see origin-tag.ts); p and c are the phone and the entity of a contact request that
+// ticked the news box. Their keys are one letter and each is left out when there is none, because every byte here lengthens the emailed link
+export type ConfirmPayload = { email: string; name: string; locale: Locale; consentAt: number; policyVersion: string; o?: string; p?: string; c?: string };
 
 export type WaitlistDeps = {
   mailer: Mailer;
@@ -48,13 +48,16 @@ export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policy
   // The error's name says what broke; its message may carry the address, so it is never logged
   const unexpected = (where: 'request' | 'confirm', error: unknown) => log('waitlist:unexpected', { where, name: error instanceof Error ? error.name : typeof error });
 
-  // Only the name and the address can reach the token and Zoho: the phone and the entity stay in the notice for the team
-  const send = async (values: Pick<WaitlistValues, 'name' | 'email'>, locale: Locale, originTag: string | undefined) => {
-    const payload: ConfirmPayload = { email: values.email, name: values.name, locale, consentAt: now(), policyVersion, ...(originTag && { o: originTag }) };
+  // Only what goes into the token here can reach Zoho, and only after the person confirms. details comes from the contact form's news box alone
+  const send = async ({ name, email }: Pick<WaitlistValues, 'name' | 'email'>, locale: Locale, originTag: string | undefined, details?: Pick<WaitlistValues, 'phone' | 'entity'>) => {
+    const payload: ConfirmPayload = {
+      email, name, locale, consentAt: now(), policyVersion,
+      ...(originTag && { o: originTag }), ...(details?.phone && { p: details.phone }), ...(details?.entity && { c: details.entity }),
+    };
     const token = sealToken('confirm', payload, keys, confirmTtlMs, payload.consentAt);
     const message = await confirmEmail(locale, confirmUrl(locale, token));
     const ref = reference();
-    const result = await mailer.send({ ...message, to: { address: values.email }, reference: ref });
+    const result = await mailer.send({ ...message, to: { address: email }, reference: ref });
     if (result.ok) return 'sent';
     log('waitlist:send-failed', { code: result.code, reference: ref });
     return 'unavailable';
@@ -99,7 +102,7 @@ export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policy
     }
     if (!values.newsletter) return { status: 'sent', newsletter: 'none' };
     // The team has the request by now: a failed confirmation email costs only the newsletter, and the person is told so
-    const confirmation = await send({ name: values.name, email: values.email }, locale, originTag).catch((error: unknown) => (unexpected('request', error), 'unavailable' as const));
+    const confirmation = await send(values, locale, originTag, { phone: values.phone, entity: values.entity }).catch((error: unknown) => (unexpected('request', error), 'unavailable' as const));
     return { status: 'sent', newsletter: confirmation === 'sent' ? 'sent' : 'failed' };
   };
 
@@ -112,9 +115,9 @@ export const createWaitlist = ({ mailer, audience, throttle, guard, keys, policy
   };
 
   // The source is how Zoho tells signups apart: page, policy version, and the origin tag when the link had one
-  const subscribe = async ({ email, name, locale, policyVersion: consentedVersion, o }: ConfirmPayload): Promise<ConfirmResult> => {
+  const subscribe = async ({ email, name, locale, policyVersion: consentedVersion, o, p, c }: ConfirmPayload): Promise<ConfirmResult> => {
     const source = `rutaopta.org/${locale} · ${consentedVersion}${o ? ` · o=${o}` : ''}`;
-    const result = await audience.subscribe({ email, name }, locale, source);
+    const result = await audience.subscribe({ email, name, ...(p && { phone: p }), ...(c && { entity: c }) }, locale, source);
     if (result.status === 'subscribed') return { status: 'subscribed', locale };
     if (result.status === 'unavailable') log('waitlist:subscribe-failed', { code: result.code });
     return { status: result.status };

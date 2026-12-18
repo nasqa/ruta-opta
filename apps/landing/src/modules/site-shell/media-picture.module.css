@@ -1,0 +1,13 @@
+/* The slot gives the frame its shape; until the file arrives the frame is a tinted panel, on canvas and subtle bands alike */
+.picture {
+  display: block;
+  overflow: hidden;
+  background: var(--color-surface-element);
+}
+
+.picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

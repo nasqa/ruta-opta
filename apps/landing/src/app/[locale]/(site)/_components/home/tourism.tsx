@@ -1,7 +1,7 @@
 import { Badge } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { eventProps } from '@/modules/analytics/server';
-import { ArtImage } from '@/modules/site-shell';
+import { ArtImage, MediaPicture, mediaOn } from '@/modules/site-shell';
 import tourismArt from '../../_art/home-tourism.webp';
 import layout from './layout.module.css';
 import styles from './tourism.module.css';
@@ -17,7 +17,19 @@ export const Tourism = () => {
       <div className={layout.inner}>
         <div className={styles.panel}>
           <div className={styles.media}>
-            <ArtImage src={tourismArt} sizes="(min-width: 62em) 50vw, 100vw" className={styles.art} />
+            {/* From 62em the slot grows as tall as the text beside it, so it takes the whole portrait there */}
+            {mediaOn ? (
+              <MediaPicture
+                id="tourism"
+                crop="3x2"
+                art={{ crop: '3x4', media: '(min-width: 62em)' }}
+                sizes="(min-width: 62em) 50vw, 100vw"
+                alt={t('media.tourism')}
+                className={styles.photo}
+              />
+            ) : (
+              <ArtImage src={tourismArt} sizes="(min-width: 62em) 50vw, 100vw" className={styles.art} />
+            )}
           </div>
           <div className={styles.body}>
             <p className={`${styles.overline} t-overline`}>{t('tourismOverline')}</p>

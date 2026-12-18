@@ -18,6 +18,7 @@ const testPath = 'tests/privacy-register.test.mjs';
 const publishedPins = {
   '2026-11-draft': '667ee53eacab2f3db5524d51d520ba1a7236413e05d266f48b612583b9c3d5a8',
   '2026-11-25-draft': '2b8145647aaf584587f39bbd7d30ba96b1d498034ecf8f8d1404e216fa76d1ac',
+  '2026-12-17-draft': '6ec789d3552e33069d881053aae7791a615303c13adb9d936cee7e7ea41e2ad1',
 };
 
 // Every action and what it blocks: null, 'measurement', or 'publish:<the version it gates>' (scope below). An action is closed with status
@@ -55,6 +56,15 @@ const actionPins = {
   'name-contact-inbox-owner': null,
   'contact-notice-retention': null,
   'verify-contact-notice-after-deploy': null,
+  'check-subscribers-2026-12-17-2-draft': 'publish:2026-12-17-2-draft',
+  'confirm-effective-date-2026-12-17-2-draft': 'publish:2026-12-17-2-draft',
+  'record-publication-2026-12-17-2-draft': null,
+  'zoho-unsubscribed-phone-entity': null,
+  'media-policy-photos-section': null,
+  'media-host-provider': null,
+  'media-ai-processors': null,
+  'media-authorizations-record': null,
+  'media-removal-on-request': null,
 };
 
 const sortKeys = (value) =>

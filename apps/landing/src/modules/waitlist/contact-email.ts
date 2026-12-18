@@ -30,9 +30,10 @@ const whatsappLink = (phone: string) => {
   return phone.startsWith('+') && /^\d{7,15}$/.test(digits) ? `https://wa.me/${digits}` : undefined;
 };
 
-// What the person typed goes only into this notice, for the people who answer. Nobody has checked that the address or the phone belong to the
-// person who typed them, so the notice says so and is only a record of the claimed authorization (unverified): when the box was ticked,
-// through which form and under which policy version. The team confirms consent and identity at the first contact
+// The notice gives the people who answer everything the person typed. (The news list gets it only through the news box and the double opt-in:
+// see use-cases.ts.) Nobody has checked that the address or the phone belong to the person who typed them, so the notice says so and is only a
+// record of the claimed authorization (unverified): when the box was ticked, through which form and under which policy version. The team
+// confirms consent and identity at the first contact
 export const buildContactEmail = (copy: ContactNoticeCopy, values: WaitlistValues, { locale, policyVersion, at }: ContactMeta): Omit<OutgoingEmail, 'to' | 'reference'> => {
   const { labels } = copy;
   const iso = new Date(at).toISOString();

@@ -30,11 +30,11 @@
       },
       "stance": "Cada territorio tiene su propia historia, sus capacidades y su camino. No se trata de decidir por las comunidades, sino de conectar oportunidades para que ellas mismas lideren su transformación.",
       "stanceAuthor": "Stephania Forero · Fundadora e impulsora de Ruta Opta",
-      "commitmentsLabel": "Cuatro compromisos de cómo vamos a trabajar",
-      "commitments": {
+      "approachLabel": "Así entendemos el trabajo con los territorios",
+      "approach": {
         "listen": {
           "title": "Escuchar primero",
-          "text": "Cada ciclo empieza con reuniones con la alcaldía, líderes y familias, y con acuerdos por escrito."
+          "text": "Todo empieza por conversar con las comunidades, sus líderes y sus familias."
         },
         "recognize": {
           "title": "Reconocer",
@@ -42,11 +42,11 @@
         },
         "connect": {
           "title": "Conectar con cuidado",
-          "text": "Una experiencia solo se ofrece después de validarla con la familia anfitriona y con aliados."
+          "text": "Las experiencias se construyen junto con las familias anfitrionas y los aliados."
         },
         "decide": {
           "title": "Decidir juntos",
-          "text": "La comunidad puede aceptar, modificar o rechazar cualquier actividad."
+          "text": "Las comunidades participan en las decisiones sobre las actividades que las involucran."
         }
       }
     },
@@ -146,7 +146,12 @@
       "message": "Hola, quiero conocer cómo mi familia o mi institución puede participar en OPTA por la Infancia.",
       "subject": "Participar en OPTA por la Infancia"
     },
-    "listPromise": "Si marcas las novedades, te contamos cómo avanza la ruta y cuándo abre Turismo Vivo."
+    "listPromise": "Si marcas las novedades, te contamos cómo avanza la ruta y cuándo abre Turismo Vivo.",
+    "media": {
+      "method": "Niñas, niños y personas adultas posan juntos frente a una ventana en abanico de vidrios de colores.",
+      "tourism": "Mujeres sentadas en unas gradas de concreto saludan con la mano; a un lado descansa un perro.",
+      "infancia": "Niñas y niños sentados en el pasto muestran dibujos y paletas de papel con forma de algodón de azúcar."
+    }
   },
   "Waitlist": {
     "name": {
@@ -200,11 +205,11 @@
       },
       "data": {
         "title": "Qué datos pedimos",
-        "text": "En el formulario del sitio pedimos tu nombre, tu correo electrónico y tu teléfono. También puedes contarnos de qué entidad u organización vienes, pero es opcional. Si marcas la casilla de novedades, tu nombre y tu correo entran a nuestra lista de novedades, y si llegaste desde uno de nuestros enlaces, como el de Instagram, anotamos cuál fue.\n\nTu nombre, correo, teléfono y entidad llegan por correo a nuestro equipo. Los conservamos mientras sigamos en contacto contigo sobre tu participación o colaboración, y los borramos si nos lo pides. Los de la lista de novedades los conservamos hasta que te des de baja; después los guardamos solo para no volver a escribirte.\n\nEste formulario es para mayores de 18 años. Si quieres que un menor participe, escríbenos tú, como madre, padre o representante.\n\nPara proteger el formulario contra abusos, guardamos códigos creados a partir de tu correo y de tu dirección IP, con la fecha del intento. Solo sirven para limitar cuántas veces se puede intentar. No guardamos la dirección IP, y tu correo no se puede leer a partir de esos códigos. Por ahora no se borran automáticamente."
+        "text": "En el formulario del sitio pedimos tu nombre, tu correo electrónico y tu teléfono. También puedes contarnos de qué entidad u organización vienes, pero es opcional. Si marcas la casilla de novedades y confirmas tu correo, tu nombre, tu correo, tu teléfono y, si la escribiste, tu entidad entran a nuestra lista de novedades, y si llegaste desde uno de nuestros enlaces, como el de Instagram, anotamos cuál fue.\n\nTu nombre, correo, teléfono y entidad llegan por correo a nuestro equipo. Los conservamos mientras sigamos en contacto contigo sobre tu participación o colaboración, y los borramos si nos lo pides. Los de la lista de novedades los conservamos hasta que te des de baja; después los guardamos solo para no volver a escribirte.\n\nEste formulario es para mayores de 18 años. Si quieres que un menor participe, escríbenos tú, como madre, padre o representante.\n\nPara proteger el formulario contra abusos, guardamos códigos creados a partir de tu correo y de tu dirección IP, con la fecha del intento. Solo sirven para limitar cuántas veces se puede intentar. No guardamos la dirección IP, y tu correo no se puede leer a partir de esos códigos. Por ahora no se borran automáticamente."
       },
       "purpose": {
         "title": "Para qué los usamos",
-        "text": "Usamos tu nombre, tu correo y tu teléfono para responderte y hablar contigo, por correo, llamada o WhatsApp, sobre cómo participar o colaborar con Ruta Opta. Si marcas la casilla de novedades, usamos tu nombre y tu correo también para enviarte novedades de Ruta Opta y avisarte cuando abramos. El dato del enlace por el que llegaste lo usamos solo para contar cuántas personas se inscriben desde cada uno. No usamos estos datos para otra cosa."
+        "text": "Usamos tu nombre, tu correo y tu teléfono para responderte y hablar contigo, por correo, llamada o WhatsApp, sobre cómo participar o colaborar con Ruta Opta. Si marcas la casilla de novedades, usamos tu nombre y tu correo también para enviarte novedades de Ruta Opta y avisarte cuando abramos. En esa lista tu teléfono y tu entidad sirven solo para saber quién se inscribió y hablar contigo sobre tu participación o colaboración: las novedades te llegan por correo. El dato del enlace por el que llegaste lo usamos solo para contar cuántas personas se inscriben desde cada uno. No usamos estos datos para otra cosa."
       },
       "measurement": {
         "title": "Cómo medimos las visitas",
@@ -216,7 +221,7 @@
       },
       "processor": {
         "title": "Quién nos ayuda",
-        "text": "Enviamos los boletines con Zoho Campaigns, y los correos de confirmación y los avisos de nuevos contactos con Zoho CPaaS, ambos de Zoho Corporation. Esos avisos llegan al buzón de nuestro equipo, que administra nuestro proveedor de correo. El sitio está alojado en Netlify. Los datos de las visitas pasan por Netlify y los procesa Plausible Insights OÜ, una empresa de Estonia que los guarda en servidores de la Unión Europea. Estos proveedores pueden guardar datos en servidores fuera de Colombia."
+        "text": "Guardamos la lista de novedades y enviamos los boletines con Zoho Campaigns, y los correos de confirmación y los avisos de nuevos contactos con Zoho CPaaS, ambos de Zoho Corporation. Esos avisos llegan al buzón de nuestro equipo, que administra nuestro proveedor de correo. El sitio está alojado en Netlify. Los datos de las visitas pasan por Netlify y los procesa Plausible Insights OÜ, una empresa de Estonia que los guarda en servidores de la Unión Europea. Estos proveedores pueden guardar datos en servidores fuera de Colombia."
       },
       "rights": {
         "title": "Tus derechos",

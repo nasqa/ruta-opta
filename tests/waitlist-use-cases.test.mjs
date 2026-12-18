@@ -483,20 +483,68 @@ test('with the news box ticked the team notice goes first, then the confirmation
   for (const part of [person.html, person.text, person.subject, person.senderName]) assert.ok(!mentions(part), part.slice(0, 80));
 });
 
-test('the phone and the entity never enter the sealed link nor Zoho', async () => {
-  const calls = [];
+test('with the news box ticked the phone and the entity travel sealed under one-letter keys and reach the audience', async () => {
   const { mailer, audience, waitlist } = setup();
-  const subscribe = audience.subscribe;
-  audience.subscribe = async (...args) => (calls.push(args), subscribe(...args));
+  const calls = counted(audience);
   await waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip, 'ig');
   const token = tokenOf(mailer, 1);
-  const opened = openToken('confirm', token, keys, start);
-  assert.equal(opened.status, 'valid');
-  assert.deepEqual(Object.keys(opened.payload).toSorted(), ['consentAt', 'email', 'locale', 'name', 'o', 'policyVersion']);
-  assert.ok(!mentions(JSON.stringify(opened.payload), [contact.phone, '3105874657', contact.entity]));
+  assert.deepEqual(openToken('confirm', token, keys, start), {
+    status: 'valid', payload: { email: contact.email, name: contact.name, locale: 'es', consentAt: start, policyVersion: '2026-01', o: 'ig', p: contact.phone, c: contact.entity },
+  });
+  // The confirm page still reads only the name and locale
+  assert.deepEqual(waitlist.readConfirmation(token), { status: 'valid', name: contact.name, locale: 'es' });
   assert.deepEqual(await waitlist.confirmSubscription(token), { status: 'subscribed', locale: 'es' });
-  assert.deepEqual(calls, [[{ email: contact.email, name: contact.name }, 'es', 'rutaopta.org/es · 2026-01 · o=ig']]);
-  assert.ok(!mentions(JSON.stringify(calls), [contact.phone, '3105874657', contact.entity]));
+  assert.deepEqual(calls, [[{ email: contact.email, name: contact.name, phone: contact.phone, entity: contact.entity }, 'es', 'rutaopta.org/es · 2026-01 · o=ig']]);
+  assert.deepEqual(audience.contacts.get(contact.email), { name: contact.name, locale: 'es', phone: contact.phone, entity: contact.entity });
+});
+
+test('an empty entity is left out of the link and of the audience', async () => {
+  const { mailer, audience, waitlist } = setup();
+  const calls = counted(audience);
+  await waitlist.submitContact({ ...contact, entity: '', newsletter: true }, 'es', ip);
+  const token = tokenOf(mailer, 1);
+  assert.ok(!('c' in openToken('confirm', token, keys, start).payload));
+  await waitlist.confirmSubscription(token);
+  assert.deepEqual(calls, [[{ email: contact.email, name: contact.name, phone: contact.phone }, 'es', 'rutaopta.org/es · 2026-01']]);
+  assert.deepEqual(audience.contacts.get(contact.email), { name: contact.name, locale: 'es', phone: contact.phone });
+});
+
+// Links already in people's inboxes were sealed under a policy that sent the list only the name and the address
+test('a link sealed before the phone and the entity travelled subscribes without them', async () => {
+  const { audience, waitlist } = setup();
+  const calls = counted(audience);
+  const legacy = sealToken('confirm', { email: contact.email, name: contact.name, locale: 'es', consentAt: start, policyVersion: '2026-12-17-draft' }, keys, confirmTtlMs, start);
+  assert.deepEqual(await waitlist.confirmSubscription(legacy), { status: 'subscribed', locale: 'es' });
+  assert.deepEqual(calls, [[{ email: contact.email, name: contact.name }, 'es', 'rutaopta.org/es · 2026-12-17-draft']]);
+  assert.deepEqual(audience.contacts.get(contact.email), { name: contact.name, locale: 'es' });
+});
+
+test('a news-only signup seals no phone and no entity, whatever object it is given', async () => {
+  const { mailer, waitlist } = setup();
+  await waitlist.requestConfirmation(contact, 'es', ip);
+  assert.deepEqual(Object.keys(openToken('confirm', tokenOf(mailer), keys, start).payload).toSorted(), ['consentAt', 'email', 'locale', 'name', 'policyVersion']);
+});
+
+test('the phone and the entity never reach a log, whether the audience refuses or throws', async () => {
+  const logs = [];
+  const audiences = [async () => ({ status: 'unavailable', code: 'Z_1' }), async () => { throw new Error(`${contact.phone} ${contact.entity}`); }];
+  for (const subscribe of audiences) {
+    const run = setup({ audience: { subscribe } });
+    await run.waitlist.submitContact({ ...contact, newsletter: true }, 'es', ip);
+    await run.waitlist.confirmSubscription(tokenOf(run.mailer, 1));
+    logs.push(...run.logs);
+  }
+  assert.equal(logs.length, 2);
+  assert.ok(!mentions(JSON.stringify(logs)));
+});
+
+// The longest the form allows of what now travels: a 15-digit phone, an 80-character entity of 2-byte characters and the longest tag, under a
+// policy label of the real length
+test('the longest phone and entity keep the sealed token within its length budget', async () => {
+  const { mailer, waitlist } = setup({ policyVersion: '2026-12-17-2-draft' });
+  await waitlist.submitContact({ ...contact, phone: `+${'9'.repeat(15)}`, entity: 'ñ'.repeat(80), newsletter: true }, 'es', ip, 'a'.repeat(24));
+  const { length } = tokenOf(mailer, 1);
+  assert.ok(length <= 560, `${length} characters`);
 });
 
 test('without the news box nothing is sealed and nobody is subscribed', async () => {

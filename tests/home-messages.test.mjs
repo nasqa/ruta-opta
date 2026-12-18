@@ -10,7 +10,7 @@ const strings = (value) => (typeof value === 'object' ? Object.values(value).fla
 const at = (messages, path) => path.split('.').reduce((node, key) => node?.[key], messages);
 
 const territoryKeys = ['quindio', 'risaralda', 'narino', 'caldas', 'valle', 'choco'];
-const commitmentKeys = ['listen', 'recognize', 'connect', 'decide'];
+const approachKeys = ['listen', 'recognize', 'connect', 'decide'];
 const routeKeys = ['fund', 'join', 'partner'];
 const homeKeys = [
   'metaTitle', 'metaDescription', 'ogAlt', 'ogTitle', 'ogDescription', 'title', 'lead', 'cta',
@@ -27,12 +27,13 @@ const homeKeys = [
   ...['title', 'text', 'audience', 'cta', 'message', 'subject'].map((field) => `infancia.${field}`),
   'listTitle', 'listLead', 'privacyLink',
   'overline', 'ctaAllies', 'ctaNote',
-  'thesis.stance', 'thesis.stanceAuthor', 'thesis.commitmentsLabel',
-  ...commitmentKeys.flatMap((key) => ['title', 'text'].map((field) => `thesis.commitments.${key}.${field}`)),
+  'thesis.stance', 'thesis.stanceAuthor', 'thesis.approachLabel',
+  ...approachKeys.flatMap((key) => ['title', 'text'].map((field) => `thesis.approach.${key}.${field}`)),
   'places.title',
   'methodClosing', 'tourismOverline', 'tourismLink',
   ...['label', 'designed', 'decides', 'price'].map((field) => `tourismPrinciples.${field}`),
   'listPromise',
+  ...['method', 'tourism', 'infancia'].map((id) => `media.${id}`),
 ];
 
 const shellKeys = [

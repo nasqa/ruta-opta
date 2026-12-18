@@ -1,9 +1,9 @@
 # Tech stack brief
 
-stack-fingerprint: f8bc8a25faf0
-updated: 2026-11-25 (@nasqa/trama-react 0.1.2: the theme no longer ships every Mantine component)
+stack-fingerprint: d8abfae51142
+updated: 2026-12-17 (sharp 0.35.5 declared at the root for scripts/media; media from an external host)
 
-Installed: next 16.4.6, react 19.3.0, @mantine/core 9.8.2, @nasqa/trama-react 0.1.2, @nasqa/trama-theme-opta (dist in node_modules), next-intl 4.15.3, typescript 6.0.3 (pinned 6.0.x), eslint 9.39.5, stylelint 18.1.0. Also node:test, Playwright, Lighthouse CI. Node 24. CI: actions/checkout, setup-node, upload-artifact v7.
+Installed: next 16.4.6, react 19.3.0, @mantine/core 9.8.2, @nasqa/trama-react 0.1.2, @nasqa/trama-theme-opta (dist in node_modules), next-intl 4.15.3, typescript 6.0.3 (pinned 6.0.x), eslint 9.39.5, stylelint 18.1.0, sharp 0.35.5 (root devDependency for `scripts/media`, the same version next resolves). Also node:test, Playwright, Lighthouse CI. Node 24. CI: actions/checkout, setup-node, upload-artifact v7.
 
 ## Next.js 16.4.6: images
 - **Use:** `getImageProps()` from `next/image` and render a plain `<img {...props} alt="" />` in the Server Component. No client `Image`. `@next/next/no-img-element` is off only for `apps/*/src/modules/site-shell/**/*.tsx`, so these images live in site-shell.
@@ -118,3 +118,10 @@ Use `<Button component="a" href={getPathname({ locale, href })}>` instead (strin
 - **Next 16 matcher:** its values must be constants; imported or computed values are ignored. Guard the agreement with the rewrites in a test.
 - **Locale cookie (measured on a local `next start`):** `NEXT_LOCALE` (session, `SameSite=lax`) is set when the page's locale differs from what `Accept-Language` asks for, or the header is missing; `syncLocaleCookie` also writes it on a client-side language switch.
 - **Sources:** plausible.io/docs/{script-extensions,script-update-guide,custom-event-goals,subscription-plans,proxy/guides/netlify}; github.com/plausible/analytics `tracker/src/{track,engagement,custom-events}.js`; docs.netlify.com/build/edge-functions/declarations and /build/configure-builds/file-based-configuration; Context7 `/vercel/next.js/v16.4.5` (proxy matcher).
+
+## Media from an external host (VERIFIED in this repo 2026-12-17; `docs/media.md`, decision 0006)
+- **Use:** a plain `<picture>` from `MediaPicture` (site-shell), URLs from the committed manifest; no `next/image` and no `remotePatterns`. `<source media>` with `width`/`height` for art direction.
+- **Switch:** `NEXT_PUBLIC_MEDIA_BASE_URL` is inlined at build time, in server code too; the e2e reads the same variable to know what to expect.
+- **Encoder:** sharp writes no EXIF, ICC or XMP unless asked (`metadata()` confirms).
+- **Stylelint:** an override's `files` glob needs `*` segments for `[locale]` and `(site)`, escaped brackets do not match.
+- **Wrangler 4:** `r2 object put <bucket>/<key> --file --content-type --cache-control --remote`; without `--remote` it writes to local storage (Context7, cloudflare-docs, 2026-12-17).
