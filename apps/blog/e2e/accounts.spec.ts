@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
 import { address, grantRole, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, waitForMail, withDb } from './support';
 
@@ -15,6 +15,8 @@ test.describe('sign-in', () => {
     await expect(page.getByRole('textbox', { name: es.SignIn.fields.email.label })).toBeVisible();
     await expect(page.getByRole('button', { name: es.SignIn.sendCode })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // A page for the people who run the blog is never listed, whatever the site-wide switch says
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     // Google is off here (no keys): the button is not offered
     await expect(page.getByRole('button', { name: es.SignIn.google })).toHaveCount(0);
   });
@@ -162,6 +164,8 @@ test.describe('the team and its invitations', () => {
     await signIn(otherPage, viewer);
     const response = await otherPage.goto(link);
     expect(response?.headers()['referrer-policy']).toBe('no-referrer');
+    // The rule for the invitation did not replace the site-wide one: the link, whose path is a secret, is never indexed
+    expect(response?.headers()['x-robots-tag']).toContain('noindex');
     await expect(otherPage.getByRole('main').getByText(es.Invite.wrongAccount)).toBeVisible();
     await expect(otherPage.getByRole('button', { name: es.Invite.accept })).toHaveCount(0);
     await other.close();
@@ -221,5 +225,72 @@ test.describe('the team and its invitations', () => {
     await page.getByRole('textbox', { name: es.Team.form.email }).fill(address(info, 'stranger'));
     await page.getByRole('combobox', { name: es.Team.form.role }).click();
     await expect(page.getByRole('option')).toHaveText([es.Team.roles.contributor]);
+  });
+});
+
+// What deleting an account does to the author profile depends on what refers to it. The unreferenced profile is covered above
+test.describe('deleting an account that has an author profile in use', () => {
+  // Ids are made by the app, not the database, so the rows below bring their own
+  const seed = async (userEmail: string, handle: string, published: boolean) =>
+    withDb(async (db) => {
+      const user = (await db.query('select id from users where email = $1', [userEmail])).rows[0].id;
+      const author = (await db.query("insert into authors (id, user_id, handle, display_name, bio) values (gen_random_uuid(), $1, $2, 'Public Name', 'A short bio') returning id", [user, handle])).rows[0].id;
+      const post = (
+        await db.query(
+          "insert into posts (id, locale, status, format, title, summary, created_by_id, draft_taxonomy) values (gen_random_uuid(), 'es', 'draft', 'story', 'A title', 'A summary', $1, jsonb_build_object('authorIds', jsonb_build_array($2::text), 'termIds', '[]'::jsonb, 'primaryTopicId', null)) returning id",
+          [user, author],
+        )
+      ).rows[0].id;
+      await db.query('insert into post_authors (post_id, author_id, position) values ($1, $2, 0)', [post, author]);
+      if (published) {
+        const revision = (
+          await db.query(
+            "insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy, created_by_id) values (gen_random_uuid(), $1, 'published', 'A title', 'A summary', '{\"type\":\"doc\",\"content\":[]}', 'story', jsonb_build_object('authorIds', jsonb_build_array($2::text), 'termIds', '[]'::jsonb, 'primaryTopicId', null), $3) returning id",
+            [post, author, user],
+          )
+        ).rows[0].id;
+        await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, first_published_at = now(), last_published_at = now() where id = $1", [post, handle, revision]);
+      }
+      return { author, post };
+    });
+
+  const deleteThroughThePage = async (page: Page, email: string) => {
+    await signIn(page, email, '/es/blog/cuenta');
+    await page.getByRole('button', { name: es.Account.delete.open }).click();
+    await page.getByRole('button', { name: es.Account.delete.confirm }).click();
+    await page.waitForURL('**/es/blog/cuenta?deleted=1');
+  };
+
+  test('a profile that only a draft names is scrubbed, and keeps its handle', async ({ page }, info) => {
+    const email = address(info, 'drafter');
+    const handle = `e2e-${info.project.name}-drafter`;
+    grantRole(email, 'contributor');
+    const { author, post } = await seed(email, handle, false);
+    await deleteThroughThePage(page, email);
+    await withDb(async (db) => {
+      expect((await db.query('select 1 from users where email = $1', [email])).rowCount).toBe(0);
+      expect((await db.query('select user_id, handle, display_name, bio, avatar_media_id, retired_at is not null as retired from authors where id = $1', [author])).rows).toEqual([
+        { user_id: null, handle, display_name: handle, bio: '', avatar_media_id: null, retired: true },
+      ]);
+      // The draft stays, without a creator, and its byline still resolves
+      expect((await db.query('select created_by_id from posts where id = $1', [post])).rows).toEqual([{ created_by_id: null }]);
+      expect((await db.query('select 1 from post_authors where post_id = $1 and author_id = $2', [post, author])).rowCount).toBe(1);
+    });
+  });
+
+  test('a published byline stays as it was published, detached from the account', async ({ page }, info) => {
+    const email = address(info, 'bylined');
+    const handle = `e2e-${info.project.name}-bylined`;
+    grantRole(email, 'contributor');
+    const { author, post } = await seed(email, handle, true);
+    await deleteThroughThePage(page, email);
+    await withDb(async (db) => {
+      expect((await db.query('select 1 from users where email = $1', [email])).rowCount).toBe(0);
+      expect((await db.query('select user_id, handle, display_name, bio, retired_at is not null as retired from authors where id = $1', [author])).rows).toEqual([
+        { user_id: null, handle, display_name: 'Public Name', bio: 'A short bio', retired: false },
+      ]);
+      expect((await db.query("select status, created_by_id from posts where id = $1", [post])).rows).toEqual([{ status: 'published', created_by_id: null }]);
+      expect((await db.query('select 1 from post_authors where post_id = $1 and author_id = $2', [post, author])).rowCount).toBe(1);
+    });
   });
 });
