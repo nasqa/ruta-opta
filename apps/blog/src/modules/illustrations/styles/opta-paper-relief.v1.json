@@ -1,0 +1,99 @@
+{
+  "key": "opta-paper-relief",
+  "version": 1,
+  "name": "OPTA layered hand-cut paper relief",
+  "model": {
+    "provider": "elevenlabs",
+    "modelId": "gpt-image-2.5-sunburst",
+    "params": { "quality": "high", "resolution": "1K" },
+    "estimatedCredits": 190,
+    "estimatedCreditsNote": "An internal note in the landing brief, not a vendor figure: ElevenLabs publishes no per-image credit price. Replace with the figure the app shows before a generation."
+  },
+  "placements": {
+    "cover": {
+      "aspectRatio": "16:9",
+      "framing": "Landscape only in the lower 55 percent of the frame; the upper 45 percent is an empty warm off-white sky with no sun, no moon, no clouds, no birds and no shapes of any kind, so a title can sit on it. The tallest forms stay below the 45 percent line."
+    },
+    "section": {
+      "aspectRatio": "3:2",
+      "framing": "A balanced composition that fills the frame, with one focal point kept away from the edges and plenty of calm paper-white space around it."
+    }
+  },
+  "blocks": {
+    "medium": "LAYERED HAND-CUT PAPER RELIEF, like a topographic paper model photographed from the front: each hill is a separate sheet of paper with a slightly irregular hand-cut edge, thin soft shadows between the layers, visible paper fibre texture.",
+    "palette": "Sage and deep green papers in several values, a warm off-white #fbf8f4 background, and a single terracotta #b25634 accent used once, small, on the focal point.",
+    "constraints": "One focal point, calm and uncluttered, in the same quiet mood whatever the topic."
+  },
+  "compositions": [
+    { "key": "wide-landscape", "text": "a wide view with the paper layers receding in depth toward a distant ridge" },
+    { "key": "close-detail", "text": "a close-up of a few paper layers and one object, shallow depth, soft shadows between the sheets" },
+    { "key": "symbolic-still-life", "text": "a symbolic still life: one paper object resting on layered ground, arranged like a small tabletop diorama" }
+  ],
+  "vocabulary": {
+    "subjects": [
+      { "territory": "quindio", "text": "wax palms rising out of a layered misty ridge" },
+      { "territory": "quindio", "text": "contour coffee rows cut as paper strips on a steep hillside" },
+      { "territory": "quindio", "text": "a bahareque farmhouse with a terracotta balcony among coffee rows" },
+      { "territory": "risaralda", "text": "layered coffee slopes above a river valley with a small road" },
+      { "territory": "risaralda", "text": "a guadua bamboo grove cut as tall paper stalks along a stream" },
+      { "territory": "risaralda", "text": "a hillside town of small paper rooftops climbing a ridge" },
+      { "territory": "caldas", "text": "mountain slopes of many paper layers with a thin cable line across a valley" },
+      { "territory": "caldas", "text": "coffee drying patios as neat paper rectangles beside a farmhouse" },
+      { "territory": "caldas", "text": "a high misty ridge in cool sage papers with a lone farm track" },
+      { "territory": "valle", "text": "sugar cane fields in long layered paper rows under a calm band of mist" },
+      { "territory": "valle", "text": "a flat green valley between two paper mountain ranges with a winding river" },
+      { "territory": "valle", "text": "a paper-white road crossing a valley with a terracotta jeep as the only warm accent" },
+      { "territory": "choco", "text": "stilt houses along a wide river with a canoe tied below" },
+      { "territory": "choco", "text": "a dense rainforest canopy as many layers of deep green paper above a brown river" },
+      { "territory": "choco", "text": "a canoe crossing a calm river with one small faceless paddler" }
+    ],
+    "metaphors": [
+      "a path that keeps opening ahead",
+      "many layers rising together, each one holding up the next",
+      "a bridge of folded paper joining two hills",
+      "a seed sheltered under layered paper leaves",
+      "a thread of road connecting separate valleys",
+      "a lit window glowing in the evening mist",
+      "stepping stones leading across a stream",
+      "a ladder of terraces climbing a slope",
+      "a door left open onto a green hillside",
+      "roots and branches mirroring each other",
+      "a lantern carried along a ridge",
+      "a small boat setting out at first light"
+    ]
+  },
+  "palette": {
+    "paper": "#fbf8f4",
+    "ink": "#2b2521",
+    "accent": "#b25634",
+    "layers": ["#cbd4ca", "#a2bbab", "#769580", "#5d8076", "#4d7664", "#486743", "#395e54"]
+  },
+  "negative": [
+    "no artist names, brand names or studio names, and no imitation of any named creator or style",
+    "no identifiable real people, and no portraits or likenesses of real people",
+    "no children or minors depicted in any way",
+    "no faces: any human figure is small, distant and faceless",
+    "no text, letters, numbers, captions, logos or signs",
+    "no rings, circles or sun discs, and nothing that imitates a logo",
+    "no photorealism, no 3D render look, no stock-icon people, handshakes, light bulbs or globes",
+    "no blues, purples or neon",
+    "no disasters, damage, violence or suffering"
+  ],
+  "forbid": {
+    "artists": [
+      "alphonse mucha", "andy warhol", "artgerm", "banksy", "beatrix potter", "botero", "charley harper", "claude monet", "diego rivera",
+      "disney", "dr seuss", "dreamworks", "edward hopper", "egon schiele", "eric carle", "frida kahlo", "fernando botero", "gustav klimt",
+      "greg rutkowski", "hayao miyazaki", "henri matisse", "henri rousseau", "hokusai", "jackson pollock", "joan miro", "jon klassen",
+      "kandinsky", "keith haring", "li hongbo", "lotte reiniger", "marc chagall", "maurice sendak", "mary blair", "matisse", "mondrian",
+      "moebius", "norman rockwell", "oliver jeffers", "paul rand", "peter callesen", "picasso", "pixar", "quentin blake", "rob ryan",
+      "roy lichtenstein", "salvador dali", "saul bass", "shaun tan", "studio ghibli", "takashi murakami", "van gogh", "vincent van gogh",
+      "wassily kandinsky", "yayoi kusama", "yulia brodskaya"
+    ],
+    "styleCues": ["in the style of", "in the manner of", "inspired by", "reminiscent of", "style of", "a la manera de", "al estilo de", "en el estilo de", "estilo de"],
+    "people": [
+      "child", "children", "kid", "kids", "boy", "girl", "baby", "babies", "infant", "toddler", "teen", "teenager", "minor", "minors", "schoolchild",
+      "nino", "nina", "ninos", "ninas", "bebe", "menor", "menores", "adolescente", "infante",
+      "portrait", "retrato", "likeness", "lookalike", "real person", "celebrity", "famous"
+    ]
+  }
+}
