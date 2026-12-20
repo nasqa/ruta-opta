@@ -51,7 +51,7 @@ export const renderMail = ({ locale, subject, preheader, heading, paragraphs, co
     : '';
   const actionBlock = action
     ? `<table ${table}><tr><td style="padding:8px 0 24px"><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:14px 28px;border-radius:7px;background-color:${color.action};color:${color.onAction};font-family:${body};font-size:16px;line-height:20px;font-weight:600;text-decoration:none">${escapeHtml(action.label)}</a></td></tr></table>
-<p style="margin:0;padding-top:16px;border-top:1px solid ${color.border};${typeStyle(13, 20, color.muted)}">${escapeHtml(action.fallback)}<br><a href="${escapeHtml(action.url)}" style="color:${color.link};word-break:break-all">${escapeHtml(action.url)}</a></p>`
+<p style="margin:0 0 24px;padding-top:16px;border-top:1px solid ${color.border};${typeStyle(13, 20, color.muted)}">${escapeHtml(action.fallback)}<br><a href="${escapeHtml(action.url)}" style="color:${color.link};word-break:break-all">${escapeHtml(action.url)}</a></p>`
     : '';
 
   const html = `<!doctype html>
