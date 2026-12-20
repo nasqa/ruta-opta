@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -178,4 +178,32 @@ test('the backup workflow skips with a notice when no secret is set, fails when 
   assert.notEqual(privateKey.status, 0);
   assert.ok(!privateKey.stdout.includes('QQQQQQQQ'), 'the guard printed the private key it refused');
   assert.notEqual((await runBash(guard, { ...allSix, DATABASE_URL_UNPOOLED: 'postgres://role@ep-quiet-cell-pooler.us-east-2.aws.neon.tech/db' })).status, 0);
+});
+
+const runbooks = ['docs/runbooks/blog-infra.md', 'docs/runbooks/blog-restore-drill.md'];
+const runbookText = Object.fromEntries(await Promise.all(runbooks.map(async (path) => [path, await read(path)])));
+
+test('every repository path a runbook names exists', async () => {
+  for (const [runbook, source] of Object.entries(runbookText)) {
+    const paths = [...source.matchAll(/`((?:apps|docs|scripts|tests|\.github)\/[^`\s*<>$]+)`/g)].map(([, path]) => path.replace(/[.,;:]$/, ''));
+    assert.ok(paths.length > 0, `${runbook} names no path`);
+    for (const path of paths) await access(join(root, path)).catch(() => assert.fail(`${runbook} names ${path}, which does not exist`));
+  }
+});
+
+test('the runbook lists every secret the workflows read, and every secret it lists is read', () => {
+  const read = new Set(['blog-migrate', 'blog-backup'].flatMap((name) => [...text[name].matchAll(/secrets\.(BLOG_[A-Z0-9_]+)/g)].map(([, secret]) => secret)));
+  const listed = new Set([...runbookText['docs/runbooks/blog-infra.md'].matchAll(/`(BLOG_[A-Z0-9_]+)`/g)].map(([, secret]) => secret));
+  listed.delete('BLOG_INDEXING');
+  assert.deepEqual([...listed].toSorted(), [...read].toSorted());
+});
+
+test('the runbook applies the R2 files that exist, with wrangler 4, and no secret value appears in either runbook', () => {
+  const infra = runbookText['docs/runbooks/blog-infra.md'];
+  for (const [verb, file] of [['cors', 'r2-cors.json'], ['lifecycle', 'r2-lifecycle.json'], ['lifecycle', 'r2-backups-lifecycle.json']]) {
+    assert.match(infra, new RegExp(`wrangler@4 r2 bucket ${verb} set <[a-z-]+> --file apps/blog/infra/${file}`));
+  }
+  for (const source of Object.values(runbookText)) {
+    assert.doesNotMatch(source, /AGE-SECRET-KEY-1[0-9A-Z]{20,}|age1[0-9a-z]{58}|postgres(ql)?:\/\/[^\s<]+:[^\s<@]+@/, 'a runbook holds something that looks like a secret');
+  }
 });

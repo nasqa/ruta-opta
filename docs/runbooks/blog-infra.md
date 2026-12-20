@@ -1,0 +1,247 @@
+# Blog infrastructure: the consoles, the secrets, the backups
+
+What is in the repository and what is not. In the repository: `apps/blog/netlify.toml`, the R2 files in `apps/blog/infra/`, the three workflows (`check.yml`'s `blog` job, `blog-migrate.yml`, `blog-backup.yml`) and this runbook. In the consoles, by hand and only by the owner: everything below. Nothing here has been created yet: each section is a checklist, and the workflows stay inert (green, with a notice) until their secrets exist.
+
+Decision record: `docs/decisions/0007-blog-app.md`. The restore drill is `docs/runbooks/blog-restore-drill.md`. Media for the landing is `docs/media.md` and shares nothing with this.
+
+Conventions: `<angle brackets>` are values you choose or copy from a console; a secret is never pasted into a command line, a chat or a commit (use `read -rs VAR` or the console's own field); every check is something you can run or see.
+
+## Inventory
+
+| Service | What for | Who creates it | Where its secrets live |
+|---|---|---|---|
+| GitHub (`nasqa/ruta-opta`) | CI, migrations, nightly backup | exists | Settings, Secrets and variables, Actions |
+| Netlify, a second site for `apps/blog` | serves the blog behind the landing's rewrite | owner | the site's environment variables |
+| Neon, project in `aws-us-east-2` | Postgres | owner | Netlify (pooled) and GitHub (direct) |
+| Cloudflare R2 | media bucket (public variants, private uploads) and a private backup bucket | owner | Netlify (media), GitHub (backup) |
+| Cloudflare Turnstile | captcha on the sign-in sheet | owner | Netlify |
+| Google Cloud, OAuth client | "Sign in with Google" | owner | Netlify |
+| Zoho ZeptoMail | the e-mailed one-time code and invitations | owner | Netlify |
+| ElevenLabs | illustrations (later) | owner | Netlify |
+
+Writing down who pays and who can recover each account (billing owner, recovery e-mail, expiry dates of tokens) belongs in the owner's password manager, not here.
+
+## Environment: one owner per key
+
+The contract is `apps/blog/src/shared/env.ts` (the app stops at boot and lists every missing or malformed name, never a value) and `apps/blog/.env.example`. Production values live **only** in Netlify (the blog site), except the seven GitHub secrets at the end. The same key must not exist in both stores.
+
+Netlify, blog site, **Production context only** (see "Netlify" for why previews are off):
+
+| Variable | Secret | Value |
+|---|---|---|
+| `NASQA_PACKAGES_TOKEN` | yes | read-only GitHub Packages token, scope Builds, as on the landing's site |
+| `DATABASE_URL` | yes | Neon pooled URL of the runtime role (host contains `-pooler`) |
+| `BETTER_AUTH_SECRET` | yes | at least 32 characters: `openssl rand -base64 48` |
+| `AUTH_ALLOWLIST` | no | comma-separated test identities, until the privacy policy for accounts is approved |
+| `AUTH_OPEN_SIGNUP` | no | leave unset (off). Setting `on` opens sign-up to everyone: only with the owner's yes and the policy published |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | secret | both or neither |
+| `MAIL_ADAPTER` | no | `zeptomail` |
+| `ZEPTOMAIL_TOKEN` | yes | ZeptoMail send-mail token |
+| `MAIL_FROM_ADDRESS` | no | an address on the verified domain |
+| `CAPTCHA_ADAPTER` | no | `turnstile` |
+| `TURNSTILE_SECRET_KEY` | yes | the widget's secret |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | no | the widget's site key. Inlined at build: scope Builds |
+| `STORAGE_ADAPTER` | no | `r2` |
+| `R2_ACCOUNT_ID`, `R2_BUCKET` | no | the media bucket (not the backup one) |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes | the upload token's S3 key pair (see "R2") |
+| `MEDIA_PUBLIC_BASE_URL` | no | the media bucket's public host |
+| `ILLUSTRATION_ADAPTER` | no | leave unset (off) until ElevenLabs is bought and the privacy actions close |
+| `ELEVENLABS_API_KEY` | yes | only with `ILLUSTRATION_ADAPTER=elevenlabs` |
+
+Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, and the production build refuses any `*_ADAPTER=stand-in` it finds in the environment: an unset one takes the default without tripping that check), `STANDIN_DIR`, `AUTH_RATE_LIMIT` (on), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `SITE_URL` (see "Known gaps"), `DATABASE_POOL_MAX` (1).
+
+Scopes on Netlify's free tier and per-context secrets are unresolved (research note `infra-iac.md`, 2026-12-20): look at the variable form once. If a secret can be pinned to the Production context, do that. If not, deploy previews would build with production secrets: keep them off (below).
+
+GitHub, repository secrets (the workflows read them by these names and nothing else; each workflow ends green with a notice while its secrets are missing, and the backup fails loudly if only some are set):
+
+| Secret | Used by | Value |
+|---|---|---|
+| `BLOG_DATABASE_URL_UNPOOLED` | migrate, backup | Neon direct URL (no `-pooler`) of a role that owns the schema |
+| `BLOG_BACKUP_AGE_RECIPIENT` | backup | an age **public** key (starts `age1`) |
+| `BLOG_BACKUP_R2_ACCOUNT_ID` | backup | Cloudflare account id |
+| `BLOG_BACKUP_R2_BUCKET` | backup | the private backup bucket's name |
+| `BLOG_BACKUP_R2_ACCESS_KEY_ID`, `BLOG_BACKUP_R2_SECRET_ACCESS_KEY` | backup | S3 key pair of a token limited to that bucket |
+
+## GitHub
+
+- [ ] Repository secrets above, added as the consoles below produce them. The workflows run on the default branch only for `schedule`; add and merge them first.
+- [ ] Settings, Code security: secret scanning and push protection on (this repository is public; they are the net, not the plan).
+- [ ] Actions, General: "Require approval for first-time contributors" or stricter. A fork's pull request never receives secrets, and `blog-migrate.yml` and `blog-backup.yml` run only on `main`.
+- [ ] If the branch ruleset lists required checks, add the new job's name `blog` beside `check`.
+- [ ] **Schedules stop after 60 days without repository activity** in a public repository. Put a recurring reminder every month: open Actions, `blog-backup`, and confirm the last run is under 36 hours old. A paused schedule is re-enabled with one click.
+
+Verify: `gh secret list` shows names only. Run `blog-backup` once with "Run workflow" after the secrets exist, and `blog-migrate` too.
+
+## Netlify
+
+The blog is its own site, in the same team as the landing (a rewrite between sites only works inside one team).
+
+- [ ] Add new site, import `nasqa/ruta-opta`, **package directory `apps/blog`** (the dashboard field; it has no file or API equivalent). Site name of your choice: it becomes the rewrite target `https://<blog-site>.netlify.app`.
+- [ ] Build settings come from `apps/blog/netlify.toml` (command `npm run build -w apps/blog`; `ignore` rebuilds only when `apps/blog`, the root `package.json` or `package-lock.json` change). `.npmrc` installs `@nasqa/*` from GitHub Packages with `NASQA_PACKAGES_TOKEN`: set the same variable (a read-only packages token, scope Builds) on this site as on the landing's.
+- [ ] Site configuration, Build and deploy: **Deploy Previews: none**, and Branch deploys off. Deploy Previews build with whatever the site's variables are, and on a free plan those may be production's. Turn them on only after the per-context check above.
+- [ ] Build and deploy, "Deploy requests from forks": **Require approval**. Never "Build without restrictions" (the repository is public).
+- [ ] Environment variables from the table above, Production context. Do not set `URL`, `CONTEXT` or `DEPLOY_PRIME_URL`: Netlify owns them.
+- [ ] Do not add a domain. The blog answers on `https://<blog-site>.netlify.app` only for the landing's rewrite and for you; `www.rutaopta.org` stays the landing's.
+- [ ] No production deploy until the landing's rewrite pull request is ready: the blog's pages answer `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`, but sign-in works as soon as the variables exist.
+
+Verify: Deploys shows the last build; `curl -sI https://<blog-site>.netlify.app/es/blog | grep -i x-robots-tag` says `noindex`.
+
+## Mounting under the landing (spike 6)
+
+`www.rutaopta.org/es/blog/*`, `/blog-static/*` and `/api/auth/*` belong to the blog through the landing's `netlify.toml`. Measured on 2026-12-20 with two local servers behind an edge-first proxy that imitates Netlify: every page and asset the blog serves today (179 requests over 8 pages) came from the right app, with no subresource error, and cross-zone links are full document loads. The landing's pull request that publishes the blog needs these, none of which exists yet:
+
+1. **Four rewrites** in `apps/landing/netlify.toml`, each `status = 200`, `force = true`, placed above the landing's own rules: `/es/blog` and `/es/blog/*` to `https://<blog-site>.netlify.app/es/blog` and `/es/blog/:splat`; `/blog-static/*` to `.../blog-static/:splat`; `/api/auth/*` to `.../api/auth/:splat`. The bare `/es/blog` is its own rule because splat matching of it is not documented.
+2. **The landing's proxy must leave the blog's paths alone.** Netlify runs the proxy before the rewrites. Today `/blog-static/x` and `/blog-static/_next/image` answer `307` to `/es/blog-static/...` with `Set-Cookie: NEXT_LOCALE=es`, and `/es/blog*` picks up that cookie: a cookie on readers of a page that promises none. The matcher in `apps/landing/src/proxy.ts` gains `es/blog(?:/|$)|blog-static(?:/|$)` in its negative lookahead, with a test beside the existing matcher test in `tests/analytics-wiring.test.mjs`. A ready patch is in the working notes of this build; it is not committed because it changes the landing, which needs its own review.
+3. **Blog configuration the mount needs** (blog side): `images: { path: '/blog-static/_next/image' }` before the first raster `next/image` (today it requests `/_next/image`, which the landing answers with a 404), files under `public/` placed in `public/blog-static/`, `experimental.serverActions.allowedOrigins: ['www.rutaopta.org']` (a Server Action behind a rewrite sees a different host), and Better Auth's base URL and trusted origin set to `https://www.rutaopta.org`.
+4. **The landing keeps `robots.txt` and `sitemap.xml`.** The blog's sitemap is referenced from the landing's, not served at the root.
+5. **Do not copy the landing's `*.netlify.app` to www redirect** into `apps/blog/netlify.toml`: it would send the landing's rewrite to www and loop.
+
+Not measured locally, to check on the first real deploy: Netlify's edge function before the rewrites, the Netlify runtime serving `/blog-static/_next/static/*` and the image path, `x-forwarded-host` on a rewrite, the 26-second timeout and the one-hop limit.
+
+## Neon
+
+- [ ] Create the project, region **aws-us-east-2** (the rest of the stack and the privacy register assume it), a current Postgres major (the backup job's `pg_dump` is at least version 18; raise `PG_CLIENT_MAJOR` in `blog-backup.yml` if Neon offers a newer one).
+- [ ] From the console, copy the **pooled** and the **direct** connection strings (the pooled host contains `-pooler`).
+- [ ] The default role (`neondb_owner`) owns the schema and runs migrations. Roles made in the console or the API are administrators, so make the runtime role by SQL as the owner, then use its password in the pooled URL:
+
+  ```sql
+  CREATE ROLE blog_app LOGIN PASSWORD '<generated, 32+ characters>';
+  GRANT CONNECT ON DATABASE neondb TO blog_app;
+  GRANT USAGE ON SCHEMA public TO blog_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO blog_app;
+  GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO blog_app;
+  ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO blog_app;
+  ALTER DEFAULT PRIVILEGES FOR ROLE neondb_owner IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO blog_app;
+  ```
+
+  Run it after the first migration, then load the app against that role (sign in, publish a test post). If a table the app needs is missing a grant, the error names it. The database name may differ from `neondb`.
+- [ ] `BLOG_DATABASE_URL_UNPOOLED` is the owner's **direct** URL. Optional hardening: a second role with only read access for the backup (`pg_read_all_data`, or `SELECT` on all tables), and the same secret name pointing at it for the backup job; the migrate job needs the owner.
+- [ ] Autoscaling and scale-to-zero stay at the defaults; the free plan allows 10 branches including the root (the restore drill uses one at a time).
+- [ ] Settings, Data protection: note the project's point-in-time restore window. It is a convenience, not the backup: the nightly dump is.
+
+Verify: `psql "$DIRECT_URL" -c 'select 1'` (set the variable in your shell without echoing it) and, from a laptop with the pooled URL, `node apps/blog/scripts/migrate.mjs` is **not** run against production by hand: let the workflow do it.
+
+## Migrations and deploys
+
+`blog-migrate.yml` runs `apps/blog/scripts/migrate.mjs` over the direct URL, under a Postgres advisory lock and a GitHub `concurrency` group that queues instead of cancelling, on every push to `main` that touches `apps/blog/drizzle/`, or by hand ("Run workflow"). It never runs inside the Netlify build.
+
+Netlify deploys on push while the migration job runs beside it, so a deploy can go live a minute before its migration. Therefore: **expand first**. A migration that only adds tables or nullable columns ships in its own pull request, merges, and is confirmed applied (the workflow is green) before the pull request that reads it. A destructive change (drop, rename, type change) is a second pull request after the code stopped using the old shape.
+
+If you want a human gate on migrations, move the secret to a GitHub environment with a required reviewer and add `environment:` to the job. The nightly backup must not use that environment: it would wait for a reviewer every night.
+
+## Cloudflare R2
+
+Two buckets, so personal data never shares a bucket with a public host:
+
+- **Media bucket** (`<blog-bucket>`): public variants under `media/` and `og/` through a custom domain; private originals under `uploads/` that the server deletes after processing.
+- **Backup bucket** (`<blog-backups>`): private, no custom domain, no public development URL. Only the backup job writes it.
+
+The landing's `rutaopta-media` bucket and `media.rutaopta.org` host stay as they are (`docs/media.md`); do not reuse them.
+
+- [ ] Create both buckets, location as for `rutaopta-media` (`--location enam`), and disable the public development URL on both: `npx wrangler@4 r2 bucket dev-url disable <bucket>`.
+- [ ] Custom domain for the media bucket only, on a host you choose (for example `img.rutaopta.org`): `npx wrangler@4 r2 bucket domain add <blog-bucket> --domain <media-host> --zone-id "$ZONE_ID" --min-tls 1.2`. DNS: the proxied record it adds; `@` and `www` stay DNS-only.
+- [ ] **WAF custom rule, Block**, on that host, allowing only the public prefixes (the media host of the landing does the same with `/p/*`), otherwise `uploads/` would be public:
+
+  ```
+  (http.host eq "<media-host>") and not (
+    http.request.uri.path wildcard "/media/*" or http.request.uri.path wildcard "/og/*" or http.request.uri.path eq "/robots.txt"
+  )
+  ```
+
+  Same response headers and no-cookie rules as `docs/media.md` (Transform rule for `X-Robots-Tag`, `nosniff`; Bot Fight Mode off, no challenge on this host: a Cloudflare cookie would be a new one for the privacy workbook, case 4).
+- [ ] Tokens (Manage account, API tokens, R2). R2 shows each token's Access Key ID and Secret Access Key once, when you create it.
+  - Upload token: Object Read & Write, limited to the media bucket. Its key pair goes to Netlify (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`).
+  - Backup token: Object Read & Write, limited to the backup bucket. Its key pair goes to GitHub (`BLOG_BACKUP_R2_*`).
+  - Configuration changes below use `wrangler login` (OAuth in the browser, nothing on disk); no account-wide token is stored anywhere.
+- [ ] Apply CORS and lifecycle from the repository (each `set` replaces the whole configuration, so re-running one is harmless; `-y` skips the confirmation):
+
+  ```sh
+  npx wrangler@4 r2 bucket cors set <blog-bucket> --file apps/blog/infra/r2-cors.json -y
+  npx wrangler@4 r2 bucket lifecycle set <blog-bucket> --file apps/blog/infra/r2-lifecycle.json -y
+  npx wrangler@4 r2 bucket lifecycle set <blog-backups> --file apps/blog/infra/r2-backups-lifecycle.json -y
+  ```
+
+  - CORS is bucket-wide: it lets `https://www.rutaopta.org` `PUT` with `Content-Type`, which is what a presigned upload from the sign-in-protected editor sends. The `uploads/` limit comes from the presigned key, not from CORS. To test from a Netlify preview or the blog's own host, add that origin to `r2-cors.json` in a pull request: the file is the record.
+  - Uploads expire after one day, backups after 35. A bucket also keeps a default rule that aborts incomplete multipart uploads after 7 days: after the first `set`, check that it survived with `lifecycle list`, and add it to the JSON if it did not.
+  - Optional: lock the backups against deletion by a leaked token for 30 days (lock rules take precedence over the 35-day lifecycle): `npx wrangler@4 r2 bucket lock add <blog-backups> keep-30-days backups/ --retention-days 30 -y`. A locked backup cannot be deleted early, even by you; remove the rule (`lock remove`) before tearing the bucket down.
+- [ ] Billing: R2 has no spending limit. A budget alert at $1, as for the landing's bucket (Billing, Billable Usage).
+
+Verify:
+
+```sh
+npx wrangler@4 r2 bucket cors list <blog-bucket>
+npx wrangler@4 r2 bucket lifecycle list <blog-bucket>
+npx wrangler@4 r2 bucket lifecycle list <blog-backups>
+curl -sI https://<media-host>/uploads/x | head -1    # 403 from the WAF rule
+curl -sI https://<media-host>/ | head -1             # 403 or 404, never a listing
+```
+
+Single-bucket risk if you decide against the second bucket: the backup would sit beside the public prefixes, protected by the WAF rule alone, and a rule edited by mistake would publish personal data. Keep two.
+
+## Cloudflare Turnstile
+
+- [ ] Widget, mode Managed, hostname `www.rutaopta.org` only (production). Site key to `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, secret to `TURNSTILE_SECRET_KEY`.
+- [ ] Local and e2e use the stand-in adapter or Cloudflare's published dummy keys, never the production widget.
+- [ ] Rotating the secret keeps the old one valid for two hours: update Netlify inside that window.
+- [ ] Turnstile runs in the reader's browser and may store something there: check in a real browser (Application tab, cookies and local storage) and record the result in the privacy workbook before sign-in goes live.
+
+## Google OAuth
+
+- [ ] Google Cloud project, OAuth consent screen: audience External, **publishing status Testing**. Only the listed test users (up to 100) can sign in, which matches `AUTH_ALLOWLIST`; sign-ins show an "unverified app" warning and a test user's refresh token lasts 7 days.
+- [ ] Branding: app name, home page `https://www.rutaopta.org`, privacy policy link to the published policy, authorized domain `rutaopta.org` (needs Search Console verification of the domain). **The policy and consent wording are Santiago's to approve** (`docs/privacy/workbook.md`); do not press "Verify branding" before he has.
+- [ ] Client, type Web application. Authorized JavaScript origin `https://www.rutaopta.org`. Authorized redirect URI **exactly** `https://www.rutaopta.org/api/auth/callback/google` (no wildcards; add `http://localhost:3200/api/auth/callback/google` only if you test Google locally).
+- [ ] The client secret is shown once: straight into Netlify as `AUTH_GOOGLE_CLIENT_SECRET`, then the id as `AUTH_GOOGLE_CLIENT_ID`. Rotation: add a second secret, update Netlify, disable the old, delete it.
+- [ ] Before real readers: move the app to In production only after the owner decides and the policy is published. Until then Google sign-in is for the allowlist.
+
+## Zoho ZeptoMail
+
+- [ ] Sign up (mobile verification), add the domain `rutaopta.org`, create a mail agent and a send-mail token.
+- [ ] DNS in Cloudflare, **DNS only (proxy off)**: the DKIM TXT at the selector ZeptoMail shows and the bounce CNAME it gives. Use a host for the bounce CNAME that no Zoho Campaigns return path uses. **Add no second SPF record**: the apex already has one (`v=spf1 include:zohomail.com include:zcsend.net ~all`); if ZeptoMail ever asks for an include, merge it into that record. DMARC stays at `p=none`.
+- [ ] Verification takes 24 to 48 hours; mail is blocked until then. Start it first.
+- [ ] Token to `ZEPTOMAIL_TOKEN`, a sender address on the verified domain to `MAIL_FROM_ADDRESS`.
+- [ ] Note the data centre the account was created in and the log retention in the privacy workbook (the repository records neither).
+
+Verify: `dig +short TXT <selector>._domainkey.rutaopta.org` returns the key, and the ZeptoMail dashboard shows the domain verified.
+
+## ElevenLabs
+
+Only when illustrations go live, and only after the privacy actions about AI processors close (`docs/privacy/register.json`). A plan that includes the Image and Video API, a restricted key with only that permission and a credit quota, to `ELEVENLABS_API_KEY`; then `ILLUSTRATION_ADAPTER=elevenlabs`. Stable outbound addresses for Netlify Functions were not confirmed (research of 2026-12-20): do not IP-allowlist the key unless Netlify documents them for this plan.
+
+## Backups
+
+`blog-backup.yml` runs every night at 02:23 Bogotá time (and by hand): `pg_dump --format=custom` over the direct URL, piped straight into `age` (no plaintext ever touches disk), the encrypted file uploaded to `backups/blog-<UTC timestamp>.dump.age` in the backup bucket and its size checked against what R2 reports.
+
+Why `age` and a public key: encryption needs only a public key, so a leaked GitHub secret cannot decrypt a backup; there is one small binary, no keyring and no trust database to keep alive on a runner (gpg needs both); the private key stays offline with the owner. The job installs `age` from its own release by version and SHA-256 (Ubuntu 24.04's package is too old for the post-quantum keys `age-keygen` makes by default), and `pg_dump` from the PostgreSQL apt repository at a major at least the server's (the version is printed in the log).
+
+- [ ] On your laptop, once: `age-keygen -o ~/blog-backup.key` (add `-pq=false` for a classic key; both work). **The private key never leaves your control: not GitHub, not Netlify, not this repository.** Print it or store it in two offline places; without it every backup is unreadable. Put the line it prints as "Public key" in `BLOG_BACKUP_AGE_RECIPIENT`. The job refuses anything that is not a one-line `age1...` key, and never echoes it.
+- [ ] Create the backup bucket, token and lifecycle (R2 above), then add the secrets (GitHub above).
+- [ ] Run the workflow by hand and read its log: the `pg_dump` version, the encrypted size, the uploaded object. Then do the **restore drill** (`docs/runbooks/blog-restore-drill.md`). A backup that was never restored is not a backup; do the drill before real content or real readers exist, and again every quarter.
+- [ ] Retention is 35 days by lifecycle. **An account a reader deleted stays in the backups until they expire**; after any restore, apply again every deletion made after the dump's date (the privacy workbook's requests log, and the live database's audit table before you replace it).
+- [ ] The backup lives in the same Cloudflare account as the media: it survives losing Neon, not losing the account. Once a month copy the newest object to storage that belongs to you (`aws s3 cp` with the backup token, to a disk or another provider); until that exists, say so when someone asks how safe the data is.
+- [ ] GitHub sends the failure notice of a scheduled run to whoever last edited the schedule line: check that person's notification settings. The 60-day schedule rule above is the silent failure: keep the monthly reminder.
+
+## Rotation and leaks
+
+Rotate on any leak, any change of who operates this, and every 90 days for tokens (a suggestion). Treat a secret that ever reached git, a build log or a fork-visible workflow as leaked: rotate first, clean history second.
+
+| Secret | Rotate | Downtime |
+|---|---|---|
+| `BETTER_AUTH_SECRET` | new value in Netlify, redeploy; every session ends | everyone signs in again |
+| Google client secret | add a second, update Netlify, disable the old, delete it | none |
+| Turnstile secret | rotate in the dashboard, update Netlify inside the two-hour overlap | none |
+| R2 upload token | new token on the same bucket, update Netlify, redeploy, revoke the old | none |
+| R2 backup token | new token, update the GitHub secrets, run the job once, revoke the old | none |
+| `age` key | new pair offline, change `BLOG_BACKUP_AGE_RECIPIENT`; keep the old private key for the backups already made | none |
+| ZeptoMail token | new token, update Netlify, revoke the old | none |
+| ElevenLabs key | new key with the same permissions, update Netlify, delete the old | none |
+| Neon runtime password | reset in the console, update `DATABASE_URL`, redeploy | brief |
+| Neon owner password | reset, update `BLOG_DATABASE_URL_UNPOOLED` | none |
+
+If the backup bucket's token leaks, the files are still encrypted, but revoke it and check the bucket for objects you did not write.
+
+## Known gaps
+
+- **The blog's own address.** `next.config.ts` inlines `SITE_URL` from Netlify's `URL`, which on the blog site is its `*.netlify.app` host, and that overrides any `SITE_URL` variable. Canonical links, the sitemap, Open Graph URLs and Better Auth's base URL would name that host, not `https://www.rutaopta.org`, and the Google redirect URI above would not match. Before the rewrite goes live, the build must prefer an explicit `SITE_URL` (Production context) over `URL`. The code is the blog's, not this runbook's: tell the lead.
+- Everything marked "to check on the first real deploy" under mounting, the per-context secret scoping, Neon's exact role behaviour, ZeptoMail's data centre and retention, and R2's bucket location (Automatic unless set at creation) are unverified until someone looks at the consoles.
+- No uptime or error monitoring exists yet.
+- Revisit Terraform or OpenTofu when the platform arrives or a second operator joins: Cloudflare's provider has had breaking minor releases, Neon's is beta, and Netlify cannot create a site or set a package directory by code, so the gain today is small.
