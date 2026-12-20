@@ -22,6 +22,9 @@ const provider = (): IllustrationProvider => {
   return createElevenLabsProvider({ apiKey: ELEVENLABS_API_KEY });
 };
 
+// TODO(workstream B auth): the actions and the desk UI wait for src/shared/auth/actor.ts on feat/blog: actions.ts ('use server', getActor() and zod
+// validation inside, then illustrations(storage).request / choose / review), the panel island under app/[locale]/blog/desk/[id]/illustrations/_components,
+// and its e2e on ports 3440 / 5440. The storage comes from the media workstream's StoragePort factory
 // The use cases, wired to the database, the adapters the environment selects and the storage the caller provides (the media workstream owns
 // the StoragePort adapters). Called per request: nothing is built at import time
 export const illustrations = (storage: StoragePort) =>

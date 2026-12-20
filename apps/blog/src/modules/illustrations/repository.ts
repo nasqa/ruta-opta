@@ -229,12 +229,14 @@ export const markReviewed = (db: Db, input: { actor: Actor; generationId: string
     await tx.update(generations).set({ reviewedById: input.actor.userId, reviewedAt: input.now }).where(eq(generations.id, row.id));
   });
 
-// The chosen images of a post that no editor has reviewed yet. This is the contract the publish flow checks: a chosen generation with no
-// reviewed_at blocks publishing
+// What the publish flow checks: the ids of the generations that would go out with the post and that no editor has reviewed. That is every chosen
+// generation, and the generation behind the post's cover even when it is not the chosen one, in case something else set cover_media_id
 export const unreviewed = async (db: Db, postId: string) => {
-  const chosen = await db
-    .select({ id: generations.id, reviewedAt: generations.reviewedAt })
+  const [post] = await db.select({ cover: posts.coverMediaId }).from(posts).where(eq(posts.id, postId));
+  const all = await db
+    .select({ id: generations.id, chosen: generations.chosen, reviewedAt: generations.reviewedAt, mediaId: generations.mediaAssetId })
     .from(generations)
-    .where(and(eq(generations.postId, postId), eq(generations.chosen, true)));
-  return chosen.filter((row) => row.reviewedAt === null).map((row) => row.id);
+    .where(eq(generations.postId, postId));
+  const goesOut = (row: (typeof all)[number]) => row.chosen || (post?.cover != null && row.mediaId === post.cover);
+  return all.filter((row) => goesOut(row) && !(row.chosen && row.reviewedAt !== null)).map((row) => row.id);
 };

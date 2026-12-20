@@ -249,6 +249,22 @@ test('a section image changed after its review needs a new review too, and a cov
   assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [section.id] });
 });
 
+test('the publish check also covers a cover that was set by something other than a choice', async () => {
+  const { service } = build({ db: db() });
+  const { checkReview } = modules.useCases;
+  const [a, b] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  await service.choose(editor, { generationId: a.id, alt: 'Hills in layers of paper' });
+  await service.choose(contributor, { generationId: b.id, alt: 'Another picture' });
+  await service.review(editor, { generationId: b.id });
+  assert.deepEqual(await checkReview(db(), post.id), { ok: true, unreviewed: [] });
+
+  const [rowA] = (await rows()).filter((r) => r.id === a.id);
+  await db().update(schema.posts).set({ coverMediaId: rowA.mediaAssetId }).where(eq(schema.posts.id, post.id));
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [a.id] });
+  await service.choose(editor, { generationId: a.id });
+  assert.deepEqual(await checkReview(db(), post.id), { ok: true, unreviewed: [] });
+});
+
 test('the choose transaction reads the post, the media and the actor from the database, never from the caller', async () => {
   const { service } = build({ db: db() });
   const other = await makeUser(db(), 'contributor');
