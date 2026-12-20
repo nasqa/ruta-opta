@@ -198,18 +198,20 @@ There are no goals in the dashboard yet, on purpose. After release:
 
 **Done:**
 
-- Script rewrite: the script and event rewrites are both in `apps/landing/netlify.toml`.
+- Script and event proxy: an Edge Function, `apps/landing/netlify/edge-functions/analytics-proxy.ts`, declared in `apps/landing/netlify.toml` (it replaced two rewrite rules on 2026-12-20; see step 2).
 - Request-level check: `apps/landing/e2e/analytics-requests.spec.ts` runs a pinned copy of our script.
 - Sign-up form: tagged (`Signup Submit`). Our script was read first: it has no `preventDefault` or `.submit()` call and writes no cookie or storage.
 
-**The steps, in order.** On 2026-11-26 step 3 is done, step 4 is partly done, and steps 2 and 5 are open. For step 1, which comes before the merge, this file records only the `/o/e` result on the preview.
+**The steps, in order.** On 2026-11-26 step 3 is done, step 4 is partly done, and steps 2 and 5 are open. Step 2 changed on 2026-12-20: its Result says how. For step 1, which comes before the merge, this file records only the `/o/e` result on the preview.
 
 1. **Deploy preview, with GET or HEAD only, so that no event reaches Plausible.** Set `preview` to the pull request's preview address.
 
    ```sh
    preview=https://deploy-preview-16--rutaopta.netlify.app
    curl -sI "$preview/o/e"
+   curl -sI "$preview/o/s.js"
    curl -s "$preview/o/s.js" | head -c 300
+   curl -si "$preview/o/nope"
    curl -sI "$preview/es/confirmar"
    curl -sI "$preview/en/confirm"
    curl -sI "$preview/es/baja"
@@ -224,15 +226,20 @@ There are no goals in the dashboard yet, on purpose. After release:
    ```
 
    Expected, in order:
-   - `/o/e` does not redirect to a `/es…` address. It answers 403 to GET and HEAD, from Plausible's own CDN (measured on the preview, 2026-11-26: the same page as `plausible.io/api/event` answers with), which shows that the rewrite reaches the vendor;
-   - `/o/s.js` returns Plausible's script, not a page of ours;
+   - `/o/e` does not redirect to a `/es…` address. It answers 403 to GET and HEAD, from Plausible's own CDN (measured on the preview, 2026-11-26: the same page as `plausible.io/api/event` answers with), which shows that the proxy reaches the vendor (since 2026-12-20 the Edge Function answers it; it passes the vendor's status and body on, so the page is the same);
+   - `/o/s.js` returns Plausible's script, not a page of ours: 200, `content-type` JavaScript, and none of the vendor's own headers (`cdn-*`, `via`), because the Edge Function passes on three response headers only. Those headers are how to tell the function answered and not a rewrite;
+   - `/o/nope` answers 404 with the body `Not found`, plain text: the function, not the page router's HTML 404;
    - both confirm pages and both unsubscribed pages answer `Referrer-Policy: no-referrer` (Zoho redirects to the unsubscribed ones, and what it appends to their address is unknown);
    - the home does not: the sign-up reads `utm_source` from the `Referer`;
    - every page prints `status=200`, `script=0` and an `events` count above 0. `script=0` means the page has no script. The `plausible-event-name` classes are in every build, so they are the positive control: without status 200 and some of them, the page did not load, and its `script=0` proves nothing.
 
-2. **Best effort: do the rewrites override `Cookie` and `Referer`?** Netlify passes the browser's headers through a rewrite (its support staff confirm it for cookies). So Plausible can receive a page's non-secret address in `Referer` (UTM tags, at most an ad click id) and this domain's cookies, today only `NEXT_LOCALE`. The confirm and unsubscribed pages send no `Referer`. Both rewrites set a `headers` map; whether it replaces what the browser sent is **unverified**. To test it, on a preview that will never be merged, add a temporary rewrite from `/o/echo` (the proxy skips `/o/`), with the same `status`, `force` and `headers`, to an endpoint that returns the headers it receives. Call it with fake values: `curl -s -H 'Cookie: probe=fake' -H 'Referer: https://example.com/fake' -H 'X-Probe: seen' <that preview>/o/echo`. It is proven only if `X-Probe` comes back, which shows that the endpoint echoes what reaches it, and neither fake value does. If it is not, keep the proxy and record that here.
-   - **Result:** not yet checked.
-   - **The proxy rule:** before anything that signs people in shares this domain, either the override is proven or the proxy goes. Otherwise its session cookie reaches the analytics vendor.
+2. **Can the browser's `Cookie`, or any other header, reach the vendor through `/o/*`?** With the two rewrites it could. Netlify passes the browser's headers through a rewrite (its support staff confirm it for cookies), so Plausible could receive a page's non-secret address in `Referer` (UTM tags, at most an ad click id) and this domain's cookies, today only `NEXT_LOCALE`. The `headers` map of the rewrites was meant to blank `Cookie` and cut the `Referer`, and it was never shown to replace what the browser sent. Rather than prove it, **the proxy is now an Edge Function** (`apps/landing/netlify/edge-functions/analytics-proxy.ts`). It builds a new request to the vendor from an allowlist and never copies the browser's:
+   - **To the vendor:** the method, the event's body byte for byte, the browser's `User-Agent` and `Content-Type`, `X-Forwarded-For` set from Netlify's `context.ip` (never from a header the browser sent), and a fixed `Referer`, the home. The target address comes from a two-entry table, so the query string is dropped. A cookie cannot pass under any name, nor one added later by something that signs people in.
+   - **To the browser:** the vendor's `Content-Type`, `Cache-Control` and `x-plausible-dropped`, the status and the body. No `Set-Cookie`.
+   - **Everything else under `/o/`** answers 404 and calls nobody; a method a path does not serve answers 405.
+   - **Left out on purpose:** Plausible's proxy guide (read 2026-12-20, page dated 2026-12-03) also asks proxies to forward `Accept`, `Accept-Language`, `Origin`, `Sec-CH-UA*`, `Sec-Fetch-*`, `Pragma` and `Cache-Control`, because its bot filter uses them, and says it answers 202 even for an event it drops. The rewrites forwarded them (every header). Widening `requestHeaders` in the function is one line, and it sends the vendor more than the allowlist does: follow [the workbook](privacy/workbook.md) first. Step 4's checks (real events in the dashboard, no `x-plausible-dropped`) decide whether it is needed.
+   - **Result (2026-12-20): removed by construction and tested here; the vendor's side cannot be shown.** `tests/analytics-proxy.test.mjs` sends the function a request carrying `Cookie` (with a session-looking cookie), `Authorization`, `Proxy-Authorization`, the browser's own `X-Forwarded-For` and `Referer`, and other headers. It first checks that Node keeps those headers on the request it built (Node does, so a later "absent" can fail), then asserts that the request to the vendor holds exactly `content-type`, `referer`, `user-agent` and `x-forwarded-for`, with the context's address and the fixed `Referer`. It also asserts that the body is the same bytes, that an upstream `Set-Cookie` never reaches the browser, and that any other `/o/` path answers 404 without a call to the vendor. Breaking the function on purpose (copying all headers, forwarding `Cookie`, trusting the browser's `X-Forwarded-For`, passing `Set-Cookie` back, reading the body as text) failed these tests each time. The same function also ran under Deno 2.7.12, Netlify's runtime, with `fetch` replaced, and Netlify's edge bundler 16.2.0 bundled it with the declaration. No check can read what the vendor receives: an echo would need a real event, and none is sent from a preview or from production. On the deploy preview (GET and HEAD only): **not yet checked**, see below.
+   - **The proxy rule:** before anything that signs people in shares this domain, either the browser's cookie cannot reach the vendor or the proxy goes. This function is what makes the first true. Keep it true: a change to `requestHeaders`, a `[[redirects]]` rule that proxies to the vendor again, or a rewrite of the function that copies the browser's headers breaks the rule, and `tests/analytics-wiring.test.mjs` and `tests/analytics-proxy.test.mjs` fail on each.
 
 3. **Before publishing: is anyone already on the list?** **Done 2026-11-26:** the owner checked Zoho before publishing and reported the list empty. The form has been live under the older policy. Decree 1074 of 2015, art. 2.2.2.25.2.2 ([official text](https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/decreto_1074_2015_pr025.htm), read 2026-11-25): when there are substantial changes to the content of the processing policies about the identification of the controller or the purpose of the processing, which can affect the content of the authorization, the controller must tell the data subject before, or at the latest when, the new policies are applied, and must obtain a new authorization when the change is about the purpose. This is not legal advice: counsel confirms how it applies. This change adds purposes, so anyone found there is a question for counsel before they are measured by link.
 
@@ -246,7 +253,7 @@ There are no goals in the dashboard yet, on purpose. After release:
    - the confirm and unsubscribed pages answer `Referrer-Policy: no-referrer`, and the home does not;
    - `HEAD /o/e` answers the vendor's 403, with no redirect.
 
-   **Not yet verified:** that real events reach the Plausible dashboard, that the visitor's IP address is forwarded, and that no response carries `x-plausible-dropped`. `netlify-script-variable` stays open until all three are checked.
+   **Not yet verified:** that real events reach the Plausible dashboard, that the visitor's IP address is forwarded, and that no response carries `x-plausible-dropped`. `netlify-script-variable` stays open until all three are checked. Since 2026-12-20 the proxy is an Edge Function and the address it forwards comes from Netlify's `context.ip` (step 2): these three checks apply to it, and run again after the deploy that ships it.
 
 5. **After the deploy and before sharing tagged links** (it needs the merge's deploy, not the variable): from a tagged link, for example `https://www.rutaopta.org/es?utm_source=diplomado`, make one real sign-up with an address of our own, confirm it, and check the contact's source in Zoho: it should end in ` · o=diplomado`. Whether Zoho accepts a source ending in ` · o=<tag>` is **unverified**. If it refused it, tagged confirmations would answer "unavailable". The e2e uses a stand-in for Zoho and cannot see this.
 
