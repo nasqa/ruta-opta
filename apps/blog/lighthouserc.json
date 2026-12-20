@@ -1,0 +1,54 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "node scripts/test-server.mjs",
+      "startServerReadyPattern": "Ready in",
+      "startServerReadyTimeout": 300000,
+      "url": [
+        "http://localhost:3400/es/blog",
+        "http://localhost:3400/es/blog/pagina/2",
+        "http://localhost:3400/es/blog/stories-from-the-river",
+        "http://localhost:3400/es/blog/@lena-brook",
+        "http://localhost:3400/es/blog/tema/learning-paths",
+        "http://localhost:3400/es/blog/territorio/quindio"
+      ],
+      "numberOfRuns": 5
+    },
+    "assert": {
+      "assertions": {
+        "resource-summary:script:size": [
+          "error",
+          {
+            "maxNumericValue": 199680,
+            "aggregationMethod": "median"
+          }
+        ],
+        "cumulative-layout-shift": [
+          "error",
+          {
+            "maxNumericValue": 0.1,
+            "aggregationMethod": "median"
+          }
+        ],
+        "largest-contentful-paint": [
+          "warn",
+          {
+            "maxNumericValue": 2500,
+            "aggregationMethod": "median"
+          }
+        ],
+        "categories:performance": [
+          "warn",
+          {
+            "minScore": 0.9,
+            "aggregationMethod": "median"
+          }
+        ]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": ".lighthouseci"
+    }
+  }
+}

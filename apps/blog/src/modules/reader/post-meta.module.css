@@ -15,3 +15,14 @@
   content: '·';
   margin-inline-end: var(--space-2);
 }
+
+/* On a phone the byline and the dates stack, so the dot never starts a wrapped line */
+@media (max-width: 30em) {
+  .meta {
+    flex-direction: column;
+  }
+
+  .meta > * + *::before {
+    content: none;
+  }
+}
