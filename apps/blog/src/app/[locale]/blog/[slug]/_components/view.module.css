@@ -1,0 +1,37 @@
+.view {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.view > * {
+  margin: 0;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head > * {
+  margin: 0;
+}
+
+.meta {
+  color: var(--color-text-secondary);
+}
+
+.head a {
+  color: inherit;
+}
+
+.terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.back {
+  justify-self: start;
+}

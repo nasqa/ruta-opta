@@ -1,0 +1,57 @@
+/* One line at every width. It stays at the top while the page scrolls, on the canvas, and lines up with the pages' widest container */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: var(--mantine-z-index-app);
+  display: flex;
+  align-items: center;
+  padding: var(--space-4) max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface-canvas);
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.logo {
+  display: block;
+  flex: none;
+  height: auto;
+}
+
+.divider {
+  flex: none;
+  width: var(--border-width-hairline);
+  height: var(--space-5);
+  background: var(--color-border-subtle);
+}
+
+.product {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+@media (max-width: 30em) {
+  .header {
+    padding-inline: var(--space-4);
+  }
+
+  .brand {
+    gap: var(--space-2);
+  }
+
+  .logo {
+    width: var(--space-9);
+  }
+}

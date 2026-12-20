@@ -1,0 +1,13 @@
+.head {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head > * {
+  margin: 0;
+}
+
+.head p {
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
