@@ -1,0 +1,69 @@
+/* The reading column: one measure for the whole body, in the em of the body text (the breakpoint token is a length in em). It shares the
+   left edge of the title and the byline above it */
+.body {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--mantine-breakpoint-xs);
+  color: var(--color-text-primary);
+  overflow-wrap: break-word;
+}
+
+.body > *,
+.body li > * {
+  margin: 0;
+}
+
+.body h2,
+.body h3 {
+  margin-block-start: var(--space-4);
+  color: var(--post-title-fg);
+  text-wrap: balance;
+}
+
+.body p {
+  text-wrap: pretty;
+}
+
+.body a {
+  color: var(--color-action-text);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+.body a:hover {
+  text-decoration-thickness: var(--border-width-state);
+}
+
+.body a:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.body blockquote {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-width-state) solid var(--post-rule);
+  color: var(--color-text-secondary);
+}
+
+.body ul,
+.body ol {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.body hr {
+  width: 100%;
+  margin: var(--space-3) 0;
+  border: 0;
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--shape-item);
+}

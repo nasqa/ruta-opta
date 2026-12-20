@@ -1,0 +1,34 @@
+.trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+}
+
+.trail li {
+  min-width: 0;
+}
+
+.trail a {
+  color: inherit;
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+.trail a:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The separator is decoration: it is not text a screen reader needs */
+.trail li + li::before {
+  content: '›';
+  margin-inline-end: var(--space-2);
+}
+
+.trail [aria-current] {
+  overflow-wrap: anywhere;
+}
