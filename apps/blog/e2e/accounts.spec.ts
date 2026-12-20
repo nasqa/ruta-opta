@@ -1,0 +1,225 @@
+import { expect, test } from '@playwright/test';
+import es from '../messages/es.json';
+import { address, grantRole, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, waitForMail, withDb } from './support';
+
+const origin = (baseURL: string | undefined) => ({ Origin: new URL(baseURL ?? '').origin });
+const captcha = { 'x-captcha-response': 'stand-in-captcha-token' };
+// Text assertions on streamed content stay inside <main>: while React reveals a Suspense boundary the same text also sits in a hidden
+// container at the end of <body>, and getByText (unlike getByRole) counts hidden elements, so strict mode would fail on the copy
+
+test.describe('sign-in', () => {
+  test('the page fits the screen and is in Spanish', async ({ page }) => {
+    const response = await page.goto('/es/blog/entrar');
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: es.SignIn.title })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: es.SignIn.fields.email.label })).toBeVisible();
+    await expect(page.getByRole('button', { name: es.SignIn.sendCode })).toBeEnabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Google is off here (no keys): the button is not offered
+    await expect(page.getByRole('button', { name: es.SignIn.google })).toHaveCount(0);
+  });
+
+  test('a six-digit code from the mail signs in and returns to where the person was', async ({ page }, info) => {
+    const email = address(info, 'signin');
+    await signIn(page, email, '/es/blog/cuenta');
+    await expect(page.getByRole('heading', { level: 1, name: es.Account.title })).toBeVisible();
+    await expect(page.getByRole('main').getByText(email)).toBeVisible();
+    await expect(page.getByRole('main').getByText(es.Account.roles.reader)).toBeVisible();
+    const cookies = await page.context().cookies();
+    const session = cookies.find(({ name }) => name === 'ruta-opta.session_token');
+    expect(session, 'the session cookie carries the app prefix').toBeTruthy();
+    expect(session).toMatchObject({ httpOnly: true, path: '/', sameSite: 'Lax' });
+  });
+
+  test('an address with capitals is stored lowercase, and only hashes and nothing about the browser are kept', async ({ page }, info) => {
+    const email = address(info, 'capitals');
+    await page.goto('/es/blog/entrar');
+    await signInOnThisPage(page, email.replace(/^[a-z]/, (letter) => letter.toUpperCase()).replace('@example', '@Example'));
+    await page.waitForURL('**/es/blog');
+    await withDb(async (db) => {
+      const user = await db.query('select id, email, name, image, role, email_verified from users where email = $1', [email]);
+      expect(user.rows).toEqual([expect.objectContaining({ email, name: '', image: null, role: 'reader', email_verified: true })]);
+      const sessions = await db.query('select ip_address, user_agent from sessions where user_id = $1', [user.rows[0].id]);
+      expect(sessions.rowCount).toBeGreaterThan(0);
+      expect(sessions.rows.every((row) => row.ip_address === null && row.user_agent === null)).toBe(true);
+      // The one-time code's identifier is a hash, so the address is not readable from the table
+      const verifications = await db.query('select identifier, value from verifications');
+      expect(verifications.rows.some((row) => /@|example\.test/.test(`${row.identifier}${row.value}`))).toBe(false);
+    });
+  });
+
+  test('a wrong code is refused and the person can ask for another', async ({ page }, info) => {
+    const email = address(info, 'wrongcode');
+    await page.goto('/es/blog/entrar');
+    const code = await requestCode(page, email);
+    const wrong = code === '000000' ? '111111' : '000000';
+    await page.getByRole('textbox', { name: 'Dígito 1 de 6' }).pressSequentially(wrong);
+    await expect(page.getByRole('alert').filter({ hasText: es.SignIn.code.wrong })).toBeVisible();
+    await expect(page).toHaveURL(/\/entrar$/);
+    const mark = outboxMark();
+    await page.getByRole('button', { name: es.SignIn.code.resend }).click();
+    await waitForMail(email, mark);
+  });
+
+  test('an address that is not on the allowlist sees the same screen, gets no mail and no account', async ({ page }, info) => {
+    const stranger = address(info, 'stranger');
+    const mark = outboxMark();
+    await page.goto('/es/blog/entrar');
+    await page.getByRole('textbox', { name: es.SignIn.fields.email.label }).fill(stranger);
+    await page.getByRole('textbox', { name: es.SignIn.fields.email.label }).press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    // Give a mailer that was wrongly called time to write
+    await page.waitForTimeout(1500);
+    expect(mailsAfter(stranger, mark)).toEqual([]);
+    await withDb(async (db) => {
+      expect((await db.query('select 1 from users where email = $1', [stranger])).rowCount).toBe(0);
+    });
+    await page.getByRole('textbox', { name: 'Dígito 1 de 6' }).pressSequentially('123456');
+    await expect(page.getByRole('alert').filter({ hasText: es.SignIn.code.wrong })).toBeVisible();
+    await withDb(async (db) => {
+      expect((await db.query('select 1 from users where email = $1', [stranger])).rowCount).toBe(0);
+    });
+  });
+
+  test('sending a code needs the captcha, and the routes this app does not use are closed', async ({ request, baseURL }, info) => {
+    const email = address(info, 'signin');
+    const body = { email, type: 'sign-in' };
+    const none = await request.post('/api/auth/email-otp/send-verification-otp', { data: body, headers: origin(baseURL) });
+    expect(none.status()).toBe(403);
+    const wrong = await request.post('/api/auth/email-otp/send-verification-otp', { data: body, headers: { ...origin(baseURL), 'x-captcha-response': 'not-the-token' } });
+    expect(wrong.status()).toBe(403);
+    const social = await request.post('/api/auth/sign-in/social', { data: { provider: 'google', callbackURL: '/es/blog' }, headers: origin(baseURL) });
+    expect(social.status()).toBe(403);
+    for (const path of ['/email-otp/verify-email', '/email-otp/check-verification-otp', '/email-otp/reset-password', '/update-user', '/delete-user']) {
+      const closed = await request.post(`/api/auth${path}`, { data: {}, headers: { ...origin(baseURL), ...captcha } });
+      expect(closed.status(), path).toBe(404);
+    }
+    // Changing the address is off in Better Auth's own settings: it answers that, and not with a success
+    expect((await request.post('/api/auth/change-email', { data: { newEmail: address(info, 'stranger') }, headers: { ...origin(baseURL), ...captcha } })).ok()).toBe(false);
+  });
+
+  test('a role in the sign-in request is ignored', async ({ request, baseURL }, info) => {
+    const email = address(info, 'injection');
+    const mark = outboxMark();
+    const sent = await request.post('/api/auth/email-otp/send-verification-otp', { data: { email, type: 'sign-in' }, headers: { ...origin(baseURL), ...captcha } });
+    expect(sent.ok()).toBe(true);
+    const code = (await waitForMail(email, mark)).text.match(/\n(\d{6})\n/)?.[1];
+    const signedIn = await request.post('/api/auth/sign-in/email-otp', { data: { email, otp: code, role: 'admin' }, headers: origin(baseURL) });
+    expect(signedIn.ok()).toBe(true);
+    expect((await signedIn.json()).user.role).toBe('reader');
+    await withDb(async (db) => {
+      expect((await db.query('select role from users where email = $1', [email])).rows[0].role).toBe('reader');
+    });
+  });
+});
+
+test.describe('the team and its invitations', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  test('the team page is closed to readers and to people who are not signed in', async ({ page }, info) => {
+    await page.goto('/es/blog/escritorio/equipo');
+    await page.waitForURL(/\/es\/blog\/entrar\?next=/);
+    await signInOnThisPage(page, address(info, 'viewer'));
+    await page.waitForURL('**/es/blog/escritorio/equipo');
+    // A reader sees what anyone sees at a path that does not exist
+    await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: es.NotFound.title })).toBeVisible();
+  });
+
+  test('an admin made by the script invites a contributor, who accepts, has a profile, and deletes the account', async ({ page, browser, baseURL }, info) => {
+    const admin = address(info, 'admin');
+    const invitee = address(info, 'invitee');
+    const viewer = address(info, 'viewer');
+    const handle = `e2e-${info.project.name}-writer`;
+    const displayName = `Writer ${info.project.name}`;
+
+    // The script is the only way to make an admin; the row it creates has an address nobody has proven yet, and signing in must still work
+    grantRole(admin, 'admin');
+    await signIn(page, admin, '/es/blog/escritorio/equipo');
+    await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toBeVisible();
+
+    const mark = outboxMark();
+    await page.getByRole('textbox', { name: es.Team.form.email }).fill(invitee);
+    await page.getByRole('textbox', { name: es.Team.form.handle }).fill(`@${handle}`);
+    await page.getByRole('textbox', { name: es.Team.form.displayName }).fill(displayName);
+    await page.getByRole('button', { name: es.Team.form.submit }).click();
+    await expect(page.getByRole('status').filter({ hasText: invitee })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: `${displayName} (@${handle})` })).toContainText(es.Team.list.status.open);
+
+    const mail = await waitForMail(invitee, mark);
+    const link = mail.text.match(/https?:\/\/\S+\/es\/blog\/invitacion\/[\w-]+/)?.[0] ?? '';
+    expect(link).toContain(`${baseURL}/es/blog/invitacion/`);
+    await withDb(async (db) => {
+      const row = await db.query('select token_hash, email from invites where email = $1', [invitee]);
+      expect(row.rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(link.endsWith(row.rows[0].token_hash)).toBe(false);
+      expect(JSON.stringify((await db.query('select data from audit_events where action = $1', ['invite.created'])).rows)).not.toContain('example.test');
+    });
+
+    // A person signed in with another address is told so, and nothing changes
+    const other = await browser.newContext({ baseURL });
+    const otherPage = await other.newPage();
+    await signIn(otherPage, viewer);
+    const response = await otherPage.goto(link);
+    expect(response?.headers()['referrer-policy']).toBe('no-referrer');
+    await expect(otherPage.getByRole('main').getByText(es.Invite.wrongAccount)).toBeVisible();
+    await expect(otherPage.getByRole('button', { name: es.Invite.accept })).toHaveCount(0);
+    await other.close();
+
+    // The invited person: the link shows the invitation with the address masked, asks to sign in, and only then offers to accept
+    const guest = await browser.newContext({ baseURL });
+    const guestPage = await guest.newPage();
+    await guestPage.goto(link);
+    await expect(guestPage.getByRole('main').getByText(es.Invite.signInFirst)).toBeVisible();
+    await expect(guestPage.getByRole('main').getByText(invitee)).toHaveCount(0);
+    await expect(guestPage.getByRole('main').getByText(`${invitee[0]}***@example.test`)).toBeVisible();
+    await expect(guestPage.getByRole('button', { name: es.Invite.accept })).toHaveCount(0);
+    await signInOnThisPage(guestPage, invitee);
+    await guestPage.getByRole('button', { name: es.Invite.accept }).click();
+    await expect(guestPage.getByRole('status').filter({ hasText: handle })).toBeVisible();
+
+    await guestPage.goto('/es/blog/cuenta');
+    await expect(guestPage.getByRole('main').getByText(es.Account.roles.contributor)).toBeVisible();
+    await expect(guestPage.getByRole('main').getByText(`${displayName} (@${handle})`)).toBeVisible();
+    await withDb(async (db) => {
+      const user = await db.query('select id, role from users where email = $1', [invitee]);
+      expect(user.rows[0].role).toBe('contributor');
+      expect((await db.query('select 1 from authors where user_id = $1 and handle = $2', [user.rows[0].id, handle])).rowCount).toBe(1);
+    });
+
+    // The link works once
+    await guestPage.goto(link);
+    await expect(guestPage.getByRole('main').getByText(es.Invite.unavailable)).toBeVisible();
+
+    // The contributor does not see the team page
+    await guestPage.goto('/es/blog/escritorio/equipo');
+    await expect(guestPage.getByRole('heading', { name: es.NotFound.title })).toBeVisible();
+
+    // Deleting the account removes the person, and leaves nothing that names them where they were invited
+    await guestPage.goto('/es/blog/cuenta');
+    await guestPage.getByRole('button', { name: es.Account.delete.open }).click();
+    await guestPage.getByRole('button', { name: es.Account.delete.confirm }).click();
+    await guestPage.waitForURL('**/es/blog/cuenta?deleted=1');
+    await expect(guestPage.getByRole('main').getByText(es.Account.delete.done)).toBeVisible();
+    await withDb(async (db) => {
+      expect((await db.query('select 1 from users where email = $1', [invitee])).rowCount).toBe(0);
+      expect((await db.query('select 1 from sessions s join users u on u.id = s.user_id where u.email = $1', [invitee])).rowCount).toBe(0);
+      // No byline had been published, and nothing refers to the profile: it is gone and the handle is free
+      expect((await db.query('select 1 from authors where handle = $1', [handle])).rowCount).toBe(0);
+      expect((await db.query("select 1 from invites where email = $1 or display_name = $2 or handle = $3", [invitee, displayName, handle])).rowCount).toBe(0);
+      const events = await db.query("select data from audit_events where action = 'account.deleted'");
+      expect(JSON.stringify(events.rows)).not.toMatch(/example\.test|e2e-/);
+    });
+    await guest.close();
+  });
+
+  test('an editor can invite contributors and nobody else', async ({ page }, info) => {
+    const editor = address(info, 'editor');
+    grantRole(editor, 'editor');
+    await signIn(page, editor, '/es/blog/escritorio/equipo');
+    await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toBeVisible();
+    await page.getByRole('textbox', { name: es.Team.form.email }).fill(address(info, 'stranger'));
+    await page.getByRole('combobox', { name: es.Team.form.role }).click();
+    await expect(page.getByRole('option')).toHaveText([es.Team.roles.contributor]);
+  });
+});
