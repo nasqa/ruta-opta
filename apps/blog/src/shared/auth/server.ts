@@ -7,7 +7,6 @@ import { emailOTP } from 'better-auth/plugins';
 import { captcha } from '../adapters/captcha';
 import { mail } from '../adapters/mail';
 import { db } from '../db/client';
-import { newId } from '../db/ids';
 import { accounts, authRateLimits, sessions, users, verifications } from '../db/schema';
 import { env, siteUrl } from '../env';
 import { paths } from '../paths';
@@ -90,7 +89,10 @@ export const auth = betterAuth({
   advanced: {
     // Renaming the cookie prefix signs everyone out, so it is fixed now: ruta-opta.session_token (__Secure- on https)
     cookiePrefix: 'ruta-opta',
-    database: { generateId: () => newId() },
+    // 'uuid', not a custom generator: Better Auth then leaves row ids to the schema's own default (uuid v7, db/schema.ts) and shapes the ids it
+    // derives from a digest (the lock it takes the first time an unverified user signs in) as UUIDs, which the uuid columns accept. A function
+    // makes those ids base64url and that sign-in fails with a 500
+    database: { generateId: 'uuid' },
     // The client address as Netlify's edge reports it (Netlify's own x-nf-client-connection-ip: the connecting IP, one value). A client cannot
     // choose it; X-Forwarded-For can be forged and is not read. Behind the landing's 200 rewrite the blog may see the landing's edge instead:
     // the mount spike must echo this header on a deploy preview
