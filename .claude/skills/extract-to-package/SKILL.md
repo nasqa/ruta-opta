@@ -10,6 +10,6 @@ description: Promote code to packages/<domain> when the second app needs it.
 3. Use internal `#` imports inside the package. No project references.
 4. Move the code with `git mv`. Named exports only.
 5. Declare `"@ruta-opta/<domain>": "*"` in the `package.json` of each app that imports it.
-6. Adopt dependency-cruiser with this first package (`npm-no-pkg`, cycles, no app imports another app) if it is not there yet.
+6. dependency-cruiser already runs in `npm run lint` (`npm run deps`) and covers `packages/*`: it fails if a package imports an app, or an app imports an npm package it does not declare. Check that it also catches an app importing `packages/<domain>` without declaring it, and add a probe to `tests/dependency-cruiser.test.mjs` if it does not.
 7. Add `packages/<domain>` to the Netlify `ignore` of every app that depends on it.
 8. Run `npm install`, then `npm run check` and `npm run build`.

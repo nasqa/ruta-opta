@@ -52,3 +52,53 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
+
+  # The blog runs in its own job, in parallel: the landing's job already takes about 18 of its 30 minutes. Typecheck, lint and the tests above
+  # cover every workspace, so this one only builds, runs the e2e and checks the JS budget. Everything it talks to is local: PGlite, with every
+  # adapter a stand-in (apps/blog/.env.example), and no secret
+  blog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: '@nasqa'
+          cache: npm
+      # Only these two steps read GitHub Packages; every later step runs without the token
+      - run: node scripts/registry-access.mjs
+        env:
+          NASQA_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm ci
+        env:
+          NASQA_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Each step is a new shell: the stand-in environment goes to the steps after it through GITHUB_ENV
+      - name: Stand-in environment
+        run: grep -vE '^(#|$)' apps/blog/.env.example >> "$GITHUB_ENV"
+      # The build reads the posts while it prerenders, so it needs a migrated and seeded database. This one, on :5433 (.env.example), stays up for
+      # the budget run too. The e2e starts a fresh one of its own on :5540 and never reuses a server
+      - name: Local database, migrated and seeded
+        run: |
+          set -euo pipefail
+          nohup node apps/blog/scripts/local-db.mjs --memory > "$RUNNER_TEMP/blog-db.log" 2>&1 &
+          timeout 60 bash -c 'until (echo > /dev/tcp/127.0.0.1/5433) 2>/dev/null; do sleep 0.5; done'
+          npm run db:migrate -w apps/blog
+          npm run db:seed -w apps/blog
+      - run: npm run build -w apps/blog
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -w apps/blog
+      - run: npm run budget -w apps/blog
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: blog-e2e-and-budget-reports
+          path: |
+            apps/blog/playwright-report
+            apps/blog/test-results
+            apps/blog/.lighthouseci
+            ${{ runner.temp }}/blog-db.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

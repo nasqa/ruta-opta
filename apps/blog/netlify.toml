@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build -w apps/blog"
+  # Exit 1 builds, exit 0 skips. The lockfile and root package.json are listed so a dependency-only bump still rebuilds.
+  # Equal refs mean "Trigger deploy" with no new commit, which always builds: the app bakes Netlify's URL at build time.
+  ignore = '[ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- apps/blog package.json package-lock.json'
+
+# This site is reached through the landing's rewrites of /es/blog/*, /blog-static/* and /api/auth/* (docs/decisions/0007-blog-app.md), which
+# target this site's own *.netlify.app host: do not redirect that host to www as the landing does.
+#
+# Nothing else lives here on purpose. The file is public and its values override the dashboard's, so no secret and no [context.*] value
+# belongs in it (docs/runbooks/blog-infra.md lists every variable and where it is set). A migration never runs in this build: the database
+# is migrated by .github/workflows/blog-migrate.yml, over the unpooled URL and under an advisory lock.

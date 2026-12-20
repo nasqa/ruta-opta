@@ -58,7 +58,7 @@ A file is born next to the route that uses it (`app/**/_components`). It moves t
 
 ## Dependencies and deploy
 
-- A package must be declared in the `package.json` of each app that imports it. dependency-cruiser's `npm-no-pkg` enforces it, adopted with the first package or the second app.
+- A package must be declared in the `package.json` of each app that imports it. dependency-cruiser's `npm-no-pkg` enforces it (`npm run deps`, part of `npm run lint`; `.dependency-cruiser.cjs`, run per workspace by `scripts/depcruise.mjs`).
 - Netlify's `ignore` per app lists the app, the root `package.json` and `package-lock.json`. When an app depends on `packages/x`, add that path.
 - Lint rules are `error` or `off`, never `warn`.
 

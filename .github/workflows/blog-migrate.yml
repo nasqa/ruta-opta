@@ -1,0 +1,61 @@
+name: blog-migrate
+
+# Applies apps/blog/drizzle to the blog's Neon database after a merge, never from a Netlify build (a build runs in every deploy context and may hold
+# no isolated secret). Inert until the repository secret below exists: the run says so and ends green
+on:
+  push:
+    branches: [main]
+    paths: ['apps/blog/drizzle/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+# One migration at a time, and a second one waits for the first instead of cancelling it halfway. scripts/migrate.mjs also takes a Postgres
+# advisory lock, so a run started by hand cannot overlap one started by a merge
+concurrency:
+  group: blog-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Neon's direct (unpooled) endpoint: an advisory lock needs one session, which the pooler does not keep. Referenced by name only
+      DATABASE_URL_UNPOOLED: ${{ secrets.BLOG_DATABASE_URL_UNPOOLED }}
+    steps:
+      - name: Is the database secret set
+        id: guard
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL_UNPOOLED" ]; then
+            echo "::notice::BLOG_DATABASE_URL_UNPOOLED is not set, so nothing was migrated (docs/runbooks/blog-infra.md, Neon)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$DATABASE_URL_UNPOOLED" in
+            *-pooler*) echo "::error::BLOG_DATABASE_URL_UNPOOLED is the pooled endpoint: migrations need the direct one."; exit 1 ;;
+          esac
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.guard.outputs.ready == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.guard.outputs.ready == 'true'
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: '@nasqa'
+          cache: npm
+      # Only these two steps read GitHub Packages; the migration below runs without the token
+      - run: node scripts/registry-access.mjs
+        if: steps.guard.outputs.ready == 'true'
+        env:
+          NASQA_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm ci
+        if: steps.guard.outputs.ready == 'true'
+        env:
+          NASQA_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run db:migrate -w apps/blog
+        if: steps.guard.outputs.ready == 'true'
