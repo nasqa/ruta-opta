@@ -42,8 +42,9 @@ jobs:
       AWS_DEFAULT_REGION: auto
       AWS_REQUEST_CHECKSUM_CALCULATION: when_required
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-      # pg_dump must be at least the server's major version. The newest client dumps every older server; raise it when Neon offers a newer one
-      PG_CLIENT_MAJOR: '18'
+      # pg_dump must be at least the server's major version, and Neon offers 14 to 19 (2026-12-20): the newest client dumps every older server.
+      # Raise it when Neon offers a newer one; a run against a newer server fails loudly with a version mismatch
+      PG_CLIENT_MAJOR: '19'
       AGE_VERSION: v1.4.0
       # SHA-256 of age-v1.4.0-linux-amd64.tar.gz as downloaded from the release
       AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd

@@ -100,7 +100,7 @@ Not measured locally, to check on the first real deploy: Netlify's edge function
 
 ## Neon
 
-- [ ] Create the project, region **aws-us-east-2** (the rest of the stack and the privacy register assume it), a current Postgres major (the backup job's `pg_dump` is at least version 18; raise `PG_CLIENT_MAJOR` in `blog-backup.yml` if Neon offers a newer one).
+- [ ] Create the project, region **aws-us-east-2** (the rest of the stack and the privacy register assume it), a current Postgres major (Neon offers 14 to 19 and defaults to 18 on 2026-12-20; the backup job installs `pg_dump` 19, set by `PG_CLIENT_MAJOR` in `blog-backup.yml`, and the project must not be newer than that).
 - [ ] From the console, copy the **pooled** and the **direct** connection strings (the pooled host contains `-pooler`).
 - [ ] The default role (`neondb_owner`) owns the schema and runs migrations. Roles made in the console or the API are administrators, so make the runtime role by SQL as the owner, then use its password in the pooled URL:
 
@@ -115,7 +115,7 @@ Not measured locally, to check on the first real deploy: Netlify's edge function
   ```
 
   Run it after the first migration, then load the app against that role (sign in, publish a test post). If a table the app needs is missing a grant, the error names it. The database name may differ from `neondb`.
-- [ ] `BLOG_DATABASE_URL_UNPOOLED` is the owner's **direct** URL. Optional hardening: a second role with only read access for the backup (`pg_read_all_data`, or `SELECT` on all tables), and the same secret name pointing at it for the backup job; the migrate job needs the owner.
+- [ ] `BLOG_DATABASE_URL_UNPOOLED` is the owner's **direct** URL, and both the migrate and the backup job read it. A read-only role for the backup alone (`pg_read_all_data`, or `SELECT` on all tables) needs its own secret name and a change to `blog-backup.yml`; until someone makes it, the nightly dump runs with the owner's rights.
 - [ ] Autoscaling and scale-to-zero stay at the defaults; the free plan allows 10 branches including the root (the restore drill uses one at a time).
 - [ ] Settings, Data protection: note the project's point-in-time restore window. It is a convenience, not the backup: the nightly dump is.
 

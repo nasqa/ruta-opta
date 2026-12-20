@@ -2,7 +2,7 @@
 
 Prove that the newest backup can be decrypted and restored, and that what comes back is the blog. Do it once before real content exists, then every quarter and after any change to the backup job, the age key or the Neon project. Takes about half an hour. The backup design is in `docs/runbooks/blog-infra.md` (Backups).
 
-You need: the age **private** key (offline, yours alone), `age`, `pg_restore` and `psql` at least as new as the dump's server, `aws` (any version, with the checksum setting below), the backup bucket's token, and the Neon console. Nothing here goes into a ticket, a chat or a commit: set the variables in your shell without echoing them.
+You need: the age **private** key (offline, yours alone), `age` 1.4 or newer (an older one cannot open a post-quantum key), `pg_restore` and `psql` at least as new as the `pg_dump` the backup job printed in its log (19 today; an older `pg_restore` may refuse a newer archive, so a laptop with an older libpq needs `docker run --rm -i postgres:<that major> pg_restore ...` or a newer install), a restore target of that major or newer, `aws` (any version, with the checksum setting below), the backup bucket's token, and the Neon console. Nothing here goes into a ticket, a chat or a commit: set the variables in your shell without echoing them.
 
 ```sh
 read -rs AWS_ACCESS_KEY_ID; export AWS_ACCESS_KEY_ID          # backup token, read access is enough
