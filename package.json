@@ -30,7 +30,8 @@
     "sharp": "^0.35.5",
     "simple-git-hooks": "^2.14.0",
     "stylelint": "^18.1.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "dependency-cruiser": "^18.9.1"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged"
