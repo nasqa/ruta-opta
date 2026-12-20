@@ -26,6 +26,17 @@ export const paths = {
     paged(page)
       ? getPathname({ locale, href: { pathname: '/blog/territory/[slug]/page/[page]', params: { slug, page } } })
       : getPathname({ locale, href: { pathname: '/blog/territory/[slug]', params: { slug } } }),
+  // Accounts: the sign-in page takes the same-origin path to come back to (a validated path, see modules/accounts)
+  signIn: (locale: Locale, next?: string) => {
+    const path = getPathname({ locale, href: '/blog/sign-in' });
+    return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+  },
+  account: (locale: Locale) => getPathname({ locale, href: '/blog/account' }),
+  invite: (locale: Locale, token: string) => getPathname({ locale, href: { pathname: '/blog/invite/[token]', params: { token } } }),
+  desk: (locale: Locale) => getPathname({ locale, href: '/blog/desk' }),
+  deskTeam: (locale: Locale) => getPathname({ locale, href: '/blog/desk/team' }),
+  // The landing's privacy policy, at the same host once the blog is mounted under it
+  privacy: (locale: Locale) => `/${locale}/privacidad`,
   // Route handlers, not pages: they are not in routing.pathnames and have no localized name
   feed: (locale: Locale) => `${index(locale)}/feed.xml`,
   sitemap: (locale: Locale) => `${index(locale)}/sitemap.xml`,

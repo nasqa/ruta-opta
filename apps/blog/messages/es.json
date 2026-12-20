@@ -38,13 +38,121 @@
     "placeholder": "Escritorio"
   },
   "SignIn": {
-    "placeholder": "Entrar"
+    "title": "Entrar",
+    "sheetTitle": "Entra al blog",
+    "intro": "Entra con tu correo o con Google. No necesitas contraseña.",
+    "fields": {
+      "email": {
+        "label": "Tu correo",
+        "placeholder": "nombre@correo.com",
+        "error": "Revisa el correo: parece que le falta algo. Ejemplo: nombre@correo.com."
+      }
+    },
+    "sendCode": "Enviarme un código",
+    "google": "Continuar con Google",
+    "or": "o",
+    "code": {
+      "title": "Escribe el código",
+      "sent": "Te enviamos un código de 6 dígitos a {email}. Si la dirección está habilitada, llega en un minuto.",
+      "label": "Código de 6 dígitos",
+      "digit": "Dígito {n} de 6",
+      "wrong": "Ese código no es válido o ya venció. Revísalo o pide uno nuevo.",
+      "resend": "Enviar otro código",
+      "change": "Usar otro correo",
+      "checking": "Entrando…"
+    },
+    "captcha": {
+      "checking": "Verificando que eres una persona…",
+      "failed": "No pudimos verificar que eres una persona. Recarga la página e inténtalo de nuevo."
+    },
+    "errors": {
+      "generic": "Algo falló. Inténtalo de nuevo en un momento.",
+      "tooMany": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
+      "mail": "No pudimos enviar el código. Inténtalo de nuevo más tarde.",
+      "notAllowed": "Esta dirección todavía no está habilitada para entrar.",
+      "emailNotVerified": "Google no confirmó este correo, así que no podemos usarlo para entrar.",
+      "unavailable": "Entrar con correo no está disponible en este momento."
+    },
+    "notice": "Guardamos tu correo para que puedas entrar y apoyar entradas. Lee la <privacy>política de tratamiento de datos</privacy>.",
+    "signedIn": {
+      "text": "Ya entraste con {email}.",
+      "account": "Ir a mi cuenta",
+      "back": "Volver al blog"
+    },
+    "mail": {
+      "sender": "Ruta OPTA",
+      "subject": "Tu código para entrar al blog de Ruta Opta",
+      "preheader": "Sirve durante 5 minutos.",
+      "heading": "Tu código de acceso",
+      "intro": "Escribe este código en la ventana donde pediste entrar al blog:",
+      "expires": "El código dura 5 minutos y sirve una sola vez.",
+      "ignore": "Si no fuiste tú, ignora este mensaje: no pasará nada.",
+      "reason": "Recibiste este correo porque alguien pidió entrar al blog de Ruta Opta con esta dirección.",
+      "organization": "Fundación Embajadores de la Paz · Armenia, Quindío, Colombia"
+    }
   },
   "Account": {
-    "placeholder": "Mi cuenta"
+    "title": "Mi cuenta",
+    "email": "Tu correo",
+    "role": "Tu rol",
+    "roles": {
+      "reader": "Lectura",
+      "contributor": "Colaboración",
+      "editor": "Edición",
+      "admin": "Administración"
+    },
+    "handle": "Tu perfil de autoría",
+    "signOut": "Cerrar sesión",
+    "signInPrompt": "Entra para ver tu cuenta.",
+    "signIn": "Entrar",
+    "delete": {
+      "title": "Eliminar mi cuenta",
+      "text": "Borra tu cuenta, tus sesiones y tus apoyos. Si ya publicaste entradas, siguen en el blog con tu nombre de autoría.",
+      "open": "Eliminar mi cuenta…",
+      "confirmTitle": "¿Eliminar tu cuenta?",
+      "confirmText": "No se puede deshacer. Tu correo, tus sesiones y tus apoyos se borran ahora.",
+      "confirm": "Sí, eliminar mi cuenta",
+      "cancel": "Cancelar",
+      "done": "Tu cuenta fue eliminada.",
+      "home": "Volver al blog",
+      "failed": "No pudimos eliminar la cuenta. Inténtalo de nuevo."
+    },
+    "profile": "{name} (@{handle})"
   },
   "Invite": {
-    "placeholder": "Invitación"
+    "title": "Invitación al equipo",
+    "roles": {
+      "reader": "Lectura",
+      "contributor": "Colaboración",
+      "editor": "Edición",
+      "admin": "Administración"
+    },
+    "intro": "Te invitaron a escribir en el blog de Ruta Opta con el rol de {role}. Tu perfil de autoría será {name} (@{handle}).",
+    "forAddress": "La invitación es para {email}.",
+    "signInFirst": "Para aceptarla, entra con esa dirección.",
+    "wrongAccount": "Entraste con otra dirección. Cierra sesión y entra con la dirección a la que llegó la invitación.",
+    "signOut": "Cerrar sesión",
+    "accept": "Aceptar la invitación",
+    "accepted": "Listo: ya eres parte del equipo. Tu perfil de autoría es @{handle}.",
+    "toDesk": "Ir al escritorio",
+    "unavailable": "Esta invitación no existe, venció o ya se usó. Pide una nueva a quien te invitó.",
+    "errors": {
+      "handleTaken": "Ese nombre de autoría ya lo usa otra persona. Pide una invitación nueva con otro.",
+      "generic": "No pudimos aceptar la invitación. Inténtalo de nuevo."
+    },
+    "mail": {
+      "sender": "Ruta OPTA",
+      "subject": "Te invitaron a escribir en el blog de Ruta Opta",
+      "preheader": "Acepta la invitación en los próximos 7 días.",
+      "heading": "Te invitaron al blog de Ruta Opta",
+      "intro": "Alguien del equipo te invitó a escribir en el blog con el rol de {role}.",
+      "accept": "Acepta la invitación con la misma dirección a la que llegó este correo. El enlace dura 7 días.",
+      "ignore": "Si no esperabas esta invitación, ignora este mensaje.",
+      "action": "Aceptar la invitación",
+      "fallback": "¿El botón no funciona? Copia este enlace en tu navegador:",
+      "reason": "Recibiste este correo porque alguien del equipo escribió esta dirección para invitarte al blog de Ruta Opta.",
+      "organization": "Fundación Embajadores de la Paz · Armenia, Quindío, Colombia"
+    }
   },
   "Reactions": {
     "placeholder": "Apoyo"
@@ -54,5 +162,48 @@
   },
   "Illustrations": {
     "placeholder": "Ilustraciones"
+  },
+  "Team": {
+    "title": "Equipo",
+    "intro": "Invita a quienes van a escribir. Cada invitación llega por correo, sirve una sola vez y dura 7 días.",
+    "roles": {
+      "reader": "Lectura",
+      "contributor": "Colaboración",
+      "editor": "Edición",
+      "admin": "Administración"
+    },
+    "form": {
+      "title": "Nueva invitación",
+      "email": "Correo",
+      "role": "Rol",
+      "handle": "Nombre de autoría (@)",
+      "handleHint": "De 3 a 30 letras minúsculas, números y guiones. No se puede cambiar después.",
+      "displayName": "Nombre público",
+      "submit": "Enviar invitación"
+    },
+    "list": {
+      "title": "Invitaciones",
+      "empty": "Todavía no hay invitaciones.",
+      "status": {
+        "open": "Pendiente",
+        "accepted": "Aceptada",
+        "expired": "Vencida",
+        "revoked": "Revocada"
+      },
+      "meta": "{role} · {status}",
+      "metaOpen": "{role} · {status} · vence el {date}",
+      "profile": "{name} (@{handle})",
+      "revoke": "Revocar"
+    },
+    "sent": "Invitación enviada a {email}.",
+    "errors": {
+      "invalid": "Revisa los datos: el correo, el nombre de autoría y el nombre público son obligatorios.",
+      "role": "No puedes invitar con ese rol.",
+      "handleTaken": "Ese nombre de autoría ya está en uso.",
+      "alreadyInvited": "Esa dirección ya tiene una invitación pendiente.",
+      "mail": "No pudimos enviar la invitación. No se guardó: inténtalo de nuevo.",
+      "forbidden": "No tienes permiso para esto.",
+      "generic": "Algo falló. Inténtalo de nuevo."
+    }
   }
 }

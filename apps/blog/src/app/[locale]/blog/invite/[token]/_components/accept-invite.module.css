@@ -1,0 +1,32 @@
+.form,
+.done {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+}
+
+.form > *,
+.done > * {
+  margin: 0;
+}
+
+.done a {
+  color: var(--color-action-text-low);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+.alert {
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--alert-danger-border);
+  border-radius: var(--shape-item);
+  background: var(--alert-danger-bg);
+  color: var(--alert-danger-fg);
+}
+
+@media (max-width: 30em) {
+  .form button {
+    min-height: var(--control-height-lg);
+    justify-self: stretch;
+  }
+}

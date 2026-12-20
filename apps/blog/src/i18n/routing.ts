@@ -24,5 +24,6 @@ export const routing = defineRouting({
     '/blog/account': { es: '/blog/cuenta' },
     '/blog/invite/[token]': { es: '/blog/invitacion/[token]' },
     '/blog/desk': { es: '/blog/escritorio' },
+    '/blog/desk/team': { es: '/blog/escritorio/equipo' },
   },
 });

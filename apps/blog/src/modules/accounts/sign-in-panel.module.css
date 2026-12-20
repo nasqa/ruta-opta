@@ -1,0 +1,63 @@
+.panel {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.panel > *,
+.form > * {
+  margin: 0;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The "or" between Google and the e-mail form */
+.or {
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.pin {
+  justify-content: start;
+}
+
+.invalid {
+  color: var(--alert-danger-fg);
+}
+
+.alert {
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--alert-danger-border);
+  border-radius: var(--shape-item);
+  background: var(--alert-danger-bg);
+  color: var(--alert-danger-fg);
+}
+
+.captcha:empty {
+  display: none;
+}
+
+.notice {
+  color: var(--color-text-secondary);
+}
+
+.notice a {
+  color: var(--color-action-text-low);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+/* A thumb-sized control across the sheet on phones */
+@media (max-width: 30em) {
+  .panel button {
+    min-height: var(--control-height-lg);
+  }
+}

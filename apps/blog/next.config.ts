@@ -34,7 +34,11 @@ const nextConfig: NextConfig = {
     // Next skips an undefined value, so src/shared/env.ts then reads the runtime environment and falls back to localhost
     SITE_URL: siteUrl,
   },
-  headers: async () => (indexing ? [] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
+  headers: async () => [
+    // The invitation's token is in its path: the page sends no Referer, so Turnstile's script and any link on it never learn the token
+    { source: '/:locale/blog/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    ...(indexing ? [] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
+  ],
   experimental: { agentFeedback: false },
 };
 

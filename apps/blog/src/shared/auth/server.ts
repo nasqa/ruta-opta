@@ -1,0 +1,126 @@
+import 'server-only';
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { nextCookies } from 'better-auth/next-js';
+import { emailOTP } from 'better-auth/plugins';
+import { captcha } from '../adapters/captcha';
+import { mail } from '../adapters/mail';
+import { db } from '../db/client';
+import { accounts, authRateLimits, sessions, users, verifications } from '../db/schema';
+import { env, siteUrl } from '../env';
+import { paths } from '../paths';
+import { mayCreateAccount, providerEmailVerified } from './allowlist';
+import { buildSignInMail } from './otp-mail';
+import { roles } from './policy';
+import { routing } from '@/i18n/routing';
+
+const { SITE_URL, BETTER_AUTH_SECRET, AUTH_ALLOWLIST, AUTH_OPEN_SIGNUP, AUTH_RATE_LIMIT, AUTH_GOOGLE_CLIENT_ID, AUTH_GOOGLE_CLIENT_SECRET } = env();
+const signUpPolicy = { allowlist: AUTH_ALLOWLIST, open: AUTH_OPEN_SIGNUP === 'on' };
+const googleEnabled = Boolean(AUTH_GOOGLE_CLIENT_ID && AUTH_GOOGLE_CLIENT_SECRET);
+
+// The two requests that make us do something for a stranger: mail a code to an address, or send them to Google. Both take a captcha token the
+// sign-in sheet sends in x-captcha-response. A before hook on ctx.path, not Better Auth's captcha plugin or an onRequest check: the hook matches
+// the endpoint the router resolved, so no spelling of the URL gets around it, and it calls our CaptchaPort, which the stand-in answers in
+// dev and e2e with no outside request and no fake siteverify route in production. /sign-in/email-otp needs none: the code is the proof, and
+// the rate limit and the OTP's attempt limit bound the guesses (a Turnstile token is single use, so a second check would only fail a retry)
+const captchaPaths = new Set(['/email-otp/send-verification-otp', '/sign-in/social']);
+const requireCaptcha = createAuthMiddleware(async (ctx) => {
+  // A call from our own server code has no browser to challenge; every HTTP request has a request
+  if (!ctx.request || !captchaPaths.has(ctx.path)) return;
+  if (!(await captcha().verify(ctx.headers?.get('x-captcha-response')))) throw new APIError('FORBIDDEN', { message: 'Captcha verification failed', code: 'CAPTCHA_FAILED' });
+});
+
+// What this app does not use stays closed: the other e-mail OTP flows (password, e-mail change, verification) and the profile and deletion
+// routes. Account deletion is one action of ours, because it also settles the byline, the invitations and the audit trail
+const disabledPaths = [
+  '/email-otp/check-verification-otp',
+  '/email-otp/verify-email',
+  '/email-otp/request-password-reset',
+  '/forget-password/email-otp',
+  '/email-otp/reset-password',
+  '/email-otp/request-email-change',
+  '/email-otp/change-email',
+  '/update-user',
+  '/delete-user',
+  '/delete-user/callback',
+];
+
+export const auth = betterAuth({
+  baseURL: SITE_URL,
+  basePath: '/api/auth',
+  secret: BETTER_AUTH_SECRET,
+  // Explicit model map (never usePlural): our tables are plural and the rate-limit table is auth_rate_limits
+  database: drizzleAdapter(db(), { provider: 'pg', schema: { user: users, session: sessions, account: accounts, verification: verifications, rateLimit: authRateLimits } }),
+  // No usage data leaves for the library's authors
+  telemetry: { enabled: false },
+  disabledPaths,
+  hooks: { before: requireCaptcha },
+  user: {
+    // role is set by the server only: input: false keeps it out of anything a client sends (sign-up body, update-user)
+    additionalFields: { role: { type: [...roles], required: false, defaultValue: 'reader', input: false } },
+    // Gates every way an identity can arrive. Creating an account needs an allowlisted address (or open sign-up); a provider that does not vouch
+    // for the address is refused. Existing accounts keep signing in whatever the allowlist says
+    validateUserInfo: ({ user, source }) => {
+      if (source.oauth && !providerEmailVerified(source.oauth.profile)) return { error: 'email_not_verified' };
+      if (source.action === 'create-user' && !mayCreateAccount(user.email ?? '', signUpPolicy)) return { error: 'not_allowed' };
+    },
+  },
+  socialProviders: googleEnabled && AUTH_GOOGLE_CLIENT_ID && AUTH_GOOGLE_CLIENT_SECRET
+    ? { google: { clientId: AUTH_GOOGLE_CLIENT_ID, clientSecret: AUTH_GOOGLE_CLIENT_SECRET, prompt: 'select_account' } }
+    : {},
+  account: {
+    // Google's tokens are never used after sign-in, so they are not kept (see the account hook) and not refreshed on every sign-in
+    updateAccountOnSignIn: false,
+    accountLinking: { enabled: true, trustedProviders: ['google'] },
+  },
+  onAPIError: { errorURL: new URL(paths.signIn(routing.defaultLocale), siteUrl()).href },
+  databaseHooks: {
+    // Addresses are lowercase everywhere (invites compare against this column); the profile picture is not used, so it is not kept
+    user: { create: { before: async (user) => ({ data: { ...user, email: user.email.toLowerCase(), image: null } }) } },
+    // No IP address and no user agent are stored with a session
+    session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
+    account: {
+      create: { before: async (account) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null } }) },
+    },
+  },
+  // Counters live in Postgres (serverless instances share nothing) and key on the client IP; off only for e2e, whose traffic is all 127.0.0.1
+  rateLimit: { enabled: AUTH_RATE_LIMIT === 'on', storage: 'database', window: 10, max: 100 },
+  advanced: {
+    // Renaming the cookie prefix signs everyone out, so it is fixed now: ruta-opta.session_token (__Secure- on https)
+    cookiePrefix: 'ruta-opta',
+    // 'uuid', not a custom generator: Better Auth then leaves row ids to the schema's own default (uuid v7, db/schema.ts) and shapes the ids it
+    // derives from a digest (the lock it takes the first time an unverified user signs in) as UUIDs, which the uuid columns accept. A function
+    // makes those ids base64url and that sign-in fails with a 500
+    database: { generateId: 'uuid' },
+    // The client address as Netlify's edge reports it (Netlify's own x-nf-client-connection-ip: the connecting IP, one value). A client cannot
+    // choose it; X-Forwarded-For can be forged and is not read. Behind the landing's 200 rewrite the blog may see the landing's edge instead:
+    // the mount spike must echo this header on a deploy preview
+    ipAddress: { ipAddressHeaders: ['x-nf-client-connection-ip'] },
+  },
+  verification: {
+    // The e-mail address is part of an OTP's identifier ("sign-in-otp-<email>"); stored hashed, it is not readable from the table
+    storeIdentifier: 'hashed',
+  },
+  plugins: [
+    emailOTP({
+      otpLength: 6,
+      expiresIn: 300,
+      allowedAttempts: 3,
+      // The code is stored as a hash; the clear one exists only in the e-mail
+      storeOTP: 'hashed',
+      // 10 a minute per address of origin (the default 3 would lock out a workshop on one Wi-Fi); the captcha guards the sending
+      rateLimit: { window: 60, max: 10 },
+      // Only a sign-in code is ever sent. An address that may not create an account and has none gets nothing, and the answer is the same
+      // "sent" the others get (it does not say which addresses exist)
+      sendVerificationOTP: async ({ email, otp, type }, ctx) => {
+        if (type !== 'sign-in') return;
+        const known = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
+        if (!known && !mayCreateAccount(email, signUpPolicy)) return;
+        await mail().send({ to: email, ...(await buildSignInMail(otp)) });
+      },
+    }),
+    // Must be last: it lets Server Actions set the session cookie
+    nextCookies(),
+  ],
+});

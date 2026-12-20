@@ -1,7 +1,8 @@
 // The seams to outside services. Each has a live adapter and a stand-in (dev, e2e, CI); e2e never reaches a real service.
 // Live adapters and stand-ins are built by the workstream that owns them; selection reads env() in the owning server.ts.
 
-export type MailMessage = { to: string; subject: string; text: string; html?: string };
+// senderName is the display name beside the configured sender address (visible text, so the caller takes it from messages)
+export type MailMessage = { to: string; subject: string; text: string; html?: string; senderName?: string };
 export interface MailPort {
   send(message: MailMessage): Promise<void>;
 }
