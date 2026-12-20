@@ -55,13 +55,13 @@
       "title": "Escribe el código",
       "sent": "Te enviamos un código de 6 dígitos a {email}. Si la dirección está habilitada, llega en un minuto.",
       "label": "Código de 6 dígitos",
+      "digit": "Dígito {n} de 6",
       "wrong": "Ese código no es válido o ya venció. Revísalo o pide uno nuevo.",
       "resend": "Enviar otro código",
       "change": "Usar otro correo",
       "checking": "Entrando…"
     },
     "captcha": {
-      "standIn": "Verificación de prueba activa (solo en desarrollo).",
       "checking": "Verificando que eres una persona…",
       "failed": "No pudimos verificar que eres una persona. Recarga la página e inténtalo de nuevo."
     },
@@ -116,7 +116,8 @@
       "done": "Tu cuenta fue eliminada.",
       "home": "Volver al blog",
       "failed": "No pudimos eliminar la cuenta. Inténtalo de nuevo."
-    }
+    },
+    "profile": "{name} (@{handle})"
   },
   "Invite": {
     "title": "Invitación al equipo",
@@ -189,7 +190,9 @@
         "expired": "Vencida",
         "revoked": "Revocada"
       },
-      "expires": "Vence el {date}",
+      "meta": "{role} · {status}",
+      "metaOpen": "{role} · {status} · vence el {date}",
+      "profile": "{name} (@{handle})",
       "revoke": "Revocar"
     },
     "sent": "Invitación enviada a {email}.",
