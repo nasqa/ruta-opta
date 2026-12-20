@@ -28,9 +28,9 @@ module.exports = {
     {
       name: 'no-circular',
       severity: 'error',
-      comment: 'A cycle makes the load order matter.',
+      comment: 'A cycle makes the load order matter. One that passes through a type-only import is not a cycle at run time (TypeScript erases it), so it is allowed.',
       from: {},
-      to: { circular: true },
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
     {
       name: 'no-cross-app',

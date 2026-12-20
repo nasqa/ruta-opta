@@ -37,10 +37,15 @@ test('dependency-cruiser reports each way an import can leave an app', async () 
   };
   const files = Object.fromEntries(Object.keys(probes).map((rule) => [rule, join(folder, `probe-${id}-${rule}.ts`)]));
   files.circularB = join(folder, `probe-${id}-circular-b.ts`);
+  // A cycle that closes through a type-only import is erased by TypeScript: it must not be reported
+  files.typedA = join(folder, `probe-${id}-typed-a.ts`);
+  files.typedB = join(folder, `probe-${id}-typed-b.ts`);
   try {
     await mkdir(folder, { recursive: true });
     await Promise.all(Object.entries(probes).map(([rule, code]) => writeFile(files[rule], code)));
     await writeFile(files.circularB, `import { value } from './probe-${id}-no-circular';\n\nexport const other = value;\n`);
+    await writeFile(files.typedA, `import type { Shape } from './probe-${id}-typed-b';\n\nexport const value: Shape = { name: 'a' };\nexport type Own = { size: number };\n`);
+    await writeFile(files.typedB, `import { value } from './probe-${id}-typed-a';\n\nexport type Shape = { name: string };\nexport const again = value;\n`);
     const result = depcruise();
     assert.notEqual(result.status, 0, 'dependency-cruiser passed a file that breaks five rules');
     const report = output(result);
@@ -49,6 +54,7 @@ test('dependency-cruiser reports each way an import can leave an app', async () 
     for (const rule of Object.keys(probes)) {
       assert.match(report, new RegExp(`error ${rule}: apps/blog/src/shared/${reported[rule] ?? `probe-${id}-${rule}`}\\.ts`), `no ${rule} for its probe in:\n${report}`);
     }
+    assert.doesNotMatch(report, new RegExp(`probe-${id}-typed`), 'a cycle through a type-only import was reported');
     assert.match(report, /dependency-cruiser failed in: apps\/blog\n/);
   } finally {
     await Promise.all(Object.values(files).map((file) => rm(file, { force: true })));
