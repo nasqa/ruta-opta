@@ -483,6 +483,106 @@
       "blocks": null,
       "status": "open",
       "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-policy-accounts-section",
+      "title": "The blog adds accounts: a person signs in with Google or an e-mailed code, and the blog keeps their name, e-mail address, avatar link, role, sessions and reactions (rows in What we hold and where). A published policy version needs a section on accounts first: what is kept, why, who sees it, how long, how to delete the account, adults only, and the cookies, with the consent for creating an account checked against it. Google's consent screen links to the policy, so the app stays in Testing mode and branding is not verified until then. The owner approves the exact wording; the proposal is in docs/privacy/drafts/blog-policy-proposal.md. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-providers-record",
+      "title": "The blog adds providers that receive or keep personal data: Neon (Databricks, Inc., United States; project in aws-us-east-2), Google for sign-in, Zoho CPaaS for the sign-in codes and invitations, Cloudflare for Turnstile and R2, and a second Netlify site. What their own pages say, read 2026-12-20, is in What we hold and where. Record what no page says (this account's Zoho data centre and content-retention setting, R2's bucket location, Neon's plan and DPA, Netlify's plan), check each country against the SIC's list, and draft the providers section of the policy (question 13 for counsel). Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#3-a-new-or-changed-provider-or-data-going-to-a-new-country"
+    },
+    {
+      "id": "blog-cookies-and-storage",
+      "title": "The blog's sign-in sets two cookies the landing does not (a session cookie and, during Google sign-in, a state cookie; names in What we hold and where), and Turnstile may store items of its own in the browser. growth-opta rule 8 allows no cookie but NEXT_LOCALE without the owner's yes. Ask him; inspect a real browser with the real widget mode (cookies and local storage of www.rutaopta.org and of challenges.cloudflare.com, before and after sign-in) and confirm that no other cookie appears and the blog sets no NEXT_LOCALE; record the result and draft the cookie paragraph of the measurement section. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#4-a-new-script-cookie-storage-embed-or-analytics-event"
+    },
+    {
+      "id": "blog-signin-and-analytics-proxy",
+      "title": "Before the blog's sign-in is open to anyone, settle case 8: the session cookie must not reach the analytics vendor through the proxy on the same domain. Either the header override is proven or the proxy goes (docs/analytics.md, Before the production variable is set, step 2). Check it with a real session on www.rutaopta.org and record the result there. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#8-anything-that-signs-people-in-on-this-domain"
+    },
+    {
+      "id": "blog-retention-and-deletion",
+      "title": "Decide how long the blog keeps each kind of data and how an account is deleted: sessions and expired sign-in codes (nothing deletes them yet), invitations nobody accepted, rate-limit records, reactions, illustration requests and audit events; what stays when an account is deleted (the byline of published posts); how long a deleted account stays in the nightly backups (35 days by lifecycle) and in Neon's own recovery copies (ask Neon); and who applies a deletion that arrives by e-mail, including again after a restore. Write it into the policy's data section and into 9, A person writes about their data. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#7-retention-or-how-long-the-database-lasts"
+    },
+    {
+      "id": "blog-adults-only-accounts",
+      "title": "Accounts on the blog are for adults (18 or older), like the forms. Ask counsel whether a statement at sign-in is enough or the blog needs something stronger, what it must do when someone says they are a minor, and what the policy must say (question 11). Until counsel answers, the owner decides the interim wording of the sign-in sheet. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#questions-for-counsel"
+    },
+    {
+      "id": "blog-invitation-addresses",
+      "title": "A publisher invitation stores the invitee's e-mail address, name, role and handle before that person has authorized anything. Ask counsel how long an unaccepted invitation may be kept and whether the invitation e-mail needs a notice (question 12); then write the answer into What we hold and where, the invitation e-mail and the policy, and make the blog delete expired invitations. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-uploads-and-people",
+      "title": "Publishers upload images: the original sits in a private R2 prefix until it is processed and the variants are re-encoded without metadata and published from a public host. Before anyone outside the owner's team uploads, decide how decision 0006 applies to authors' photos (who holds the authorizations, where, and what the editor checks before a photo of identifiable people goes live), verify on real files that GPS and camera data are gone, and link it to media-authorizations-record. A policy text on photographs is media-policy-photos-section. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-ai-illustrations",
+      "title": "Illustrations are generated through ElevenLabs, whose Image and Video cannot use zero retention and is processed by third-party model providers, and an art-director model is not chosen. Decide what may be sent (no name or personal data in a prompt, no author's photo), record the retention and the model providers that serve the images, ask counsel about the training wording (question 14) and the entity for a Colombian account, and keep ILLUSTRATION_ADAPTER off in production until then. Builds on media-ai-processors.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#3-a-new-or-changed-provider-or-data-going-to-a-new-country"
+    },
+    {
+      "id": "blog-auth-config-matches-rows",
+      "title": "When the blog's authentication is built, check its configuration against What we hold and where: Google's tokens are stored in plain text by default (encrypt or blank them), the rate limiter keys on the client IP in clear (hash it or keep it in memory), the session keeps no IP address or user agent, the sign-in code is stored as the rows say, the captcha covers the route that sends the code, and Cloudflare receives only what the rows say. Change the code or the rows, and record which. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
     }
   ]
 }
