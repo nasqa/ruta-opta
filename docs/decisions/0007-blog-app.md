@@ -1,0 +1,77 @@
+# 0007. The blog is its own app, `apps/blog`
+
+Status: proposed (owner review in the `feat/blog` pull request). Supporting research: "Arquitectura del blog multiautor" (2026-12-20, outside the repo).
+
+## Decision
+
+A multi-author blog for Ruta Opta lives in a second workspace app, `apps/blog`, on the Trama Opta theme (the landing's), Next.js 16.5 with Cache Components, served later under `www.rutaopta.org/es/blog/*` by a Netlify 200 rewrite from the landing. That rewrite publishes the blog, so it ships in its own pull request.
+
+- **Data:** Neon Postgres (aws-us-east-2) through Drizzle and the `pg` driver. Locally, dev, e2e and CI run PGlite behind `pglite-socket` (`npm run db:local -w apps/blog`): the same wire protocol and driver, no install, a fresh in-memory database per e2e run.
+- **Identity:** Better Auth (pinned, >= 1.7.7) in our database: Google plus an e-mailed one-time code (no magic links), roles `reader`, `contributor`, `editor`, `admin`, publishers by invitation only, Turnstile on the sign-in sheet. Authorization is checked in the data layer and actions, never in `proxy.ts`.
+- **Content:** Tiptap v3 MIT packages, stored as JSON, rendered on the server with `@tiptap/static-renderer` (readers get no editor JavaScript). Images upload to a private R2 prefix through a presigned URL; a server step re-encodes them without metadata and only processed variants are public. The OG card (1200×630, under 600 KB) is made at publish time and stored under a content-hashed key.
+- **Publishing never deploys:** cached reads use `'use cache'` with `cacheTag`; publishing calls `updateTag` / `revalidateTag(tag, 'max')`.
+
+## Why a separate app
+
+- Cache Components is an app-wide switch; the landing does not use it and passes its e2e and JS budget as it is.
+- The architecture note says each app loads one Trama theme and the landing never imports the platform's auth or data. The blog must look like the landing (Opta theme), not the platform.
+- What cannot be undone is the identity (users keyed by an internal id, Better Auth tables, a cookie on `www.rutaopta.org`), not the folder. When the platform arrives it reuses the same database and session by moving the auth setup to `packages/auth` (needs Santiago's approval).
+
+## One-way doors (reviewed before any parallel work)
+
+- **Ids:** every row has an internal UUIDv7 (`src/shared/db/ids.ts`), also for Better Auth's tables (`advanced.database.generateId`). Identity is keyed on `users.id`; a provider's id lives only in `accounts.account_id`.
+- **Authors are not users:** `authors` is the public byline with an immutable `handle` (a database trigger rejects any change) and a nullable, unique `user_id`. Deleting an account sets it null: published posts keep their byline. Co-authors are ordered (`post_authors.position`, unique per post and deferrable).
+- **Slugs:** ASCII-folded, `^[a-z0-9]+(-[a-z0-9]+)*$` (a CHECK), a reserved list (`src/shared/slug.ts`), unique per locale. `slug_history` registers every slug an entity ever had, its current one included, keyed by `(entity_type, locale, slug)`: an old slug never goes to another entity and answers one 308 to the current URL. A published slug is locked.
+- **Taxonomy:** one `terms` table with `kind` (`topic`, `territory`), translations in `term_translations`, territories keyed by DANE DIVIPOLA code (Chocó 27, Quindío 63, Valle del Cauca 76), `posts.primary_topic_id`, merge instead of delete. Format is a post column. No date archives and no dates in URLs.
+- **Revisions:** a post holds its working draft (title, summary, body, `draft_taxonomy`); readers see `published_revision_id`. `post_authors`, `post_terms` and `posts.primary_topic_id` are the published state: only the publish and unpublish actions write them, in one transaction with the revision (which also snapshots them). Editing a published post changes nothing public until it is published again.
+- **Slug registry writes:** a post's slug enters `slug_history` at first publish only (drafts never burn slugs), in the publish transaction; every term slug enters it in the same transaction that writes `term_translations`. `slug_history`'s key is the uniqueness authority.
+- **Session and auth path:** Better Auth answers at `/api/auth/*`, outside `[locale]` and blog-neutral, so Google's redirect URI and the cookie survive the platform's arrival. The cookie prefix is `ruta-opta` (`advanced.cookiePrefix`), set now because renaming it signs everyone out. Better Auth gets an explicit model map, `{ user: users, session: sessions, account: accounts, verification: verifications, rateLimit: authRateLimits }`, never `usePlural`. E-mail addresses are stored lowercase everywhere.
+- **Translations:** a post is in one locale; `posts.translation_group_id` (null for now) will link its versions for hreflang.
+
+## URLs and route map
+
+Pages (Spanish external paths; folders use English names, mapped in `src/i18n/routing.ts` like the landing):
+
+| URL | Folder under `src/app/[locale]/blog/` | What |
+|---|---|---|
+| `/es/blog`, `/es/blog/pagina/{n}` | `page.tsx`, `page/[page]` | Index |
+| `/es/blog/{slug}` | `[slug]` | A post, or an author when the segment starts with `@` (`%40`) |
+| `/es/blog/@{handle}/pagina/{n}` | `[slug]/page/[page]` | Author, next pages |
+| `/es/blog/tema/{slug}`, `/pagina/{n}` | `topic/[slug]` | Topic |
+| `/es/blog/territorio/{slug}`, `/pagina/{n}` | `territory/[slug]` | Territory |
+| `/es/blog/feed.xml`, `/es/blog/sitemap.xml` | route handlers | RSS, sitemap |
+| `/es/blog/entrar` | `sign-in` | Sign-in sheet (Google, e-mailed code) |
+| `/es/blog/cuenta` | `account` | The reader's account; delete it |
+| `/es/blog/invitacion/{token}` | `invite/[token]` | Accept an invitation (Referrer-Policy: no-referrer) |
+| `/es/blog/escritorio/**` | `desk/**` | Publishers: my posts, editor, review, team, topics |
+| `/api/auth/*` | `src/app/api/auth/[...all]/route.ts` (outside `[locale]`) | Better Auth |
+
+Static assets are served under `/blog-static` (`assetPrefix`), so the landing's rewrites of `/es/blog/*`, `/blog-static/*` and `/api/auth/*` cannot collide with its own `/_next/`. Term pages with fewer than 3 posts are `noindex`. Until launch every page answers `X-Robots-Tag: noindex` (`BLOG_INDEXING=off`). All URLs are built by one helper (`src/shared/paths.ts`), so the `@` shape can fall back to `/es/blog/autor/{handle}` in one place if the routing spike fails (Santiago decides).
+
+## Code layout
+
+`src/shared/` holds the infrastructure every module needs and no domain logic: `env.ts` (fail-closed environment schema), `db/` (Drizzle client, schema, ids), `auth/` (the Better Auth instance and `getActor()`), `adapters/ports.ts` (mail, captcha, storage seams with live and stand-in adapters), `slug.ts`, `cache-tags.ts`, `paths.ts`, `rich-text/` (the one Tiptap extension list both the editor and the server renderer use). Because modules may not import each other, authorization and the database must sit below them. **This is new shared code in a new app, not a promotion; Santiago confirms it in review.**
+
+Modules (`src/modules/<name>`, entry points `index.ts`, `server.ts`, `actions.ts`):
+
+| Module | Owns | Workstream |
+|---|---|---|
+| `reader` | public queries and DTOs, rich-text rendering, JSON-LD, feed, sitemap, share links | A |
+| `accounts` | invitations, roles, the account page, account deletion | B |
+| `editor` | drafts, autosave, revisions, slugs, taxonomy picker, publish flow, OG card | C |
+| `media` | presigned uploads, re-encoding without metadata, variants | C |
+| `illustrations` | `IllustrationProvider` and art-director ports, stand-ins, style presets, generations, caps | D |
+| `reactions` | "Apoyo" | E |
+| `site-shell` | the blog's header and footer, duplicated from the landing for now | A |
+
+## Environment and adapters
+
+`src/shared/env.ts` parses every variable at boot and lists every problem by name. Each outside service has an adapter switch: `MAIL_ADAPTER` (`zeptomail`, `stand-in`, `off`), `CAPTCHA_ADAPTER` (`turnstile`, `stand-in`), `STORAGE_ADAPTER` (`r2`, `stand-in`), `ILLUSTRATION_ADAPTER` (`elevenlabs`, `stand-in`, `off`), `ART_DIRECTOR_ADAPTER` (`stand-in` until a provider is chosen). Google sign-in is on only when both its variables are set. `AUTH_ALLOWLIST` limits sign-in to test identities until the policy is approved (enforced in a user-create hook, so Google is covered too). `AUTH_RATE_LIMIT=off` exists only for e2e, whose traffic all comes from 127.0.0.1. Netlify's production context refuses any `stand-in` at build. e2e runs every stand-in, on its own port, with blank live keys.
+
+## Infrastructure as code (no Terraform or Pulumi yet)
+
+`apps/blog/netlify.toml` with an `ignore` rule like the landing's; Drizzle migrations applied by `scripts/migrate.mjs` under an advisory lock, from a CI job with a concurrency group; R2 CORS and lifecycle as JSON applied with wrangler; a nightly encrypted `pg_dump` to a private bucket with a restore drill; `docs/runbooks/blog-infra.md` for the consoles. Reopen Terraform when the platform arrives.
+
+## Second-app consequences
+
+dependency-cruiser (`npm-no-pkg`) adopted; boundaries config covers `apps/blog`; the blog's own Lighthouse budget, where reader routes may not exceed the landing's per-route budget; `.claude/stack.md` updated.
