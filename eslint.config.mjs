@@ -89,6 +89,11 @@ const boundariesConfig = {
             from: { file: { categories: 'proxy' } },
             allow: { to: { element: { type: 'i18n', captured: { app: '{{ from.file.captured.app }}' } } } },
           },
+          // instrumentation.ts runs once at boot and checks the app's environment, which only shared/env.ts reads
+          {
+            from: { file: { categories: 'next-root' } },
+            allow: { to: { element: { type: 'shared', captured: { app: '{{ from.file.captured.app }}' } } } },
+          },
           // Any package: "declared in its package.json" is dependency-cruiser's npm-no-pkg once the first package exists (see docs/decisions)
           { from: { element: { type: 'package' } }, allow: toPackage },
         ],
