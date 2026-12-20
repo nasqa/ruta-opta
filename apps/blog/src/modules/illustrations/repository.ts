@@ -1,0 +1,209 @@
+import { and, asc, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import type * as schema from '@/shared/db/schema';
+import { actionLimits, authors, generations, mediaAssets, posts, styleVersions } from '@/shared/db/schema';
+import { abandonedAfterMs, burst, burstKey, burstWindow, monthStart, reserveLockKey } from './caps';
+import {
+  type Actor,
+  type Concept,
+  IllustrationError,
+  type IllustrationCandidate,
+  type Purpose,
+  type StoredConcept,
+  storedConceptSchema,
+} from './types';
+
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+const counted = ['pending', 'succeeded'] as const;
+const isEditor = (actor: Actor) => actor.role === 'editor' || actor.role === 'admin';
+
+// The style version a generation points to must be the one in the repository: a missing row means the sync did not run, a different
+// checksum means the file changed without a new version
+export const styleVersionId = async (db: Db, style: { key: string; version: number; checksum: string }) => {
+  const [row] = await db.select({ id: styleVersions.id, checksum: styleVersions.checksum }).from(styleVersions).where(and(eq(styleVersions.key, style.key), eq(styleVersions.version, style.version)));
+  if (!row || row.checksum !== style.checksum) throw new IllustrationError('not-synced', `${style.key} v${style.version}: run npm run db:migrate`);
+  return row.id;
+};
+
+// Editors and admins work on any post; a contributor only on a post they started or are a byline author of. Only the columns needed to decide
+// and to brief the art director are read: the body stays in the database
+export const loadPost = async (db: Db, actor: Actor, postId: string) => {
+  if (actor.role === 'reader') throw new IllustrationError('forbidden');
+  const [post] = await db
+    .select({ title: posts.title, summary: posts.summary, createdById: posts.createdById, draftTaxonomy: posts.draftTaxonomy })
+    .from(posts)
+    .where(and(eq(posts.id, postId), isNull(posts.deletedAt)));
+  if (!post) throw new IllustrationError('not-found');
+  if (isEditor(actor) || post.createdById === actor.userId) return { title: post.title, summary: post.summary };
+  const [mine] = await db.select({ id: authors.id }).from(authors).where(eq(authors.userId, actor.userId));
+  if (!mine || !post.draftTaxonomy.authorIds.includes(mine.id)) throw new IllustrationError('not-found');
+  return { title: post.title, summary: post.summary };
+};
+
+export const countBatches = async (db: Db, postId: string, purpose: Purpose, perBatch: number) =>
+  Math.floor((await db.$count(generations, and(eq(generations.postId, postId), eq(generations.purpose, purpose)))) / perBatch);
+
+// Fixed-window burst limit in action_limits: false once the window's count passes the limit
+export const withinBurst = async (db: Db, userId: string, now: Date) => {
+  const [row] = await db
+    .insert(actionLimits)
+    .values({ key: burstKey(userId), windowStart: burstWindow(now), count: 1 })
+    .onConflictDoUpdate({ target: [actionLimits.key, actionLimits.windowStart], set: { count: sql`${actionLimits.count} + 1` } })
+    .returning({ count: actionLimits.count });
+  return row.count <= burst.limit;
+};
+
+export type Reservation = { id: string; concept: StoredConcept; prompt: string };
+
+// The caps are checked and the slots taken in one transaction behind an advisory lock, so a render never starts past a cap and two requests
+// never share the last slot. The request is all or nothing. Failed and deferred rows do not count (nothing was charged), pending rows do
+export const reserve = async (
+  db: Db,
+  input: {
+    userId: string;
+    postId: string;
+    purpose: Purpose;
+    batch: string;
+    styleVersionId: string;
+    provider: string;
+    model: string;
+    items: { id: string; concept: Concept; prompt: string }[];
+    caps: { author: number; global: number };
+    now: Date;
+  },
+) =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${reserveLockKey})`);
+    await tx
+      .update(generations)
+      .set({ status: 'failed', error: 'abandoned' })
+      .where(and(eq(generations.status, 'pending'), lt(generations.createdAt, new Date(input.now.getTime() - abandonedAfterMs))));
+    const thisMonth = and(gte(generations.createdAt, monthStart(input.now)), inArray(generations.status, [...counted]));
+    const wanted = input.items.length;
+    if ((await tx.$count(generations, and(thisMonth, eq(generations.requestedById, input.userId)))) + wanted > input.caps.author) throw new IllustrationError('cap-reached', 'author');
+    if ((await tx.$count(generations, thisMonth)) + wanted > input.caps.global) throw new IllustrationError('cap-reached', 'global');
+    const rows = input.items.map(({ id, concept, prompt }, position) => ({ id, concept: { ...concept, batch: input.batch, position }, prompt }));
+    await tx.insert(generations).values(
+      rows.map(({ id, concept, prompt }) => ({
+        id,
+        postId: input.postId,
+        requestedById: input.userId,
+        styleVersionId: input.styleVersionId,
+        provider: input.provider,
+        model: input.model,
+        purpose: input.purpose,
+        concept,
+        prompt,
+        status: 'pending' as const,
+        createdAt: input.now,
+      })),
+    );
+    return rows satisfies Reservation[];
+  });
+
+export const usage = async (db: Db, userId: string, caps: { author: number; global: number }, now: Date) => {
+  const thisMonth = and(gte(generations.createdAt, monthStart(now)), inArray(generations.status, [...counted]));
+  const [author, global] = await Promise.all([db.$count(generations, and(thisMonth, eq(generations.requestedById, userId))), db.$count(generations, thisMonth)]);
+  return { author: { used: author, cap: caps.author }, globalExhausted: global >= caps.global };
+};
+
+// The processed image of a candidate and its generation settle together: the row never says succeeded without an image behind it
+export const saveRender = (
+  db: Db,
+  input: { id: string; postId: string; ownerUserId: string; status: 'succeeded' | 'deferred'; error: string | null; model: string | undefined; originalKey: string; width: number; height: number; hash: string; costCredits: number },
+) =>
+  db.transaction(async (tx) => {
+    const [media] = await tx
+      .insert(mediaAssets)
+      .values({ ownerUserId: input.ownerUserId, postId: input.postId, kind: 'illustration', status: 'processing', originalKey: input.originalKey, width: input.width, height: input.height, contentHash: input.hash })
+      .returning({ id: mediaAssets.id });
+    // The model that drew the image replaces the one asked for, except on a deferral, where the placeholder is not what was asked
+    await tx
+      .update(generations)
+      .set({ status: input.status, error: input.error, mediaAssetId: media.id, costCredits: input.costCredits, ...(input.model && { model: input.model }) })
+      .where(eq(generations.id, input.id));
+  });
+
+export const markFailed = (db: Db, id: string, code: string) => db.update(generations).set({ status: 'failed', error: code }).where(eq(generations.id, id));
+export const markDeferred = (db: Db, id: string, code: string) => db.update(generations).set({ status: 'deferred', error: code }).where(eq(generations.id, id));
+
+const candidateColumns = {
+  id: generations.id,
+  postId: generations.postId,
+  purpose: generations.purpose,
+  status: generations.status,
+  concept: generations.concept,
+  chosen: generations.chosen,
+  reviewedAt: generations.reviewedAt,
+  error: generations.error,
+  createdAt: generations.createdAt,
+  mediaId: mediaAssets.id,
+  alt: mediaAssets.alt,
+  originalKey: mediaAssets.originalKey,
+  variants: mediaAssets.variants,
+};
+
+const fromGenerations = (db: Db) => db.select(candidateColumns).from(generations).leftJoin(mediaAssets, eq(mediaAssets.id, generations.mediaAssetId));
+
+export type CandidateRow = Awaited<ReturnType<typeof fromGenerations>>[number];
+
+export const candidateRows = async (db: Db, postId: string) => fromGenerations(db).where(eq(generations.postId, postId)).orderBy(asc(generations.createdAt), asc(generations.id));
+export const candidateRowsById = async (db: Db, ids: string[]) => fromGenerations(db).where(inArray(generations.id, ids)).orderBy(asc(generations.createdAt), asc(generations.id));
+export const candidateRow = async (db: Db, id: string) => {
+  const [row] = await fromGenerations(db).where(eq(generations.id, id));
+  if (!row || !row.postId) throw new IllustrationError('not-found');
+  return { ...row, postId: row.postId };
+};
+
+export const toCandidate = (row: CandidateRow, publicUrl: (key: string) => string): IllustrationCandidate => {
+  const { batch, position, ...concept } = storedConceptSchema.parse(row.concept);
+  const widest = [...(row.variants ?? [])].sort((a, b) => b.width - a.width)[0];
+  return {
+    id: row.id,
+    batch,
+    position,
+    purpose: row.purpose === 'section' ? 'section' : 'cover',
+    status: row.status,
+    concept,
+    chosen: row.chosen,
+    reviewed: row.reviewedAt !== null,
+    alt: row.alt ?? '',
+    hasImage: row.mediaId !== null,
+    publicUrl: widest ? publicUrl(widest.key) : null,
+    error: row.error,
+    createdAt: row.createdAt,
+  };
+};
+
+// Public sizes exist from the moment an image is chosen; the private master goes away with them
+export const publishVariants = (db: Db, mediaId: string, variants: { key: string; width: number; height: number; format: string; bytes: number }[]) =>
+  db.update(mediaAssets).set({ variants, status: 'ready', originalKey: null }).where(eq(mediaAssets.id, mediaId));
+
+// A cover replaces the post's other chosen cover; sections can each have their own chosen image. One transaction per post
+export const markChosen = (db: Db, input: { generationId: string; postId: string; purpose: Purpose; mediaId: string; alt: string | undefined }) =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.postId}))`);
+    if (input.purpose === 'cover') {
+      await tx.update(generations).set({ chosen: false }).where(and(eq(generations.postId, input.postId), eq(generations.purpose, 'cover'), ne(generations.id, input.generationId)));
+      await tx.update(posts).set({ coverMediaId: input.mediaId }).where(eq(posts.id, input.postId));
+    }
+    await tx.update(generations).set({ chosen: true }).where(eq(generations.id, input.generationId));
+    if (input.alt) await tx.update(mediaAssets).set({ alt: input.alt }).where(eq(mediaAssets.id, input.mediaId));
+  });
+
+export const markReviewed = (db: Db, input: { generationId: string; mediaId: string; reviewerId: string; alt: string; now: Date }) =>
+  db.transaction(async (tx) => {
+    await tx.update(mediaAssets).set({ alt: input.alt }).where(eq(mediaAssets.id, input.mediaId));
+    await tx.update(generations).set({ reviewedById: input.reviewerId, reviewedAt: input.now }).where(eq(generations.id, input.generationId));
+  });
+
+// The chosen images of a post that no editor has reviewed yet. This is the contract the publish flow checks: a chosen generation with no
+// reviewed_at blocks publishing
+export const unreviewed = async (db: Db, postId: string) => {
+  const chosen = await db
+    .select({ id: generations.id, reviewedAt: generations.reviewedAt })
+    .from(generations)
+    .where(and(eq(generations.postId, postId), eq(generations.chosen, true)));
+  return chosen.filter((row) => row.reviewedAt === null).map((row) => row.id);
+};

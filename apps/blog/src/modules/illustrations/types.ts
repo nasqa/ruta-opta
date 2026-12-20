@@ -16,6 +16,9 @@ export const conceptSchema = z.strictObject({
 });
 export type Concept = z.infer<typeof conceptSchema>;
 export const conceptCount = 3;
+// What generations.concept holds: the concept, the request it came from and its place in it
+export const storedConceptSchema = conceptSchema.extend({ batch: z.string().min(1), position: z.number().int().min(0) });
+export type StoredConcept = z.infer<typeof storedConceptSchema>;
 
 // The art director sees the title and the summary and nothing else: the draft's body never leaves the database. round counts the earlier
 // batches for the same post and purpose, so "generate more" asks for different ideas
