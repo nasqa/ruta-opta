@@ -1,0 +1,58 @@
+{
+  "Site": {
+    "name": "Blog de Ruta Opta",
+    "titleTemplate": "{page} · Blog de Ruta Opta",
+    "description": "Historias, noticias y guías desde los territorios donde trabaja Ruta Opta."
+  },
+  "Common": {
+    "close": "Cerrar",
+    "brand": "Ruta Opta",
+    "blog": "Blog",
+    "blogHome": "Ruta Opta, blog"
+  },
+  "BlogIndex": {
+    "title": "Blog",
+    "intro": "Historias, noticias y guías desde los territorios donde trabaja Ruta Opta.",
+    "empty": "Todavía no hay entradas publicadas."
+  },
+  "Post": {
+    "by": "Por",
+    "bodyPending": "El texto de esta entrada se mostrará aquí.",
+    "all": "Todas las entradas"
+  },
+  "Author": {
+    "overline": "Autoría",
+    "postsHeading": "Entradas de {name}",
+    "empty": "{name} todavía no tiene entradas publicadas.",
+    "all": "Todas las entradas"
+  },
+  "Term": {
+    "topic": "Tema",
+    "territory": "Territorio"
+  },
+  "NotFound": {
+    "title": "No encontramos esta página",
+    "home": "Ir al blog"
+  },
+  "Desk": {
+    "placeholder": "Escritorio"
+  },
+  "SignIn": {
+    "placeholder": "Entrar"
+  },
+  "Account": {
+    "placeholder": "Mi cuenta"
+  },
+  "Invite": {
+    "placeholder": "Invitación"
+  },
+  "Reactions": {
+    "placeholder": "Apoyo"
+  },
+  "Share": {
+    "placeholder": "Compartir"
+  },
+  "Illustrations": {
+    "placeholder": "Ilustraciones"
+  }
+}
