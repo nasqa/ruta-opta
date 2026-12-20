@@ -26,7 +26,7 @@ Open actions this proposal feeds (`docs/privacy/register.json`): `blog-policy-ac
 >
 > We use this to let you sign in, to show who wrote a post, to let you take part, and to protect the sign-in from abuse. We don't use it for anything else, we don't sell it and we don't send you our news unless you ask for it separately.
 >
-> You can delete your account at any time from your account page. We then delete your name, email address, sessions and reactions. If you wrote posts that were published, they stay under the name and profile you chose, without any link to your account [to confirm with the owner: whether an author may also ask to remove the name]. Copies kept for recovery are deleted within 35 days.
+> You can delete your account at any time from your account page. We then delete your name, email address, sessions and reactions. If you wrote posts that were published, they stay under the name and profile you chose, without any link to your account [to confirm with the owner: whether an author may also ask to remove the name]. Copies kept for recovery are deleted within 35 days [to confirm with Neon: its own recovery copies, which the 35 days do not cover].
 
 Notes for review: "Copies kept for recovery" is the nightly backup (35 days, `docs/runbooks/blog-infra.md` on `feat/blog-ops`); Neon's own recovery copies may keep rows longer, which nobody has verified (`blog-retention-and-deletion`) and the sentence must not claim otherwise until Neon answers. "We don't use it for anything else" must stay true: counting reactions per post is not a purpose of its own, and nothing in the blog uses the account data for measurement.
 
