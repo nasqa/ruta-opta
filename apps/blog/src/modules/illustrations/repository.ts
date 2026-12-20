@@ -139,6 +139,7 @@ const candidateColumns = {
   error: generations.error,
   createdAt: generations.createdAt,
   mediaId: mediaAssets.id,
+  mediaPostId: mediaAssets.postId,
   alt: mediaAssets.alt,
   originalKey: mediaAssets.originalKey,
   variants: mediaAssets.variants,
@@ -181,21 +182,51 @@ export const publishVariants = (db: Db, mediaId: string, variants: { key: string
   db.update(mediaAssets).set({ variants, status: 'ready', originalKey: null }).where(eq(mediaAssets.id, mediaId));
 
 // A cover replaces the post's other chosen cover; sections can each have their own chosen image. One transaction per post
-export const markChosen = (db: Db, input: { generationId: string; postId: string; purpose: Purpose; mediaId: string; alt: string | undefined }) =>
-  db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.postId}))`);
-    if (input.purpose === 'cover') {
-      await tx.update(generations).set({ chosen: false }).where(and(eq(generations.postId, input.postId), eq(generations.purpose, 'cover'), ne(generations.id, input.generationId)));
-      await tx.update(posts).set({ coverMediaId: input.mediaId }).where(eq(posts.id, input.postId));
+// Everything that changes what a generation publishes (the chosen image, its alt text, its review) runs here: behind the post's lock, with the
+// generation read again under it, and with the actor's right to edit that post and the generation's own media checked against the database
+// rather than taken from the caller
+const underPostLock = async <T>(db: Db, actor: Actor, generationId: string, run: (tx: Db, row: Awaited<ReturnType<typeof candidateRow>> & { mediaId: string }) => Promise<T>) => {
+  const { postId } = await candidateRow(db, generationId);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${postId}))`);
+    const row = await candidateRow(tx, generationId);
+    await loadPost(tx, actor, row.postId);
+    if (row.postId !== postId || !row.mediaId || row.mediaPostId !== row.postId) throw new IllustrationError('not-found');
+    return run(tx, { ...row, mediaId: row.mediaId });
+  });
+};
+
+// Any change to what is published for a generation (choosing it, choosing it again, its alt text) takes the review away in the same
+// transaction. Only an editor or an admin keeps it: their change counts as their review, and only with an alt text to review. A contributor can
+// therefore never publish words an editor has not read
+export const markChosen = (db: Db, input: { actor: Actor; generationId: string; alt: string | undefined; now: Date }) =>
+  underPostLock(db, input.actor, input.generationId, async (tx, row) => {
+    if (row.status !== 'succeeded') throw new IllustrationError('not-choosable', row.status);
+    const purpose = row.purpose === 'section' ? 'section' : 'cover';
+    const alt = input.alt?.trim() || row.alt?.trim() || '';
+    const reviewed = isEditor(input.actor) && alt !== '';
+    await tx.update(mediaAssets).set({ alt }).where(eq(mediaAssets.id, row.mediaId));
+    if (purpose === 'cover') {
+      await tx
+        .update(generations)
+        .set({ chosen: false, reviewedById: null, reviewedAt: null })
+        .where(and(eq(generations.postId, row.postId), eq(generations.purpose, 'cover'), ne(generations.id, row.id)));
+      await tx.update(posts).set({ coverMediaId: row.mediaId }).where(eq(posts.id, row.postId));
     }
-    await tx.update(generations).set({ chosen: true }).where(eq(generations.id, input.generationId));
-    if (input.alt) await tx.update(mediaAssets).set({ alt: input.alt }).where(eq(mediaAssets.id, input.mediaId));
+    await tx
+      .update(generations)
+      .set({ chosen: true, reviewedById: reviewed ? input.actor.userId : null, reviewedAt: reviewed ? input.now : null })
+      .where(eq(generations.id, row.id));
   });
 
-export const markReviewed = (db: Db, input: { generationId: string; mediaId: string; reviewerId: string; alt: string; now: Date }) =>
-  db.transaction(async (tx) => {
-    await tx.update(mediaAssets).set({ alt: input.alt }).where(eq(mediaAssets.id, input.mediaId));
-    await tx.update(generations).set({ reviewedById: input.reviewerId, reviewedAt: input.now }).where(eq(generations.id, input.generationId));
+export const markReviewed = (db: Db, input: { actor: Actor; generationId: string; alt: string | undefined; now: Date }) =>
+  underPostLock(db, input.actor, input.generationId, async (tx, row) => {
+    if (!isEditor(input.actor)) throw new IllustrationError('forbidden');
+    if (row.status !== 'succeeded' || !row.chosen) throw new IllustrationError('not-choosable', 'only a chosen image is reviewed');
+    const alt = input.alt?.trim() || row.alt?.trim() || '';
+    if (!alt) throw new IllustrationError('alt-required');
+    await tx.update(mediaAssets).set({ alt }).where(eq(mediaAssets.id, row.mediaId));
+    await tx.update(generations).set({ reviewedById: input.actor.userId, reviewedAt: input.now }).where(eq(generations.id, row.id));
   });
 
 // The chosen images of a post that no editor has reviewed yet. This is the contract the publish flow checks: a chosen generation with no

@@ -137,6 +137,7 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
       const row = await repository.candidateRow(db, input.generationId);
       await repository.loadPost(db, actor, row.postId);
       if (row.status !== 'succeeded' || !row.mediaId) throw new IllustrationError('not-choosable', row.status);
+      if (row.mediaPostId !== row.postId) throw new IllustrationError('not-found');
       if (row.originalKey) {
         const master = await storage.get(row.originalKey);
         if (!master) throw new IllustrationError('not-choosable', 'the image is gone');
@@ -150,20 +151,16 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
         await repository.publishVariants(db, row.mediaId, variants);
         await storage.delete(row.originalKey);
       }
-      const { purpose } = repository.toCandidate(row, publicUrl);
-      await repository.markChosen(db, { generationId: row.id, postId: row.postId, purpose, mediaId: row.mediaId, alt: input.alt?.trim() || undefined });
+      await repository.markChosen(db, { actor, generationId: row.id, alt: input.alt, now: now() });
       return (await candidates(actor, row.postId)).find((candidate) => candidate.id === row.id);
     },
 
     // The human check before publishing: only an editor or an admin, and only of a chosen image that has a description for people who cannot
-    // see it. Choosing another image later leaves the new one unreviewed
+    // see it. Any later change by a contributor (another choice, another alt text) takes the review away
     review: async (actor: Actor, input: { generationId: string; alt?: string }) => {
       if (!(actor.role === 'editor' || actor.role === 'admin')) throw new IllustrationError('forbidden');
       const row = await repository.candidateRow(db, input.generationId);
-      if (row.status !== 'succeeded' || !row.chosen || !row.mediaId) throw new IllustrationError('not-choosable', 'only a chosen image is reviewed');
-      const alt = input.alt?.trim() || row.alt?.trim() || '';
-      if (!alt) throw new IllustrationError('alt-required');
-      await repository.markReviewed(db, { generationId: row.id, mediaId: row.mediaId, reviewerId: actor.userId, alt, now: now() });
+      await repository.markReviewed(db, { actor, generationId: row.id, alt: input.alt, now: now() });
       return (await candidates(actor, row.postId)).find((candidate) => candidate.id === row.id);
     },
 

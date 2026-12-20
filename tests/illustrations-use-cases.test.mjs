@@ -195,9 +195,84 @@ test('only an editor or an admin reviews, only a chosen image with a description
 
   await service.choose(contributor, { generationId: second.id });
   assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [second.id] });
-  // Going back to an image an editor already reviewed needs no second review
+  // Going back to an image an editor already reviewed is a new choice by a contributor: it needs a new review
   await service.choose(contributor, { generationId: first.id });
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [first.id] });
+  assert.deepEqual((await rows()).filter((r) => r.chosen).map((r) => [r.reviewedAt, r.reviewedById]), [[null, null]]);
+});
+
+test('an alt text changed after the review clears the review: a contributor cannot publish words an editor has not read', async () => {
+  const { service } = build({ db: db() });
+  const { checkReview } = modules.useCases;
+  const [first] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  await service.choose(contributor, { generationId: first.id, alt: 'Layered paper hills at dawn' });
+  await service.review(editor, { generationId: first.id });
   assert.deepEqual(await checkReview(db(), post.id), { ok: true, unreviewed: [] });
+
+  const changed = await service.choose(contributor, { generationId: first.id, alt: 'Something an editor never read' });
+  assert.deepEqual([changed.alt, changed.reviewed], ['Something an editor never read', false]);
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [first.id] });
+  const [row] = await rows();
+  assert.deepEqual([row.reviewedAt, row.reviewedById], [null, null]);
+
+  // Choosing it again with no change at all is still a choice: the review is not kept either
+  await service.review(editor, { generationId: first.id });
+  assert.equal((await checkReview(db(), post.id)).ok, true);
+  await service.choose(contributor, { generationId: first.id });
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [first.id] });
+});
+
+test('a change by an editor counts as their review, but only with an alt text to review', async () => {
+  const { service } = build({ db: db() });
+  const { checkReview } = modules.useCases;
+  const [first, second] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  const byEditor = await service.choose(editor, { generationId: first.id, alt: 'Hills in layers of paper' });
+  assert.equal(byEditor.reviewed, true);
+  assert.deepEqual((await rows()).filter((r) => r.id === first.id).map((r) => r.reviewedById), [editor.userId]);
+  assert.equal((await checkReview(db(), post.id)).ok, true);
+
+  const withoutAlt = await service.choose(editor, { generationId: second.id });
+  assert.deepEqual([withoutAlt.reviewed, withoutAlt.alt], [false, '']);
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [second.id] });
+  assert.deepEqual((await rows()).filter((r) => r.id === first.id).map((r) => [r.chosen, r.reviewedAt, r.reviewedById]), [[false, null, null]], 'an image let go keeps no review');
+});
+
+test('a section image changed after its review needs a new review too, and a cover is unaffected by it', async () => {
+  const { service } = build({ db: db() });
+  const { checkReview } = modules.useCases;
+  const [cover] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  const [section] = await service.request(contributor, { postId: post.id, purpose: 'section' });
+  await service.choose(editor, { generationId: cover.id, alt: 'A cover' });
+  await service.choose(editor, { generationId: section.id, alt: 'A section' });
+  assert.equal((await checkReview(db(), post.id)).ok, true);
+  await service.choose(contributor, { generationId: section.id, alt: 'Another section text' });
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [section.id] });
+});
+
+test('the choose transaction reads the post, the media and the actor from the database, never from the caller', async () => {
+  const { service } = build({ db: db() });
+  const other = await makeUser(db(), 'contributor');
+  const [mine] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  const otherPost = await makePost(db(), { createdBy: other });
+  const [theirs] = await service.request(other, { postId: otherPost.id, purpose: 'cover' });
+  const choose = (actor, generationId) => codeOf(modules.repository.markChosen(db(), { actor, generationId, alt: 'x', now: new Date() }));
+
+  assert.equal(await choose(other, mine.id), 'not-found', 'someone who may not edit the post');
+  assert.equal(await choose({ userId: other.userId, role: 'reader' }, theirs.id), 'forbidden');
+
+  const [row] = (await rows()).filter((r) => r.id === mine.id);
+  await db().update(schema.mediaAssets).set({ postId: otherPost.id }).where(eq(schema.mediaAssets.id, row.mediaAssetId));
+  assert.equal(await choose(contributor, mine.id), 'not-found', 'a media row that belongs to another post');
+  await db().update(schema.mediaAssets).set({ postId: post.id }).where(eq(schema.mediaAssets.id, row.mediaAssetId));
+  assert.equal(await choose(contributor, mine.id), 'resolved');
+  assert.equal(await choose(contributor, '00000000-0000-7000-8000-000000000000'), 'not-found');
+
+  const failed = build({ db: db(), provider: recordingProvider({ fail: new ProviderError('moderated') }) });
+  const [broken] = await failed.service.request(contributor, { postId: post.id, purpose: 'section' });
+  assert.equal(await choose(contributor, broken.id), 'not-found', 'a generation with no image');
+  const reviewing = (actor, generationId) => codeOf(modules.repository.markReviewed(db(), { actor, generationId, alt: 'x', now: new Date() }));
+  assert.equal(await reviewing(contributor, mine.id), 'forbidden');
+  assert.equal(await reviewing(editor, theirs.id), 'not-choosable', 'an image nobody chose is not reviewed');
 });
 
 test('a contributor works only on posts they started or are an author of; a reader on none; an editor on any', async () => {

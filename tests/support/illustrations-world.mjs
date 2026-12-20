@@ -13,6 +13,7 @@ const dir = join(blog, 'src/modules/illustrations');
 export const modules = {
   schema: await import(join(blog, 'src/shared/db/schema.ts')),
   useCases: await import(join(dir, 'use-cases.ts')),
+  repository: await import(join(dir, 'repository.ts')),
   types: await import(join(dir, 'types.ts')),
   styles: await import(join(dir, 'style-preset.ts')),
   sync: await import(join(dir, 'style-sync.ts')),
