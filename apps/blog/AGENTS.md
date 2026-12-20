@@ -1,0 +1,67 @@
+# Blog conventions
+
+The blog is `apps/blog`, served later under `www.rutaopta.org/es/blog/*` (decision 0007 in `docs/decisions/`). It is its own app: Next.js with Cache Components, the Opta theme, Drizzle on Postgres. The root `AGENTS.md` rules (where code goes, lint, i18n, UI) apply here too; this file holds what is specific to the blog.
+
+## Run it locally
+
+Everything runs on stand-ins: no outside service, no secret. From the repo root:
+
+```sh
+npm run db:local -w apps/blog              # PGlite on postgres://postgres@127.0.0.1:5433/postgres (add -- --memory for a throwaway one)
+set -a; . apps/blog/.env.example; set +a   # the stand-in environment; .env.example is not loaded by Next
+npm run db:migrate -w apps/blog            # drizzle/ migrations under an advisory lock
+npm run db:seed -w apps/blog               # 2 authors, 3 topics, 3 territories, 4 published posts; safe to repeat
+npm run dev -w apps/blog                   # http://localhost:3200/es/blog
+```
+
+- `LOCAL_DB_PORT=5441` moves the database; point `DATABASE_URL` at it. The seed refuses a database that is not local unless `--allow-remote`.
+- `npm run db:seed -w apps/blog -- --content demo.json` loads an outside file of the same shape as `sample` in `scripts/seed.mjs` (a Spanish demo kept out of the repo). Sample content in the repo is English.
+- `next build` and `next start` need the database and the whole environment, like the server: `instrumentation.ts` parses it at boot and `generateStaticParams` reads the posts. Build, then `npm run start -w apps/blog`. Stop `next start` before rebuilding: a running server writes pages it renders on demand into `.next` and can leave the new build with stale ones.
+- Port 3100 belongs to the landing's e2e and 3200 to this app's dev and start. A boot with a broken environment does not exit: every request answers 500 and the log lists each variable by name.
+
+## Reads and the cache
+
+- Public reads live in a module's `server.ts` behind `'use cache'`, an explicit `cacheLife` and `cacheTag` with the tags of `src/shared/cache-tags.ts`. A miss is cached too (under `tags.slugs`), so whatever creates a slug, or publishes a post that makes a handle public, must invalidate that tag. Readers get the published revision (`posts.published_revision_id`), never the working draft on the post row.
+- An author is public only through a post: `getAuthorByHandle` and `listAuthorHandles` return authors with at least one published, non-deleted post in the locale (`hasPublishedPost`, an EXISTS on the same `published()` predicate as the post queries). An invited writer's name and handle stay private until then. A hit is tagged `authorPosts`, which a publish or an unpublish invalidates; any other handle is a cached miss. A new public query that returns an author must go through the same predicate.
+- A page that reads only through the cache exports `ensureStatic = 'navigation'`. Without it, the first request for a slug that was not prerendered gets the App Shell with a 200 and streams the not-found page after the headers (measured: `/es/blog/made-up` answered 200, then 404). With it the first request waits for the page and the status is real. It rejects uncached data and request APIs on that route, which is what a reader page should be; `desk`, `sign-in` and `account` use cookies and do not export it.
+- `generateStaticParams` must return something: an empty database gets the `__placeholder__` param, which answers 404.
+- No `new Date()` or `Math.random()` in a server component outside a cache scope. The time zone is fixed in `src/i18n/request.ts`.
+
+## URLs
+
+- Every URL comes from `src/shared/paths.ts` (on `getPathname`); never join a path or a locale by hand. The author page is `/es/blog/@handle`, one segment of `[slug]` told apart by its leading `@`.
+- That segment reaches `params` as `%40handle` in the page and as `@handle` in `generateMetadata`, whichever form the request used. `_components/segment.ts` (`parseSegment`) decodes both, turns a malformed escape into a 404 and checks `isPostSlug` / `isHandle` before anything reads the database. Use it in every route that takes the segment.
+- A malformed escape in the path (`/es/blog/%zz`, `/es/%zz`, `/_next/%zz`) answers 500 from Next itself: its router sends the DecodeError to a `/400` page that an app-router app does not have. No app code runs; it is not a blog bug. A `%25zz` reaches the page as `%zz` and `parseSegment` makes it a 404.
+- Links in lists are plain `<a href={paths.…}>`: next-intl's `Link` takes internal pathnames, not the localized strings `paths` returns.
+
+## Light and dark, no cookie
+
+- The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
+- `routing.localeCookie` is `false`: next-intl would otherwise write `NEXT_LOCALE`.
+- A logo or art with a fixed ink needs a dark counterpart: the header picks its file with `<picture><source media="(prefers-color-scheme: dark)">`. Check a new asset in both schemes.
+
+## Indexing
+
+Every response says `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`. `next.config.ts` reads it at build (the proxy may import only i18n, and `src/` reads `process.env` only through `shared/env.ts`), so flipping it needs a rebuild. Any value but the exact `on` keeps the header.
+
+## Adapters
+
+`*_ADAPTER=stand-in` is refused by the build in Netlify's production context (`next.config.ts`). `ART_DIRECTOR_ADAPTER` accepts only `stand-in` and defaults to it, so the guard cannot catch it when unset: it needs a live adapter before the production guard means anything for it.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
