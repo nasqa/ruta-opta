@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getLocale } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { listAuthorPageParams } from '@/modules/reader/server';
+import { getAuthorByHandle, listAuthorPageParams } from '@/modules/reader/server';
 import { paths } from '@/shared/paths';
 import { parsePage, placeholderPage } from '../../../_components/page-number';
 import { AuthorView, authorMetadata } from '../../_components/author-view';
@@ -34,7 +34,8 @@ const AuthorPageN = async ({ params }: PageProps<'/[locale]/blog/[slug]/page/[pa
   const handle = authorHandle(slug);
   const number = parsePage(page);
   const locale = await getLocale();
-  if (number === 1) permanentRedirect(paths.author(locale, handle));
+  // The first page has one address: the author's own. An author who is not public is a 404, not a redirect to one
+  if (number === 1) return (await getAuthorByHandle(locale, handle)) ? permanentRedirect(paths.author(locale, handle)) : notFound();
 
   return <AuthorView handle={handle} locale={locale} page={number} />;
 };

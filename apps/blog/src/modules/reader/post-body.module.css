@@ -2,6 +2,8 @@
    left edge of the title and the byline above it */
 .body {
   display: grid;
+  /* minmax(0, ...): an image's own width must not widen the column when it arrives (a plain auto track grows to it and shifts the text) */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   max-width: var(--mantine-breakpoint-xs);
   color: var(--color-text-primary);

@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import { getLocale } from 'next-intl/server';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { listTermPageParams } from '@/modules/reader/server';
-import { paths } from '@/shared/paths';
 import { slugPattern } from '@/shared/slug';
 import { parsePage, placeholderPage } from '../../../../_components/page-number';
-import { TermView, termMetadata } from '../../../../_components/term-view';
+import { TermView, firstPageOf, termMetadata } from '../../../../_components/term-view';
 import { placeholder } from '../../../../[slug]/_components/segment';
 
 export const ensureStatic = 'navigation';
@@ -31,7 +30,7 @@ const TopicPageN = async ({ params }: PageProps<'/[locale]/blog/topic/[slug]/pag
   const number = parsePage(page);
   const locale = await getLocale();
   // The first page has one address: the term's own
-  if (number === 1) permanentRedirect(paths.topic(locale, termSlug(slug)));
+  if (number === 1) return firstPageOf('topic', termSlug(slug), locale);
 
   return <TermView kind="topic" slug={termSlug(slug)} locale={locale} page={number} />;
 };

@@ -64,6 +64,13 @@ test('page 1 has one address: /pagina/1 is a 308 to the list, an author or a ter
   expect(await hop(request, `/es/blog/territorio/${fixtures.territories.quindio}/pagina/1`)).toEqual({ status: 308, location: `/es/blog/territorio/${fixtures.territories.quindio}` });
 });
 
+test('/pagina/1 of an old slug is one hop to the current term, and of a slug that names nothing is a 404', async ({ request }) => {
+  expect(await hop(request, `/es/blog/tema/${oldAtBuild.topic}/pagina/1`)).toEqual({ status: 308, location: `/es/blog/tema/${topics.learning}` });
+  for (const path of ['/es/blog/tema/never-used/pagina/1', '/es/blog/territorio/never-used/pagina/1', `/es/blog/@${authors.quiet}/pagina/1`, '/es/blog/@nobody-here/pagina/1']) {
+    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+  }
+});
+
 test('a page past the last, a malformed page number and a page of a post are all 404', async ({ request }) => {
   const missing = [
     '/es/blog/pagina/3',

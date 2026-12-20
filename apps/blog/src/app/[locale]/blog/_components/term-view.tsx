@@ -23,6 +23,14 @@ const termOrRedirect = async (kind: Kind, slug: string, locale: Locale, page: nu
   return current ? permanentRedirect(termPath(kind, locale, current, page)) : notFound();
 };
 
+// /pagina/1 is a second address for the term's own page: one 308 to it, resolved from whatever slug came in, so an old slug does not take two hops
+// (and a slug that names nothing is a 404, not a redirect to one)
+export const firstPageOf = async (kind: Kind, slug: string, locale: Locale) => {
+  const term = await termOrRedirect(kind, slug, locale, 1);
+
+  return permanentRedirect(termPath(kind, locale, term.slug));
+};
+
 // Fewer than three posts: the page exists for the readers who follow a link to it, but search engines are told to leave it out (noindex,
 // follow, so the posts it links to are still found) and it is not in the sitemap
 export const termMetadata = async (kind: Kind, slug: string, locale: Locale, page: number): Promise<Metadata> => {

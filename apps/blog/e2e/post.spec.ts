@@ -121,21 +121,25 @@ test('the system share sheet opens with the title and the address when the brows
 
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
 
-// The cover and a body image carry their width and height, so the text below them does not move when they arrive (CLS under 0.1 is the budget's
-// bar). Measured with the pictures really loading: the budget run cannot reach the media stand-in and a failed lazy image does shift
+// The cover and a body image carry their width and height, and the column does not take its width from an image, so the text around them does not
+// move when they arrive (CLS under 0.1 is the budget's bar), nor when one is missing (a deleted media object): the box stays
 for (const slug of [posts.cover, posts.rich]) {
-  test(`the pictures of ${slug} shift nothing as they load`, async ({ page }) => {
-    await page.addInitScript(() => {
-      const shifts: number[] = [];
-      Object.assign(window, { shifts });
-      new PerformanceObserver((list) => list.getEntries().forEach((entry) => !(entry as LayoutShift).hadRecentInput && shifts.push((entry as LayoutShift).value))).observe({ type: 'layout-shift', buffered: true });
+  for (const media of ['loads', 'is missing'] as const) {
+    test(`the pictures of ${slug} shift nothing when the media ${media}`, async ({ page }) => {
+      if (media === 'is missing') await page.route(`${mediaBase}**`, (route) => route.abort());
+      await page.addInitScript(() => {
+        const shifts: number[] = [];
+        Object.assign(window, { shifts });
+        new PerformanceObserver((list) => list.getEntries().forEach((entry) => !(entry as LayoutShift).hadRecentInput && shifts.push((entry as LayoutShift).value))).observe({ type: 'layout-shift', buffered: true });
+      });
+      await page.goto(`/es/blog/${slug}`);
+      for (const image of await page.locator('article img').all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete)).toBe(true);
+      }
+      await page.waitForLoadState('networkidle');
+      const total = await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0));
+      expect(total).toBeLessThan(0.1);
     });
-    await page.goto(`/es/blog/${slug}`);
-    for (const image of await page.locator('article img').all()) {
-      await image.scrollIntoViewIfNeeded();
-      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
-    }
-    const total = await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0));
-    expect(total).toBeLessThan(0.1);
-  });
+  }
 }
