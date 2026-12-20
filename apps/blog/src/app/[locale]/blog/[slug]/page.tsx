@@ -12,7 +12,7 @@ export const ensureStatic = 'navigation';
 // Real params when the database has posts or authors; under Cache Components an empty list is a build error, so an empty database gets a
 // placeholder that answers 404. An author's segment is "@handle"
 export const generateStaticParams = async ({ params: { locale } }: { params: { locale: string } }) => {
-  const [slugs, handles] = await Promise.all([listPostSlugs(locale), listAuthorHandles()]);
+  const [slugs, handles] = await Promise.all([listPostSlugs(locale), listAuthorHandles(locale)]);
   const segments = [...slugs, ...handles.map((handle) => `@${handle}`)];
 
   return (segments.length > 0 ? segments : [placeholder]).map((slug) => ({ slug }));

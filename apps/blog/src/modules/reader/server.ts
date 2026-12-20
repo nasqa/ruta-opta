@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 import { tags } from '@/shared/cache-tags';
 import { db } from '@/shared/db/client';
@@ -13,6 +13,17 @@ export const pageSize = 12;
 // Readers see the published revision (title, summary, format), never the post row's working draft. A post is public when it is published
 // and not deleted; its bylines are post_authors in position order
 const published = (locale: string) => and(eq(posts.locale, locale), eq(posts.status, 'published'), isNull(posts.deletedAt));
+
+// An author is public only through a post: at least one published, non-deleted post in the locale. An invited publisher's name and handle stay
+// private until then
+const hasPublishedPost = (locale: string) =>
+  exists(
+    db()
+      .select({ one: sql`1` })
+      .from(postAuthors)
+      .innerJoin(posts, eq(posts.id, postAuthors.postId))
+      .where(and(eq(postAuthors.authorId, authors.id), published(locale))),
+  );
 
 const summaryColumns = {
   id: posts.id,
@@ -102,17 +113,18 @@ export const getPostBySlug = async (locale: string, slug: string): Promise<PostD
   return { ...summaries[0], updatedAt: row.updatedAt ?? row.publishedAt ?? new Date(0), terms: postTermLabels };
 };
 
-// Handles are immutable (a trigger), so a hit never changes; a miss is cached under tags.slugs. Creating an author must invalidate it
-export const getAuthorByHandle = async (handle: string): Promise<AuthorProfile | null> => {
+// Only an author with a published post in the locale is public; any other handle is a miss, cached too under tags.slugs. A publish or an
+// unpublish invalidates tags.slugs and the author's tags.authorPosts, which is what turns a miss into a hit and back
+export const getAuthorByHandle = async (locale: string, handle: string): Promise<AuthorProfile | null> => {
   'use cache';
   cacheLife('days');
   cacheTag(tags.slugs);
   const [row] = await db()
     .select({ id: authors.id, handle: authors.handle, displayName: authors.displayName, bio: authors.bio })
     .from(authors)
-    .where(eq(authors.handle, handle))
+    .where(and(eq(authors.handle, handle), hasPublishedPost(locale)))
     .limit(1);
-  if (row) cacheTag(tags.author(row.id));
+  if (row) cacheTag(tags.author(row.id), tags.authorPosts(row.id));
 
   return row ?? null;
 };
@@ -140,5 +152,5 @@ export const listAuthorPosts = async (locale: string, authorId: string, page: nu
 export const listPostSlugs = async (locale: string) =>
   (await db().select({ slug: posts.slug }).from(posts).where(published(locale)).orderBy(desc(posts.lastPublishedAt))).flatMap(({ slug }) => (slug ? [slug] : []));
 
-export const listAuthorHandles = async () =>
-  (await db().select({ handle: authors.handle }).from(authors).orderBy(asc(authors.handle))).map(({ handle }) => handle);
+export const listAuthorHandles = async (locale: string) =>
+  (await db().select({ handle: authors.handle }).from(authors).where(hasPublishedPost(locale)).orderBy(asc(authors.handle))).map(({ handle }) => handle);

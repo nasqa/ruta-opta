@@ -9,14 +9,14 @@ import { paths } from '@/shared/paths';
 import styles from './view.module.css';
 
 export const authorMetadata = async (handle: string, locale: Locale): Promise<Metadata> => {
-  const author = await getAuthorByHandle(handle);
+  const author = await getAuthorByHandle(locale, handle);
   if (!author) return {};
 
   return { title: author.displayName, description: author.bio || undefined, alternates: { canonical: paths.author(locale, author.handle) } };
 };
 
 export const AuthorView = async ({ handle, locale }: { handle: string; locale: Locale }) => {
-  const author = await getAuthorByHandle(handle);
+  const author = await getAuthorByHandle(locale, handle);
   if (!author) notFound();
 
   const [t, { posts }] = await Promise.all([getTranslations('Author'), listAuthorPosts(locale, author.id, 1)]);
