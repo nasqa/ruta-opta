@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "id": "expire-uploads",
+      "enabled": true,
+      "conditions": { "prefix": "uploads/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 86400 } }
+    }
+  ]
+}
