@@ -13,7 +13,8 @@ Conventions: `<angle brackets>` are values you choose or copy from a console; a 
 | GitHub (`nasqa/ruta-opta`) | CI, migrations, nightly backup | exists | Settings, Secrets and variables, Actions |
 | Netlify, a second site for `apps/blog` | serves the blog behind the landing's rewrite | owner | the site's environment variables |
 | Neon, project in `aws-us-east-2` | Postgres | owner | Netlify (pooled) and GitHub (direct) |
-| Cloudflare R2 | media bucket (public variants, private uploads) and a private backup bucket | owner | Netlify (media), GitHub (backup) |
+| Cloudflare R2 | media bucket (private uploads and variants, public copies only of what a published post shows) and a private backup bucket | owner | Netlify (media), GitHub (backup) |
+| Cloudflare, the media host's zone | the cache purge that follows a deletion | owner | Netlify (`CLOUDFLARE_PURGE_TOKEN`) |
 | Cloudflare Turnstile | captcha on the sign-in sheet | owner | Netlify |
 | Google Cloud, OAuth client | "Sign in with Google" | owner | Netlify |
 | Zoho ZeptoMail | the e-mailed one-time code and invitations | owner | Netlify |
@@ -55,7 +56,7 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 
 Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, a function that calls no service; the production build refuses every other `*_ADAPTER=stand-in` but exempts this one by name, and it runs only when `ILLUSTRATION_ADAPTER` is live), `STANDIN_DIR`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_RATE_LIMIT` (on), `BLOG_LOCAL_RUN` (only `.env.example` sets it: never here), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `DATABASE_POOL_MAX` (1).
 
-What the production context refuses: the build stops on a stand-in adapter (except the art director's) or `AUTH_RATE_LIMIT=off`, and the function refuses to boot on those or on `BETTER_AUTH_SECRET` equal to the value published in `.env.example`, listing the variable names. Netlify names the context only while building, so the build inlines it for the running function (`BLOG_DEPLOY_CONTEXT`); a variable that exists at runtime but not at build still stops the boot. Deploy previews are not guarded (they may run stand-ins), which is one more reason to keep them off until the per-context check above.
+What the production context refuses: the build stops on a stand-in adapter (any `*_ADAPTER`, by name: mail, captcha, storage, cache purge, illustrations; except the art director's) or `AUTH_RATE_LIMIT=off`, and the function refuses to boot on those or on `BETTER_AUTH_SECRET` equal to the value published in `.env.example`, listing the variable names. `CACHE_PURGE_ADAPTER` has no default: unset, the function does not boot either. Netlify names the context only while building, so the build inlines it for the running function (`BLOG_DEPLOY_CONTEXT`); a variable that exists at runtime but not at build still stops the boot. Deploy previews are not guarded (they may run stand-ins), which is one more reason to keep them off until the per-context check above.
 
 Scopes on Netlify's free tier and per-context secrets are unresolved (research note `infra-iac.md`, 2026-12-20): look at the variable form once. If a secret can be pinned to the Production context, do that. If not, deploy previews would build with production secrets: keep them off (below).
 
@@ -89,6 +90,7 @@ The blog is its own site, in the same team as the landing (a rewrite between sit
 - [ ] Build and deploy, "Deploy requests from forks": **Require approval**. Never "Build without restrictions" (the repository is public).
 - [ ] Environment variables from the table above, Production context. Do not set `URL`, `CONTEXT` or `DEPLOY_PRIME_URL`: Netlify owns them.
 - [ ] Do not add a domain. The blog answers on `https://<blog-site>.netlify.app` only for the landing's rewrite and for you; `www.rutaopta.org` stays the landing's.
+- [ ] After the first deploy, Functions on the dashboard lists `media-cleanup` with the schedule `*/15 * * * *` (see "Deleting media: the cleanup queue"); `apps/blog/netlify.toml` points the site at `apps/blog/netlify/functions`, because the base directory is the repository root.
 - [ ] No production deploy until the landing's rewrite pull request is ready: the blog's pages answer `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`, but sign-in works as soon as the variables exist.
 
 Verify: Deploys shows the last build; `curl -sI https://<blog-site>.netlify.app/es/blog | grep -i x-robots-tag` says `noindex`.
@@ -102,6 +104,7 @@ Verify: Deploys shows the last build; `curl -sI https://<blog-site>.netlify.app/
 3. **Blog configuration the mount needs** (blog side): `images: { path: '/blog-static/_next/image' }`, already in `next.config.ts` since the footer's horizon is the first raster `next/image` (without it the page asks for `/_next/image`, which the landing answers with a 404; `e2e/smoke.spec.ts` fails on any `/_next/` request; the blog's own server answers the prefixed path, checked with `next start`), files under `public/` placed in `public/blog-static/` (none exist today; `tests/blog-config.test.mjs` fails on a file anywhere else in `public/` and on a root metadata file in `src/app`), `experimental.serverActions.allowedOrigins`, the host of `SITE_URL` (`www.rutaopta.org`: a Server Action behind a rewrite sees a different host than the browser's Origin, and Next rejects the mismatch), and Better Auth's base URL and its one trusted origin, also `SITE_URL`. All three come from the same variable, so there is nothing else to set; `BETTER_AUTH_URL` and `BETTER_AUTH_TRUSTED_ORIGINS` stay unset (Better Auth would add whatever they hold). The blog site's own `*.netlify.app` host is therefore not an origin sign-in or a Server Action accepts: use it only through the rewrite.
 4. **The landing keeps `robots.txt` and `sitemap.xml`.** The blog's sitemap is referenced from the landing's, not served at the root.
 5. **Do not copy the landing's `*.netlify.app` to www redirect** into `apps/blog/netlify.toml`: it would send the landing's rewrite to www and loop.
+6. **`/api/media-cleanup` is not mounted on the landing** and must not be: the scheduled function calls it on the blog site's own address (`context.site.url`), with a bearer token, and a route handler is not subject to the Server Action origin check. Only `/api/auth/*` is rewritten.
 
 **Owner item before the first real sign-in: check `x-nf-client-connection-ip` behind the rewrite on a deploy preview.** The blog limits sign-in attempts per client address, and reads that address only from this header (`ipAddress.ipAddressHeaders` in `src/shared/auth/server.ts`). Nothing local can say what the blog's function receives when the request came through the landing's rewrite. With the preview of both sites up, send four POSTs to `/api/auth/sign-in/social` from one device, then one from another network (a phone on mobile data), and read `select key from auth_rate_limits order by last_request desc limit 10;` in Neon:
 
@@ -148,7 +151,7 @@ If you want a human gate on migrations, move the secret to a GitHub environment 
 
 Two buckets, so personal data never shares a bucket with a public host:
 
-- **Media bucket** (`<blog-bucket>`): public variants under `media/` and `og/` through a custom domain; private originals under `uploads/` that the server deletes after processing.
+- **Media bucket** (`<blog-bucket>`): public copies under `media/` and `og/` through a custom domain, which exist only for pictures a published post shows; private originals under `uploads/` that the server deletes after processing, and private variants under `staged/`, which have no public address.
 - **Backup bucket** (`<blog-backups>`): private, no custom domain, no public development URL. Only the backup job writes it.
 
 The landing's `rutaopta-media` bucket and `media.rutaopta.org` host stay as they are (`docs/media.md`); do not reuse them.
