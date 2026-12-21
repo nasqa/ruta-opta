@@ -34,6 +34,10 @@ const requireCaptcha = createAuthMiddleware(async (ctx) => {
 // What this app does not use stays closed: the other e-mail OTP flows (password, e-mail change, verification) and the profile and deletion
 // routes. Account deletion is one action of ours, because it also settles the byline, the invitations and the audit trail
 const disabledPaths = [
+  // Google's tokens are never kept (see noTokens), and these three only read or refresh them
+  '/get-access-token',
+  '/refresh-token',
+  '/account-info',
   '/email-otp/check-verification-otp',
   '/email-otp/verify-email',
   '/email-otp/request-password-reset',
@@ -45,6 +49,11 @@ const disabledPaths = [
   '/delete-user',
   '/delete-user/callback',
 ];
+
+// We call no Google API after sign-in, so a stored access, refresh or ID token would only be a credential (and the ID token a copy of the
+// profile) at rest in the accounts table for nothing. Every write to an account row (a new user, an existing user linking Google, a later
+// update) goes through these hooks, which Better Auth merges over the data it is about to write; the token columns stay null
+const noTokens = { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null };
 
 export const auth = betterAuth({
   // The public address. Its origin is also Better Auth's one trusted origin (checked on every cookie-bearing POST), the Google redirect URI's host,
@@ -72,7 +81,7 @@ export const auth = betterAuth({
     ? { google: { clientId: AUTH_GOOGLE_CLIENT_ID, clientSecret: AUTH_GOOGLE_CLIENT_SECRET, prompt: 'select_account' } }
     : {},
   account: {
-    // Google's tokens are never used after sign-in, so they are not kept (see the account hook) and not refreshed on every sign-in
+    // Not rewriting the account row on every sign-in is one less write; the tokens would be dropped by the hooks below either way
     updateAccountOnSignIn: false,
     accountLinking: { enabled: true, trustedProviders: ['google'] },
   },
@@ -83,7 +92,8 @@ export const auth = betterAuth({
     // No IP address and no user agent are stored with a session
     session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
     account: {
-      create: { before: async (account) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null } }) },
+      create: { before: async () => ({ data: noTokens }) },
+      update: { before: async () => ({ data: noTokens }) },
     },
   },
   // Counters live in Postgres (serverless instances share nothing) and key on the client IP; off only for e2e, whose traffic is all 127.0.0.1
