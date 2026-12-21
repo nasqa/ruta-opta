@@ -11,6 +11,8 @@ const sourceOf = (parentURL) => (parentURL.includes('/apps/blog/') ? blogSource 
 
 registerHooks({
   resolve: (specifier, context, nextResolve) => {
+    // The marker package throws outside a server bundle; under Next's react-server condition it is an empty module, which is what these tests give it
+    if (specifier === 'server-only') return { url: 'data:text/javascript,', format: 'module', shortCircuit: true };
     if (/^next\/[\w-]+$/.test(specifier)) return nextResolve(`${specifier}.js`, context);
     if (specifier.startsWith('@/') && isTypeScript(context.parentURL)) {
       return { ...nextResolve(new URL(`${specifier.slice(2)}.ts`, sourceOf(context.parentURL)).href, context), format: 'module-typescript' };

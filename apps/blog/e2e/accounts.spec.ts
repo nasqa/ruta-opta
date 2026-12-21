@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { address, grantRole, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, waitForMail, withDb } from './support';
+import { address, grantRole, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
 
 const origin = (baseURL: string | undefined) => ({ Origin: new URL(baseURL ?? '').origin });
 const captcha = { 'x-captcha-response': 'stand-in-captcha-token' };
@@ -291,6 +294,44 @@ test.describe('deleting an account that has an author profile in use', () => {
       ]);
       expect((await db.query("select status, created_by_id from posts where id = $1", [post])).rows).toEqual([{ status: 'published', created_by_id: null }]);
       expect((await db.query('select 1 from post_authors where post_id = $1 and author_id = $2', [post, author])).rowCount).toBe(1);
+    });
+  });
+});
+
+// What leaves with an account is the person's uploads that no published post shows. Their draft loses them, the objects go (private variants and any
+// copy), and the account is deleted only after that was written down
+test.describe('deleting an account that has an upload', () => {
+  test('an upload that only a draft shows is deleted with the account, and the draft no longer has it', async ({ page }, info) => {
+    const email = address(info, 'departing');
+    grantRole(email, 'contributor');
+    const mediaId = randomUUID();
+    const postId = randomUUID();
+    const keys = [640, 1280].flatMap((width) => ['webp', 'jpg'].map((extension) => `staged/${mediaId}/${width}.${extension}`));
+    for (const key of keys) {
+      const file = join(standInDir, 'storage', key);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, 'x');
+    }
+    await withDb(async (db) => {
+      const user = (await db.query('select id from users where email = $1', [email])).rows[0].id;
+      const variants = keys.map((key) => ({ key, width: Number(key.split('/')[2]?.split('.')[0]), height: 100, format: key.endsWith('webp') ? 'webp' : 'jpeg', bytes: 1 }));
+      await db.query("insert into media_assets (id, owner_user_id, kind, status, variants, width, height, alt) values ($1, $2, 'upload', 'ready', $3, 1280, 720, 'A hill at dusk')", [mediaId, user, JSON.stringify(variants)]);
+      const body = { type: 'doc', content: [{ type: 'image', attrs: { mediaId, alt: 'A hill at dusk', width: 1280, height: 720 } }] };
+      await db.query("insert into posts (id, title, summary, body, cover_media_id, created_by_id) values ($1, 'A draft with a picture', 'Only a draft shows it.', $2, $3, $4)", [postId, JSON.stringify(body), mediaId, user]);
+    });
+    await signIn(page, email, '/es/blog/cuenta');
+    await page.getByRole('button', { name: es.Account.delete.open }).click();
+    await page.getByRole('button', { name: es.Account.delete.confirm }).click();
+    await page.waitForURL('**/es/blog/cuenta?deleted=1');
+
+    expect(keys.some((key) => existsSync(join(standInDir, 'storage', key)))).toBe(false);
+    await withDb(async (db) => {
+      expect((await db.query('select 1 from users where email = $1', [email])).rowCount).toBe(0);
+      expect((await db.query('select deleted_at is not null as deleted from media_assets where id = $1', [mediaId])).rows).toEqual([{ deleted: true }]);
+      const draft = (await db.query('select body, cover_media_id from posts where id = $1', [postId])).rows[0];
+      expect(JSON.stringify(draft.body)).not.toContain(mediaId);
+      expect(draft.cover_media_id).toBeNull();
+      expect((await db.query('select count(*)::int as n from media_cleanup where $1 = any(media_ids)', [mediaId])).rows[0].n).toBe(0);
     });
   });
 });

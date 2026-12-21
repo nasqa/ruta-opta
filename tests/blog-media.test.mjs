@@ -10,11 +10,23 @@ const sharp = createRequire(join(blog, 'package.json'))('sharp');
 const { ImageRejected, processImage, variantWidths } = await import(join(blog, 'src/modules/media/process-image.ts'));
 const { canonicalVariant, declaredTypeOf, uploadKey, variantKey } = await import(join(blog, 'src/shared/media-variants.ts'));
 
-const noise = (width, height) => ({ create: { width, height, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } });
+// The same noise on every run (a seeded generator): the metadata checks look for short ASCII markers in the output's bytes, and fresh random
+// bytes contain "GPS" by chance in about one run in twenty
+const noise = (width, height, start = 0x2545f491) => {
+  let seed = start;
+  const pixels = Buffer.alloc(width * height * 3, 0);
+  for (let index = 0; index < pixels.length; index += 1) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    pixels[index] = 88 + (seed >>> 24) % 80;
+  }
+
+  return [pixels, { raw: { width, height, channels: 3 } }];
+};
+const noisy = (width, height, start) => sharp(...noise(width, height, start));
 
 // A phone photo as a phone writes it: sideways (orientation 6), with the camera model, a caption and the place it was taken
 const phonePhoto = async () =>
-  sharp(await sharp(noise(1200, 800)).jpeg({ quality: 90 }).toBuffer())
+  sharp(await noisy(1200, 800).jpeg({ quality: 90 }).toBuffer())
     .withMetadata({
       orientation: 6,
       exif: {
@@ -69,10 +81,10 @@ test('no output carries EXIF, GPS, XMP, IPTC, an ICC profile or an orientation, 
 });
 
 test('a small picture is never enlarged, and a large one gets the three widths', async () => {
-  const small = await processImage(new Uint8Array(await sharp(noise(500, 400)).png().toBuffer()), 'image/png');
+  const small = await processImage(new Uint8Array(await noisy(500, 400).png().toBuffer()), 'image/png');
   assert.deepEqual([...new Set(small.variants.map((variant) => variant.width))], [500]);
 
-  const large = await processImage(new Uint8Array(await sharp(noise(2400, 1600)).jpeg().toBuffer()), 'image/jpeg');
+  const large = await processImage(new Uint8Array(await noisy(2400, 1600).jpeg().toBuffer()), 'image/jpeg');
   assert.deepEqual([...new Set(large.variants.map((variant) => variant.width))], variantWidths);
   assert.equal(large.width, 1600);
 });
@@ -86,18 +98,18 @@ test('a transparent PNG keeps its alpha in the WebP and lands on white in the JP
 });
 
 test('what is not a plain still png, jpeg or webp is refused with a reason', async () => {
-  const gif = await sharp(noise(300, 300)).gif().toBuffer();
+  const gif = await noisy(300, 300).gif().toBuffer();
   assert.equal(await rejection(gif, 'image/gif'), 'type');
   assert.equal(await rejection(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><script>alert(1)</script></svg>'), 'image/png'), 'type');
   assert.equal(await rejection(Buffer.from('%PDF-1.7 not an image at all'), 'image/jpeg'), 'type');
   assert.equal(await rejection(Buffer.from('plain text, not even a header'), 'image/jpeg'), 'type');
   assert.equal(await rejection(Buffer.alloc(0), 'image/jpeg'), 'corrupt');
-  assert.equal(await rejection(await sharp(noise(300, 300)).png().toBuffer(), 'image/jpeg'), 'mismatch', 'a PNG that says it is a JPEG');
-  assert.equal(await rejection(await sharp(noise(100, 400)).jpeg().toBuffer(), 'image/jpeg'), 'small');
+  assert.equal(await rejection(await noisy(300, 300).png().toBuffer(), 'image/jpeg'), 'mismatch', 'a PNG that says it is a JPEG');
+  assert.equal(await rejection(await noisy(100, 400).jpeg().toBuffer(), 'image/jpeg'), 'small');
 });
 
 test('an animated image is refused', async () => {
-  const frames = Buffer.concat([await sharp(noise(300, 300)).raw().toBuffer(), await sharp(noise(300, 300)).raw().toBuffer()]);
+  const frames = Buffer.concat([await noisy(300, 300, 1).raw().toBuffer(), await noisy(300, 300, 2).raw().toBuffer()]);
   const animated = await sharp(frames, { raw: { width: 300, height: 600, channels: 3 } }).webp({ loop: 0 }).toBuffer();
   assert.equal((await sharp(animated).metadata()).pages ?? 1, 1, 'a still webp, as built');
   const real = await sharp(frames, { raw: { width: 300, height: 600, channels: 3, pageHeight: 300 } }).webp({ loop: 0, delay: [100, 100] }).toBuffer();
@@ -108,7 +120,7 @@ test('an animated image is refused', async () => {
 test('a picture over the pixel budget is refused before it is decoded, and a truncated file is corrupt', async () => {
   const huge = await sharp({ create: { width: 7000, height: 6000, channels: 3, background: { r: 10, g: 20, b: 30 } } }).png({ compressionLevel: 1 }).toBuffer();
   assert.equal(await rejection(huge, 'image/png'), 'pixels');
-  const whole = await sharp(noise(1200, 800)).jpeg({ quality: 90 }).toBuffer();
+  const whole = await noisy(1200, 800).jpeg({ quality: 90 }).toBuffer();
   assert.equal(await rejection(whole.subarray(0, Math.floor(whole.length / 2)), 'image/jpeg'), 'corrupt');
 });
 

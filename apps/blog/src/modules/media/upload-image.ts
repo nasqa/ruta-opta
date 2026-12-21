@@ -6,11 +6,11 @@ export type UploadOutcome = { status: 'ok'; image: UploadedImage } | { status: '
 
 export type UploadSteps = {
   requestUpload: (input: { contentType: (typeof acceptedTypes)[number]; bytes: number }) => Promise<RequestUploadResult>;
-  finishUpload: (input: { assetId: string; alt: string; peoplePresence: 'none' | 'authorized'; authorizationRef?: string }) => Promise<FinishUploadResult>;
+  finishUpload: (input: { assetId: string; postId: string; alt: string; peoplePresence: 'none' | 'authorized'; authorizationRef?: string }) => Promise<FinishUploadResult>;
   put: (url: string, init: { method: 'PUT'; headers: Record<string, string>; body: Blob }) => Promise<{ ok: boolean }>;
 };
 
-export type UploadMeta = { alt: string; peoplePresence: 'none' | 'authorized'; authorizationRef?: string };
+export type UploadMeta = { postId: string; alt: string; peoplePresence: 'none' | 'authorized'; authorizationRef?: string };
 
 const isAccepted = (type: string): type is (typeof acceptedTypes)[number] => acceptedTypes.some((accepted) => accepted === type);
 

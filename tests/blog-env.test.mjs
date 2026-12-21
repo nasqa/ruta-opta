@@ -26,6 +26,9 @@ const live = {
   R2_SECRET_ACCESS_KEY: 's',
   R2_BUCKET: 'b',
   MEDIA_PUBLIC_BASE_URL: 'https://media.example.test',
+  CACHE_PURGE_ADAPTER: 'cloudflare',
+  CLOUDFLARE_ZONE_ID: 'zone',
+  CLOUDFLARE_PURGE_TOKEN: 'purge-token',
   ILLUSTRATION_ADAPTER: 'off',
   ART_DIRECTOR_ADAPTER: 'stand-in',
 };
@@ -44,10 +47,10 @@ test('a production environment with every adapter live, the limiter on and a sec
 });
 
 test('production refuses a stand-in adapter at runtime, whether Netlify names the context at runtime or only the build did', () => {
-  const standIns = { MAIL_ADAPTER: 'stand-in', CAPTCHA_ADAPTER: 'stand-in', STORAGE_ADAPTER: 'stand-in', ILLUSTRATION_ADAPTER: 'stand-in' };
+  const standIns = { MAIL_ADAPTER: 'stand-in', CAPTCHA_ADAPTER: 'stand-in', STORAGE_ADAPTER: 'stand-in', CACHE_PURGE_ADAPTER: 'stand-in', ILLUSTRATION_ADAPTER: 'stand-in' };
   // CONTEXT exists only while building; next.config.ts inlines it as BLOG_DEPLOY_CONTEXT so the running function still knows
   for (const where of [{ CONTEXT: 'production' }, { BLOG_DEPLOY_CONTEXT: 'production' }]) {
-    assert.deepEqual(named(problems({ ...live, ...standIns, ...where })), ['CAPTCHA_ADAPTER', 'ILLUSTRATION_ADAPTER', 'MAIL_ADAPTER', 'STORAGE_ADAPTER'], JSON.stringify(where));
+    assert.deepEqual(named(problems({ ...live, ...standIns, ...where })), ['CACHE_PURGE_ADAPTER', 'CAPTCHA_ADAPTER', 'ILLUSTRATION_ADAPTER', 'MAIL_ADAPTER', 'STORAGE_ADAPTER'], JSON.stringify(where));
   }
   for (const one of Object.keys(standIns)) assert.deepEqual(named(problems({ ...live, [one]: 'stand-in', BLOG_DEPLOY_CONTEXT: 'production' })), [one], one);
 });
@@ -61,19 +64,19 @@ test('production refuses AUTH_RATE_LIMIT=off and the secret that is public in .e
 });
 
 test('the local-run flag unlocks nothing in a known production context', () => {
-  const unsafe = { ...live, MAIL_ADAPTER: 'stand-in', AUTH_RATE_LIMIT: 'off', BETTER_AUTH_SECRET: publicExampleSecret, BLOG_LOCAL_RUN: 'on' };
-  for (const where of [{ CONTEXT: 'production' }, { BLOG_DEPLOY_CONTEXT: 'production' }]) assert.deepEqual(named(problems({ ...unsafe, ...where })), ['AUTH_RATE_LIMIT', 'BETTER_AUTH_SECRET', 'MAIL_ADAPTER'], JSON.stringify(where));
+  const unsafe = { ...live, MAIL_ADAPTER: 'stand-in', CACHE_PURGE_ADAPTER: 'stand-in', AUTH_RATE_LIMIT: 'off', BETTER_AUTH_SECRET: publicExampleSecret, BLOG_LOCAL_RUN: 'on' };
+  for (const where of [{ CONTEXT: 'production' }, { BLOG_DEPLOY_CONTEXT: 'production' }]) assert.deepEqual(named(problems({ ...unsafe, ...where })), ['AUTH_RATE_LIMIT', 'BETTER_AUTH_SECRET', 'CACHE_PURGE_ADAPTER', 'MAIL_ADAPTER'], JSON.stringify(where));
 });
 
 test('a production build served from an unknown place (NODE_ENV=production, no context) refuses them too, unless the run says it is local', () => {
-  const unsafe = { ...live, MAIL_ADAPTER: 'stand-in', AUTH_RATE_LIMIT: 'off', BETTER_AUTH_SECRET: publicExampleSecret, NODE_ENV: 'production' };
-  assert.deepEqual(named(problems(unsafe)), ['AUTH_RATE_LIMIT', 'BETTER_AUTH_SECRET', 'MAIL_ADAPTER']);
+  const unsafe = { ...live, MAIL_ADAPTER: 'stand-in', CACHE_PURGE_ADAPTER: 'stand-in', AUTH_RATE_LIMIT: 'off', BETTER_AUTH_SECRET: publicExampleSecret, NODE_ENV: 'production' };
+  assert.deepEqual(named(problems(unsafe)), ['AUTH_RATE_LIMIT', 'BETTER_AUTH_SECRET', 'CACHE_PURGE_ADAPTER', 'MAIL_ADAPTER']);
   assert.deepEqual(problems({ ...unsafe, BLOG_LOCAL_RUN: 'on' }), []);
-  assert.deepEqual(named(problems({ ...unsafe, BLOG_LOCAL_RUN: 'off' })), ['AUTH_RATE_LIMIT', 'BETTER_AUTH_SECRET', 'MAIL_ADAPTER']);
+  assert.deepEqual(named(problems({ ...unsafe, BLOG_LOCAL_RUN: 'off' })), ['AUTH_RATE_LIMIT', 'BETTER_AUTH_SECRET', 'CACHE_PURGE_ADAPTER', 'MAIL_ADAPTER']);
 });
 
 test('a deploy preview, a branch deploy and development keep their stand-ins: only the production context is guarded', () => {
-  const unsafe = { ...live, MAIL_ADAPTER: 'stand-in', CAPTCHA_ADAPTER: 'stand-in', AUTH_RATE_LIMIT: 'off', BETTER_AUTH_SECRET: publicExampleSecret };
+  const unsafe = { ...live, MAIL_ADAPTER: 'stand-in', CAPTCHA_ADAPTER: 'stand-in', CACHE_PURGE_ADAPTER: 'stand-in', AUTH_RATE_LIMIT: 'off', BETTER_AUTH_SECRET: publicExampleSecret };
   for (const where of [{ CONTEXT: 'deploy-preview', NODE_ENV: 'production' }, { BLOG_DEPLOY_CONTEXT: 'branch-deploy', NODE_ENV: 'production' }, { NODE_ENV: 'development' }, {}]) assert.deepEqual(problems({ ...unsafe, ...where }), [], JSON.stringify(where));
 });
 

@@ -38,3 +38,10 @@ export interface StoragePort {
   // Only processed objects under public prefixes (media/, og/) have a public URL
   publicUrl(key: string): string;
 }
+
+// Asks the CDN in front of the public prefixes to forget objects. Removing an object from the bucket is not enough: the CDN keeps serving its copy
+// (a year, for the immutable ones) until it is purged. Absolute URLs, the ones readers were given; resolves once the CDN accepted the request and
+// rejects when it did not, so the caller decides whether that fails its step
+export interface CachePurgePort {
+  purgeUrls(urls: readonly string[]): Promise<void>;
+}

@@ -6,14 +6,19 @@ import { ObjectTooLargeError } from '@/shared/adapters/ports';
 import { getActor } from '@/shared/auth/actor';
 import { can } from '@/shared/auth/policy';
 import { newId } from '@/shared/db/ids';
-import { canonicalVariant, declaredTypeOf, uploadKey, variantKey } from '@/shared/media-variants';
+import { routing } from '@/i18n/routing';
+import { paths } from '@/shared/paths';
+import { canonicalVariant, declaredTypeOf, previewFile, uploadKey } from '@/shared/media-variants';
 import { acceptedTypes, maxAltLength, maxAuthorizationRefLength, maxUploadBytes, minAltLength, peoplePresences } from './constants';
 import type { FinishUploadResult, RequestUploadResult, UploadError } from './dto';
 import { ImageRejected, processImage } from './process-image';
+import { mediaLifecycle } from './server';
+import { stageVariants } from './stage-upload';
 import { claimPendingUpload, completeUpload, insertPendingUpload, rejectUpload, releaseUpload, takeUploadAllowance } from './uploads';
 
 const failed = (error: UploadError) => ({ status: 'error', error }) as const;
-const immutable = 'public, max-age=31536000, immutable';
+// A processed variant is private until an editor publishes a post that uses it: nothing may cache it, and the desk's preview route is its only reader
+const staged = 'private, no-store';
 
 const requestInput = z.object({ contentType: z.enum(acceptedTypes), bytes: z.number().int().min(1).max(maxUploadBytes) });
 
@@ -43,6 +48,8 @@ export const requestUpload = async (input: unknown): Promise<RequestUploadResult
 const finishInput = z
   .object({
     assetId: z.uuid(),
+    // Only to name the desk's preview address of the picture; whether a person may see it is decided by that route, on every request
+    postId: z.uuid(),
     alt: z.string().trim().min(minAltLength).max(maxAltLength),
     peoplePresence: z.enum(peoplePresences),
     authorizationRef: z.string().trim().max(maxAuthorizationRefLength).optional(),
@@ -52,15 +59,15 @@ const finishInput = z
   .refine((value) => value.peoplePresence === 'none' || (value.authorizationRef?.length ?? 0) >= 3, { path: ['authorizationRef'] });
 
 // Step 2: the file is in the private prefix. Read it back (never more than the limit), check what it really is, re-encode it without a byte of
-// its metadata, store only the processed variants under media/, delete the original and record the asset. Alt text is required here, once,
-// so no image exists without it
+// its metadata, store the processed variants under staged/ (private: they get a public copy when a post that uses them is published), delete the
+// original and record the asset. Alt text is required here, once, so no image exists without it
 export const finishUpload = async (input: unknown): Promise<FinishUploadResult> => {
   const actor = await getActor();
   if (!actor) return failed('signIn');
   if (!can(actor, 'post:create')) return failed('forbidden');
   const parsed = finishInput.safeParse(input);
   if (!parsed.success) return failed('invalid');
-  const { assetId, alt, peoplePresence, authorizationRef } = parsed.data;
+  const { assetId, postId, alt, peoplePresence, authorizationRef } = parsed.data;
 
   const claimed = await claimPendingUpload(assetId, actor.userId);
   if (!claimed?.originalKey) return failed('invalid');
@@ -74,29 +81,38 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
       return failed('missing');
     }
     const processed = await processImage(bytes, declaredTypeOf(original));
-    const variants = await Promise.all(
-      processed.variants.map(async (variant) => {
-        const key = variantKey(assetId, variant.width, variant.format);
-        await store.put(key, variant.bytes, variant.contentType, immutable);
-
-        return { key, width: variant.width, height: variant.height, format: variant.format, bytes: variant.bytes.byteLength };
-      }),
+    const lifecycle = mediaLifecycle();
+    const variants = await stageVariants(
+      {
+        storage: store,
+        media: { guard: lifecycle.guard, process: lifecycle.process },
+        complete: (written, guardId) =>
+          completeUpload(
+            assetId,
+            {
+              variants: written,
+              width: processed.width,
+              height: processed.height,
+              contentHash: processed.contentHash,
+              alt,
+              peoplePresence,
+              authorizationRef: peoplePresence === 'authorized' ? (authorizationRef ?? null) : null,
+            },
+            { guardId },
+          ),
+        cacheControl: staged,
+      },
+      assetId,
+      processed.variants,
     );
+    // Erased while it was being processed (the account is being deleted): what it wrote was queued and removed, and there is nothing to show
+    if (!variants) return failed('invalid');
     const widest = canonicalVariant(variants);
     if (!widest) throw new Error('no webp variant');
-    await completeUpload(assetId, {
-      variants,
-      width: processed.width,
-      height: processed.height,
-      contentHash: processed.contentHash,
-      alt,
-      peoplePresence,
-      authorizationRef: peoplePresence === 'authorized' ? (authorizationRef ?? null) : null,
-    });
     // The original goes only after the row says it is ready: if this fails the object waits for the bucket's lifecycle rule on uploads/
     await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${error instanceof Error ? error.name : 'unknown'})`));
 
-    return { status: 'ok', image: { mediaId: assetId, src: store.publicUrl(widest.key), width: processed.width, height: processed.height, alt, people: peoplePresence === 'authorized' } };
+    return { status: 'ok', image: { mediaId: assetId, src: paths.deskMedia(routing.defaultLocale, postId, previewFile(assetId, widest)), width: processed.width, height: processed.height, alt, people: peoplePresence === 'authorized' } };
   } catch (error) {
     if (error instanceof ImageRejected || error instanceof ObjectTooLargeError) {
       await rejectUpload(assetId);

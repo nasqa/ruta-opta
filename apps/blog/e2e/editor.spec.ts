@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, expect, type Page, test, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import es from '../messages/es.json';
 import { address, grantRole, mailsAfter, outboxMark, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
-import { mediaBase } from '../scripts/e2e-data.mjs';
+import { cleanupToken, mediaBase } from '../scripts/e2e-data.mjs';
 
 // M2, on the phone and on the desktop: an invited contributor writes a post, with a photo and its alt text, a topic and a territory, and sends it; an editor publishes
 // it; it is live with its share card. Then spike 2's local half, on the server the run started and never rebuilt: the new address, the index, the author page,
@@ -40,12 +40,22 @@ const photo = () =>
 const saved = (page: Page) => expect(page.getByRole('main').getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 15_000 });
 const look = (page: Page, info: TestInfo, name: string, fullPage = true) => page.screenshot({ path: join(shots, `${info.project.name}-${name}.png`), fullPage });
 const body = (page: Page) => page.getByRole('textbox', { name: es.Editor.body.label });
+// Where the stand-in store and the stand-in CDN purge keep their files (the server's STANDIN_DIR): what the run deleted and what it asked the CDN to forget
+const stored = (key: string) => join(standInDir, 'storage', key);
+const purgedUrls = () => {
+  try {
+    return readdirSync(join(standInDir, 'purge')).flatMap((file) => (JSON.parse(readFileSync(join(standInDir, 'purge', file), 'utf8')) as { urls: string[] }).urls);
+  } catch {
+    return [];
+  }
+};
+const publicOf = (key: string) => key.replace('staged/', 'media/');
 
 test.describe('writing, publishing and unpublishing a post', () => {
   test.describe.configure({ mode: 'serial', timeout: 120_000 });
   test.slow();
 
-  const state: { postId?: string; slug?: string; title?: string; handle?: string; mediaId?: string; ogUrl?: string } = {};
+  const state: { postId?: string; slug?: string; title?: string; handle?: string; mediaId?: string; ogUrl?: string; keys?: string[] } = {};
 
   test('an invited contributor writes a post on this screen and an editor publishes it with its share card', async ({ browser, baseURL, page }, info) => {
     const origin = baseURL ?? '';
@@ -149,6 +159,28 @@ test.describe('writing, publishing and unpublishing a post', () => {
       expect(image).not.toContain('src');
     });
     expect(readdirSync(join(standInDir, 'storage', 'uploads')).filter((file) => file.startsWith(state.mediaId ?? '-'))).toEqual([]);
+
+    // Private until a post that shows it is published: its variants are staged, nothing is public yet, and the desk's own route answers the writer
+    // (never cached) and nobody else
+    state.keys = await withDb(async (db) => ((await db.query('select variants from media_assets where id = $1', [state.mediaId])).rows[0].variants as { key: string }[]).map(({ key }) => key));
+    expect(state.keys.every((key) => key.startsWith(`staged/${state.mediaId}/`))).toBe(true);
+    expect(state.keys.every((key) => existsSync(stored(key)) && !existsSync(stored(publicOf(key))))).toBe(true);
+    for (const key of state.keys) for (const where of [key, publicOf(key)]) expect((await author.context.request.get(`${origin}/blog-static/standin-media/${where}`)).status()).toBe(404);
+    const source = (await picture.getAttribute('src')) ?? '';
+    expect(source).toMatch(new RegExp(`^/es/blog/desk/${state.postId}/media/${state.mediaId}-\\d+\\.(webp|jpg)$`));
+    const own = await author.context.request.get(`${origin}${source}`);
+    expect([own.status(), own.headers()['cache-control']]).toEqual([200, 'private, no-store']);
+    const anonymous = await browser.newContext();
+    expect((await anonymous.request.get(`${origin}${source}`)).status()).toBe(401);
+    await anonymous.close();
+    const passerby = await newVisitor(browser, info, origin);
+    // Someone who may write but has no part in this post: the 404 is about the post, not about the role. Their own address, because the reader of
+    // "who may reach the desk" runs side by side with this test and a new sign-in code replaces the one before it for the same address
+    const stranger = address(info, 'passerby');
+    grantRole(stranger, 'contributor');
+    await signIn(passerby.page, stranger);
+    expect((await passerby.context.request.get(`${origin}${source}`)).status()).toBe(404);
+    await passerby.context.close();
     await author.context.close();
 
     // The editor-in-chief finds it in the review queue, previews it, and publishes
@@ -176,6 +208,8 @@ test.describe('writing, publishing and unpublishing a post', () => {
     state.slug = (await live.getAttribute('href'))?.split('/').pop() ?? '';
     expect(state.slug).toBe(`rutas-de-paz-en-el-territorio-${info.project.name}`);
     expect(mailsAfter(writer, mark).every((mail) => !mail.text.includes(state.slug ?? ''))).toBe(true);
+    // Published: the public copies exist now, next to the private variants
+    expect((state.keys ?? []).every((key) => existsSync(stored(key)) && existsSync(stored(publicOf(key))))).toBe(true);
   });
 
   test('the new post is live at once on every page that lists it, with its share card, and nothing was rebuilt', async ({ browser, baseURL }, info) => {
@@ -304,7 +338,11 @@ test.describe('writing, publishing and unpublishing a post', () => {
     expect(await (await visitor.context.request.get(`${origin}/es/blog/feed.xml`)).text()).not.toContain(title);
     const gone = await visitor.context.request.get(`${origin}/blog-static/standin-media/${new URL(state.ogUrl ?? '').pathname.slice(1)}`);
     expect(gone.status()).toBe(404);
+    // The public copies went with the post and the CDN was told; the private variants stay, so the same post can come back with the same pictures
+    expect((state.keys ?? []).every((key) => !existsSync(stored(publicOf(key))) && existsSync(stored(key)))).toBe(true);
+    expect(purgedUrls()).toEqual(expect.arrayContaining([...(state.keys ?? []).map((key) => `${mediaBase}${publicOf(key)}`), state.ogUrl]));
     await withDb(async (db) => {
+      expect((await db.query('select count(*)::int as n from media_cleanup where $1 = any(media_ids)', [state.mediaId])).rows[0].n).toBe(0);
       const row = (await db.query('select status, slug, published_revision_id, og_image_key from posts where id = $1', [postId])).rows[0];
       expect(row).toMatchObject({ status: 'unpublished', slug, published_revision_id: null, og_image_key: null });
       expect((await db.query('select count(*)::int as n from post_authors where post_id = $1', [postId])).rows[0].n).toBe(0);
@@ -341,6 +379,52 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await dialog.getByRole('button', { name: es.Editor.publish.confirm }).click();
     await expect(page.getByRole('link', { name: es.Editor.actions.viewLive })).toBeVisible({ timeout: 30_000 });
     await withDb(async (db) => expect((await db.query('select status, slug from posts where id = $1', [postId])).rows[0]).toEqual({ status: 'published', slug }));
+  });
+
+  test('an editor withdraws the picture of a published post: every copy goes, the post asks to be published again, and the audit trail keeps no one in it', async ({ browser, baseURL, page }, info) => {
+    const origin = baseURL ?? '';
+    const { postId, slug, mediaId } = state;
+    const alt = 'Niñas y niños caminando por la ladera hacia la escuela';
+    const chief = address(info, 'chief');
+    const card = await withDb(async (db) => (await db.query('select og_image_key from posts where id = $1', [postId])).rows[0].og_image_key as string | null);
+    expect(card).not.toBeNull();
+    await serveMedia(page.context(), origin);
+    await signIn(page, chief, `/es/blog/escritorio/${postId}`);
+    await page.getByRole('button', { name: es.Editor.withdraw.openLabel.replace('{alt}', alt) }).click();
+    const drawer = page.getByRole('dialog', { name: es.Editor.withdraw.dialogTitle });
+    await drawer.getByRole('radio', { name: es.Editor.withdraw.reason.people_presence }).check();
+    await look(page, info, '10-withdraw-dialog');
+    await drawer.getByRole('button', { name: es.Editor.withdraw.confirm }).click();
+    await expect(page.getByText(es.Editor.pending)).toBeVisible({ timeout: 30_000 });
+    await expect(body(page).locator('img[data-media-id]')).toHaveCount(0);
+
+    // Every copy of the bytes is gone, public and private, with the share card drawn over the cover, and the CDN was told about the public ones
+    expect((state.keys ?? []).every((key) => !existsSync(stored(key)) && !existsSync(stored(publicOf(key))))).toBe(true);
+    expect(existsSync(stored(card ?? '-'))).toBe(false);
+    expect(purgedUrls()).toEqual(expect.arrayContaining([...(state.keys ?? []).map((key) => `${mediaBase}${publicOf(key)}`), `${mediaBase}${card}`]));
+    const visitor = await newVisitor(browser, info, origin);
+    for (const key of state.keys ?? []) expect((await visitor.context.request.get(`${origin}/blog-static/standin-media/${publicOf(key)}`)).status()).toBe(404);
+    // The page that is still published draws no picture, neither its cover nor the one in its body
+    expect((await visitor.page.goto(`/es/blog/${slug}`))?.status()).toBe(200);
+    await expect(visitor.page.getByRole('main').getByRole('img', { name: alt })).toHaveCount(0);
+    await withDb(async (db) => {
+      const asset = (await db.query('select deleted_at is not null as deleted from media_assets where id = $1', [mediaId])).rows[0];
+      expect(asset).toEqual({ deleted: true });
+      const post = (await db.query('select body, cover_media_id, og_image_key, status from posts where id = $1', [postId])).rows[0];
+      expect(JSON.stringify(post.body)).not.toContain(mediaId);
+      expect(post).toMatchObject({ cover_media_id: null, og_image_key: null, status: 'published' });
+      const event = (await db.query("select actor_user_id is not null as actor, entity_type, data from audit_events where action = 'media.withdraw' and entity_id = $1", [mediaId])).rows;
+      expect(event).toEqual([{ actor: true, entity_type: 'media', data: { reason: 'people_presence', postIds: [postId] } }]);
+      expect((await db.query('select count(*)::int as n from media_cleanup where $1 = any(media_ids)', [mediaId])).rows[0].n).toBe(0);
+    });
+
+    // Publishing it again writes a revision without the picture
+    await page.getByRole('button', { name: es.Editor.actions.republish }).click();
+    await page.getByRole('dialog', { name: es.Editor.publish.republishTitle }).getByRole('button', { name: es.Editor.publish.confirm }).click();
+    await expect(page.getByText(es.Editor.pending)).toHaveCount(0, { timeout: 30_000 });
+    await visitor.page.reload();
+    await expect(visitor.page.getByRole('main').getByRole('img', { name: alt })).toHaveCount(0);
+    await visitor.context.close();
   });
 });
 
@@ -388,5 +472,19 @@ test.describe('who may reach the desk', () => {
   test('a visitor who is not signed in is sent to sign in and comes back', async ({ page }) => {
     await page.goto('/es/blog/escritorio/nuevo');
     await page.waitForURL(/\/es\/blog\/entrar\?next=%2Fes%2Fblog%2Fescritorio%2Fnuevo/);
+  });
+});
+
+// The retry of the deletions that failed: a route the Netlify scheduled function calls with a bearer token, which nobody else may use
+test.describe('the media cleanup retry', () => {
+  test('answers only to its token, and says how many rows it ran and whether they finished', async ({ request }) => {
+    expect((await request.post('/api/media-cleanup')).status()).toBe(401);
+    expect((await request.post('/api/media-cleanup', { headers: { authorization: 'Bearer not-the-token' } })).status()).toBe(401);
+    // Same number of characters as the token, more bytes: a refusal like any other, never a server error
+    expect((await request.post('/api/media-cleanup', { headers: { authorization: `Bearer ${'é'.repeat(cleanupToken.length)}` } })).status()).toBe(401);
+    const answer = await request.post('/api/media-cleanup', { headers: { authorization: `Bearer ${cleanupToken}` } });
+    expect(answer.status()).toBe(200);
+    expect(answer.headers()['cache-control']).toBe('no-store');
+    expect(await answer.json()).toEqual({ rows: expect.any(Number), settled: true });
   });
 });

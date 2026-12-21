@@ -29,11 +29,13 @@ export const people = [
   'supporter', 'toggler', 'cacher', 'staler', 'speeder', 'leaver', 'dropper', 'looker',
   // illustrations.spec.ts: the writer who asks for pictures, the editor who reviews them, and a writer with no part in the post
   'drawer', 'reviewer', 'outsider',
+  // accounts.spec.ts: the person who deletes an account that has an upload no published post shows
+  'departing',
 ] as const;
 // editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
 // after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader
 export const editorProjects = ['editor-desktop', 'editor-phone'] as const;
-export const editorPeople = ['chief', 'writer', 'bystander', 'illustrator'] as const;
+export const editorPeople = ['chief', 'writer', 'bystander', 'illustrator', 'passerby'] as const;
 export const allowlist = [
   ...lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`)),
   ...editorProjects.flatMap((project) => editorPeople.map((person) => `${project}-${person}@example.test`)),

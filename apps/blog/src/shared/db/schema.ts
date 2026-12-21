@@ -369,3 +369,25 @@ export const auditEvents = pgTable(
   },
   (t) => [index('audit_events_entity_idx').on(t.entityType, t.entityId)],
 );
+
+// Storage objects and CDN entries that still have to go, written in the same transaction as the change that made them unwanted (a tombstoned
+// asset, an unpublished post, a replaced share card) and removed only once the objects are deleted and the CDN is told. No foreign keys on purpose:
+// a row outlives the asset, the post and the user it came from. It holds object keys (an id and a width, never a name) and a reason code; last_error
+// is an error name or an HTTP status, never a message. Whether a public copy may still go is decided when the row runs, not when it is written
+export const mediaCleanup = pgTable(
+  'media_cleanup',
+  {
+    id: id(),
+    reason: text('reason').notNull(),
+    // The assets the keys belong to (for the audit of what a row was for; liveness is read from the keys)
+    mediaIds: uuid('media_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    objectKeys: text('object_keys').array().notNull().default(sql`'{}'::text[]`),
+    // Public keys (media/, og/) whose URLs are purged from the CDN after the objects are gone
+    purgeKeys: text('purge_keys').array().notNull().default(sql`'{}'::text[]`),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    createdAt: createdAt(),
+    nextAttemptAt: at('next_attempt_at').notNull().defaultNow(),
+  },
+  (t) => [index('media_cleanup_due_idx').on(t.nextAttemptAt, t.createdAt)],
+);

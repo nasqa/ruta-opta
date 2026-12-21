@@ -6,11 +6,12 @@ import { can, getActor } from '@/shared/auth/actor';
 import { formats, limits } from './constants';
 import { createDraft, failure, moveStatus, saveDraft } from './drafts';
 import type { PreviewResult, SaveResult, StepResult } from './dto';
-import { previewCard, unpublish } from './publish';
+import { previewCard } from './publish';
 import { cardText, locale, step, withActor } from './steps';
 
-// Thin: every action reads the session itself, validates what it was sent, and leaves the rules to drafts.ts and publish.ts. Publishing is not here:
-// it has one more gate than this module knows, so the route composes it (publishPost in server.ts)
+// Thin: every action reads the session itself, validates what it was sent, and leaves the rules to drafts.ts and publish.ts. Publishing, unpublishing
+// and withdrawing an image are not here: they need the media module and the illustrations' gate, which this module does not know, so the route
+// composes them (server.ts, desk/[id]/_components/desk-actions.ts)
 const taxonomy = z.object({
   authorIds: z.array(z.uuid()).max(limits.authors),
   termIds: z.array(z.uuid()).max(limits.terms),
@@ -58,13 +59,6 @@ export const withdrawPost = async (input: unknown): Promise<StepResult> => {
   if (!parsed.success) return failure('invalid');
 
   return withActor((actor) => moveStatus(actor, parsed.data, 'draft'));
-};
-
-export const unpublishPost = async (input: unknown): Promise<StepResult> => {
-  const parsed = step.safeParse(input);
-  if (!parsed.success) return failure('invalid');
-
-  return withActor((actor) => unpublish(actor, parsed.data));
 };
 
 export const previewOgCard = async (input: unknown): Promise<PreviewResult> => {

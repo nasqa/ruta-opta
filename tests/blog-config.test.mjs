@@ -11,7 +11,7 @@ let run = 0;
 const load = () => import(`${config}?case=${++run}`);
 
 // Everything next.config.ts reads, cleared first so a shell that sourced .env.example or runs on Netlify cannot skew a case
-const controlled = ['CONTEXT', 'AUTH_RATE_LIMIT', 'SITE_URL', 'URL', 'DEPLOY_PRIME_URL', 'BLOG_INDEXING', 'MAIL_ADAPTER', 'CAPTCHA_ADAPTER', 'STORAGE_ADAPTER', 'ILLUSTRATION_ADAPTER', 'ART_DIRECTOR_ADAPTER'];
+const controlled = ['CONTEXT', 'AUTH_RATE_LIMIT', 'SITE_URL', 'URL', 'DEPLOY_PRIME_URL', 'BLOG_INDEXING', 'MAIL_ADAPTER', 'CAPTCHA_ADAPTER', 'STORAGE_ADAPTER', 'CACHE_PURGE_ADAPTER', 'ILLUSTRATION_ADAPTER', 'ART_DIRECTOR_ADAPTER'];
 
 const withEnv = async (env, check) => {
   const wanted = { ...Object.fromEntries(controlled.map((name) => [name, undefined])), ...env };
@@ -83,7 +83,7 @@ test('the app reads its public address from SITE_URL alone, never from Netlify\'
   }
 });
 
-const live = { MAIL_ADAPTER: 'zeptomail', CAPTCHA_ADAPTER: 'turnstile', STORAGE_ADAPTER: 'r2', ILLUSTRATION_ADAPTER: 'elevenlabs' };
+const live = { MAIL_ADAPTER: 'zeptomail', CAPTCHA_ADAPTER: 'turnstile', STORAGE_ADAPTER: 'r2', CACHE_PURGE_ADAPTER: 'cloudflare', ILLUSTRATION_ADAPTER: 'elevenlabs' };
 
 test('a production build refuses every stand-in adapter except the art director\'s, which calls nothing', async () => {
   const production = { CONTEXT: 'production', SITE_URL: publicUrl, ...live };
@@ -93,6 +93,8 @@ test('a production build refuses every stand-in adapter except the art director\
   // The refusal names each stand-in it found and never the art director
   await assert.rejects(siteUrlOf({ ...production, MAIL_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }), { message: /set MAIL_ADAPTER to a live adapter/ });
   await assert.rejects(siteUrlOf({ ...production, ILLUSTRATION_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }), { message: /set ILLUSTRATION_ADAPTER to a live adapter/ });
+  // The purge adapter is covered by its name like every other *_ADAPTER: a purge that calls nothing would leave a deleted photo in the CDN
+  await assert.rejects(siteUrlOf({ ...production, CACHE_PURGE_ADAPTER: 'stand-in' }), { message: /set CACHE_PURGE_ADAPTER to a live adapter/ });
   await assert.rejects(
     siteUrlOf({ ...production, CAPTCHA_ADAPTER: 'stand-in', STORAGE_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }),
     ({ message }) => /CAPTCHA_ADAPTER/.test(message) && /STORAGE_ADAPTER/.test(message) && !/ART_DIRECTOR/.test(message),

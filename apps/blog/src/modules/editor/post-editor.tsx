@@ -6,12 +6,13 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useRef, useState } from 'react';
 import { isAllowedLinkHref } from '@/shared/rich-text/uri';
-import { savePost, submitPost, unpublishPost, withdrawPost } from './actions';
+import { savePost, submitPost, withdrawPost } from './actions';
 import { plainBody } from './body-images';
 import { type Details, DetailsPanel } from './details-panel';
-import type { DeskPost, EditorError, StepResult, TaxonomyOptions } from './dto';
+import type { DeskPost, EditorError, StepResult, TaxonomyOptions, WithdrawResult } from './dto';
 import { editorExtensions } from './editor-extensions';
 import { EditorToolbar } from './editor-toolbar';
+import { ImageWithdraw } from './image-withdraw';
 import { limits } from './constants';
 import styles from './post-editor.module.css';
 import { PublishDialog } from './publish-dialog';
@@ -28,6 +29,9 @@ type Props = {
   // Publishing has one more gate than this module knows (the illustrations' review), and modules do not import each other: the route hands in the
   // action, which is this module's publishPost (server.ts) with the gate
   publishAction: (input: unknown) => Promise<StepResult>;
+  // Unpublishing and withdrawing an image also need the media module (the public copies of the pictures), so the route hands those in as well
+  unpublishAction: (input: unknown) => Promise<StepResult>;
+  withdrawImageAction: (input: unknown) => Promise<WithdrawResult>;
   // The illustrations panel, rendered by the route (another module's component): shown below the details when the person may use it
   illustrations?: ReactNode;
   // `live` has `slug-placeholder` where the post's slug goes: the slug is only known after the first publish, and addresses come from paths.ts
@@ -61,7 +65,7 @@ const toDetails = (post: DeskPost, options: TaxonomyOptions): Details => {
   };
 };
 
-export const PostEditor = ({ post, options, imageDialog, publishAction, illustrations, links }: Props) => {
+export const PostEditor = ({ post, options, imageDialog, publishAction, unpublishAction, withdrawImageAction, illustrations, links }: Props) => {
   const t = useTranslations('Editor');
   const autosave = useAutosave<Draft>(saveDraft, post.version);
   const [title, setTitle] = useState(post.title);
@@ -80,7 +84,7 @@ export const PostEditor = ({ post, options, imageDialog, publishAction, illustra
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<EditorError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [changedSincePublish, setChangedSincePublish] = useState(false);
+  const [changedSincePublish, setChangedSincePublish] = useState(post.unpublishedChanges);
 
   const draftOf = (body: JSONContent): Draft => {
     const { title: nextTitle, summary: nextSummary, details: next } = fields.current;
@@ -156,6 +160,7 @@ export const PostEditor = ({ post, options, imageDialog, publishAction, illustra
     autosave.adopt(result.version);
     setStatus(result.postStatus);
     setSlug(result.slug);
+    if (result.warning) setNotice(t('warnings.cleanup'));
     done?.(result);
   };
 
@@ -226,6 +231,16 @@ export const PostEditor = ({ post, options, imageDialog, publishAction, illustra
       {post.can.edit && editor && <EditorToolbar editor={editor} onLink={openLink} onImage={() => setImageOpen(true)} />}
       <DetailsPanel details={details} options={options} viewer={post.viewer} disabled={disabled} onChange={changeDetails} />
       {illustrations}
+      {post.can.withdrawImage && (
+        <ImageWithdraw
+          images={post.withdrawable}
+          postId={post.id}
+          action={withdrawImageAction}
+          settle={autosave.flush}
+          // The server rewrote the draft (the picture is out of it, the version moved): the screen starts over from what is saved
+          onWithdrawn={() => window.location.reload()}
+        />
+      )}
       {shownProblem && (
         <p role="alert" className={`${styles.alert} t-body-md`}>
           {shownProblem}
@@ -324,7 +339,7 @@ export const PostEditor = ({ post, options, imageDialog, publishAction, illustra
         <div className={styles.dialog}>
           <p className="t-body-md">{t('unpublishDialog.text')}</p>
           <div className={styles.row}>
-            <Button type="button" loading={busy} onClick={() => void move(unpublishPost, () => setUnpublishOpen(false))}>
+            <Button type="button" loading={busy} onClick={() => void move(unpublishAction, () => setUnpublishOpen(false))}>
               {t('unpublishDialog.confirm')}
             </Button>
             <Button type="button" variant="default" onClick={() => setUnpublishOpen(false)} disabled={busy}>

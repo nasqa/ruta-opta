@@ -538,6 +538,26 @@
       "illustrations": "Hay ilustraciones que edición todavía no ha revisado. Hace falta revisarlas antes de publicar.",
       "unavailable": "No pudimos completar la acción ahora. Inténtalo de nuevo en un momento.",
       "state": "La entrada ya cambió de estado. Recarga la página."
+    },
+    "withdraw": {
+      "title": "Retirar imágenes",
+      "description": "Retira una imagen para siempre: se borran todas sus copias, públicas y privadas, y sale de todos los borradores. Úsalo si una familia retira su autorización o si las personas de la imagen no son las que se declararon.",
+      "people": "Aparecen personas",
+      "open": "Retirar",
+      "openLabel": "Retirar la imagen: {alt}",
+      "dialogTitle": "Retirar imagen",
+      "dialogText": "Se borran la imagen y todas sus copias y se quita de todos los borradores. No se puede deshacer. Si la entrada está publicada, hay que volver a publicarla.",
+      "reason": {
+        "label": "Motivo",
+        "consent_withdrawn": "Se retiró la autorización",
+        "people_presence": "Aparecen personas que no se habían declarado",
+        "other": "Otro motivo"
+      },
+      "confirm": "Retirar imagen",
+      "cancel": "Cancelar"
+    },
+    "warnings": {
+      "cleanup": "Hecho, pero la limpieza de las imágenes o de la caché no terminó del todo. Avisa a quien administra el sitio."
     }
   }
 }

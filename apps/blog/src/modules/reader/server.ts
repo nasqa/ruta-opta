@@ -6,6 +6,7 @@ import { tags } from '@/shared/cache-tags';
 import { db } from '@/shared/db/client';
 import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slugHistory, termTranslations, terms } from '@/shared/db/schema';
 import { env } from '@/shared/env';
+import { publicKeyOf } from '@/shared/media-variants';
 import { parseRichText } from '@/shared/rich-text/validate';
 import { coverPicture, toCover } from './cover';
 import type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermPage } from './dto';
@@ -38,10 +39,11 @@ const hasPublishedPost = (locale: string) =>
 const pageCountOf = (total: number) => Math.max(1, Math.ceil(total / pageSize));
 
 // Public address of a processed object (a cover variant, an OG card). Without the media origin there is no address: the picture is left out
-// rather than pointed at a guess
+// rather than pointed at a guess. An upload's row names its variants where they are born, under staged/; the address is the public copy's. Only
+// a picture the published revision shows is ever asked for here, and an editor's publish made its copy
 const mediaUrl = (key: string) => {
   const base = env().MEDIA_PUBLIC_BASE_URL;
-  return base ? new URL(key, base.endsWith('/') ? base : `${base}/`).href : null;
+  return base ? new URL(publicKeyOf(key), base.endsWith('/') ? base : `${base}/`).href : null;
 };
 
 const summaryColumns = {
@@ -157,7 +159,7 @@ const mediaIdsIn = (node: JSONContent): string[] => [...(node.type === 'image' &
 
 // The pictures a body points at, ready for <picture>: only finished, not deleted uploads. An id with no such asset has no entry, and the body
 // draws nothing for it
-const imagesOf = async (doc: JSONContent): Promise<Record<string, Cover>> => {
+const imagesOf = async (doc: JSONContent, urlOf: (mediaId: string, key: string) => string | null = (_mediaId, key) => mediaUrl(key)): Promise<Record<string, Cover>> => {
   const ids = [...new Set(mediaIdsIn(doc))];
   if (ids.length === 0) return {};
   const rows = await db()
@@ -167,7 +169,7 @@ const imagesOf = async (doc: JSONContent): Promise<Record<string, Cover>> => {
 
   return Object.fromEntries(rows.flatMap((row) => {
     // The alt is the body's own (PostBody sets it from the node): nothing a record says is drawn
-    const cover = toCover({ alt: '', variants: row.variants }, mediaUrl);
+    const cover = toCover({ alt: '', variants: row.variants }, (key) => urlOf(row.id, key));
     return cover ? [[row.id, cover]] : [];
   }));
 };
@@ -189,11 +191,12 @@ const checkedBody = (postId: string, raw: unknown): JSONContent | null => {
   return result.doc;
 };
 
-// A body and its pictures, checked the way a reader's page checks them. The desk's preview uses it on a draft, so what an author sees is what a reader will
-export const resolveBody = async (postId: string, raw: unknown): Promise<{ doc: JSONContent; images: Record<string, Cover> } | null> => {
+// A body and its pictures, checked the way a reader's page checks them. The desk's preview uses it on a draft, so what an author sees is what a reader
+// will; urlOf is how it names a picture that has no public address yet (the desk's private route, which the route hands in)
+export const resolveBody = async (postId: string, raw: unknown, urlOf?: (mediaId: string, key: string) => string | null): Promise<{ doc: JSONContent; images: Record<string, Cover> } | null> => {
   const doc = checkedBody(postId, raw);
 
-  return doc ? { doc, images: await imagesOf(doc) } : null;
+  return doc ? { doc, images: await imagesOf(doc, urlOf) } : null;
 };
 
 // A miss is cached too (null), under tags.slugs: publishing a post invalidates that tag, so a slug that was a 404 turns into the post

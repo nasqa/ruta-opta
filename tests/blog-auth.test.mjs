@@ -27,6 +27,7 @@ Object.assign(process.env, {
   MAIL_FROM_ADDRESS: 'blog@example.test',
   CAPTCHA_ADAPTER: 'stand-in',
   STORAGE_ADAPTER: 'stand-in',
+  CACHE_PURGE_ADAPTER: 'stand-in',
 });
 delete process.env.BETTER_AUTH_URL;
 delete process.env.BETTER_AUTH_TRUSTED_ORIGINS;
