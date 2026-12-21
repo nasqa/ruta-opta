@@ -35,7 +35,7 @@ export const people = [
 // editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
 // after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader
 export const editorProjects = ['editor-desktop', 'editor-phone'] as const;
-export const editorPeople = ['chief', 'writer', 'bystander', 'illustrator'] as const;
+export const editorPeople = ['chief', 'writer', 'bystander', 'illustrator', 'passerby'] as const;
 export const allowlist = [
   ...lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`)),
   ...editorProjects.flatMap((project) => editorPeople.map((person) => `${project}-${person}@example.test`)),

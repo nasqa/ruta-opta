@@ -174,7 +174,11 @@ test.describe('writing, publishing and unpublishing a post', () => {
     expect((await anonymous.request.get(`${origin}${source}`)).status()).toBe(401);
     await anonymous.close();
     const passerby = await newVisitor(browser, info, origin);
-    await signIn(passerby.page, address(info, 'bystander'));
+    // Someone who may write but has no part in this post: the 404 is about the post, not about the role. Their own address, because the reader of
+    // "who may reach the desk" runs side by side with this test and a new sign-in code replaces the one before it for the same address
+    const stranger = address(info, 'passerby');
+    grantRole(stranger, 'contributor');
+    await signIn(passerby.page, stranger);
     expect((await passerby.context.request.get(`${origin}${source}`)).status()).toBe(404);
     await passerby.context.close();
     await author.context.close();
