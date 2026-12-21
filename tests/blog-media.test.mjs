@@ -135,7 +135,7 @@ const steps = (overrides = {}) => {
     calls,
     requestUpload: async (input) => (calls.push(['request', input]), { status: 'ok', assetId: 'asset-1', url: 'https://storage.example/put', headers: { 'Content-Type': input.contentType } }),
     put: async (url, init) => (calls.push(['put', url, init.headers, init.body]), { ok: true }),
-    finishUpload: async (input) => (calls.push(['finish', input]), { status: 'ok', image: { mediaId: input.assetId, src: 'https://media.example/1600.webp', width: 1600, height: 900, alt: input.alt } }),
+    finishUpload: async (input) => (calls.push(['finish', input]), { status: 'ok', image: { mediaId: input.assetId, src: 'https://media.example/1600.webp', width: 1600, height: 900, alt: input.alt, people: false } }),
     ...overrides,
   };
 };

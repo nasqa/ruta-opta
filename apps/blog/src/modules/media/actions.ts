@@ -96,7 +96,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
     // The original goes only after the row says it is ready: if this fails the object waits for the bucket's lifecycle rule on uploads/
     await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${error instanceof Error ? error.name : 'unknown'})`));
 
-    return { status: 'ok', image: { mediaId: assetId, src: store.publicUrl(widest.key), width: processed.width, height: processed.height, alt } };
+    return { status: 'ok', image: { mediaId: assetId, src: store.publicUrl(widest.key), width: processed.width, height: processed.height, alt, people: peoplePresence === 'authorized' } };
   } catch (error) {
     if (error instanceof ImageRejected || error instanceof ObjectTooLargeError) {
       await rejectUpload(assetId);

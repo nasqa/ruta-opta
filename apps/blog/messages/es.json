@@ -52,7 +52,28 @@
     "home": "Ir al blog"
   },
   "Desk": {
-    "placeholder": "Escritorio"
+    "title": "Escritorio",
+    "intro": "Aquí escribes, revisas y publicas.",
+    "new": "Nueva entrada",
+    "team": "Equipo",
+    "mine": {
+      "title": "Mis entradas",
+      "empty": "Todavía no has empezado ninguna entrada."
+    },
+    "queue": {
+      "title": "Por revisar",
+      "empty": "No hay entradas esperando revisión."
+    },
+    "untitled": "Sin título",
+    "status": {
+      "draft": "Borrador",
+      "in_review": "En revisión",
+      "published": "Publicada",
+      "unpublished": "Despublicada"
+    },
+    "meta": "{status} · {date}",
+    "metaBy": "{status} · {date} · por {names}",
+    "edit": "Abrir"
   },
   "SignIn": {
     "title": "Entrar",
@@ -364,6 +385,158 @@
       "corrupt": "No pudimos abrir la imagen. Elige otra.",
       "network": "No hay conexión con el servidor. Revisa tu conexión e inténtalo de nuevo.",
       "file": "Elige una imagen JPG, PNG o WebP de hasta 12 MB."
+    }
+  },
+  "Editor": {
+    "new": {
+      "title": "Nueva entrada",
+      "intro": "Empieza con un título. Podrás cambiarlo mientras escribes.",
+      "label": "Título",
+      "submit": "Empezar a escribir",
+      "errors": {
+        "title": "Escribe un título de hasta 140 caracteres.",
+        "signIn": "Tu sesión terminó. Inicia sesión de nuevo.",
+        "forbidden": "Tu cuenta no puede escribir entradas.",
+        "unavailable": "No pudimos crear la entrada. Inténtalo de nuevo en un momento."
+      }
+    },
+    "title": {
+      "label": "Título",
+      "placeholder": "Título de la entrada"
+    },
+    "summary": {
+      "label": "Resumen",
+      "placeholder": "Dos frases que expliquen de qué trata",
+      "description": "Aparece en el listado y al compartir. Hasta 300 caracteres."
+    },
+    "body": {
+      "label": "Texto de la entrada",
+      "placeholder": "Cuenta tu historia…"
+    },
+    "toolbar": {
+      "label": "Formato del texto",
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "h2": "Título",
+      "h3": "Subtítulo",
+      "bullets": "Viñetas",
+      "numbers": "Numerada",
+      "quote": "Cita",
+      "link": "Enlace",
+      "image": "Imagen",
+      "undo": "Deshacer",
+      "redo": "Rehacer"
+    },
+    "link": {
+      "title": "Enlace",
+      "label": "Dirección",
+      "description": "Empieza con https://, mailto: o tel:",
+      "invalid": "Solo se permiten enlaces https, correo (mailto:) o teléfono (tel:).",
+      "apply": "Aplicar",
+      "remove": "Quitar enlace",
+      "cancel": "Cancelar"
+    },
+    "details": {
+      "title": "Detalles",
+      "format": "Formato",
+      "formats": {
+        "story": "Historia",
+        "news": "Noticia",
+        "opinion": "Opinión",
+        "report": "Reportaje",
+        "guide": "Guía"
+      },
+      "primary": "Tema principal",
+      "topics": "Otros temas",
+      "territories": "Territorios",
+      "territoriesHint": "Opcional: déjalo vacío si la entrada no es de un lugar.",
+      "none": "Ninguno",
+      "authors": "Autoría",
+      "authorsHint": "El orden es el de la firma.",
+      "addAuthor": "Añadir coautoría",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "remove": "Quitar",
+      "you": "{name} (tú)"
+    },
+    "save": {
+      "saved": "Guardado",
+      "saving": "Guardando…",
+      "unsaved": "Cambios sin guardar",
+      "failed": "No se pudo guardar. Se reintenta al seguir escribiendo.",
+      "conflict": "Esta entrada cambió en otra pestaña o por otra persona. Recarga la página para ver la última versión."
+    },
+    "status": {
+      "draft": "Borrador",
+      "in_review": "En revisión",
+      "published": "Publicada",
+      "unpublished": "Despublicada"
+    },
+    "pending": "Hay cambios sin publicar.",
+    "actions": {
+      "back": "Escritorio",
+      "preview": "Vista previa",
+      "submit": "Enviar a revisión",
+      "withdraw": "Retirar de revisión",
+      "publish": "Publicar",
+      "republish": "Publicar cambios",
+      "unpublish": "Despublicar",
+      "viewLive": "Ver publicada"
+    },
+    "missing": {
+      "title": "Para enviarla falta:",
+      "items": {
+        "title": "un título de al menos 5 caracteres",
+        "summary": "un resumen de al menos 20 caracteres",
+        "body": "más texto en el cuerpo",
+        "topic": "el tema principal",
+        "authors": "al menos una persona en la autoría"
+      }
+    },
+    "submitted": "Enviada a revisión. Una persona editora la leerá antes de publicarla.",
+    "publish": {
+      "title": "Publicar entrada",
+      "republishTitle": "Publicar cambios",
+      "intro": "Revisa cómo quedará antes de hacerla pública.",
+      "card": "Así se verá al compartirla",
+      "cardLoading": "Preparando la vista previa…",
+      "cardFailed": "No se pudo preparar la vista previa. Puedes publicar igual.",
+      "byline": "Autoría",
+      "topic": "Tema principal",
+      "address": "Dirección",
+      "addressFirst": "Se crea a partir del título y no cambia después.",
+      "people": "Confirmo que existe y está archivada la autorización escrita de las personas que aparecen en las imágenes.",
+      "confirm": "Publicar ahora",
+      "cancel": "Cancelar"
+    },
+    "unpublishDialog": {
+      "title": "Despublicar entrada",
+      "text": "La entrada deja de verse en el blog, en las páginas de autoría y de temas y en el feed. Puedes volver a publicarla en la misma dirección.",
+      "confirm": "Despublicar",
+      "cancel": "Cancelar"
+    },
+    "preview": {
+      "title": "Vista previa",
+      "note": "Así la verá quien lea, con lo último que guardaste.",
+      "back": "Volver a editar",
+      "empty": "Esta entrada todavía no tiene texto.",
+      "untitled": "Sin título"
+    },
+    "card": {
+      "by": "Por {names}"
+    },
+    "errors": {
+      "signIn": "Tu sesión terminó. Inicia sesión de nuevo.",
+      "forbidden": "Tu cuenta no puede hacer esto.",
+      "notFound": "No encontramos la entrada.",
+      "invalid": "No pudimos leer el contenido. Revisa el texto y vuelve a intentarlo.",
+      "conflict": "La entrada cambió mientras tanto. Recarga la página para ver la última versión.",
+      "taxonomy": "Hay un tema, territorio o autor que ya no está disponible. Revisa los detalles.",
+      "images": "Hay una imagen que no se subió con el botón Imagen. Bórrala e insértala de nuevo.",
+      "incomplete": "Todavía falta algo para continuar.",
+      "people": "Confirma la autorización de las personas que aparecen en las imágenes.",
+      "unavailable": "No pudimos completar la acción ahora. Inténtalo de nuevo en un momento.",
+      "state": "La entrada ya cambió de estado. Recarga la página."
     }
   }
 }

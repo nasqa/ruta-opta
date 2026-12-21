@@ -1,0 +1,180 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  /* The toolbar is fixed over the bottom of the screen: leave room so the last lines can be scrolled above it */
+  padding-block-end: calc(var(--control-height-lg) * 2);
+}
+
+.page > *,
+.dialog > * {
+  margin: 0;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.barEnd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.titleInput {
+  padding: 0;
+  text-wrap: balance;
+}
+
+.body {
+  min-block-size: calc(var(--space-9) * 2);
+}
+
+/* The editable text reads like the published page: the reader's measure and the same type */
+.prose {
+  min-block-size: calc(var(--space-9) * 2);
+  max-inline-size: var(--mantine-breakpoint-xs);
+  outline: none;
+  overflow-wrap: break-word;
+}
+
+.prose > * + * {
+  margin-block-start: var(--space-4);
+}
+
+.prose :global(p.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: inline-start;
+  block-size: 0;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.prose img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--shape-item);
+}
+
+.prose :global(.ProseMirror-selectednode) {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+}
+
+.prose blockquote {
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-width-state) solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+}
+
+.prose ul,
+.prose ol {
+  padding-inline-start: var(--space-5);
+}
+
+.toolbar {
+  position: fixed;
+  inset-inline: 0;
+  /* use-keyboard-inset.ts lifts it by the keyboard's height */
+  inset-block-end: 0;
+  z-index: var(--mantine-z-index-app);
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  overflow-x: auto;
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface-raised);
+}
+
+.toolbar > * {
+  flex: none;
+}
+
+.details,
+.authors {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.authorList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.authorRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rowActions,
+.row,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.dialog {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.cardImage {
+  inline-size: 100%;
+  max-inline-size: calc(var(--space-9) * 4);
+  aspect-ratio: 1200 / 630;
+  border-radius: var(--shape-item);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.missing {
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+}
+
+.missing ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-5);
+}
+
+.alert {
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--alert-danger-border);
+  border-radius: var(--shape-item);
+  background: var(--alert-danger-bg);
+  color: var(--alert-danger-fg);
+}
+
+.notice {
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+  background: var(--color-surface-subtle);
+}

@@ -1,5 +1,5 @@
 // What the browser gets back; no storage key of a private upload and no row ever leaves the server
-export type UploadedImage = { mediaId: string; src: string; width: number; height: number; alt: string };
+export type UploadedImage = { mediaId: string; src: string; width: number; height: number; alt: string; people: boolean };
 
 export type UploadError = 'signIn' | 'forbidden' | 'invalid' | 'limit' | 'unavailable' | 'missing' | 'tooLarge' | 'type' | 'mismatch' | 'animated' | 'pixels' | 'small' | 'corrupt';
 

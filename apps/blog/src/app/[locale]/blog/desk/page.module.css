@@ -1,0 +1,50 @@
+.page,
+.skeleton {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.head,
+.section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head > *,
+.section > *,
+.item > * {
+  margin: 0;
+}
+
+.head p {
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+  overflow-wrap: anywhere;
+}
+
+.item p:nth-child(n + 2) {
+  color: var(--color-text-secondary);
+}
