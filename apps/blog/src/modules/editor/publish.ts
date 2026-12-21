@@ -9,6 +9,7 @@ import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slu
 import { publishTags } from '@/shared/cache-tags';
 import { canonicalVariant } from '@/shared/media-variants';
 import { mediaIdsOf } from './body-images';
+import { storeCard } from './card-store';
 import type { MediaPort } from './media-port';
 import { audit, coverAltOf, failure, loadPost, ownerOf, sameVersion, storedBody, taxonomyFacts, versionMatches } from './drafts';
 import type { PostRow } from './drafts';
@@ -117,6 +118,7 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   const now = new Date();
   const guardId = await media.guard(shown);
   let retired: string[] = [];
+  let revisionId = '';
   let slug = row.slug;
   try {
     slug = await db().transaction(async (tx) => {
@@ -130,6 +132,7 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
         .values({ postId: row.id, kind: 'published', createdById: actor.userId, ...revisionColumns({ ...row, body: body.body }, taxonomy, coverAlt) })
         .returning({ id: postRevisions.id });
       if (!revision) throw new Error('no revision');
+      revisionId = revision.id;
       if (!locked.slug) await tx.insert(slugHistory).values({ entityType: 'post', entityId: row.id, locale: row.locale, slug: finalSlug });
       await tx
         .update(posts)
@@ -161,24 +164,27 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   } catch (error) {
     // The copies this publish may have made: removed unless a published revision shows them (the guard row says which)
     if (guardId) await media.process([guardId]);
-    if (error instanceof Error && (error.message === 'stale' || error.name === 'MediaGone')) return failure('conflict');
+    if (error instanceof Error && (error.message === 'stale' || error.name === 'MediaGone' || error.name === 'GuardLost')) return failure('conflict');
     // Two editors publishing namesakes at once: the unique address went to the other one
     if (uniqueViolation(error)) return failure('conflict');
     throw error;
   }
 
   // The card: best effort, after the post is public. A failure leaves the post without one (the page then has no og:image) and is logged by renderOgCard.
-  // The card it replaces is queued for deletion in the transaction that points the post at the new one
+  // Its key is written down (a guard row, committed) before the object exists, and the post only points at it if, under the post's lock, it is still the
+  // post this publish made: published, with the revision this publish wrote, the same cover, and that cover not withdrawn. Otherwise the card is
+  // queued for deletion instead, and so is the one it would have replaced when it does take its place
   try {
     const card = await renderOgCard(await cardInput(row, taxonomy.authorIds, text));
-    await storage().put(card.key, card.jpeg, 'image/jpeg', card.cacheControl);
-    const replaced = await db().transaction(async (tx) => {
-      const [current] = await tx.select({ key: posts.ogImageKey }).from(posts).where(eq(posts.id, row.id)).for('update');
-      await tx.update(posts).set({ ogImageKey: card.key }).where(eq(posts.id, row.id));
-
-      return current?.key && current.key !== card.key ? media.retireIn(tx, [], [current.key]) : [];
-    });
-    retired = [...retired, ...replaced];
+    const cardGuard = await media.guard([], [card.key]);
+    try {
+      await storage().put(card.key, card.jpeg, 'image/jpeg', card.cacheControl);
+      const queuedCard = await db().transaction((tx) => storeCard(tx, media, { postId: row.id, revisionId, coverMediaId: row.coverMediaId, cardKey: card.key, guardId: cardGuard }));
+      retired = [...retired, ...queuedCard];
+    } catch (error) {
+      if (cardGuard) await media.process([cardGuard]);
+      throw error;
+    }
   } catch (error) {
     console.error(`og: no card for post ${row.id} (${error instanceof Error ? error.name : 'unknown'})`);
   }

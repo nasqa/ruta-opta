@@ -8,7 +8,8 @@ export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 export type Settled = { settled: boolean };
 
 export type MediaPort = {
-  guard: (mediaIds: string[]) => Promise<string | null>;
+  guard: (mediaIds: string[], extraKeys?: string[]) => Promise<string | null>;
+  release: (tx: Db, guardId: string) => Promise<void>;
   promote: (tx: Db, mediaIds: string[], guardId?: string | null) => Promise<void>;
   retireIn: (tx: Db, mediaIds: string[], extraKeys?: string[]) => Promise<string[]>;
   eraseIn: (tx: Db, mediaIds: string[], extraKeys?: string[]) => Promise<string[]>;

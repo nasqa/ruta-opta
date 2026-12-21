@@ -41,6 +41,14 @@ export class MediaGone extends Error {
   }
 }
 
+// The row that named the copies a publish makes is gone (a cleanup took it): the publish stops before it copies anything nobody would remove
+export class GuardLost extends Error {
+  constructor() {
+    super('media: the guard of this publish is gone');
+    this.name = 'GuardLost';
+  }
+}
+
 const immutable = 'public, max-age=31536000, immutable';
 const maxVariantBytes = 16 * 1024 * 1024;
 const contentTypeOf = (variant: MediaVariant) => (variant.format === 'webp' ? 'image/webp' : 'image/jpeg');
@@ -48,6 +56,9 @@ const unique = <T>(values: T[]) => [...new Set(values)];
 // media/<asset id>/<width>.<ext> and staged/<asset id>/…: the asset a key belongs to (an illustration's key has no id right after the prefix)
 const assetOfKey = (key: string) => /^(?:media|staged)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//.exec(key)?.[1];
 const minute = 60_000;
+// A publish's guard row is not due for this long, so the retry never claims it while its publish is still running; the publish deletes it, and the cleanup
+// of one that was left behind comes after
+const guardGrace = 15 * minute;
 const backoff = (attempts: number) => Math.min(2 ** attempts * minute, 360 * minute);
 
 // What a log line and last_error may say about a failure: its name and an HTTP status, never its message
@@ -83,10 +94,13 @@ export const createMediaLifecycle = ({ db, storage, purge, now = () => new Date(
   const stagedPublicKeys = (assets: { variants: MediaVariant[] }[]) => assets.flatMap((asset) => asset.variants.filter((variant) => isStagedKey(variant.key)).map((variant) => publicKeyOf(variant.key)));
 
   // Writes the row. Keys that cannot be storage keys (a fixture, a stray value) are left out: they name nothing a delete could reach
-  const enqueue = async (writer: Db, entry: { reason: string; mediaIds: string[]; keys: string[] }) => {
+  const enqueue = async (writer: Db, entry: { reason: string; mediaIds: string[]; keys: string[]; notBefore?: Date }) => {
     const keys = unique(entry.keys.filter(isStorageKey));
     if (keys.length === 0) return [];
-    const [row] = await writer.insert(mediaCleanup).values({ reason: entry.reason, mediaIds: unique(entry.mediaIds), objectKeys: keys, purgeKeys: keys.filter(isPublicKey) }).returning({ id: mediaCleanup.id });
+    const [row] = await writer
+      .insert(mediaCleanup)
+      .values({ reason: entry.reason, mediaIds: unique(entry.mediaIds), objectKeys: keys, purgeKeys: keys.filter(isPublicKey), ...(entry.notBefore ? { nextAttemptAt: entry.notBefore } : {}) })
+      .returning({ id: mediaCleanup.id });
 
     return row ? [row.id] : [];
   };
@@ -141,21 +155,28 @@ export const createMediaLifecycle = ({ db, storage, purge, now = () => new Date(
   };
 
   return {
-    // The row of a publish that is about to copy these pictures, written and committed on its own BEFORE the publish transaction and deleted by that
-    // transaction (promote). A publish that fails, or a process that dies, after the copy leaves it behind for process to find: it removes the
-    // copies unless a published revision shows them by then
-    guard: async (ids: string[]): Promise<string | null> => {
+    // The row of a publish that is about to write objects (the public copies of these pictures, and extra keys such as the post's new share card),
+    // written and committed on its own BEFORE anything is written and deleted by the transaction that makes the objects part of the site (promote, or
+    // release). A publish that fails, or a process that dies, in between leaves it behind: the cleanup removes the objects unless a published revision
+    // (or a post's card) shows them by then. It is not due for a while, so the retry does not claim it while its publish is still running
+    guard: async (ids: string[], extraKeys: string[] = []): Promise<string | null> => {
       const uploads = await uploadsAmong(db, ids);
-      const [id] = await enqueue(db, { reason: 'publish_guard', mediaIds: uploads.map((asset) => asset.id), keys: stagedPublicKeys(uploads) });
+      const [id] = await enqueue(db, { reason: 'publish_guard', mediaIds: uploads.map((asset) => asset.id), keys: [...stagedPublicKeys(uploads), ...extraKeys], notBefore: new Date(now().getTime() + guardGrace) });
 
       return id ?? null;
     },
+
+    // Inside the transaction that made the guarded objects part of the site (or decided they are not): the guard has done its job
+    release: async (tx: Db, guardId: string) => void (await tx.delete(mediaCleanup).where(eq(mediaCleanup.id, guardId))),
 
     // Called inside the publish transaction, after the post is locked and its version checked. Locks the assets FOR SHARE (a withdrawal holds them
     // FOR UPDATE), refuses a tombstone, and copies only live, ready, staged uploads. The transaction is the reader: the local database serves one
     // connection, so a query on the pool from here would wait for itself forever. Throws when a staged variant is gone, so a post never goes out
     // with a picture that has no bytes. An upload from before staging has nothing to copy
     promote: async (tx: Db, ids: string[], guardId?: string | null) => {
+      // The guard is held for the rest of this transaction: a cleanup that already took it has removed what it named, and this publish must not copy
+      // on top of that, and one that comes later skips it. Rows are locked in one order everywhere: the guard, then the assets
+      if (guardId && (await tx.select({ id: mediaCleanup.id }).from(mediaCleanup).where(eq(mediaCleanup.id, guardId)).for('update')).length === 0) throw new GuardLost();
       const wanted = unique(ids);
       const assets = wanted.length === 0 ? [] : await tx.select({ id: mediaAssets.id, kind: mediaAssets.kind, status: mediaAssets.status, variants: mediaAssets.variants, deletedAt: mediaAssets.deletedAt }).from(mediaAssets).where(inArray(mediaAssets.id, wanted)).orderBy(asc(mediaAssets.id)).for('share');
       if (assets.length !== wanted.length || assets.some((asset) => asset.deletedAt)) throw new MediaGone();
@@ -197,6 +218,9 @@ export const createMediaLifecycle = ({ db, storage, purge, now = () => new Date(
     },
 
     process,
+
+    // Objects written for an asset that was erased while its upload was being processed: nothing may keep them. Written down, then deleted
+    abandon: async (keys: string[]) => process(await enqueue(db, { reason: 'erase', mediaIds: [], keys })),
 
     // The retry: every row that is due, oldest first, a few at a time (a scheduled function has 30 seconds). Says how many it ran and whether all of them finished
     processPending: async (limit = 25) => {

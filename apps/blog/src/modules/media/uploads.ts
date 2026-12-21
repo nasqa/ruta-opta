@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/shared/db/client';
 import { actionLimits, mediaAssets } from '@/shared/db/schema';
 import type { MediaVariant } from '@/shared/media-variants';
@@ -23,12 +23,12 @@ export const insertPendingUpload = (id: string, ownerUserId: string, originalKey
   db().insert(mediaAssets).values({ id, ownerUserId, kind: 'upload', status: 'pending', originalKey });
 
 // Only the person who started an upload can finish it, and only once: pending becomes processing in one statement, so two taps (or two
-// tabs) cannot both process it
-export const claimPendingUpload = async (id: string, ownerUserId: string) => {
-  const [asset] = await db()
+// tabs) cannot both process it. An upload that was erased (the account is being deleted) cannot be claimed
+export const claimPendingUpload = async (id: string, ownerUserId: string, database: Pick<ReturnType<typeof db>, 'update'> = db()) => {
+  const [asset] = await database
     .update(mediaAssets)
     .set({ status: 'processing' })
-    .where(and(eq(mediaAssets.id, id), eq(mediaAssets.ownerUserId, ownerUserId), eq(mediaAssets.kind, 'upload'), eq(mediaAssets.status, 'pending')))
+    .where(and(eq(mediaAssets.id, id), eq(mediaAssets.ownerUserId, ownerUserId), eq(mediaAssets.kind, 'upload'), eq(mediaAssets.status, 'pending'), isNull(mediaAssets.deletedAt)))
     .returning({ id: mediaAssets.id, originalKey: mediaAssets.originalKey });
 
   return asset;
@@ -50,5 +50,6 @@ type Ready = {
   authorizationRef: string | null;
 };
 
-export const completeUpload = (id: string, ready: Ready) =>
-  db().update(mediaAssets).set({ ...ready, status: 'ready', originalKey: null }).where(eq(mediaAssets.id, id));
+// Says whether the row took it: an upload erased while it was being processed stays a tombstone, and the caller must remove what it wrote
+export const completeUpload = async (id: string, ready: Ready, database: Pick<ReturnType<typeof db>, 'update'> = db()) =>
+  (await database.update(mediaAssets).set({ ...ready, status: 'ready', originalKey: null }).where(and(eq(mediaAssets.id, id), isNull(mediaAssets.deletedAt))).returning({ id: mediaAssets.id })).length > 0;

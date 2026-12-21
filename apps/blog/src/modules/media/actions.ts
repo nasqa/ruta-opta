@@ -12,6 +12,7 @@ import { canonicalVariant, declaredTypeOf, previewFile, stagedVariantKey, upload
 import { acceptedTypes, maxAltLength, maxAuthorizationRefLength, maxUploadBytes, minAltLength, peoplePresences } from './constants';
 import type { FinishUploadResult, RequestUploadResult, UploadError } from './dto';
 import { ImageRejected, processImage } from './process-image';
+import { mediaLifecycle } from './server';
 import { claimPendingUpload, completeUpload, insertPendingUpload, rejectUpload, releaseUpload, takeUploadAllowance } from './uploads';
 
 const failed = (error: UploadError) => ({ status: 'error', error }) as const;
@@ -89,7 +90,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
     );
     const widest = canonicalVariant(variants);
     if (!widest) throw new Error('no webp variant');
-    await completeUpload(assetId, {
+    const completed = await completeUpload(assetId, {
       variants,
       width: processed.width,
       height: processed.height,
@@ -98,6 +99,12 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
       peoplePresence,
       authorizationRef: peoplePresence === 'authorized' ? (authorizationRef ?? null) : null,
     });
+    if (!completed) {
+      // Erased while it was being processed: the tombstone's own cleanup ran (or will) without knowing these variants, so they are queued here and removed
+      await mediaLifecycle().abandon(variants.map((variant) => variant.key));
+
+      return failed('invalid');
+    }
     // The original goes only after the row says it is ready: if this fails the object waits for the bucket's lifecycle rule on uploads/
     await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${error instanceof Error ? error.name : 'unknown'})`));
 
