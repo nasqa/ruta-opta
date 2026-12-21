@@ -155,7 +155,12 @@
     }
   },
   "Reactions": {
-    "placeholder": "Apoyo"
+    "label": "Apoyo",
+    "count": "{count, plural, =0 {Sé la primera persona en apoyar esta entrada} one {# persona apoya esta entrada} other {# personas apoyan esta entrada}}",
+    "errors": {
+      "tooFast": "Vas muy rápido. Espera un minuto e inténtalo de nuevo.",
+      "failed": "No pudimos guardar tu apoyo. Inténtalo de nuevo."
+    }
   },
   "Share": {
     "placeholder": "Compartir"
