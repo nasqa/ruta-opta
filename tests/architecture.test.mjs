@@ -8,7 +8,6 @@ import { ESLint } from 'eslint';
 import stylelint from 'stylelint';
 
 const root = join(import.meta.dirname, '..');
-const src = join(root, 'apps/landing/src');
 const eslint = new ESLint({ cwd: root });
 
 const messages = {
@@ -46,7 +45,8 @@ const assertClean = (reports) => assert.deepEqual(reports, [], summary(reports))
 
 // Boundaries skips imports its resolver cannot find on disk, so the imported modules are real files.
 // Unique folder names keep parallel runs apart; finally removes them even when an assertion fails.
-const withModules = async (files, check) => {
+const withModules = async (files, check, app = 'landing') => {
+  const src = join(root, 'apps', app, 'src');
   const id = randomBytes(4).toString('hex');
   const name = (module) => `${module}-${id}`;
   const folders = [...new Set(Object.keys(files).map((file) => file.split('/')[0]))];
@@ -259,7 +259,7 @@ test('every rule is an error or off, never a warning', async () => {
 const lintCss = async (code) => {
   const { results } = await stylelint.lint({
     code,
-    codeFilename: join(src, 'app/[locale]/probe/page.module.css'),
+    codeFilename: join(root, 'apps/landing/src/app/[locale]/probe/page.module.css'),
     configFile: join(root, 'stylelint.config.mjs'),
   });
   return results[0].warnings;
@@ -388,6 +388,53 @@ test("Next's special files at the src root are known files", async () => {
   // Only those names: any other file at the src root is still out of place
   assertReported(await lint('apps/landing/src/setup.ts', 'export const x = 1;\n'), 'boundaries/no-unknown-files');
 });
+
+// The same rules bind every app: the blog is the second one, and its src has modules of its own
+for (const app of ['blog']) {
+  const route = `apps/${app}/src/app/[locale]/probe/page.tsx`;
+
+  test(`${app}: a module cannot import another module`, () =>
+    withModules(
+      { 'a/index.ts': 'export const a = 1;\n', 'b/index.ts': 'export const b = 1;\n' },
+      async (name) => {
+        const reports = await lint(`apps/${app}/src/modules/${name('a')}/use-b.ts`, `import { b } from '@/modules/${name('b')}';\n\nexport const useB = b;\n`);
+        assertReported(reports, 'boundaries/dependencies', messages.moduleToModule(name('b')));
+      },
+      app,
+    ));
+
+  test(`${app}: a route imports a module only through its entry files`, () =>
+    withModules(
+      { 'a/index.ts': 'export const a = 1;\n', 'a/server.ts': 'export const aServer = 1;\n', 'a/ui/form.ts': 'export const form = 1;\n' },
+      async (name) => {
+        assertReported(
+          await lint(route, `import { form } from '@/modules/${name('a')}/ui/form';\n\nexport const value = form;\n`),
+          'boundaries/dependencies',
+          messages.routeToModuleInternals,
+        );
+        assertClean(await lint(route, `import { a } from '@/modules/${name('a')}';\n\nexport const value = a;\n`));
+        assertClean(await lint(route, `import { aServer } from '@/modules/${name('a')}/server';\n\nexport const value = aServer;\n`));
+      },
+      app,
+    ));
+
+  test(`${app}: shared cannot import a module`, () =>
+    withModules(
+      { 'a/index.ts': 'export const a = 1;\n' },
+      async (name) => {
+        const reports = await lint(`apps/${app}/src/shared/probe.ts`, `import { a } from '@/modules/${name('a')}';\n\nexport const value = a;\n`);
+        assertReported(reports, 'boundaries/dependencies', messages.sharedToModule);
+      },
+      app,
+    ));
+
+  test(`${app}: files outside a known element are reported, and the other app is out of reach`, async () => {
+    assertReported(await lint(`apps/${app}/src/misc/x.ts`, 'export const x = 1;\n'), 'boundaries/no-unknown-files');
+    const other = app === 'blog' ? 'landing' : 'blog';
+    const reports = await lint(`apps/${app}/src/app/probe.ts`, `import { routing } from '../../../${other}/src/i18n/routing';\n\nexport const value = routing;\n`);
+    assertReported(reports, 'boundaries/dependencies');
+  });
+}
 
 const stylelintCommand = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).scripts.lint.split(' && ').find((command) => command.startsWith('stylelint'));
 const runStylelint = () =>

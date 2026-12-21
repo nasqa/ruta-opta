@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "id": "expire-backups",
+      "enabled": true,
+      "conditions": { "prefix": "backups/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 3024000 } }
+    }
+  ]
+}

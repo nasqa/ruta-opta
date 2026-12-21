@@ -1,0 +1,22 @@
+.body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.body > * {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.alert {
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--alert-danger-border);
+  border-radius: var(--shape-item);
+  background: var(--alert-danger-bg);
+  color: var(--alert-danger-fg);
+}

@@ -1,0 +1,28 @@
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.meta a {
+  color: inherit;
+}
+
+/* The dot between the byline and the date is decoration: it is not text a reader or a screen reader needs */
+.meta > * + *::before {
+  content: '·';
+  margin-inline-end: var(--space-2);
+}
+
+/* On a phone the byline and the dates stack, so the dot never starts a wrapped line */
+@media (max-width: 30em) {
+  .meta {
+    flex-direction: column;
+  }
+
+  .meta > * + *::before {
+    content: none;
+  }
+}

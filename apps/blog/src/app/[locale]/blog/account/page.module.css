@@ -1,0 +1,58 @@
+.page,
+.skeleton {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--mantine-breakpoint-xs);
+  margin-inline: auto;
+  width: 100%;
+}
+
+.page > *,
+.skeleton > *,
+.facts > div > *,
+.danger > * {
+  margin: 0;
+}
+
+.page a {
+  color: var(--color-action-text-low);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--color-text-secondary);
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+}
+
+.danger {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding-top: var(--space-5);
+  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+@media (max-width: 30em) {
+  .actions button,
+  .danger button {
+    min-height: var(--control-height-lg);
+  }
+
+  .actions > * {
+    flex: 1;
+  }
+}

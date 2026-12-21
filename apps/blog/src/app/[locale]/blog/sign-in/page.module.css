@@ -1,0 +1,20 @@
+/* A narrow column: a form, not an article */
+.page,
+.skeleton {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--mantine-breakpoint-xs);
+  margin-inline: auto;
+  width: 100%;
+}
+
+.page > *,
+.skeleton > * {
+  margin: 0;
+}
+
+.page a {
+  color: var(--color-action-text-low);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}

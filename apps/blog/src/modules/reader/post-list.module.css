@@ -1,0 +1,34 @@
+.list {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-5);
+  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.item > * {
+  margin: 0;
+}
+
+.item h2 a {
+  color: var(--color-text-primary);
+  text-decoration: none;
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+.item h2 a:hover,
+.item h2 a:focus-visible {
+  text-decoration-line: underline;
+}
+
+.format {
+  color: var(--color-text-secondary);
+}

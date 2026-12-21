@@ -11,7 +11,8 @@
   "scripts": {
     "check": "npm run typecheck && npm run lint && npm test",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "eslint . && stylelint \"apps/**/*.css\" \"packages/**/*.css\" --allow-empty-input",
+    "lint": "eslint . && stylelint \"apps/**/*.css\" \"packages/**/*.css\" --allow-empty-input && npm run deps",
+    "deps": "node scripts/depcruise.mjs",
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.mjs\"",
     "e2e": "npm run e2e --workspaces --if-present",
     "check:pending": "node scripts/check-pending.mjs",
@@ -30,7 +31,8 @@
     "sharp": "^0.35.5",
     "simple-git-hooks": "^2.14.0",
     "stylelint": "^18.1.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "dependency-cruiser": "^18.9.1"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged"

@@ -1,0 +1,9 @@
+.page,
+.skeleton {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.page > * {
+  min-width: 0;
+}

@@ -1,0 +1,46 @@
+import Image from '@tiptap/extension-image';
+import StarterKit from '@tiptap/starter-kit';
+import { isAllowedLinkHref } from './uri';
+
+// The ONE extension list: the editor builds its schema from it and the server renders and validates with it, so what an author can write is
+// exactly what a reader can see. It is also the closed schema: a node or mark that is not here does not exist. Start small, because removing
+// something later breaks the posts that used it and adding it back is free.
+//
+// Imported by client code (the editor island) as well as the server: no server-only here, no env, no renderer.
+//
+// StarterKit v3 already registers Link and Underline, so Link is configured through it: a second Link would be a duplicate extension.
+// The editor may add its own editor-only extensions (placeholder, bubble menu) on top of this list; they must not change the schema.
+// An image in a stored body is a reference: {mediaId, alt, width, height} and no address. The media module owns the picture (its processed variants,
+// its alt text); the reader looks the id up and draws a <picture> from the media origin, so nothing in a body can point a reader's browser at
+// another host. `src` stays declared, because the editor needs an address to show the picture while it is being written; the server drops it
+// before a body is stored, and validate.ts refuses a stored image that carries one next to a mediaId.
+export const headingLevels: (2 | 3)[] = [2, 3];
+
+export const richTextExtensions = [
+  StarterKit.configure({
+    // The post's title is the page's only h1
+    heading: { levels: headingLevels },
+    code: false,
+    codeBlock: false,
+    strike: false,
+    underline: false,
+    link: {
+      openOnClick: false,
+      isAllowedUri: (url) => isAllowedLinkHref(url),
+      // No target: a link opens where the reader chose, and the server's renderer sets rel itself
+      HTMLAttributes: { rel: 'noopener noreferrer', target: null },
+    },
+  }),
+  Image.extend({
+    addAttributes() {
+      return {
+        ...this.parent?.(),
+        mediaId: {
+          default: null,
+          parseHTML: (element) => element.getAttribute('data-media-id'),
+          renderHTML: (attributes) => (attributes.mediaId ? { 'data-media-id': attributes.mediaId } : {}),
+        },
+      };
+    },
+  }).configure({ inline: false, allowBase64: false }),
+];

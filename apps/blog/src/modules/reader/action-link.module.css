@@ -1,0 +1,52 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height-lg);
+  padding-inline: var(--space-5);
+  border: var(--border-width-hairline) solid transparent;
+  border-radius: var(--shape-item);
+  text-align: center;
+  text-decoration: none;
+}
+
+.link:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.primary {
+  border-color: var(--button-primary-border-rest);
+  background: var(--button-primary-bg-rest);
+  color: var(--button-primary-fg-rest);
+}
+
+.primary:hover {
+  border-color: var(--button-primary-border-hover);
+  background: var(--button-primary-bg-hover);
+  color: var(--button-primary-fg-hover);
+}
+
+.primary:active {
+  border-color: var(--button-primary-border-active);
+  background: var(--button-primary-bg-active);
+  color: var(--button-primary-fg-active);
+}
+
+.secondary {
+  border-color: var(--button-secondary-border-rest);
+  background: var(--button-secondary-bg-rest);
+  color: var(--button-secondary-fg-rest);
+}
+
+.secondary:hover {
+  border-color: var(--button-secondary-border-hover);
+  background: var(--button-secondary-bg-hover);
+  color: var(--button-secondary-fg-hover);
+}
+
+.secondary:active {
+  border-color: var(--button-secondary-border-active);
+  background: var(--button-secondary-bg-active);
+  color: var(--button-secondary-fg-active);
+}

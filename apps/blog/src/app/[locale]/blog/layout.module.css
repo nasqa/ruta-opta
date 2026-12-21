@@ -1,0 +1,9 @@
+/* The reading column: as wide as the pages' text container, centred, on the canvas */
+.main {
+  display: grid;
+  gap: var(--space-7);
+  max-width: var(--mantine-breakpoint-md);
+  margin-inline: auto;
+  padding: var(--space-7) var(--space-inset-page);
+  align-content: start;
+}

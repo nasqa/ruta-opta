@@ -1,0 +1,4 @@
+/* Mantine reads size="auto" as the name of a size it does not have, so a bottom sheet fell back to the whole screen: this one is as tall as its form */
+.content {
+  height: auto;
+}

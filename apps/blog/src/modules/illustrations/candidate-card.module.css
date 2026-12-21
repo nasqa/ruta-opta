@@ -1,0 +1,94 @@
+.card {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+  background: var(--color-surface-raised);
+}
+
+.card[data-chosen] {
+  border-color: var(--color-border-interactive);
+  border-width: var(--border-width-state);
+}
+
+.card > p {
+  margin: 0;
+}
+
+.figure {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.figure figcaption {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--shape-item);
+  background: var(--color-surface-subtle);
+}
+
+.frame[data-purpose='section'] {
+  aspect-ratio: 3 / 2;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.none {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.badge {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--shape-item);
+  background: var(--badge-neutral-bg);
+  color: var(--badge-neutral-fg);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.form > p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 30em) {
+  .buttons > button {
+    flex: 1 1 100%;
+    min-height: var(--control-height-lg);
+  }
+}

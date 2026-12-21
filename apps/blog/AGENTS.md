@@ -1,0 +1,87 @@
+# Blog conventions
+
+The blog is `apps/blog`, served later under `www.rutaopta.org/es/blog/*` (decision 0007 in `docs/decisions/`). It is its own app: Next.js with Cache Components, the Opta theme, Drizzle on Postgres. The root `AGENTS.md` rules (where code goes, lint, i18n, UI) apply here too; this file holds what is specific to the blog.
+
+## Run it locally
+
+Everything runs on stand-ins: no outside service, no secret. From the repo root:
+
+```sh
+npm run db:local -w apps/blog              # PGlite on postgres://postgres@127.0.0.1:5433/postgres (add -- --memory for a throwaway one)
+set -a; . apps/blog/.env.example; set +a   # the stand-in environment; .env.example is not loaded by Next
+npm run db:migrate -w apps/blog            # drizzle/ migrations under an advisory lock
+npm run db:seed -w apps/blog               # 2 authors, 3 topics, 3 territories, 4 published posts; safe to repeat
+npm run dev -w apps/blog                   # http://localhost:3200/es/blog
+```
+
+- `LOCAL_DB_PORT=5441` moves the database; point `DATABASE_URL` at it. The seed refuses a database that is not local unless `--allow-remote`.
+- `npm run db:seed -w apps/blog -- --content demo.json` loads an outside file of the same shape as `sample` in `scripts/seed.mjs` (a Spanish demo kept out of the repo). Sample content in the repo is English.
+- `next build` and `next start` need the database and the whole environment, like the server: `instrumentation.ts` parses it at boot and `generateStaticParams` reads the posts. Build, then `npm run start -w apps/blog`. Stop `next start` before rebuilding: a running server writes pages it renders on demand into `.next` and can leave the new build with stale ones.
+- Port 3100 belongs to the landing's e2e and 3200 to this app's dev and start. A boot with a broken environment does not exit: every request answers 500 and the log lists each variable by name.
+
+## End to end and the budget
+
+- `npm run e2e -w apps/blog` and `npm run budget -w apps/blog` both start `scripts/test-server.mjs`: a throwaway in-memory PGlite on `BLOG_E2E_DB_PORT` (5540 by default), the schema, the seed's tables loaded with `scripts/e2e-data.mjs` (16 posts, a thin topic and territory, an author without a post, a cover and an OG key, a body with every node, a body the reader must refuse, old slugs), then `next build` and `next start` on `BLOG_E2E_PORT` (3400 by default). The pages are prerendered from that data, so the build must read it: never point the specs at an older build (`E2E_SKIP_BUILD=1` is for iterating only). Every adapter is a stand-in and every live key is blank.
+- The app and the database take their own variable, `BLOG_E2E_PORT` and `BLOG_E2E_DB_PORT`; a worktree picks both (the database is not the app's port + 2000). `e2e/support.ts`, `playwright.config.ts` and `scripts/test-server.mjs` read the same pair. `lighthouserc.json` hardcodes 3400: run it on another port with a copy of the file whose URLs say so.
+- The accounts specs sign in through the stand-in mailer: `playwright.config.ts` hands the server the allowlist (one set of addresses per project that runs them, `e2e/support.ts`) and a `STANDIN_DIR` of its own, and the specs read the codes from that outbox. They, `reactions.spec.ts` (which checks both schemes itself) and `smoke.spec.ts` run on the two light projects; the page specs run on all four.
+- The object store's address in the fixtures (`https://media.example.test/`) never resolves, and the specs answer it from the browser's side (`e2e/support.ts`). It is https because the reader refuses any other image source, so a stand-in storage on `http://localhost` would make every post with an image show the "text unavailable" notice: serve stand-in media over https or store a media key and let the reader build the URL.
+- A spec that only reads a status, a header or markup calls `onceOnly()` and runs on `desktop-light`; the page specs run on desktop and phone, light and dark, with axe.
+
+## Reads and the cache
+
+- Public reads live in a module's `server.ts` behind `'use cache'`, an explicit `cacheLife` and `cacheTag` with the tags of `src/shared/cache-tags.ts`. A miss is cached too (under `tags.slugs`), so whatever creates a slug, or publishes a post that makes a handle public, must invalidate that tag. Readers get the published revision (`posts.published_revision_id`), never the working draft on the post row.
+- An author is public only through a post: `getAuthorByHandle` and `listAuthorHandles` return authors with at least one published, non-deleted post in the locale (`hasPublishedPost`, an EXISTS on the same `published()` predicate as the post queries). An invited writer's name and handle stay private until then. A hit is tagged `authorPosts`, which a publish or an unpublish invalidates; any other handle is a cached miss. A new public query that returns an author must go through the same predicate.
+- A page that reads only through the cache exports `ensureStatic = 'navigation'`. Without it, the first request for a slug that was not prerendered gets the App Shell with a 200 and streams the not-found page after the headers (measured: `/es/blog/made-up` answered 200, then 404). With it the first request waits for the page and the status is real. It rejects uncached data and request APIs on that route, which is what a reader page should be; `desk`, `sign-in` and `account` use cookies and do not export it.
+- `generateStaticParams` must return something: an empty database gets the `__placeholder__` param, which answers 404.
+- An old post, topic or territory slug answers ONE 308 to the current address: `findCurrentSlug` (cached, a miss too) looks it up and the page throws `permanentRedirect` itself, never inside the cached function, whose error handling would lose the redirect. Old slugs known at build are in `generateStaticParams`; one added later is found on its first request. `/pagina/1` is a 308 to the list, and anything past the last page is a 404.
+- `sitemap.xml` is the one reader route that is not prerendered: Next treats a file of that name as its metadata-route convention and ignores `generateStaticParams`. The handler runs per request over a cached read, and is empty until `BLOG_INDEXING=on` (read at runtime there, at build for the header).
+- No `new Date()` or `Math.random()` in a server component outside a cache scope. The time zone is fixed in `src/i18n/request.ts`.
+
+## URLs
+
+- Every URL comes from `src/shared/paths.ts` (on `getPathname`); never join a path or a locale by hand. The author page is `/es/blog/@handle`, one segment of `[slug]` told apart by its leading `@`.
+- That segment reaches `params` as `%40handle` in the page and as `@handle` in `generateMetadata`, whichever form the request used. `_components/segment.ts` (`parseSegment`) decodes both, turns a malformed escape into a 404 and checks `isPostSlug` / `isHandle` before anything reads the database. Use it in every route that takes the segment. `handleFromSegment` is total (a malformed escape is no handle), so nothing needs its own `try`.
+- A malformed escape in the path (`/es/blog/%zz`, `/es/%zz`) never reaches a page: Next's router decodes every segment itself and, when it cannot, asks for a `/400` page an app-router app does not have and answers 500 text/plain (measured on 16.5.3). A middleware rewrite does not avoid it, because Next decodes the original path again to apply the rewrite. `src/proxy.ts` therefore answers 404 itself, with no body, for any path its matcher covers (pages and the locale root). The auth API and the assets (`/api/auth/%zz`, `/blog-static/%zz`, `/_next/%zz`) are outside the matcher on purpose and stay a 500 from Next. A `%25zz` reaches the page as `%zz` and `parseSegment` makes it a 404. `e2e/redirects.spec.ts` pins the pages, `tests/blog-paths.test.mjs` the proxy.
+- Links in lists are plain `<a href={paths.…}>`: next-intl's `Link` takes internal pathnames, not the localized strings `paths` returns.
+
+## Static files
+
+The landing answers every path the rewrite does not send here, so nothing the blog serves may sit at the site root. `assetPrefix` and `images.path` move `/_next/` and the image optimizer under `/blog-static`; a file in `public/` is served at the root, so it goes in `public/blog-static/` (today there is no `public/` at all). Root metadata files (`favicon.ico`, `icon`, `manifest`, `robots`, `sitemap`, `opengraph-image` in `src/app`) are served at the root too, and the landing owns those. `tests/blog-config.test.mjs` fails on either, and `e2e/smoke.spec.ts` fails on any request outside `/blog-static` or `/es/blog`. `/api/standin-storage/*` (the stand-in upload target, dev and e2e only) answers 404 with any other adapter.
+
+## Media: private until published, and every deletion is queued
+
+- An upload's variants live under `staged/<id>/` (no public address). `media/<id>/` exists only while a published revision shows the picture: `promote` copies inside the publish transaction, `retireIn` and `eraseIn` only queue a row in `media_cleanup`, and `process` runs the rows after the commit (delete, then purge, remove the row only when both worked). Never delete an object, or clear the state that says it should be deleted, before that row exists.
+- Lock order: the posts first (by id), then the assets. `promote` takes the assets FOR SHARE and `eraseIn` FOR UPDATE.
+- A new deletion path calls `retireIn` or `eraseIn` inside its own transaction and `process` after it. The retry is `POST /api/media-cleanup` (bearer `MEDIA_CLEANUP_TOKEN`), called by `netlify/functions/media-cleanup.mjs`. See `docs/runbooks/blog-infra.md`.
+
+## Light and dark, no cookie
+
+- The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
+- `routing.localeCookie` is `false`: next-intl would otherwise write `NEXT_LOCALE`.
+- A logo or art with a fixed ink needs a dark counterpart: the header picks its file with `<picture><source media="(prefers-color-scheme: dark)">`. Check a new asset in both schemes.
+
+## Indexing
+
+Every response says `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`. `next.config.ts` reads it at build (the proxy may import only i18n, and `src/` reads `process.env` only through `shared/env.ts`), so flipping it needs a rebuild. Any value but the exact `on` keeps the header.
+
+## Adapters
+
+Production refuses a stand-in adapter, `AUTH_RATE_LIMIT=off` and the secret published in `.env.example` twice: the build in Netlify's production context (`next.config.ts`) and, when the function boots, `src/shared/env.ts`, which also covers a variable scoped to the runtime only. The running function does not see `CONTEXT`, so `next.config.ts` inlines it as `BLOG_DEPLOY_CONTEXT`. The guard is on when the context is `production`, or when no context is known and `NODE_ENV=production` without `BLOG_LOCAL_RUN=on` (a `next start` of a build outside Netlify). `.env.example` sets `BLOG_LOCAL_RUN=on`, so e2e, the budget, CI and a demo run unchanged; the flag cannot unlock the production context, and a deploy preview or development keeps its stand-ins. `tests/blog-env.test.mjs` pins all of it. The one exemption is `ART_DIRECTOR_ADAPTER`: its only value is `stand-in`, a deterministic function that calls no service and reads no secret, so refusing it would make the guard impossible to pass. It runs only when `ILLUSTRATION_ADAPTER` is live (the use cases answer `disabled` before they reach it). When a real art director exists, give the variable a live value and remove it from `callsNothing` in `next.config.ts` and `src/shared/env.ts`; `tests/blog-config.test.mjs` pins both sides.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
