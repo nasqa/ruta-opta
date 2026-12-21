@@ -131,11 +131,18 @@ export const publishPost = async (db, post, { body = post.body, coverMediaId = p
   return revision;
 };
 
+// A CDN purge that records the keys it was asked for. While `failing` is set it throws like the real adapter does on a refusal, with the status a
+// column may keep and a message that must never be kept
 export const recordingPurge = () => {
   const calls = [];
-  const purge = async (publicKeys) => void calls.push([...publicKeys]);
+  const purge = async (publicKeys) => {
+    if (purge.failing) throw Object.assign(new Error('cache purge: Cloudflare answered 503'), { name: 'CachePurgeError', status: 503 });
+    calls.push([...publicKeys]);
+  };
   purge.calls = calls;
   purge.failing = false;
 
   return purge;
 };
+
+export const pendingCleanup = (db) => db.select().from(schema.mediaCleanup);
