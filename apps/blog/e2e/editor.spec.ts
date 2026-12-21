@@ -243,21 +243,37 @@ test.describe('writing, publishing and unpublishing a post', () => {
     const origin = baseURL ?? '';
     const { slug, title, handle, postId } = state;
     const chief = address(info, 'chief');
+    const sentence = 'Una ruta que se cuida entre todos.';
+    const added = 'Y esta frase se añadió después de publicar.';
+    const edited = `${sentence} ${added}`;
     await serveMedia(page.context(), origin);
     await signIn(page, chief, `/es/blog/escritorio/${postId}`);
 
     // Edit: a published post keeps showing the old text until the change is published
     await expect(body(page).locator('img[data-media-id]')).toHaveCount(1);
-    // The caret goes into the last sentence's text (a click in the middle of the box would select the picture, and typing would replace it)
-    await body(page).getByText('Una ruta que se cuida entre todos.').click();
-    await page.keyboard.press('End');
-    await page.keyboard.type(' Y esta frase se añadió después de publicar.');
+    // The caret goes to the end of the last sentence, set in the DOM so it lands in the same place on every platform: a click in the middle of the
+    // box would select the picture (typing would replace it), and the End key does not move a caret on macOS
+    const last = body(page).getByText(sentence);
+    await last.click();
+    await last.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let end: Text | null = null;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) end = node as Text;
+      if (!end) throw new Error('the sentence has no text');
+      const range = document.createRange();
+      range.setStart(end, end.length);
+      range.collapse(true);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    });
+    await page.keyboard.type(` ${added}`);
+    await expect(body(page)).toContainText(edited);
     await expect(body(page).locator('img[data-media-id]')).toHaveCount(1);
     await saved(page);
     await expect(page.getByText(es.Editor.pending)).toBeVisible();
     const visitor = await newVisitor(browser, info, origin);
     await visitor.page.goto(`/es/blog/${slug}`);
-    await expect(visitor.page.getByText('esta frase se añadió')).toHaveCount(0);
+    await expect(visitor.page.getByText(added)).toHaveCount(0);
 
     await page.getByRole('button', { name: es.Editor.actions.republish }).click();
     const dialog = page.getByRole('dialog', { name: es.Editor.publish.republishTitle });
@@ -265,7 +281,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await dialog.getByRole('button', { name: es.Editor.publish.confirm }).click();
     await expect(page.getByText(es.Editor.pending)).toHaveCount(0, { timeout: 30_000 });
     await visitor.page.reload();
-    await expect(visitor.page.getByText('esta frase se añadió')).toBeVisible();
+    await expect(visitor.page.getByRole('main').getByText(edited)).toBeVisible();
     expect(visitor.page.url()).toContain(`/es/blog/${slug}`);
     // The picture survived the edit: the cover and the one in the body, with the alt text the revision holds
     await expect(visitor.page.getByRole('main').getByRole('img', { name: 'Niñas y niños caminando por la ladera hacia la escuela' })).toHaveCount(2);
@@ -273,7 +289,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
       const revisions = (await db.query("select body from post_revisions where post_id = $1 and kind = 'published' order by created_at", [postId])).rows;
       expect(revisions).toHaveLength(2);
       expect(JSON.stringify(revisions[1].body)).toContain(state.mediaId);
-      expect(JSON.stringify(revisions[1].body)).toContain('esta frase se añadió');
+      expect(JSON.stringify(revisions[1].body)).toContain(edited);
     });
 
     // Unpublish: a 404 on the address, and gone from the lists, the author page and the feed
