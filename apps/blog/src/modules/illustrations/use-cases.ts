@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { StoragePort } from '@/shared/adapters/ports';
+import { ObjectTooLargeError, type StoragePort } from '@/shared/adapters/ports';
+import type { Actor } from '@/shared/auth/policy';
+import { can } from '@/shared/auth/policy';
 import { newId } from '@/shared/db/ids';
 import { lintConcept, lintPrompt, renderPrompt } from './prompt';
 import * as repository from './repository';
@@ -7,7 +9,6 @@ import type { Db } from './repository';
 import type { StylePreset } from './style-preset';
 import { publicVariants, reencode } from './image-processing';
 import {
-  type Actor,
   type ArtDirector,
   type Concept,
   IllustrationError,
@@ -33,9 +34,17 @@ export type IllustrationDeps = {
   now?: () => Date;
 };
 
-const privateKey = (postId: string, generationId: string, hash: string) => `illustrations/${postId}/${generationId}-${hash.slice(0, 16)}.webp`;
+// A candidate is private until it is chosen, so it lives under the storage's private prefix; only a chosen image gets a media/ key
+const privateKey = (postId: string, generationId: string, hash: string) => `uploads/illustrations/${postId}/${generationId}-${hash.slice(0, 16)}.webp`;
 const publicKey = (mediaId: string, width: number) => `media/illustrations/${mediaId}/${width}.webp`;
 const immutable = 'public, max-age=31536000, immutable';
+// A master is a 1600-pixel webp of well under a megabyte; anything bigger in its place is not ours
+const masterMaxBytes = 8 * 1024 * 1024;
+const readMaster = (storage: StoragePort, key: string) =>
+  storage.get(key, masterMaxBytes).catch((error: unknown) => {
+    if (error instanceof ObjectTooLargeError) return null;
+    throw error;
+  });
 
 export const createIllustrations = ({ db, provider, placeholder, artDirector, storage, style, caps, enabled, now = () => new Date() }: IllustrationDeps) => {
   const ensureEnabled = () => {
@@ -88,6 +97,14 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
     return (await repository.candidateRows(db, postId)).map((row) => repository.toCandidate(row, publicUrl));
   };
 
+  // A generation of this post, for someone who may edit the post: the post in the request must be the generation's own
+  const generationOf = async (actor: Actor, postId: string, generationId: string) => {
+    const row = await repository.candidateRow(db, generationId);
+    if (row.postId !== postId) throw new IllustrationError('not-found');
+    await repository.loadPost(db, actor, postId);
+    return row;
+  };
+
   return {
     candidates,
 
@@ -126,20 +143,19 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
     },
 
     usage: async (actor: Actor) => {
-      if (actor.role === 'reader') throw new IllustrationError('forbidden');
+      if (!can(actor, 'post:create')) throw new IllustrationError('forbidden');
       return repository.usage(db, actor.userId, caps, now());
     },
 
     // The image becomes the post's cover (or a section's): its public sizes are made, the private master is deleted, and any other chosen
     // cover is let go. Only a succeeded render can be chosen: a deferred stand-in picture never can
-    choose: async (actor: Actor, input: { generationId: string; alt?: string }) => {
+    choose: async (actor: Actor, input: { postId: string; generationId: string; alt?: string }) => {
       ensureEnabled();
-      const row = await repository.candidateRow(db, input.generationId);
-      await repository.loadPost(db, actor, row.postId);
+      const row = await generationOf(actor, input.postId, input.generationId);
       if (row.status !== 'succeeded' || !row.mediaId) throw new IllustrationError('not-choosable', row.status);
       if (row.mediaPostId !== row.postId) throw new IllustrationError('not-found');
       if (row.originalKey) {
-        const master = await storage.get(row.originalKey);
+        const master = await readMaster(storage, row.originalKey);
         if (!master) throw new IllustrationError('not-choosable', 'the image is gone');
         const variants = await Promise.all(
           (await publicVariants(master)).map(async (variant) => {
@@ -157,19 +173,18 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
 
     // The human check before publishing: only an editor or an admin, and only of a chosen image that has a description for people who cannot
     // see it. Any later change by a contributor (another choice, another alt text) takes the review away
-    review: async (actor: Actor, input: { generationId: string; alt?: string }) => {
-      if (!(actor.role === 'editor' || actor.role === 'admin')) throw new IllustrationError('forbidden');
-      const row = await repository.candidateRow(db, input.generationId);
+    review: async (actor: Actor, input: { postId: string; generationId: string; alt?: string }) => {
+      if (!can(actor, 'post:publish')) throw new IllustrationError('forbidden');
+      const row = await generationOf(actor, input.postId, input.generationId);
       await repository.markReviewed(db, { actor, generationId: row.id, alt: input.alt, now: now() });
       return (await candidates(actor, row.postId)).find((candidate) => candidate.id === row.id);
     },
 
     // The bytes of a candidate for the person who may see it: private until it is chosen
-    readCandidateImage: async (actor: Actor, generationId: string) => {
-      const row = await repository.candidateRow(db, generationId);
-      await repository.loadPost(db, actor, row.postId);
+    readCandidateImage: async (actor: Actor, input: { postId: string; generationId: string }) => {
+      const row = await generationOf(actor, input.postId, input.generationId);
       const key = row.originalKey ?? [...(row.variants ?? [])].sort((a, b) => b.width - a.width)[0]?.key;
-      const bytes = key ? await storage.get(key) : null;
+      const bytes = key ? await readMaster(storage, key) : null;
       if (!bytes) throw new IllustrationError('not-found');
       return { bytes, mime: 'image/webp' };
     },

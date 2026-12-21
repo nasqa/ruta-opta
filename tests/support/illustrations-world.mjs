@@ -9,6 +9,8 @@ import './next-resolution.mjs';
 // A real Postgres 17 in this process (PGlite), with the app's own migrations: the caps and the choose transaction run on real SQL
 const blog = join(import.meta.dirname, '../../apps/blog');
 const dir = join(blog, 'src/modules/illustrations');
+const { ObjectTooLargeError } = await import(join(blog, 'src/shared/adapters/ports.ts'));
+const { assertStorageKey, isPublicKey } = await import(join(blog, 'src/shared/adapters/storage-keys.ts'));
 
 export const modules = {
   schema: await import(join(blog, 'src/shared/db/schema.ts')),
@@ -39,13 +41,14 @@ let counter = 0;
 export const makeUser = async (db, role) => {
   counter += 1;
   const [user] = await db.insert(schema.users).values({ name: `Person ${counter}`, email: `person-${counter}@example.test`, role }).returning();
-  return { userId: user.id, role };
+  return { userId: user.id, role, authorId: null };
 };
 
+// The person with a byline: the same actor, now carrying the author id the session would give them
 export const makeAuthor = async (db, actor) => {
   counter += 1;
   const [author] = await db.insert(schema.authors).values({ userId: actor.userId, handle: `author-${counter}`, displayName: 'Sample Author' }).returning();
-  return author;
+  return { author, actor: { ...actor, authorId: author.id } };
 };
 
 export const makePost = async (db, { createdBy, title = 'A title about learning paths', summary = 'A short summary of the post.', body, authorIds = [] } = {}) => {
@@ -56,7 +59,8 @@ export const makePost = async (db, { createdBy, title = 'A title about learning 
   return post;
 };
 
-// An in-memory StoragePort: public URLs are made up, the bytes stay in the map
+// An in-memory StoragePort that holds to the real adapters' rules: a key must have the shape assertStorageKey accepts, and only media/ and og/
+// objects have a public address
 export const memoryStorage = () => {
   const objects = new Map();
   return {
@@ -64,13 +68,20 @@ export const memoryStorage = () => {
     presignUpload: async () => {
       throw new Error('not used by illustrations');
     },
-    get: async (key) => objects.get(key)?.body ?? null,
+    get: async (key, maxBytes = Number.POSITIVE_INFINITY) => {
+      const found = objects.get(assertStorageKey(key));
+      if (found && found.body.length > maxBytes) throw new ObjectTooLargeError(maxBytes);
+      return found?.body ?? null;
+    },
     put: async (key, body, contentType, cacheControl) => {
-      objects.set(key, { body, contentType, cacheControl });
+      objects.set(assertStorageKey(key), { body, contentType, cacheControl });
       return { key, contentType, bytes: body.length };
     },
-    delete: async (key) => void objects.delete(key),
-    publicUrl: (key) => `https://media.example.test/${key}`,
+    delete: async (key) => void objects.delete(assertStorageKey(key)),
+    publicUrl: (key) => {
+      if (!isPublicKey(key)) throw new Error('storage: only media/ and og/ objects are public');
+      return `https://media.example.test/${key}`;
+    },
   };
 };
 

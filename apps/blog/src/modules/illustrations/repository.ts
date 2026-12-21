@@ -1,10 +1,11 @@
 import { and, asc, eq, gte, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import type * as schema from '@/shared/db/schema';
-import { actionLimits, authors, generations, mediaAssets, posts, styleVersions } from '@/shared/db/schema';
+import type { Actor } from '@/shared/auth/policy';
+import { can } from '@/shared/auth/policy';
+import { actionLimits, generations, mediaAssets, postAuthors, posts, styleVersions } from '@/shared/db/schema';
 import { abandonedAfterMs, burst, burstKey, burstWindow, monthStart, reserveLockKey } from './caps';
 import {
-  type Actor,
   type Concept,
   IllustrationError,
   type IllustrationCandidate,
@@ -16,7 +17,6 @@ import {
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 const counted = ['pending', 'succeeded'] as const;
-const isEditor = (actor: Actor) => actor.role === 'editor' || actor.role === 'admin';
 
 // The style version a generation points to must be the one in the repository: a missing row means the sync did not run, a different
 // checksum means the file changed without a new version
@@ -26,18 +26,19 @@ export const styleVersionId = async (db: Db, style: { key: string; version: numb
   return row.id;
 };
 
-// Editors and admins work on any post; a contributor only on a post they started or are a byline author of. Only the columns needed to decide
-// and to brief the art director are read: the body stays in the database
+// Who may work on a post is the policy's 'post:edit': editors and admins on any post, a contributor on one they started or are a byline author of.
+// The byline is the working draft's authors plus, for a published post, post_authors. Only the columns needed to decide and to brief the art
+// director are read: the body stays in the database. Someone who may not edit it gets the same not-found as a post that does not exist
 export const loadPost = async (db: Db, actor: Actor, postId: string) => {
-  if (actor.role === 'reader') throw new IllustrationError('forbidden');
+  if (!can(actor, 'post:create')) throw new IllustrationError('forbidden');
   const [post] = await db
     .select({ title: posts.title, summary: posts.summary, createdById: posts.createdById, draftTaxonomy: posts.draftTaxonomy })
     .from(posts)
     .where(and(eq(posts.id, postId), isNull(posts.deletedAt)));
   if (!post) throw new IllustrationError('not-found');
-  if (isEditor(actor) || post.createdById === actor.userId) return { title: post.title, summary: post.summary };
-  const [mine] = await db.select({ id: authors.id }).from(authors).where(eq(authors.userId, actor.userId));
-  if (!mine || !post.draftTaxonomy.authorIds.includes(mine.id)) throw new IllustrationError('not-found');
+  const published = await db.select({ authorId: postAuthors.authorId }).from(postAuthors).where(eq(postAuthors.postId, postId));
+  const authorIds = [...post.draftTaxonomy.authorIds, ...published.map((row) => row.authorId)];
+  if (!can(actor, 'post:edit', { createdById: post.createdById, authorIds })) throw new IllustrationError('not-found');
   return { title: post.title, summary: post.summary };
 };
 
@@ -204,7 +205,7 @@ export const markChosen = (db: Db, input: { actor: Actor; generationId: string; 
     if (row.status !== 'succeeded') throw new IllustrationError('not-choosable', row.status);
     const purpose = row.purpose === 'section' ? 'section' : 'cover';
     const alt = input.alt?.trim() || row.alt?.trim() || '';
-    const reviewed = isEditor(input.actor) && alt !== '';
+    const reviewed = can(input.actor, 'post:publish') && alt !== '';
     await tx.update(mediaAssets).set({ alt }).where(eq(mediaAssets.id, row.mediaId));
     if (purpose === 'cover') {
       await tx
@@ -221,7 +222,7 @@ export const markChosen = (db: Db, input: { actor: Actor; generationId: string; 
 
 export const markReviewed = (db: Db, input: { actor: Actor; generationId: string; alt: string | undefined; now: Date }) =>
   underPostLock(db, input.actor, input.generationId, async (tx, row) => {
-    if (!isEditor(input.actor)) throw new IllustrationError('forbidden');
+    if (!can(input.actor, 'post:publish')) throw new IllustrationError('forbidden');
     if (row.status !== 'succeeded' || !row.chosen) throw new IllustrationError('not-choosable', 'only a chosen image is reviewed');
     const alt = input.alt?.trim() || row.alt?.trim() || '';
     if (!alt) throw new IllustrationError('alt-required');

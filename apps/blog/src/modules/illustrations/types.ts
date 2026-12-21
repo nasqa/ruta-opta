@@ -5,9 +5,6 @@ export const purposes = ['cover', 'section'] as const;
 export type Purpose = (typeof purposes)[number];
 export type AspectRatio = '16:9' | '3:2';
 
-export type Role = 'reader' | 'contributor' | 'editor' | 'admin';
-export type Actor = { userId: string; role: Role };
-
 // What the art director returns, and all a prompt is made of besides the preset
 export const conceptSchema = z.strictObject({
   metaphor: z.string().trim().min(3).max(240),
@@ -68,10 +65,12 @@ export type IllustrationErrorCode =
   | 'not-synced';
 export class IllustrationError extends Error {
   code: IllustrationErrorCode;
+  detail: string | undefined;
   constructor(code: IllustrationErrorCode, detail?: string) {
     super(detail ? `${code}: ${detail}` : code);
     this.name = 'IllustrationError';
     this.code = code;
+    this.detail = detail;
   }
 }
 
