@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 // The only place (with a module's server.ts) that reads process.env. Parsed once at boot (instrumentation.ts): a missing or malformed
 // variable stops the server with every problem listed, never a half-configured app. Stand-ins are refused in Netlify's production
-// context by next.config.ts, which sees CONTEXT at build.
+// context by next.config.ts, which sees CONTEXT at build (except the art director's, which calls nothing).
 const adapter = <T extends [string, ...string[]]>(values: T) => z.enum(values);
 const blankToUndefined = (value: unknown) => (value === '' ? undefined : value);
 const optional = z.preprocess(blankToUndefined, z.string().min(1).optional());
@@ -35,6 +35,9 @@ const schema = z
     MEDIA_PUBLIC_BASE_URL: z.preprocess(blankToUndefined, z.url().optional()),
     ILLUSTRATION_ADAPTER: adapter(['elevenlabs', 'stand-in', 'off']).default('off'),
     ELEVENLABS_API_KEY: optional,
+    // Proposes the three concepts a picture is made from. Its stand-in is a deterministic function that calls nothing and reads no secret, so
+    // unlike every other stand-in it is allowed in production (next.config.ts exempts it by name), and it only runs when ILLUSTRATION_ADAPTER is
+    // live: with 'off' the use cases refuse before they reach it. Add a value here, and drop the exemption, when a real art director exists
     ART_DIRECTOR_ADAPTER: adapter(['stand-in']).default('stand-in'),
     ILLUSTRATION_MONTHLY_CAP: z.coerce.number().int().min(0).default(60),
     ILLUSTRATION_AUTHOR_MONTHLY_CAP: z.coerce.number().int().min(0).default(12),

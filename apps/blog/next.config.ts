@@ -4,8 +4,12 @@ import createNextIntlPlugin from 'next-intl/plugin';
 // Netlify sets CONTEXT only while building, so the deploy context is checked here: the production site must never answer with a stand-in
 // adapter (fake mail, captcha, storage or illustrations). Every *_ADAPTER variable is checked, so a new adapter is covered by its name
 const context = process.env.CONTEXT;
+// The one stand-in production may run: the art director's is a deterministic function that calls no service and reads no secret, and it runs
+// only when ILLUSTRATION_ADAPTER is live (the use cases refuse otherwise), which is guarded like the rest. Its only value is the stand-in, so
+// refusing it would make the guard impossible to pass. Remove it from this set the day a real art director exists
+const callsNothing = new Set(['ART_DIRECTOR_ADAPTER']);
 const standIns = Object.entries(process.env)
-  .filter(([name, value]) => name.endsWith('_ADAPTER') && value === 'stand-in')
+  .filter(([name, value]) => name.endsWith('_ADAPTER') && value === 'stand-in' && !callsNothing.has(name))
   .map(([name]) => name);
 if (context === 'production' && standIns.length > 0) {
   throw new Error(`Production builds refuse the stand-in adapters: set ${standIns.join(', ')} to a live adapter (Netlify, Production context).`);

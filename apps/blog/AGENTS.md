@@ -60,7 +60,7 @@ Every response says `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`. `next.conf
 
 ## Adapters
 
-`*_ADAPTER=stand-in` is refused by the build in Netlify's production context (`next.config.ts`). `ART_DIRECTOR_ADAPTER` accepts only `stand-in` and defaults to it, so the guard cannot catch it when unset: it needs a live adapter before the production guard means anything for it.
+`*_ADAPTER=stand-in` is refused by the build in Netlify's production context (`next.config.ts`), except `ART_DIRECTOR_ADAPTER`: its only value is `stand-in`, a deterministic function that calls no service and reads no secret, so refusing it would make the guard impossible to pass. It runs only when `ILLUSTRATION_ADAPTER` is live (the use cases answer `disabled` before they reach it). When a real art director exists, give the variable a live value and remove it from `callsNothing` in `next.config.ts`; `tests/blog-config.test.mjs` pins both sides.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

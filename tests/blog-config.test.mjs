@@ -83,6 +83,24 @@ test('the app reads its public address from SITE_URL alone, never from Netlify\'
   }
 });
 
+const live = { MAIL_ADAPTER: 'zeptomail', CAPTCHA_ADAPTER: 'turnstile', STORAGE_ADAPTER: 'r2', ILLUSTRATION_ADAPTER: 'elevenlabs' };
+
+test('a production build refuses every stand-in adapter except the art director\'s, which calls nothing', async () => {
+  const production = { CONTEXT: 'production', SITE_URL: publicUrl, ...live };
+  assert.equal(await siteUrlOf(production), publicUrl);
+  assert.equal(await siteUrlOf({ ...production, ART_DIRECTOR_ADAPTER: 'stand-in' }), publicUrl);
+  assert.equal(await siteUrlOf({ ...production, ILLUSTRATION_ADAPTER: 'off', ART_DIRECTOR_ADAPTER: 'stand-in' }), publicUrl);
+  // The refusal names each stand-in it found and never the art director
+  await assert.rejects(siteUrlOf({ ...production, MAIL_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }), { message: /set MAIL_ADAPTER to a live adapter/ });
+  await assert.rejects(siteUrlOf({ ...production, ILLUSTRATION_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }), { message: /set ILLUSTRATION_ADAPTER to a live adapter/ });
+  await assert.rejects(
+    siteUrlOf({ ...production, CAPTCHA_ADAPTER: 'stand-in', STORAGE_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }),
+    ({ message }) => /CAPTCHA_ADAPTER/.test(message) && /STORAGE_ADAPTER/.test(message) && !/ART_DIRECTOR/.test(message),
+  );
+  // Outside production a stand-in is what dev, e2e and previews run
+  assert.equal(await siteUrlOf({ CONTEXT: 'deploy-preview', SITE_URL: publicUrl, MAIL_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }), publicUrl);
+});
+
 // The landing owns every path the rewrite does not send here (docs/runbooks/blog-infra.md, "Mounting"): a file in public/ is served at the site
 // root, where the landing answers, so it must sit under public/blog-static/ (spike 6, 2026-12-20). The same goes for the root-level metadata
 // file conventions, which Next serves at /favicon.ico, /icon.png, /manifest.webmanifest and so on

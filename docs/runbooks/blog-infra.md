@@ -49,7 +49,7 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 | `ILLUSTRATION_ADAPTER` | no | leave unset (off) until ElevenLabs is bought and the privacy actions close |
 | `ELEVENLABS_API_KEY` | yes | only with `ILLUSTRATION_ADAPTER=elevenlabs` |
 
-Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, and the production build refuses any `*_ADAPTER=stand-in` it finds in the environment: an unset one takes the default without tripping that check), `STANDIN_DIR`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_RATE_LIMIT` (on), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `DATABASE_POOL_MAX` (1).
+Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, a function that calls no service; the production build refuses every other `*_ADAPTER=stand-in` but exempts this one by name, and it runs only when `ILLUSTRATION_ADAPTER` is live), `STANDIN_DIR`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_RATE_LIMIT` (on), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `DATABASE_POOL_MAX` (1).
 
 Scopes on Netlify's free tier and per-context secrets are unresolved (research note `infra-iac.md`, 2026-12-20): look at the variable form once. If a secret can be pinned to the Production context, do that. If not, deploy previews would build with production secrets: keep them off (below).
 
