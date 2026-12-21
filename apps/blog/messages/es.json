@@ -221,7 +221,7 @@
     },
     "alt": {
       "label": "Descripción para quien no ve la imagen",
-      "hint": "Una frase que diga qué muestra la imagen. Edición la revisa antes de publicar.",
+      "hint": "Una frase que diga qué muestra la imagen. Es un borrador: el público la ve solo cuando edición la revisa.",
       "reviewAgain": "Si cambias la descripción o eliges otra vez esta imagen, edición tiene que revisarla de nuevo."
     },
     "actions": {
@@ -247,7 +247,8 @@
       "notSynced": "El estilo de las ilustraciones no está listo. Avisa a quien administra el blog.",
       "signIn": "Inicia sesión para continuar.",
       "invalid": "Revisa los datos e inténtalo de nuevo.",
-      "generic": "Algo falló. Inténtalo de nuevo."
+      "generic": "Algo falló. Inténtalo de nuevo.",
+      "changed": "La descripción cambió mientras la mirabas. Ya está actualizada: léela y vuelve a revisarla."
     }
   },
   "Team": {

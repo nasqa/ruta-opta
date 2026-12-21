@@ -49,6 +49,8 @@ export const CandidateCard = ({ candidate, postId, number, canReview, busy, acti
         <form action={action} className={styles.form}>
           <input type="hidden" name="postId" value={postId} />
           <input type="hidden" name="generationId" value={candidate.id} />
+          {/* What this card shows as the saved description: a review is bound to it, so one made after someone else's change is refused */}
+          <input type="hidden" name="shownAlt" value={candidate.alt} />
           <TextInput name="alt" value={alt} onChange={(event) => setAlt(event.currentTarget.value)} label={t('alt.label')} description={t('alt.hint')} maxLength={300} autoComplete="off" />
           <div className={styles.buttons}>
             <Button type="submit" name="intent" value="choose" disabled={busy} variant={chosen ? 'default' : 'filled'}>
