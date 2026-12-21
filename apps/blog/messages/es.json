@@ -185,7 +185,70 @@
     "more": "Más formas de compartir"
   },
   "Illustrations": {
-    "placeholder": "Ilustraciones"
+    "title": "Ilustraciones",
+    "pageTitle": "Ilustraciones de la entrada",
+    "intro": "Cada tanda propone tres ilustraciones en papel recortado a partir del título y el resumen. Elige una, descríbela con palabras y pide a edición que la revise antes de publicar.",
+    "usage": "Este mes has usado {used} de {cap} ilustraciones.",
+    "globalExhausted": "El cupo mensual de todo el blog se agotó. Podrás pedir más el mes que viene.",
+    "purposes": {
+      "cover": {
+        "title": "Portada",
+        "empty": "Todavía no hay propuestas de portada.",
+        "request": "Proponer portadas",
+        "more": "Generar más portadas"
+      },
+      "section": {
+        "title": "Imágenes de sección",
+        "empty": "Todavía no hay propuestas para una sección.",
+        "request": "Proponer imágenes de sección",
+        "more": "Generar más imágenes de sección"
+      }
+    },
+    "batch": "Tanda {number}",
+    "candidate": {
+      "alt": "Propuesta {number}",
+      "noImage": "Sin imagen",
+      "chosen": "Elegida",
+      "reviewed": "Revisada",
+      "unreviewed": "Pendiente de revisión",
+      "status": {
+        "pending": "En proceso",
+        "failed": "No se generó",
+        "deferred": "En espera"
+      },
+      "deferred": "El servicio de imágenes todavía no está activo. Esta es una imagen de muestra y no se puede elegir.",
+      "failed": "Esta propuesta no se pudo generar. Pide otra tanda."
+    },
+    "alt": {
+      "label": "Descripción para quien no ve la imagen",
+      "hint": "Una frase que diga qué muestra la imagen. Edición la revisa antes de publicar.",
+      "reviewAgain": "Si cambias la descripción o eliges otra vez esta imagen, edición tiene que revisarla de nuevo."
+    },
+    "actions": {
+      "choose": "Elegir esta",
+      "save": "Guardar descripción",
+      "review": "Marcar como revisada"
+    },
+    "notices": {
+      "requested": "Llegaron tres propuestas nuevas.",
+      "chosen": "Imagen elegida.",
+      "reviewed": "Revisión guardada."
+    },
+    "errors": {
+      "disabled": "Las ilustraciones no están activas.",
+      "forbidden": "No tienes permiso para esto.",
+      "notFound": "No encontramos esa entrada o esa imagen.",
+      "rateLimited": "Has pedido muchas tandas seguidas. Espera unos minutos.",
+      "capAuthor": "Ya usaste las ilustraciones de este mes.",
+      "capGlobal": "El cupo mensual de todo el blog se agotó.",
+      "badConcepts": "No pudimos preparar propuestas para esta entrada. Revisa el título y el resumen e inténtalo de nuevo.",
+      "notChoosable": "Esa propuesta no se puede elegir.",
+      "altRequired": "Escribe la descripción de la imagen antes de revisarla.",
+      "notSynced": "El estilo de las ilustraciones no está listo. Avisa a quien administra el blog.",
+      "signIn": "Inicia sesión para continuar.",
+      "invalid": "Revisa los datos e inténtalo de nuevo.",
+      "generic": "Algo falló. Inténtalo de nuevo."
+    }
   },
   "Team": {
     "title": "Equipo",
