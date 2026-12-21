@@ -25,3 +25,7 @@ export const normalizeImages = (doc: JSONContent, facts: ReadonlyMap<string, Ass
 
 // Plain text of a body, for the readiness check and the OG card's fallback
 export const textOf = (doc: JSONContent): string => (doc.type === 'text' ? (doc.text ?? '') : (doc.content ?? []).map(textOf).join(' '));
+
+// ProseMirror builds a node's attributes with no prototype, and a Server Action refuses to encode an object like that (it would arrive as an
+// opaque reference, and the server would refuse the body). What leaves the editor is plain data
+export const plainBody = (doc: JSONContent): JSONContent => JSON.parse(JSON.stringify(doc));

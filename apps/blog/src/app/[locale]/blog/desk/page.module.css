@@ -48,3 +48,9 @@
 .item p:nth-child(n + 2) {
   color: var(--color-text-secondary);
 }
+
+.item a {
+  color: var(--color-action-text-low);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}

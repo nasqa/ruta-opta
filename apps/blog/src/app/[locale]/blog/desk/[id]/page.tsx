@@ -28,7 +28,7 @@ const EditContent = async ({ params }: { params: PageProps<'/[locale]/blog/desk/
 
   return (
     <NextIntlClientProvider messages={{ Editor: messages.Editor, Media: messages.Media }}>
-      <PostEditorIsland post={post} options={options} links={{ desk: paths.desk(locale), preview: paths.deskPreview(locale, post.id), live: post.slug ? paths.post(locale, post.slug) : null }} />
+      <PostEditorIsland post={post} options={options} links={{ desk: paths.desk(locale), preview: paths.deskPreview(locale, post.id), live: paths.post(locale, 'slug-placeholder') }} />
     </NextIntlClientProvider>
   );
 };

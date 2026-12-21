@@ -13,7 +13,7 @@ const editor = (file) => import(join(blog, 'src/modules/editor', file));
 const { chooseSlug } = await editor('slug-choice.ts');
 const { checkTaxonomy } = await editor('taxonomy.ts');
 const { missingFor } = await editor('readiness.ts');
-const { mediaIdsOf, normalizeImages, strayImages, textOf } = await editor('body-images.ts');
+const { mediaIdsOf, normalizeImages, plainBody, strayImages, textOf } = await editor('body-images.ts');
 const { revisionColumns } = await editor('revision-columns.ts');
 const { bodyPicture, coverPicture } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
@@ -257,4 +257,12 @@ test('a body picture draws the alt text of the body, whatever the media record s
   assert.equal(bodyPicture(fromRecord, 'Two children on a path').alt, 'Two children on a path');
   assert.equal(bodyPicture({ ...fromRecord, alt: 'from the record' }, undefined).alt, '');
   assert.equal(bodyPicture({ ...fromRecord, alt: 'from the record' }, 42).alt, '');
+});
+
+test('the body that leaves the editor is plain data, because ProseMirror attributes have no prototype and a Server Action will not encode them', () => {
+  const attrs = Object.assign(Object.create(null), { level: 2 });
+  const sent = plainBody({ type: 'doc', content: [{ type: 'heading', attrs, content: [{ type: 'text', text: 'Hola' }] }] });
+  assert.equal(Object.getPrototypeOf(sent.content[0].attrs), Object.prototype);
+  assert.deepEqual(sent.content[0].attrs, { level: 2 });
+  assert.equal(sent.content[0].content[0].text, 'Hola');
 });

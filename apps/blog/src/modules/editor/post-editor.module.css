@@ -18,6 +18,12 @@
   gap: var(--space-3);
 }
 
+.bar a {
+  color: var(--color-action-text-low);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
 .barEnd {
   display: flex;
   align-items: center;

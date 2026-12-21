@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useRef, useState } from 'react';
 import { isAllowedLinkHref } from '@/shared/rich-text/uri';
 import { publishPost, savePost, submitPost, unpublishPost, withdrawPost } from './actions';
+import { plainBody } from './body-images';
 import { type Details, DetailsPanel } from './details-panel';
 import type { DeskPost, EditorError, StepResult, TaxonomyOptions } from './dto';
 import { editorExtensions } from './editor-extensions';
@@ -24,7 +25,8 @@ type Props = {
   options: TaxonomyOptions;
   // The image dialog belongs to the media module, which this one does not import: the route hands it in
   imageDialog: ImageDialogSlot;
-  links: { desk: string; preview: string; live: string | null };
+  // `live` has `slug-placeholder` where the post's slug goes: the slug is only known after the first publish, and addresses come from paths.ts
+  links: { desk: string; preview: string; live: string };
 };
 
 type Draft = { id: string; title: string; summary: string; body: JSONContent; format: Details['format']; taxonomy: { authorIds: string[]; termIds: string[]; primaryTopicId: string | null } };
@@ -82,7 +84,7 @@ export const PostEditor = ({ post, options, imageDialog, links }: Props) => {
       id: post.id,
       title: nextTitle,
       summary: nextSummary,
-      body,
+      body: plainBody(body),
       format: next.format,
       taxonomy: { authorIds: next.authorIds, termIds: [...new Set([...next.topicIds, ...next.territoryIds])], primaryTopicId: next.primaryTopicId },
     };
@@ -178,7 +180,7 @@ export const PostEditor = ({ post, options, imageDialog, links }: Props) => {
         </a>
         <span className={styles.barEnd}>
           <Badge variant="light">{t(`status.${status}`)}</Badge>
-          <span role="status" aria-live="polite" className="t-body-sm" data-testid="save-state" data-state={autosave.state}>
+          <span role="status" aria-live="polite" className="t-body-sm" data-testid="save-state" data-state={autosave.state} data-error={autosave.error ?? undefined}>
             {saveText}
           </span>
         </span>
@@ -263,8 +265,8 @@ export const PostEditor = ({ post, options, imageDialog, links }: Props) => {
             {t('actions.unpublish')}
           </Button>
         )}
-        {live && links.live && slug && (
-          <Button component="a" href={links.live} variant="default">
+        {live && slug && (
+          <Button component="a" href={links.live.replace('slug-placeholder', slug)} variant="default">
             {t('actions.viewLive')}
           </Button>
         )}

@@ -1,13 +1,17 @@
 'use server';
 
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
 import { redirect } from '@/i18n/navigation';
+import { routing } from '@/i18n/routing';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { formats, limits } from './constants';
 import { createDraft, failure, moveStatus, saveDraft } from './drafts';
 import type { PreviewResult, SaveResult, StepResult } from './dto';
 import { previewCard, publish, unpublish } from './publish';
+
+// The blog has one locale. A server action has no route, so next-intl cannot read it from the URL: the text the actions need comes from this one
+const locale = routing.defaultLocale;
 
 // Thin: every action reads the session itself, validates what it was sent, and leaves the rules to drafts.ts and publish.ts. Nothing is trusted from
 // the browser but the post's id and the version it last saw; the role comes from the database through getActor()
@@ -40,7 +44,6 @@ const withActor = async <T extends { status: string }>(work: (actor: Actor) => P
 
 // The text the share card draws comes from the messages like any other: the brand, and "Por Ana y Jorge"
 const cardText = async () => {
-  const locale = await getLocale();
   const [t, common] = await Promise.all([getTranslations({ locale, namespace: 'Editor' }), getTranslations({ locale, namespace: 'Common' })]);
   const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
 
@@ -59,7 +62,7 @@ export const createPost = async (_previous: NewPostState, formData: FormData): P
   const id = await createDraft(actor, title.data).catch(() => null);
   if (!id) return { error: 'unavailable' };
 
-  return redirect({ href: { pathname: '/blog/desk/[id]', params: { id } }, locale: await getLocale() });
+  return redirect({ href: { pathname: '/blog/desk/[id]', params: { id } }, locale });
 };
 
 export const savePost = async (input: unknown): Promise<SaveResult> => {
