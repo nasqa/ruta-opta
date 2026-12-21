@@ -52,13 +52,34 @@ const unlessAddressUnknown = (path: string) => async (request: Request, rule: { 
 };
 const signInPaths = ['/email-otp/send-verification-otp', '/sign-in/email-otp', '/sign-in/social'];
 
-// What this app does not use stays closed: the other e-mail OTP flows (password, e-mail change, verification) and the profile and deletion
-// routes. Account deletion is one action of ours, because it also settles the byline, the invitations and the audit trail
+// What this app does not use stays closed (a route answers 404; our own server code calls auth.api directly and is not affected). Open are
+// the four calls the sign-in sheet makes, Google's return, and the read-only /get-session, /ok and /error. Closed:
+// - Account linking and the tokens (see noTokens): nothing here links another account or calls Google after sign-in
+// - The e-mail OTP flows other than sign-in, the password and e-mail-and-password routes (not enabled: they only answer errors), the session
+//   management routes (no screen uses them), and the profile and deletion routes. Account deletion is one action of ours, because it also
+//   settles the byline, the invitations and the audit trail
+// tests/blog-auth.test.mjs fails when Better Auth serves a route that is in neither list
 const disabledPaths = [
-  // Google's tokens are never kept (see noTokens), and these three only read or refresh them
+  '/link-social',
+  '/unlink-account',
+  '/list-accounts',
   '/get-access-token',
   '/refresh-token',
   '/account-info',
+  '/list-sessions',
+  '/revoke-session',
+  '/revoke-sessions',
+  '/revoke-other-sessions',
+  '/update-session',
+  '/sign-in/email',
+  '/sign-up/email',
+  '/change-password',
+  '/verify-password',
+  '/request-password-reset',
+  '/reset-password',
+  '/send-verification-email',
+  '/verify-email',
+  '/change-email',
   '/email-otp/check-verification-otp',
   '/email-otp/verify-email',
   '/email-otp/request-password-reset',

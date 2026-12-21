@@ -162,3 +162,23 @@ test('a path with no custom rule still shares its bucket when the address is unk
   assert.equal(seen[100], 429);
   assert.equal(seen.slice(0, 100).includes(429), false);
 });
+
+// Every address Better Auth could answer is either one left open on purpose or closed. A new plugin or a library upgrade that adds a route makes
+// this fail until someone decides which it is. Open: the sheet's four calls, Google's return, and the read-only /get-session, /ok and /error. The one param route that cannot be closed (disabledPaths matches whole paths) is a redirect that
+// needs a "reset-password:<token>" row nothing here ever writes, and whose callbackURL is checked against the trusted origins
+test('every route Better Auth serves is one the app uses or one that is closed', async () => {
+  const { getEndpoints } = await import('better-auth/api');
+  const open = ['/callback/:id', '/email-otp/send-verification-otp', '/error', '/get-session', '/ok', '/sign-in/email-otp', '/sign-in/social', '/sign-out'];
+  const inert = ['/reset-password/:token'];
+  const served = Object.values(getEndpoints(context, context.options).api).map((endpoint) => endpoint.path).filter(Boolean);
+  const unclosed = served.filter((path) => !context.options.disabledPaths.includes(path));
+  assert.deepEqual(unclosed.sort(), [...open, ...inert].sort());
+  for (const path of ['/get-access-token', '/refresh-token', '/account-info', '/link-social', '/unlink-account', '/list-accounts']) assert.ok(served.includes(path), `${path} is still a Better Auth route, so closing it matters`);
+});
+
+test('linking, unlinking and listing accounts answer 404 over HTTP, with or without a session', async () => {
+  for (const [method, path] of [['POST', '/link-social'], ['POST', '/unlink-account'], ['GET', '/list-accounts'], ['GET', '/list-sessions'], ['POST', '/revoke-sessions']]) {
+    const answer = await auth.handler(new Request(`https://www.rutaopta.org/api/auth${path}`, { method, headers: { origin: 'https://www.rutaopta.org', 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) }));
+    assert.equal(answer.status, 404, path);
+  }
+});
