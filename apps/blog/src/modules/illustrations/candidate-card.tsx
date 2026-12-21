@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, TextInput } from '@mantine/core';
+import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { PanelCandidate } from './panel-state';
@@ -27,9 +28,8 @@ export const CandidateCard = ({ candidate, postId, number, canReview, busy, acti
       <figure className={styles.figure}>
         <div className={styles.frame} data-purpose={candidate.purpose}>
           {candidate.previewUrl ? (
-            // A private, actor-checked route: next/image's optimizer would fetch it without the session
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={candidate.previewUrl} alt={t('candidate.alt', { number })} className={styles.image} loading="lazy" decoding="async" />
+            // A private, actor-checked route: the optimizer would fetch it without the session, so the picture goes through as it is
+            <Image src={candidate.previewUrl} alt={t('candidate.alt', { number })} className={styles.image} fill sizes="(min-width: 48em) 30vw, 100vw" unoptimized />
           ) : (
             <p className={`${styles.none} t-body-sm`}>{t('candidate.noImage')}</p>
           )}

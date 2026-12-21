@@ -1,7 +1,10 @@
 'use server';
 
+import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { getActor } from '@/shared/auth/actor';
+import { can } from '@/shared/auth/policy';
+import { tags } from '@/shared/cache-tags';
 import type { PanelError, PanelNotice, PanelState } from './panel-state';
 import { illustrations, panelError, panelFor } from './server';
 import { purposes } from './types';
@@ -30,6 +33,8 @@ export const illustrationsAction = async (state: PanelState, formData: FormData)
     if (data.intent === 'request') await service.request(actor, { postId: data.postId, purpose: data.purpose });
     if (data.intent === 'choose') await service.choose(actor, { postId: data.postId, generationId: data.generationId, alt: data.alt });
     if (data.intent === 'review') await service.review(actor, { postId: data.postId, generationId: data.generationId, alt: data.alt, shownAlt: data.shownAlt });
+    // An approval is the only thing that changes what a published page shows of an illustration (its description), and the reader caches that page under the post's tag
+    if (data.intent === 'review' || (data.intent === 'choose' && can(actor, 'post:publish'))) revalidateTag(tags.post(data.postId), 'max');
 
     return await panelFor(actor, data.postId, { notice });
   } catch (error) {
