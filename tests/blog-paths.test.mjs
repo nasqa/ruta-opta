@@ -22,6 +22,12 @@ test('every blog URL is built by paths, with the Spanish external names', () => 
   assert.equal(paths.sitemap('es'), '/es/blog/sitemap.xml');
 });
 
+// Pages of the landing, the other app: literal paths, built here once because this app's routing knows none of them
+test('the landing pages the blog links to are literal paths', () => {
+  assert.equal(paths.landingHome('es'), '/es');
+  assert.equal(paths.privacy('es'), '/es/privacidad');
+});
+
 test('an author is /es/blog/@handle, with the @ unescaped', () => {
   assert.equal(paths.author('es', 'lena-brook'), '/es/blog/@lena-brook');
   assert.equal(paths.authorPage('es', 'lena-brook', 3), '/es/blog/@lena-brook/pagina/3');

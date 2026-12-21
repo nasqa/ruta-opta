@@ -39,7 +39,8 @@ export const paths = {
   deskNew: (locale: Locale) => getPathname({ locale, href: '/blog/desk/new' }),
   deskPost: (locale: Locale, id: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]', params: { id } } }),
   deskPreview: (locale: Locale, id: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]/preview', params: { id } } }),
-  // The landing's privacy policy, at the same host once the blog is mounted under it
+  // The landing's home and privacy policy, at the same host once the blog is mounted under it
+  landingHome: (locale: Locale) => `/${locale}`,
   privacy: (locale: Locale) => `/${locale}/privacidad`,
   // The private preview of an illustration candidate: a route handler under the post's desk folder. It ends in .webp so the proxy leaves it alone (no
   // Spanish name to map), and its path is the folder's own, under /es/blog/, which the landing rewrites to this app
