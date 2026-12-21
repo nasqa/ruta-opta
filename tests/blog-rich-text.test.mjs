@@ -75,6 +75,17 @@ test('an image is an https: address, never inline data', () => {
   refused(doc(image({ src: 'https://example.org/a.jpg', width: 1.5 })), /image attributes/);
 });
 
+test('an image of the media module is its id with alt and size and no address; an id beside an address, or a bad id, is refused', () => {
+  const mediaId = '018f3c2a-7b1e-7000-8abc-0123456789ab';
+  const stored = doc(image({ mediaId, alt: 'A river at dawn', width: 1600, height: 900 }));
+  assert.deepEqual(parseRichText(stored), { ok: true, doc: stored });
+  refused(doc(image({ mediaId, src: 'https://example.org/a.jpg', alt: 'x', width: 10, height: 10 })), /image media id/);
+  refused(doc(image({ mediaId: 'not-a-uuid', alt: 'x' })), /image media id/);
+  refused(doc(image({ mediaId: '../../etc/passwd' })), /image media id/);
+  refused(doc(image({ mediaId, alt: 'x', width: -1 })), /image attributes/);
+  refused(doc(image({ mediaId, alt: 'x', onerror: 'alert(1)' })), /unknown attribute on node "image"/);
+});
+
 test('a heading is a section of the page, never a second title', () => {
   refused(doc({ type: 'heading', attrs: { level: 1 }, content: [text('Title')] }), /heading level 1/);
   refused(doc({ type: 'heading', attrs: { level: 4 }, content: [text('Title')] }), /heading level 4/);

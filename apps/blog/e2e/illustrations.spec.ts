@@ -106,7 +106,7 @@ test('choosing a proposal with a description sets the cover, makes its public si
     const generation = await db.query(`select chosen, reviewed_at, reviewed_by_id, draft_alt from generations where post_id = $1 and chosen`, [postId]);
     return { post: post.rows[0], generation: generation.rows };
   });
-  // The description is a draft on the generation: the media row, which a published page reads, stays empty until an editor reviews it
+  // The description is a draft on the generation: the media row, which an editor's publish copies into the revision a page reads, stays empty until an editor reviews it
   expect(stored.post).toMatchObject({ kind: 'illustration', status: 'ready', original_key: null, alt: '' });
   expect(stored.generation).toEqual([{ chosen: true, reviewed_at: null, reviewed_by_id: null, draft_alt: 'Colinas de papel en capas, con una finca al fondo' }]);
   const keys = (stored.post.variants as { key: string; format: string }[]).map((variant) => variant.key);

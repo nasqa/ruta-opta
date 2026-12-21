@@ -67,7 +67,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
         <TermChips terms={post.terms} />
       </header>
       {post.cover && <CoverPicture cover={post.cover} />}
-      {post.body ? <PostBody doc={post.body} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
+      {post.body ? <PostBody doc={post.body} images={post.images} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
       <ReactionsSlot postId={post.id} path={path} />
       <ShareLinks title={post.title} url={absolute(path)} />
       <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>

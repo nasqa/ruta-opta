@@ -38,6 +38,8 @@ export type PostDetail = PostSummary & {
   updatedAt: Date;
   terms: PostTerm[];
   body: JSONContent | null;
+  // The body's pictures by media id, drawn where the body has an image node with that id
+  images: Record<string, Cover>;
   cover: Cover | null;
   // The OG card's public address (posts.og_image_key); null until one exists or while the media origin is not set
   ogImageUrl: string | null;

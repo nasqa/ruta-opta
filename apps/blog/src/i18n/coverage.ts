@@ -20,6 +20,9 @@ const namespaces: Record<Href, keyof Messages> = {
   '/blog/desk': 'Desk',
   '/blog/desk/team': 'Team',
   '/blog/desk/[id]/illustrations': 'Illustrations',
+  '/blog/desk/new': 'Editor',
+  '/blog/desk/[id]': 'Editor',
+  '/blog/desk/[id]/preview': 'Editor',
 };
 
 const catalogs: Record<Locale, object> = { es };

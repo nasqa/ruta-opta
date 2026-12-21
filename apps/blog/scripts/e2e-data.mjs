@@ -162,6 +162,8 @@ export const contentFor = () => ({
 const media = (key, width, format) => ({ key, width, height: Math.round((width * 9) / 16), format, bytes: 1000 });
 
 // What the seed has no notion of: the cover and the OG card of one post, and old slugs (a post's and a topic's) that answer a 308 once built
+export const coverAlt = 'A sample canoe on a river at dusk';
+
 export const applyExtras = async (client) => {
   const one = async (sql, params) => (await client.query(sql, params)).rows[0];
   const post = await one(`select id from posts where slug = $1`, [fixtures.posts.cover]);
@@ -177,10 +179,10 @@ export const applyExtras = async (client) => {
         media('covers/river-480.webp', 480, 'webp'),
         media('covers/river-480.jpg', 480, 'jpeg'),
       ]),
-      'A sample canoe on a river at dusk',
+      coverAlt,
     ],
   );
-  await client.query(`update post_revisions set cover_media_id = $1 where post_id = $2 and kind = 'published'`, [asset.id, post.id]);
+  await client.query(`update post_revisions set cover_media_id = $1, cover_alt = $2 where post_id = $3 and kind = 'published'`, [asset.id, coverAlt, post.id]);
   await client.query(`update posts set og_image_key = $1 where id = $2`, [fixtures.ogKey, post.id]);
   const topic = await one(`select entity_id as id from slug_history where entity_type = 'topic' and slug = $1`, [fixtures.topics.learning]);
   await client.query(`insert into slug_history (entity_type, entity_id, locale, slug) values ('post', $1, 'es', $2), ('topic', $3, 'es', $4)`, [

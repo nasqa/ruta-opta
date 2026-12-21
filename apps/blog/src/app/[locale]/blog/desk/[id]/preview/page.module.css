@@ -1,0 +1,22 @@
+.page,
+.skeleton {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.page > *,
+.head > * {
+  margin: 0;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.note {
+  padding: var(--space-inset-container);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+  background: var(--color-surface-subtle);
+}

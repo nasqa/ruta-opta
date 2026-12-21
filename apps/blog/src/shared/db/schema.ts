@@ -243,6 +243,9 @@ export const postRevisions = pgTable(
     body: jsonb('body').notNull(),
     format: postFormat('format').notNull(),
     coverMediaId: uuid('cover_media_id').references(() => mediaAssets.id, { onDelete: 'set null' }),
+    // The cover's alt text as it was when the revision was made. A page reads it from here, never from the media record, so changing a record
+    // changes nothing public until an editor publishes again
+    coverAlt: text('cover_alt'),
     // The byline and terms as published with this revision (audit; readers use post_authors and post_terms)
     taxonomy: jsonb('taxonomy').$type<{ authorIds: string[]; termIds: string[]; primaryTopicId: string | null }>().notNull(),
     createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
@@ -328,8 +331,9 @@ export const generations = pgTable(
     costMicros: bigint('cost_micros', { mode: 'number' }),
     mediaAssetId: uuid('media_asset_id').references(() => mediaAssets.id, { onDelete: 'set null' }),
     chosen: boolean('chosen').notNull().default(false),
-    // The description a writer gave the image: a draft. It reaches media_assets.alt, which a published page reads live, only when an editor
-    // reviews it, so nothing a contributor types changes what a published post shows
+    // The description a writer gave the image: a draft. It reaches media_assets.alt only when an editor reviews it, and a published page reads the
+    // alt of its revision (post_revisions.cover_alt, copied from media_assets.alt when an editor publishes), so nothing a contributor types
+    // changes what a published post shows
     draftAlt: text('draft_alt').notNull().default(''),
     reviewedById: uuid('reviewed_by_id').references(() => users.id, { onDelete: 'set null' }),
     reviewedAt: at('reviewed_at'),

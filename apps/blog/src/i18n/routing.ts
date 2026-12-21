@@ -26,5 +26,8 @@ export const routing = defineRouting({
     '/blog/desk': { es: '/blog/escritorio' },
     '/blog/desk/team': { es: '/blog/escritorio/equipo' },
     '/blog/desk/[id]/illustrations': { es: '/blog/escritorio/[id]/ilustraciones' },
+    '/blog/desk/new': { es: '/blog/escritorio/nuevo' },
+    '/blog/desk/[id]': { es: '/blog/escritorio/[id]' },
+    '/blog/desk/[id]/preview': { es: '/blog/escritorio/[id]/vista-previa' },
   },
 });

@@ -36,6 +36,9 @@ export const paths = {
   desk: (locale: Locale) => getPathname({ locale, href: '/blog/desk' }),
   deskTeam: (locale: Locale) => getPathname({ locale, href: '/blog/desk/team' }),
   deskIllustrations: (locale: Locale, postId: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]/illustrations', params: { id: postId } } }),
+  deskNew: (locale: Locale) => getPathname({ locale, href: '/blog/desk/new' }),
+  deskPost: (locale: Locale, id: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]', params: { id } } }),
+  deskPreview: (locale: Locale, id: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]/preview', params: { id } } }),
   // The landing's privacy policy, at the same host once the blog is mounted under it
   privacy: (locale: Locale) => `/${locale}/privacidad`,
   // The private preview of an illustration candidate: a route handler under the post's desk folder. It ends in .webp so the proxy leaves it alone (no

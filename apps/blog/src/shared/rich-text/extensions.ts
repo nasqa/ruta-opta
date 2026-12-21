@@ -10,8 +10,10 @@ import { isAllowedLinkHref } from './uri';
 //
 // StarterKit v3 already registers Link and Underline, so Link is configured through it: a second Link would be a duplicate extension.
 // The editor may add its own editor-only extensions (placeholder, bubble menu) on top of this list; they must not change the schema.
-// Open for the editor workstream: an image node that must point at a processed variant may need an attribute for its media id (mediaId). It
-// is an addition here, never a second image extension, and validate.ts then lists it.
+// An image in a stored body is a reference: {mediaId, alt, width, height} and no address. The media module owns the picture (its processed variants,
+// its alt text); the reader looks the id up and draws a <picture> from the media origin, so nothing in a body can point a reader's browser at
+// another host. `src` stays declared, because the editor needs an address to show the picture while it is being written; the server drops it
+// before a body is stored, and validate.ts refuses a stored image that carries one next to a mediaId.
 export const headingLevels: (2 | 3)[] = [2, 3];
 
 export const richTextExtensions = [
@@ -29,5 +31,16 @@ export const richTextExtensions = [
       HTMLAttributes: { rel: 'noopener noreferrer', target: null },
     },
   }),
-  Image.configure({ inline: false, allowBase64: false }),
+  Image.extend({
+    addAttributes() {
+      return {
+        ...this.parent?.(),
+        mediaId: {
+          default: null,
+          parseHTML: (element) => element.getAttribute('data-media-id'),
+          renderHTML: (attributes) => (attributes.mediaId ? { 'data-media-id': attributes.mediaId } : {}),
+        },
+      };
+    },
+  }).configure({ inline: false, allowBase64: false }),
 ];

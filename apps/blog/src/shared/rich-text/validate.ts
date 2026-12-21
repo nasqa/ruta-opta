@@ -1,7 +1,7 @@
 import { getSchema, type JSONContent } from '@tiptap/core';
 import { Node as ProseNode, type Schema } from '@tiptap/pm/model';
 import { headingLevels, richTextExtensions } from './extensions';
-import { isAllowedImageSrc, isAllowedLinkHref } from './uri';
+import { isAllowedImageSrc, isAllowedLinkHref, isMediaId } from './uri';
 
 // Checks a stored body against the closed schema before anything renders it or saves it. Fail closed: a node or mark the schema does not know,
 // an attribute it does not declare, an address that is not https:, mailto: or tel:, or a shape ProseMirror would not build is a refusal with a
@@ -24,7 +24,10 @@ const isTextOrNull = (value: unknown, max: number) => value === null || value ==
 const attributeProblem = (kind: 'node' | 'mark', name: string, attrs: Record<string, unknown>): string | null => {
   if (kind === 'node' && name === 'heading') return headingLevels.some((level) => level === Number(attrs.level)) ? null : `heading level ${String(attrs.level)}`;
   if (kind === 'node' && name === 'image') {
-    if (!isAllowedImageSrc(attrs.src)) return 'image src is not an https: address';
+    // A picture from the media module is its id alone (the reader looks it up); anything else must be an https: address
+    if (attrs.mediaId !== undefined && attrs.mediaId !== null) {
+      if (!isMediaId(attrs.mediaId) || attrs.src !== undefined && attrs.src !== null) return 'image media id';
+    } else if (!isAllowedImageSrc(attrs.src)) return 'image src is not an https: address';
     return isTextOrNull(attrs.alt, 1000) && isTextOrNull(attrs.title, 1000) && isDimension(attrs.width) && isDimension(attrs.height) ? null : 'image attributes';
   }
   if (kind === 'node' && name === 'orderedList') return attrs.start === undefined || Number.isInteger(attrs.start) ? null : 'list start';
