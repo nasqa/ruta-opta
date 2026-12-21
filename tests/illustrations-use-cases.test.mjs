@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { build, makeAuthor, makePost, makeUser, memoryStorage, modules, openDatabase, recordingDirector, recordingProvider, resetGenerations } from './support/illustrations-world.mjs';
 
@@ -25,6 +25,9 @@ beforeEach(async () => {
 const db = () => database.db;
 const codeOf = (promise) => promise.then(() => 'resolved', (error) => (error instanceof IllustrationError ? error.code : error));
 const rows = () => db().select().from(schema.generations);
+// What an editor's review form submits: the text they approve, and the text the card showed them as the saved description
+const shownBy = async (service, actor, generation) => (await service.candidates(actor, generation.postId ?? post.id)).find((c) => c.id === generation.id).alt;
+const review = async (service, actor, generation, alt) => service.review(actor, { postId: post.id, generationId: generation.id, alt, shownAlt: await shownBy(service, actor, generation) });
 
 test('a request makes exactly three candidates, each stored as a private metadata-free webp and a media asset of kind illustration', async () => {
   const { service, storage } = build({ db: db(), provider: recordingProvider({ id: 'stand-in' }) });
@@ -150,8 +153,11 @@ test('choosing an image makes its public sizes, removes the private master, sets
   assert.deepEqual([chosen.chosen, chosen.alt, chosen.reviewed], [true, 'Hills of layered paper', false]);
   assert.match(chosen.publicUrl, /^https:\/\/media\.example\.test\/media\/illustrations\/[\w-]+\/64\.webp$/);
   assert.ok(!storage.objects.has(privateKey), 'the private master is gone');
-  const media = (await db().select().from(schema.mediaAssets)).find((asset) => asset.alt === 'Hills of layered paper');
+  const generation = (await rows()).find((row) => row.id === first.id);
+  const [media] = await db().select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, generation.mediaAssetId));
   assert.deepEqual([media.status, media.originalKey, media.variants.map((v) => [v.width, v.format])], ['ready', null, [[64, 'webp']]]);
+  // The description is the writer's draft: the public one, on the media row, waits for an editor
+  assert.deepEqual([generation.draftAlt, media.alt], ['Hills of layered paper', '']);
   for (const variant of media.variants) assert.equal(storage.objects.get(variant.key).cacheControl, 'public, max-age=31536000, immutable');
   assert.equal((await db().select().from(schema.posts).where(eq(schema.posts.id, post.id)))[0].coverMediaId, media.id);
 
@@ -183,11 +189,11 @@ test('only an editor or an admin reviews, only a chosen image with a description
 
   await service.choose(contributor, { postId: post.id, generationId: first.id });
   assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [first.id] });
-  assert.equal(await codeOf(service.review(contributor, { postId: post.id, generationId: first.id, alt: 'x' })), 'forbidden');
-  assert.equal(await codeOf(service.review(editor, { postId: post.id, generationId: first.id })), 'alt-required');
-  assert.equal(await codeOf(service.review(editor, { postId: post.id, generationId: second.id, alt: 'not chosen' })), 'not-choosable');
+  assert.equal(await codeOf(service.review(contributor, { postId: post.id, generationId: first.id, alt: 'x', shownAlt: '' })), 'forbidden');
+  assert.equal(await codeOf(service.review(editor, { postId: post.id, generationId: first.id, alt: '', shownAlt: '' })), 'alt-required');
+  assert.equal(await codeOf(service.review(editor, { postId: post.id, generationId: second.id, alt: 'not chosen', shownAlt: '' })), 'not-choosable');
 
-  const reviewed = await service.review(editor, { postId: post.id, generationId: first.id, alt: 'Layered paper hills at dawn' });
+  const reviewed = await review(service, editor, first, 'Layered paper hills at dawn');
   assert.deepEqual([reviewed.reviewed, reviewed.alt], [true, 'Layered paper hills at dawn']);
   const [row] = (await rows()).filter((r) => r.id === first.id);
   assert.deepEqual([row.reviewedById, row.reviewedAt instanceof Date], [editor.userId, true]);
@@ -206,7 +212,7 @@ test('an alt text changed after the review clears the review: a contributor cann
   const { checkReview } = modules.useCases;
   const [first] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
   await service.choose(contributor, { postId: post.id, generationId: first.id, alt: 'Layered paper hills at dawn' });
-  await service.review(editor, { postId: post.id, generationId: first.id });
+  await review(service, editor, first, 'Layered paper hills at dawn');
   assert.deepEqual(await checkReview(db(), post.id), { ok: true, unreviewed: [] });
 
   const changed = await service.choose(contributor, { postId: post.id, generationId: first.id, alt: 'Something an editor never read' });
@@ -216,7 +222,7 @@ test('an alt text changed after the review clears the review: a contributor cann
   assert.deepEqual([row.reviewedAt, row.reviewedById], [null, null]);
 
   // Choosing it again with no change at all is still a choice: the review is not kept either
-  await service.review(editor, { postId: post.id, generationId: first.id });
+  await review(service, editor, first, 'Layered paper hills at dawn');
   assert.equal((await checkReview(db(), post.id)).ok, true);
   await service.choose(contributor, { postId: post.id, generationId: first.id });
   assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [first.id] });
@@ -255,14 +261,103 @@ test('the publish check also covers a cover that was set by something other than
   const [a, b] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
   await service.choose(editor, { postId: post.id, generationId: a.id, alt: 'Hills in layers of paper' });
   await service.choose(contributor, { postId: post.id, generationId: b.id, alt: 'Another picture' });
-  await service.review(editor, { postId: post.id, generationId: b.id });
+  await review(service, editor, b, 'Another picture');
   assert.deepEqual(await checkReview(db(), post.id), { ok: true, unreviewed: [] });
 
   const [rowA] = (await rows()).filter((r) => r.id === a.id);
   await db().update(schema.posts).set({ coverMediaId: rowA.mediaAssetId }).where(eq(schema.posts.id, post.id));
   assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [a.id] });
+  // An editor's choice with no description submitted approves nothing: there is no text of theirs to approve
   await service.choose(editor, { postId: post.id, generationId: a.id });
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [a.id] });
+  await service.choose(editor, { postId: post.id, generationId: a.id, alt: 'Hills in layers of paper' });
   assert.deepEqual(await checkReview(db(), post.id), { ok: true, unreviewed: [] });
+});
+
+// What a published page reads: the revision's cover, and that media row's alt and variants as they are now
+const publishedCover = async (postId) => {
+  const [row] = await db()
+    .select({ mediaId: schema.postRevisions.coverMediaId, alt: schema.mediaAssets.alt, variants: schema.mediaAssets.variants, status: schema.mediaAssets.status })
+    .from(schema.postRevisions)
+    .innerJoin(schema.mediaAssets, eq(schema.mediaAssets.id, schema.postRevisions.coverMediaId))
+    .where(and(eq(schema.postRevisions.postId, postId), eq(schema.postRevisions.kind, 'published')));
+  return row;
+};
+
+test('nothing a contributor does changes what a published revision shows until an editor reviews it', async () => {
+  const { service } = build({ db: db() });
+  const { checkReview } = modules.useCases;
+  const [a, b] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  await service.choose(editor, { postId: post.id, generationId: a.id, alt: 'Approved description of the hills' });
+  const media = (await rows()).find((row) => row.id === a.id).mediaAssetId;
+  await db().insert(schema.postRevisions).values({ postId: post.id, kind: 'published', title: 't', summary: 's', body: { type: 'doc', content: [] }, format: 'story', coverMediaId: media, taxonomy: { authorIds: [], termIds: [], primaryTopicId: null } });
+  const live = await publishedCover(post.id);
+  assert.equal(live.alt, 'Approved description of the hills');
+
+  // The writer rewords the published cover, chooses it again, then chooses another picture: the page reads the same thing throughout
+  await service.choose(contributor, { postId: post.id, generationId: a.id, alt: 'A description nobody has reviewed' });
+  assert.deepEqual(await publishedCover(post.id), live);
+  await service.choose(contributor, { postId: post.id, generationId: a.id, alt: '' });
+  assert.deepEqual(await publishedCover(post.id), live);
+  await service.choose(contributor, { postId: post.id, generationId: b.id, alt: 'Another picture' });
+  assert.deepEqual(await publishedCover(post.id), live);
+  await service.choose(contributor, { postId: post.id, generationId: a.id, alt: 'Reworded again' });
+  assert.deepEqual(await publishedCover(post.id), live);
+  assert.equal((await rows()).find((row) => row.id === a.id).draftAlt, 'Reworded again');
+  // What changed is the draft, and the publish gate knows: the post cannot go out again until an editor has read it
+  assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [a.id] });
+
+  // The editor's approval is what publishes the words
+  await review(service, editor, a, 'Reworded again, as an editor read it');
+  assert.equal((await publishedCover(post.id)).alt, 'Reworded again, as an editor read it');
+  assert.deepEqual(await checkReview(db(), post.id), { ok: true, unreviewed: [] });
+});
+
+test('a review approves the text that was submitted and shown, never one the editor did not see', async () => {
+  const { service } = build({ db: db() });
+  const { checkReview } = modules.useCases;
+  const [first] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  await service.choose(contributor, { postId: post.id, generationId: first.id, alt: 'First text' });
+  const mine = async () => (await rows()).find((row) => row.id === first.id);
+  const media = (await mine()).mediaAssetId;
+  const publicAlt = async () => (await db().select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, media)))[0].alt;
+  const submit = (alt, shownAlt) => service.review(editor, { postId: post.id, generationId: first.id, alt, shownAlt });
+
+  // An empty text is never approved, and never swapped for the stored one: not even when the stored one is what the card showed
+  for (const empty of ['', '   ']) assert.equal(await codeOf(submit(empty, 'First text')), 'alt-required');
+  assert.deepEqual([await publicAlt(), await checkReview(db(), post.id)], ['', { ok: false, unreviewed: [first.id] }]);
+
+  // The editor read "First text"; the writer changed it while the editor looked: nothing is approved
+  await service.choose(contributor, { postId: post.id, generationId: first.id, alt: 'Second text' });
+  assert.equal(await codeOf(submit('First text', 'First text')), 'changed');
+  assert.equal(await codeOf(submit('Second text', 'First text')), 'changed', 'approving the new text is not what the editor was shown either');
+  assert.deepEqual([await publicAlt(), (await mine()).draftAlt, (await checkReview(db(), post.id)).ok], ['', 'Second text', false]);
+
+  // Shown the current text, the editor approves it, or their own rewording of it
+  assert.equal(await codeOf(submit('Second text, tidied by the editor', 'Second text')), 'resolved');
+  assert.deepEqual([await publicAlt(), (await mine()).draftAlt, (await checkReview(db(), post.id)).ok], ['Second text, tidied by the editor', 'Second text, tidied by the editor', true]);
+  // A review of text that nothing has changed since is repeatable, and the same text typed in a loop of edits is not a change
+  assert.equal(await codeOf(submit('Second text, tidied by the editor', 'Second text, tidied by the editor')), 'resolved');
+});
+
+test('an editor who chooses approves only a description they submitted, and an empty or missing one leaves the image unreviewed', async () => {
+  const { service } = build({ db: db() });
+  const { checkReview } = modules.useCases;
+  const [first] = await service.request(contributor, { postId: post.id, purpose: 'cover' });
+  await service.choose(contributor, { postId: post.id, generationId: first.id, alt: 'Written by the contributor' });
+  const mine = async () => (await rows()).find((row) => row.id === first.id);
+  const media = (await mine()).mediaAssetId;
+  const publicAlt = async () => (await db().select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, media)))[0].alt;
+
+  // No description in the form: the draft stays, nothing is approved, nothing is published
+  await service.choose(editor, { postId: post.id, generationId: first.id });
+  assert.deepEqual([await publicAlt(), (await mine()).draftAlt, (await checkReview(db(), post.id)).ok], ['', 'Written by the contributor', false]);
+  // An empty description clears the draft and still approves nothing
+  await service.choose(editor, { postId: post.id, generationId: first.id, alt: '  ' });
+  assert.deepEqual([await publicAlt(), (await mine()).draftAlt, (await checkReview(db(), post.id)).ok], ['', '', false]);
+  // A description the editor typed is theirs to approve
+  await service.choose(editor, { postId: post.id, generationId: first.id, alt: 'Typed by the editor' });
+  assert.deepEqual([await publicAlt(), (await mine()).draftAlt, (await checkReview(db(), post.id)).ok], ['Typed by the editor', 'Typed by the editor', true]);
 });
 
 test('the choose transaction reads the post, the media and the actor from the database, never from the caller', async () => {
@@ -286,7 +381,7 @@ test('the choose transaction reads the post, the media and the actor from the da
   const failed = build({ db: db(), provider: recordingProvider({ fail: new ProviderError('moderated') }) });
   const [broken] = await failed.service.request(contributor, { postId: post.id, purpose: 'section' });
   assert.equal(await choose(contributor, broken.id), 'not-found', 'a generation with no image');
-  const reviewing = (actor, generationId) => codeOf(modules.repository.markReviewed(db(), { actor, generationId, alt: 'x', now: new Date() }));
+  const reviewing = (actor, generationId) => codeOf(modules.repository.markReviewed(db(), { actor, generationId, alt: 'x', shownAlt: '', now: new Date() }));
   assert.equal(await reviewing(contributor, mine.id), 'forbidden');
   assert.equal(await reviewing(editor, theirs.id), 'not-choosable', 'an image nobody chose is not reviewed');
 });

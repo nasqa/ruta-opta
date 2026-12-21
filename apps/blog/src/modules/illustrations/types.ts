@@ -62,6 +62,7 @@ export type IllustrationErrorCode =
   | 'bad-concepts'
   | 'not-choosable'
   | 'alt-required'
+  | 'changed'
   | 'not-synced';
 export class IllustrationError extends Error {
   code: IllustrationErrorCode;

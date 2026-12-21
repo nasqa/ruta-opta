@@ -8,11 +8,12 @@ import { purposes } from './types';
 
 // One action for the whole panel: the form says what it wants (intent) and the answer is always the panel's next state. The post, the
 // generation and the text come from a form the client controls, so everything is parsed here, and the use cases decide what this person may do
-const altText = z.string().trim().max(300).optional();
+const altText = z.string().trim().max(300);
 const input = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('request'), postId: z.uuid(), purpose: z.enum(purposes) }),
-  z.object({ intent: z.literal('choose'), postId: z.uuid(), generationId: z.uuid(), alt: altText }),
-  z.object({ intent: z.literal('review'), postId: z.uuid(), generationId: z.uuid(), alt: altText }),
+  z.object({ intent: z.literal('choose'), postId: z.uuid(), generationId: z.uuid(), alt: altText.optional() }),
+  // A review carries the text the editor approves and the text the card showed them, so a change in between is caught under the lock
+  z.object({ intent: z.literal('review'), postId: z.uuid(), generationId: z.uuid(), alt: altText, shownAlt: altText }),
 ]);
 
 export const illustrationsAction = async (state: PanelState, formData: FormData): Promise<PanelState> => {
@@ -28,7 +29,7 @@ export const illustrationsAction = async (state: PanelState, formData: FormData)
     const notice: PanelNotice = data.intent === 'request' ? 'requested' : data.intent === 'choose' ? 'chosen' : 'reviewed';
     if (data.intent === 'request') await service.request(actor, { postId: data.postId, purpose: data.purpose });
     if (data.intent === 'choose') await service.choose(actor, { postId: data.postId, generationId: data.generationId, alt: data.alt });
-    if (data.intent === 'review') await service.review(actor, { postId: data.postId, generationId: data.generationId, alt: data.alt });
+    if (data.intent === 'review') await service.review(actor, { postId: data.postId, generationId: data.generationId, alt: data.alt, shownAlt: data.shownAlt });
 
     return await panelFor(actor, data.postId, { notice });
   } catch (error) {

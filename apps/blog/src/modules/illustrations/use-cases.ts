@@ -171,12 +171,13 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
       return (await candidates(actor, row.postId)).find((candidate) => candidate.id === row.id);
     },
 
-    // The human check before publishing: only an editor or an admin, and only of a chosen image that has a description for people who cannot
-    // see it. Any later change by a contributor (another choice, another alt text) takes the review away
-    review: async (actor: Actor, input: { postId: string; generationId: string; alt?: string }) => {
+    // The human check before publishing: only an editor or an admin, only of a chosen image, and only of the description they submit (never one
+    // they were not shown: shownAlt must still be the stored draft). Approving it is what publishes the description. Any later change by a
+    // contributor (another choice, another description) takes the review away
+    review: async (actor: Actor, input: { postId: string; generationId: string; alt: string; shownAlt: string }) => {
       if (!can(actor, 'post:publish')) throw new IllustrationError('forbidden');
       const row = await generationOf(actor, input.postId, input.generationId);
-      await repository.markReviewed(db, { actor, generationId: row.id, alt: input.alt, now: now() });
+      await repository.markReviewed(db, { actor, generationId: row.id, alt: input.alt, shownAlt: input.shownAlt, now: now() });
       return (await candidates(actor, row.postId)).find((candidate) => candidate.id === row.id);
     },
 

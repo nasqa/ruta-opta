@@ -141,7 +141,8 @@ const candidateColumns = {
   createdAt: generations.createdAt,
   mediaId: mediaAssets.id,
   mediaPostId: mediaAssets.postId,
-  alt: mediaAssets.alt,
+  // The writer's draft description. The public one, media_assets.alt, is set only by an editor's approval
+  alt: generations.draftAlt,
   originalKey: mediaAssets.originalKey,
   variants: mediaAssets.variants,
 };
@@ -197,16 +198,19 @@ const underPostLock = async <T>(db: Db, actor: Actor, generationId: string, run:
   });
 };
 
-// Any change to what is published for a generation (choosing it, choosing it again, its alt text) takes the review away in the same
-// transaction. Only an editor or an admin keeps it: their change counts as their review, and only with an alt text to review. A contributor can
-// therefore never publish words an editor has not read
+// What a person does to a generation is a draft: choosing it and describing it write the generation's own row (chosen, draft_alt) and the post's
+// draft cover, none of which a published page reads. What a published page reads, media_assets.alt, changes only when an editor or an admin
+// approves a text, so a contributor can never change what a published revision shows. Any change at all takes the review away in the same
+// transaction; an editor's change keeps it only when the text they submitted is non-empty, and the text approved is that submitted text, never
+// the stored one they may not have seen
 export const markChosen = (db: Db, input: { actor: Actor; generationId: string; alt: string | undefined; now: Date }) =>
   underPostLock(db, input.actor, input.generationId, async (tx, row) => {
     if (row.status !== 'succeeded') throw new IllustrationError('not-choosable', row.status);
     const purpose = row.purpose === 'section' ? 'section' : 'cover';
-    const alt = input.alt?.trim() || row.alt?.trim() || '';
-    const reviewed = can(input.actor, 'post:publish') && alt !== '';
-    await tx.update(mediaAssets).set({ alt }).where(eq(mediaAssets.id, row.mediaId));
+    // undefined: the form said nothing about the description, so the draft stays as it is
+    const submitted = input.alt?.trim();
+    const approved = can(input.actor, 'post:publish') && submitted !== undefined && submitted !== '';
+    if (approved) await tx.update(mediaAssets).set({ alt: submitted }).where(eq(mediaAssets.id, row.mediaId));
     if (purpose === 'cover') {
       await tx
         .update(generations)
@@ -216,18 +220,22 @@ export const markChosen = (db: Db, input: { actor: Actor; generationId: string; 
     }
     await tx
       .update(generations)
-      .set({ chosen: true, reviewedById: reviewed ? input.actor.userId : null, reviewedAt: reviewed ? input.now : null })
+      .set({ chosen: true, draftAlt: submitted ?? row.alt, reviewedById: approved ? input.actor.userId : null, reviewedAt: approved ? input.now : null })
       .where(eq(generations.id, row.id));
   });
 
-export const markReviewed = (db: Db, input: { actor: Actor; generationId: string; alt: string | undefined; now: Date }) =>
+// The approval is of the text the editor submitted, bound to the text they were shown: shownAlt is the description the card displayed, and if
+// the stored draft is no longer that (a writer changed it meanwhile) nothing is approved and the editor looks again. An empty text is never
+// approved, and never replaced by the stored one
+export const markReviewed = (db: Db, input: { actor: Actor; generationId: string; alt: string; shownAlt: string; now: Date }) =>
   underPostLock(db, input.actor, input.generationId, async (tx, row) => {
     if (!can(input.actor, 'post:publish')) throw new IllustrationError('forbidden');
     if (row.status !== 'succeeded' || !row.chosen) throw new IllustrationError('not-choosable', 'only a chosen image is reviewed');
-    const alt = input.alt?.trim() || row.alt?.trim() || '';
-    if (!alt) throw new IllustrationError('alt-required');
+    const alt = input.alt.trim();
+    if (alt === '') throw new IllustrationError('alt-required');
+    if (row.alt !== input.shownAlt.trim()) throw new IllustrationError('changed');
     await tx.update(mediaAssets).set({ alt }).where(eq(mediaAssets.id, row.mediaId));
-    await tx.update(generations).set({ reviewedById: input.actor.userId, reviewedAt: input.now }).where(eq(generations.id, row.id));
+    await tx.update(generations).set({ draftAlt: alt, reviewedById: input.actor.userId, reviewedAt: input.now }).where(eq(generations.id, row.id));
   });
 
 // What the publish flow checks: the ids of the generations that would go out with the post and that no editor has reviewed. That is every chosen

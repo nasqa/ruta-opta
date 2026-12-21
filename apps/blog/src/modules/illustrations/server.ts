@@ -63,6 +63,7 @@ export const panelError = (error: unknown): PanelError => {
     'bad-concepts': 'badConcepts',
     'not-choosable': 'notChoosable',
     'alt-required': 'altRequired',
+    changed: 'changed',
     'not-synced': 'notSynced',
   };
   return named[error.code];

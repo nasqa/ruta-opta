@@ -12,6 +12,7 @@ export type PanelError =
   | 'badConcepts'
   | 'notChoosable'
   | 'altRequired'
+  | 'changed'
   | 'notSynced'
   | 'signIn'
   | 'invalid'

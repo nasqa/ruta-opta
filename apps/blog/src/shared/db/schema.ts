@@ -328,6 +328,9 @@ export const generations = pgTable(
     costMicros: bigint('cost_micros', { mode: 'number' }),
     mediaAssetId: uuid('media_asset_id').references(() => mediaAssets.id, { onDelete: 'set null' }),
     chosen: boolean('chosen').notNull().default(false),
+    // The description a writer gave the image: a draft. It reaches media_assets.alt, which a published page reads live, only when an editor
+    // reviews it, so nothing a contributor types changes what a published post shows
+    draftAlt: text('draft_alt').notNull().default(''),
     reviewedById: uuid('reviewed_by_id').references(() => users.id, { onDelete: 'set null' }),
     reviewedAt: at('reviewed_at'),
     error: text('error'),
