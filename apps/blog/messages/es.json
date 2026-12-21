@@ -328,5 +328,42 @@
       "infancia": "OPTA Infancia",
       "allies": "Aliados"
     }
+  },
+  "Media": {
+    "title": "Insertar imagen",
+    "choose": "Elegir imagen",
+    "change": "Cambiar imagen",
+    "hint": "JPG, PNG o WebP de hasta {size} MB. Quitamos la ubicación y los datos de la cámara antes de publicarla.",
+    "alt": {
+      "label": "Texto alternativo",
+      "description": "Describe la imagen para quien no puede verla. Es obligatorio."
+    },
+    "people": {
+      "label": "En la imagen aparecen personas",
+      "description": "Solo si tienes su autorización por escrito. Si hay menores, la autorización es de su madre, padre o tutor."
+    },
+    "authorization": {
+      "label": "Referencia de la autorización",
+      "description": "Dónde se guarda (por ejemplo, el nombre del documento). No escribas aquí datos personales."
+    },
+    "submit": "Subir e insertar",
+    "cancel": "Cancelar",
+    "errors": {
+      "signIn": "Tu sesión terminó. Inicia sesión de nuevo.",
+      "forbidden": "Tu cuenta no puede subir imágenes.",
+      "invalid": "No pudimos leer esos datos. Vuelve a elegir la imagen.",
+      "limit": "Subiste muchas imágenes seguidas. Espera un rato e inténtalo de nuevo.",
+      "unavailable": "No pudimos guardar la imagen ahora. Inténtalo de nuevo en un momento.",
+      "missing": "La imagen no llegó completa. Inténtalo de nuevo.",
+      "tooLarge": "La imagen pesa demasiado. El máximo es de 12 MB.",
+      "type": "Solo se aceptan imágenes JPG, PNG o WebP.",
+      "mismatch": "El archivo no es del tipo que dice ser. Elige otra imagen.",
+      "animated": "No se aceptan imágenes animadas.",
+      "pixels": "La imagen es demasiado grande. Reduce su tamaño y vuelve a intentarlo.",
+      "small": "La imagen es demasiado pequeña. Necesita al menos 200 píxeles por lado.",
+      "corrupt": "No pudimos abrir la imagen. Elige otra.",
+      "network": "No hay conexión con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+      "file": "Elige una imagen JPG, PNG o WebP de hasta 12 MB."
+    }
   }
 }

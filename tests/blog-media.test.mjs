@@ -125,3 +125,59 @@ test('storage names: the original is named by its declared type, the variants by
   assert.equal(canonicalVariant(variants).key, 'media/a/1024.webp');
   assert.equal(canonicalVariant([]), undefined);
 });
+
+const { uploadImage } = await import(join(blog, 'src/modules/media/upload-image.ts'));
+
+const blob = (type, size) => ({ type, size });
+const steps = (overrides = {}) => {
+  const calls = [];
+  return {
+    calls,
+    requestUpload: async (input) => (calls.push(['request', input]), { status: 'ok', assetId: 'asset-1', url: 'https://storage.example/put', headers: { 'Content-Type': input.contentType } }),
+    put: async (url, init) => (calls.push(['put', url, init.headers, init.body]), { ok: true }),
+    finishUpload: async (input) => (calls.push(['finish', input]), { status: 'ok', image: { mediaId: input.assetId, src: 'https://media.example/1600.webp', width: 1600, height: 900, alt: input.alt } }),
+    ...overrides,
+  };
+};
+const meta = { alt: 'A runner at dawn', peoplePresence: 'none' };
+
+test('an upload asks for a URL, sends the bytes there with the headers it was given, then asks the server to process them', async () => {
+  const run = steps();
+  const file = blob('image/jpeg', 2048);
+  const outcome = await uploadImage(run, file, meta);
+  assert.equal(outcome.status, 'ok');
+  assert.equal(outcome.image.mediaId, 'asset-1');
+  assert.deepEqual(run.calls.map((call) => call[0]), ['request', 'put', 'finish']);
+  assert.deepEqual(run.calls[0][1], { contentType: 'image/jpeg', bytes: 2048 });
+  assert.deepEqual(run.calls[1].slice(1, 3), ['https://storage.example/put', { 'Content-Type': 'image/jpeg' }]);
+  assert.equal(run.calls[1][3], file);
+  assert.deepEqual(run.calls[2][1], { assetId: 'asset-1', ...meta });
+});
+
+test('a file the server would refuse never leaves the browser', async () => {
+  for (const file of [blob('image/gif', 100), blob('application/pdf', 100), blob('image/png', 0), blob('image/png', 12 * 1024 * 1024 + 1)]) {
+    const run = steps();
+    assert.deepEqual(await uploadImage(run, file, meta), { status: 'error', error: 'file' });
+    assert.equal(run.calls.length, 0);
+  }
+});
+
+test('every way out of an upload ends in a named error and stops there', async () => {
+  const refused = steps({ requestUpload: async () => ({ status: 'error', error: 'limit' }) });
+  assert.deepEqual(await uploadImage(refused, blob('image/png', 10), meta), { status: 'error', error: 'limit' });
+  assert.equal(refused.calls.length, 0);
+
+  const offline = steps({ requestUpload: async () => Promise.reject(new Error('offline')) });
+  assert.deepEqual(await uploadImage(offline, blob('image/png', 10), meta), { status: 'error', error: 'network' });
+
+  for (const put of [async () => ({ ok: false }), async () => Promise.reject(new Error('cors'))]) {
+    const run = steps({ put });
+    assert.deepEqual(await uploadImage(run, blob('image/png', 10), meta), { status: 'error', error: 'network' });
+    assert.equal(run.calls.some((call) => call[0] === 'finish'), false, 'the server is not asked to process bytes that never arrived');
+  }
+
+  const rejected = steps({ finishUpload: async () => ({ status: 'error', error: 'mismatch' }) });
+  assert.deepEqual(await uploadImage(rejected, blob('image/png', 10), meta), { status: 'error', error: 'mismatch' });
+  const lost = steps({ finishUpload: async () => Promise.reject(new Error('reset')) });
+  assert.deepEqual(await uploadImage(lost, blob('image/png', 10), meta), { status: 'error', error: 'network' });
+});
