@@ -18,6 +18,7 @@ export const world = {
   withdraw: await at('modules/editor/withdraw.ts'),
   card: await at('modules/editor/card-store.ts'),
   uploads: await at('modules/media/uploads.ts'),
+  stage: await at('modules/media/stage-upload.ts'),
   variants: await at('shared/media-variants.ts'),
   keys: await at('shared/adapters/storage-keys.ts'),
   ports: await at('shared/adapters/ports.ts'),

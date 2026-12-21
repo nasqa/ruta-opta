@@ -45,6 +45,10 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 | `R2_ACCOUNT_ID`, `R2_BUCKET` | no | the media bucket (not the backup one) |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes | the upload token's S3 key pair (see "R2") |
 | `MEDIA_PUBLIC_BASE_URL` | no | the media bucket's public host |
+| `CACHE_PURGE_ADAPTER` | no | `cloudflare`. No default: unset, the app does not start |
+| `CLOUDFLARE_ZONE_ID` | no | the zone that serves the media host |
+| `CLOUDFLARE_PURGE_TOKEN` | yes | an API token with only **Zone, Cache Purge, Purge**, limited to that zone (see "Deleting media") |
+| `MEDIA_CLEANUP_TOKEN` | yes | at least 32 characters: `openssl rand -base64 48`. Scope **Functions** as well as Runtime (see "Deleting media") |
 | `ILLUSTRATION_ADAPTER` | no | leave unset (off) until ElevenLabs is bought and the privacy actions close |
 | `ELEVENLABS_API_KEY` | yes | only with `ILLUSTRATION_ADAPTER=elevenlabs` |
 
@@ -177,6 +181,18 @@ curl -sI https://<media-host>/ | head -1             # 403 or 404, never a listi
 ```
 
 Single-bucket risk if you decide against the second bucket: the backup would sit beside the public prefixes, protected by the WAF rule alone, and a rule edited by mistake would publish personal data. Keep two.
+
+## Deleting media: the cleanup queue
+
+An image has three kinds of copy: the private upload (`uploads/`, deleted when it has been processed), the private variants (`staged/<id>/`, kept so a post can be published again), and the public copies (`media/<id>/`, which exist only while a published revision shows the picture), plus the share card of a post (`og/`). Nothing is public from upload: `staged/` and `uploads/` have no public address (the WAF rule above allows only `/media/*` and `/og/*`). Publishing copies the variants to `media/`; unpublishing, or publishing a revision without the picture, deletes the copies.
+
+**Every deletion is written down first.** The table `media_cleanup` holds one row per cleanup (the storage keys to delete, the public keys to purge from the CDN, a reason, the number of attempts and the last error, which is an error name and a status code, never a message). The row is written in the same transaction as the change that made the objects unwanted: a post unpublished, an image withdrawn, an account deleted. After the commit the app deletes the objects, then purges the CDN, and removes the row only when both worked. A row that is left is retried with a growing delay (2 minutes, doubling, up to 6 hours), and an object a published post shows again by then is not deleted.
+
+- **Retry.** A Netlify scheduled function, `apps/blog/netlify/functions/media-cleanup.mjs`, calls `POST /api/media-cleanup` every 15 minutes (UTC) with `MEDIA_CLEANUP_TOKEN` as a bearer token, and the route runs the due rows, 25 at a time. Why not a GitHub workflow: the credentials it needs (database, R2, Cloudflare) are already in the Netlify site and would otherwise be copied to GitHub; the app code is `server-only` and cannot run from a script; and GitHub switches scheduled workflows off in a public repository after 60 days without activity. Netlify runs scheduled functions on the published deploy only, they cannot be invoked by URL, and they have 30 seconds.
+- **Inert without the token.** Without `MEDIA_CLEANUP_TOKEN` the function logs that and stops, and the route answers 404. Set it in the blog site's environment variables with the scope **Functions** (a variable limited to Builds or Runtime is not visible to a function) and it cannot be declared in `netlify.toml`. Check the function's log on the Netlify dashboard (Logs, Functions): a healthy line is `media-cleanup: 200 {"rows":0,"settled":true}`.
+- **Cloudflare token.** My profile, API tokens, create a custom token: permission Zone, Cache Purge, Purge; resource: the one zone. It goes to Netlify as `CLOUDFLARE_PURGE_TOKEN`, with the zone's id in `CLOUDFLARE_ZONE_ID`. The app never calls the real API from tests.
+- **Looking at the queue** (the Neon SQL editor, read only): `select reason, attempts, last_error, next_attempt_at, created_at, cardinality(object_keys) as objects from media_cleanup order by created_at;`. A row that keeps failing with `purge:CachePurgeError:403` is the token (rotate it, below); `storage:n` is R2. A `publish_guard` row is the note of a publish in progress (not due for 15 minutes); one that stays is a publish that died, and the retry removes what it copied unless a published post shows it. Rows hold no personal data. Do not delete rows by hand unless you have deleted their objects.
+- **What this does not cover.** A browser that already has an image keeps it for as long as it was told (a year, `immutable`): the CDN purge cannot reach it. Backups keep the database for 35 days, including the rows of a deleted account and the variants lists of withdrawn pictures (keys, not bytes). The private variants of a draft that was abandoned are never deleted by a timer: only a withdrawal, an account deletion or the owner removes them (open question for the owner: an expiry on `staged/`). **Unpublishing is not erasing**: the post's private variants stay. A picture that must go for good is withdrawn from the post's screen (editors only: "Retirar"), which deletes every copy, takes it out of every draft, deletes the share card drawn over it, writes an audit row with the reason code and the post ids (no name, no text) and asks for the post to be published again.
 
 ## Cloudflare Turnstile
 

@@ -8,7 +8,7 @@ import { bodyWith, makePost, makeUpload, makeUser, memoryStorage, openDatabase, 
 // how a withdrawal and a publish of the same picture settle. PGlite serves one connection, so two transactions never truly overlap here: the
 // interleavings below are sequenced (one starts while the other is open and runs when it ends). On Postgres the row locks (FOR SHARE in promote, FOR
 // UPDATE in eraseIn and in the processor) are what enforce the same order
-const { schema, lifecycle, withdraw, variants, card: cardStore, uploads } = world;
+const { schema, lifecycle, withdraw, variants, card: cardStore, uploads, stage } = world;
 const { db } = await openDatabase();
 
 const clock = (start = Date.now()) => {
@@ -795,55 +795,102 @@ test('a withdrawal that comes after the card was stored takes the card with it',
   assert.equal(await cardOf(made.post), null);
 });
 
-test('an upload that was erased cannot be claimed, and one erased while it is processed is refused at completion', async () => {
+const pendingUpload = async (storage, owner) => {
+  const id = randomUUID();
+  await db.insert(schema.mediaAssets).values({ id, ownerUserId: owner.userId, kind: 'upload', status: 'pending', originalKey: `uploads/${id}.jpg` });
+  await storage.put(`uploads/${id}.jpg`, new Uint8Array([1]), 'image/jpeg', 'private, no-store');
+
+  return id;
+};
+const processedVariants = [640, 1280].flatMap((width) => ['webp', 'jpeg'].map((format) => ({ width, height: width / 2, format, contentType: `image/${format}`, bytes: new Uint8Array([width % 251, 7]) })));
+const staging = (media, storage, id, extra = {}) => ({
+  storage,
+  media: { guard: media.guard, process: media.process },
+  complete: (written, guardId) => uploads.completeUpload(id, { variants: written, width: 1280, height: 640, contentHash: 'abc', alt: 'A hill', peoplePresence: 'none', authorizationRef: null }, { database: db, guardId }),
+  cacheControl: 'private, no-store',
+  ...extra,
+});
+const stagedOf = (storage, id) => [...storage.objects.keys()].filter((key) => key.startsWith(`staged/${id}/`));
+
+test('an upload that is staged is recorded and its guard row goes with it, in the same transaction', async () => {
   const { storage, media } = setup();
   const owner = await makeUser(db);
-  const pendingUpload = async () => {
-    const id = randomUUID();
-    await db.insert(schema.mediaAssets).values({ id, ownerUserId: owner.userId, kind: 'upload', status: 'pending', originalKey: `uploads/${id}.jpg` });
-    await storage.put(`uploads/${id}.jpg`, new Uint8Array([1]), 'image/jpeg', 'private, no-store');
+  const id = await pendingUpload(storage, owner);
+  assert.notEqual(await uploads.claimPendingUpload(id, owner.userId, db), undefined);
 
-    return id;
+  const written = await stage.stageVariants(staging(media, storage, id), id, processedVariants);
+  assert.equal(written.length, 4);
+  assert.equal(stagedOf(storage, id).length, 4);
+  assert.deepEqual(await pending(), [], 'nothing is owed: the objects are the asset\'s');
+  const [row] = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, id));
+  assert.equal(row.status, 'ready');
+  assert.equal(row.variants.length, 4);
+});
+
+test('a put that fails midway leaves no written key behind: every one is queued and deleted, and the asset is not ready', async () => {
+  const { storage, media } = setup();
+  const owner = await makeUser(db);
+  const id = await pendingUpload(storage, owner);
+  await uploads.claimPendingUpload(id, owner.userId, db);
+  const put = storage.put;
+  let calls = 0;
+  storage.put = async (...args) => {
+    calls += 1;
+    if (calls === 3) throw new Error('storage down');
+
+    return put(...args);
   };
-  const ready = (keys) => ({ variants: keys.map((key) => ({ key, width: 640, height: 320, format: 'webp', bytes: 1 })), width: 640, height: 320, contentHash: 'abc', alt: 'A hill', peoplePresence: 'none', authorizationRef: null });
 
-  const early = await pendingUpload();
+  await assert.rejects(stage.stageVariants(staging(media, storage, id), id, processedVariants), /storage down/);
+  assert.equal(calls, 4, 'every put was waited for before anything was decided');
+  assert.deepEqual(stagedOf(storage, id), [], 'every key that was written is deleted');
+  assert.deepEqual(await pending(), []);
+  const [row] = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, id));
+  assert.deepEqual([row.status, row.variants], ['processing', []]);
+});
+
+test('a crash after the puts leaves the keys queued, not due for a while, and the retry then deletes them', async () => {
+  const { storage, media, time } = setup();
+  const owner = await makeUser(db);
+  const id = await pendingUpload(storage, owner);
+  await uploads.claimPendingUpload(id, owner.userId, db);
+  const dying = { ...media, process: async () => ({ settled: false }) };
+  await assert.rejects(stage.stageVariants(staging(media, storage, id, { media: { guard: media.guard, process: dying.process }, complete: async () => Promise.reject(new Error('the server died')) }), id, processedVariants), /died/);
+  assert.equal(stagedOf(storage, id).length, 4, 'the objects exist');
+  const [guard] = await pending();
+  assert.equal(guard.reason, 'publish_guard');
+  assert.deepEqual([...guard.objectKeys].sort(), stagedOf(storage, id).sort(), 'and a row names every one of them');
+
+  assert.deepEqual(await media.processPending(), { rows: 0, settled: true }, 'an upload still running is not interrupted');
+  time.advance(16 * 60_000);
+  assert.deepEqual(await media.processPending(), { rows: 1, settled: true });
+  assert.deepEqual(stagedOf(storage, id), []);
+});
+
+test('an upload erased before it is claimed cannot be claimed, and one erased while it is processed is not completed and leaves nothing behind', async () => {
+  const { storage, media } = setup();
+  const owner = await makeUser(db);
+  const early = await pendingUpload(storage, owner);
   await erase(media, [early]);
   assert.equal(await uploads.claimPendingUpload(early, owner.userId, db), undefined, 'erased before it was claimed');
   assert.deepEqual([...storage.objects.keys()].filter((key) => key.includes(early)), [], 'and its original went with the erase');
 
-  // Claimed and being processed: the variants are written, then the account is erased, then the upload tries to finish
-  const late = await pendingUpload();
+  // Claimed and being processed: the account is erased while the variants are written
+  const late = await pendingUpload(storage, owner);
   assert.notEqual(await uploads.claimPendingUpload(late, owner.userId, db), undefined);
-  const keys = [variants.stagedVariantKey(late, 640, 'webp'), variants.stagedVariantKey(late, 1280, 'webp')];
-  for (const key of keys) await storage.put(key, new Uint8Array([3]), 'image/webp', 'private, no-store');
-  await erase(media, [late]);
-  assert.equal(await uploads.completeUpload(late, ready(keys), db), false, 'a tombstone is not completed');
-  const [row] = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, late));
-  assert.equal(row.status, 'processing');
-  assert.deepEqual(row.variants, []);
-  assert.deepEqual(stagedKeys(storage).filter((key) => key.includes(late)), keys.sort(), 'what it wrote is still there');
+  const put = storage.put;
+  let erased;
+  storage.put = async (...args) => {
+    erased ??= erase(media, [late]);
 
-  assert.deepEqual(await media.abandon(keys), { settled: true });
-  assert.deepEqual([...storage.objects.keys()].filter((key) => key.includes(late)), []);
+    return put(...args);
+  };
+  assert.equal(await stage.stageVariants(staging(media, storage, late), late, processedVariants), null, 'a tombstone is not completed');
+  storage.put = put;
+  await erased;
+  assert.deepEqual([...storage.objects.keys()].filter((key) => key.includes(late)), [], 'what it wrote is gone, and so is the original');
   assert.deepEqual(await pending(), []);
-
-  // The normal case still works
-  const fine = await pendingUpload();
-  await uploads.claimPendingUpload(fine, owner.userId, db);
-  assert.equal(await uploads.completeUpload(fine, ready([variants.stagedVariantKey(fine, 640, 'webp')]), db), true);
-});
-
-test('abandoned objects that cannot be deleted stay queued for the retry', async () => {
-  const { storage, media, time } = setup();
-  const key = variants.stagedVariantKey(randomUUID(), 640, 'webp');
-  await storage.put(key, new Uint8Array([3]), 'image/webp', 'private, no-store');
-  storage.failDeletes(true);
-  assert.deepEqual(await media.abandon([key]), { settled: false });
-  assert.equal((await pending()).length, 1);
-
-  storage.failDeletes(false);
-  time.advance(10 * 60_000);
-  assert.deepEqual(await media.processPending(), { rows: 1, settled: true });
-  assert.equal(storage.objects.has(key), false);
+  const [row] = await db.select().from(schema.mediaAssets).where(eq(schema.mediaAssets.id, late));
+  assert.notEqual(row.deletedAt, null);
+  assert.deepEqual(row.variants, []);
 });

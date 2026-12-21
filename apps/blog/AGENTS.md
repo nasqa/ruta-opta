@@ -44,6 +44,12 @@ npm run dev -w apps/blog                   # http://localhost:3200/es/blog
 - A malformed escape in the path (`/es/blog/%zz`, `/es/%zz`, `/_next/%zz`) answers 500 from Next itself: its router sends the DecodeError to a `/400` page that an app-router app does not have. No app code runs; it is not a blog bug. A `%25zz` reaches the page as `%zz` and `parseSegment` makes it a 404.
 - Links in lists are plain `<a href={paths.…}>`: next-intl's `Link` takes internal pathnames, not the localized strings `paths` returns.
 
+## Media: private until published, and every deletion is queued
+
+- An upload's variants live under `staged/<id>/` (no public address). `media/<id>/` exists only while a published revision shows the picture: `promote` copies inside the publish transaction, `retireIn` and `eraseIn` only queue a row in `media_cleanup`, and `process` runs the rows after the commit (delete, then purge, remove the row only when both worked). Never delete an object, or clear the state that says it should be deleted, before that row exists.
+- Lock order: the posts first (by id), then the assets. `promote` takes the assets FOR SHARE and `eraseIn` FOR UPDATE.
+- A new deletion path calls `retireIn` or `eraseIn` inside its own transaction and `process` after it. The retry is `POST /api/media-cleanup` (bearer `MEDIA_CLEANUP_TOKEN`), called by `netlify/functions/media-cleanup.mjs`. See `docs/runbooks/blog-infra.md`.
+
 ## Light and dark, no cookie
 
 - The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
