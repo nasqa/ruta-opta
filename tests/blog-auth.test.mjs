@@ -121,3 +121,44 @@ test('no account row of the database holds a token after all of that, and the to
     assert.equal(answer.status, 404, path);
   }
 });
+
+// Better Auth counts a request against the rate limit before our captcha hook runs, and with no client address it counts every client in one
+// bucket per path. These go through the real router, so the order and the keys are the library's own
+const clientAddress = 'x-nf-client-connection-ip';
+const callAuth = (path, headers = {}) =>
+  auth.handler(new Request(`https://www.rutaopta.org/api/auth${path}`, { method: 'POST', headers: { origin: 'https://www.rutaopta.org', 'content-type': 'application/json', ...headers }, body: JSON.stringify({ email: 'writer@example.test', type: 'sign-in', provider: 'google' }) }));
+const statuses = async (path, times, headers) => {
+  const seen = [];
+  for (let i = 0; i < times; i += 1) seen.push((await callAuth(path, headers)).status);
+  return seen;
+};
+const rateLimitRows = (prefix) => db.select().from(schema.authRateLimits).then((rows) => rows.filter((row) => row.key.startsWith(prefix)));
+
+test('the sign-in paths are not rate limited for a request whose client address is unknown, so strangers cannot share one bucket and lock everyone out', async () => {
+  // 25 sends, 25 code checks and 25 Google starts, none with a captcha: well past 10 a minute and 3 per 10 seconds
+  for (const path of ['/email-otp/send-verification-otp', '/sign-in/email-otp', '/sign-in/social']) {
+    const seen = await statuses(path, 25);
+    assert.equal(seen.includes(429), false, `${path}: ${seen.join(',')}`);
+  }
+  assert.deepEqual(await rateLimitRows('no-trusted-ip'), [], 'an unattributed request leaves no counter behind');
+  // An address that is not one single IP is no address either (the library would share a bucket for it)
+  for (const forged of ['not-an-ip', '203.0.113.7, 198.51.100.9']) assert.equal((await statuses('/sign-in/social', 6, { [clientAddress]: forged })).includes(429), false, forged);
+});
+
+test('with a client address the same paths keep their limits, one bucket per client', async () => {
+  const alice = { [clientAddress]: '203.0.113.20' };
+  const bob = { [clientAddress]: '203.0.113.21' };
+  // /sign-in/social is 3 per 10 seconds, and the fourth is turned away before the captcha is even asked
+  assert.deepEqual((await statuses('/sign-in/social', 4, alice)).map((status) => status === 429), [false, false, false, true]);
+  assert.equal((await callAuth('/sign-in/social', bob)).status === 429, false);
+  // Sending a code is 10 a minute
+  const sends = await statuses('/email-otp/send-verification-otp', 11, alice);
+  assert.deepEqual([sends.slice(0, 10).includes(429), sends[10]], [false, 429]);
+  assert.equal((await rateLimitRows('203.0.113.20|')).length, 2);
+});
+
+test('a path with no custom rule still shares its bucket when the address is unknown, so only the three sign-in paths are exempt', async () => {
+  const seen = await statuses('/sign-out', 101);
+  assert.equal(seen[100], 429);
+  assert.equal(seen.slice(0, 100).includes(429), false);
+});

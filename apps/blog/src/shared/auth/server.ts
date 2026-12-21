@@ -1,7 +1,7 @@
 import 'server-only';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getIP } from 'better-auth/api';
 import { nextCookies } from 'better-auth/next-js';
 import { emailOTP } from 'better-auth/plugins';
 import { captcha } from '../adapters/captcha';
@@ -30,6 +30,27 @@ const requireCaptcha = createAuthMiddleware(async (ctx) => {
   if (!ctx.request || !captchaPaths.has(ctx.path)) return;
   if (!(await captcha().verify(ctx.headers?.get('x-captcha-response')))) throw new APIError('FORBIDDEN', { message: 'Captcha verification failed', code: 'CAPTCHA_FAILED' });
 });
+
+// The client address as Netlify's edge reports it (its own x-nf-client-connection-ip: the connecting IP, one value). A client cannot choose it;
+// X-Forwarded-For can be forged and is not read. Behind the landing's 200 rewrite the blog may see the landing's edge instead, or nothing: the
+// mount check on a deploy preview must echo this header (docs/runbooks/blog-infra.md)
+const ipAddress = { ipAddressHeaders: ['x-nf-client-connection-ip'] };
+
+// Better Auth counts a request against the rate limit before any plugin or our captcha hook runs, and a request with no usable client address
+// shares one bucket per path ("no-trusted-ip"). So with the header missing, one anonymous client could use that bucket up without a captcha
+// and nobody could ask for a code, enter one or start Google again. On the three sign-in paths a request with no address is therefore not
+// counted at all: guessing stays bounded without it (every code sent needs a fresh captcha, and a code allows 3 attempts in 5 minutes).
+// Everything else keeps the shared bucket as its floor
+const warnedPaths = new Set<string>();
+const unlessAddressUnknown = (path: string) => async (request: Request, rule: { window: number; max: number }) => {
+  if (getIP(request, { advanced: { ipAddress } })) return rule;
+  if (!warnedPaths.has(path)) {
+    warnedPaths.add(path);
+    console.warn(`auth: no client address on ${path}, so it is not rate limited; check that x-nf-client-connection-ip reaches the blog`);
+  }
+  return false as const;
+};
+const signInPaths = ['/email-otp/send-verification-otp', '/sign-in/email-otp', '/sign-in/social'];
 
 // What this app does not use stays closed: the other e-mail OTP flows (password, e-mail change, verification) and the profile and deletion
 // routes. Account deletion is one action of ours, because it also settles the byline, the invitations and the audit trail
@@ -97,7 +118,13 @@ export const auth = betterAuth({
     },
   },
   // Counters live in Postgres (serverless instances share nothing) and key on the client IP; off only for e2e, whose traffic is all 127.0.0.1
-  rateLimit: { enabled: AUTH_RATE_LIMIT === 'on', storage: 'database', window: 10, max: 100 },
+  rateLimit: {
+    enabled: AUTH_RATE_LIMIT === 'on',
+    storage: 'database',
+    window: 10,
+    max: 100,
+    customRules: Object.fromEntries(signInPaths.map((path) => [path, unlessAddressUnknown(path)])),
+  },
   advanced: {
     // Renaming the cookie prefix signs everyone out, so it is fixed now: ruta-opta.session_token (__Secure- on https)
     cookiePrefix: 'ruta-opta',
@@ -105,10 +132,7 @@ export const auth = betterAuth({
     // derives from a digest (the lock it takes the first time an unverified user signs in) as UUIDs, which the uuid columns accept. A function
     // makes those ids base64url and that sign-in fails with a 500
     database: { generateId: 'uuid' },
-    // The client address as Netlify's edge reports it (Netlify's own x-nf-client-connection-ip: the connecting IP, one value). A client cannot
-    // choose it; X-Forwarded-For can be forged and is not read. Behind the landing's 200 rewrite the blog may see the landing's edge instead:
-    // the mount spike must echo this header on a deploy preview
-    ipAddress: { ipAddressHeaders: ['x-nf-client-connection-ip'] },
+    ipAddress,
   },
   verification: {
     // The e-mail address is part of an OTP's identifier ("sign-in-otp-<email>"); stored hashed, it is not readable from the table

@@ -106,6 +106,10 @@ Scripts (`apps/blog/scripts`): `local-db.mjs` (PGlite behind pglite-socket), `mi
 - **Editors and admins edit and submit any draft**, not only their own, so they can review and correct what contributors write.
 - **No `"type": "module"`** in `apps/blog/package.json`: it breaks the e2e (`__dirname`, JSON imports without attributes), so `MODULE_TYPELESS_PACKAGE_JSON` warnings remain for the scripts that import TypeScript.
 
+## After the security review of 2026-12-20
+
+- **Sign-in rate limits and an unknown client address.** Better Auth counts a request before our captcha hook runs, and a request with no usable address shares one bucket per path, so anonymous requests could lock every reader out of signing in. `rateLimit.customRules` on the three sign-in paths returns `false` (not counted, logged once) when `x-nf-client-connection-ip` does not carry a single valid IP, and the library's own rule otherwise. Guessing stays bounded by the captcha on every code sent and 3 attempts per code. Whether the header survives the landing's rewrite is an owner check on a deploy preview (runbook, "Mounting under the landing"); `tests/blog-auth.test.mjs` drives the real router for both cases.
+
 ## Measured on Next 16.5.3
 
 - **A malformed percent-escape in the path** (`/es/blog/%zz`, `/es/%zz`, `/blog-static/%zz`, `/api/auth/%zz`, `/_next/%zz`) answered 500 text/plain "Internal Server Error" before any page ran: Next's router raises a `DecodeError`, asks for a `/400` page that an app-router app does not have, and falls back to a bare 500. A rewrite from the proxy does not avoid it, because Next decodes the original path again to apply the rewrite. The blog's `src/proxy.ts` now answers 404 itself, with no body, for every path its matcher covers (pages and the locale root), tested on the built server. The auth API, the assets and `/_next/` are outside the matcher on purpose and stay a 500 from Next; that is Next's behaviour, not ours to change, and nothing links to such an address. A `%25zz` reaches the page as `%zz` and `parseSegment` makes it a 404. The landing's own paths behave the same way (untested there).

@@ -97,6 +97,14 @@ Verify: Deploys shows the last build; `curl -sI https://<blog-site>.netlify.app/
 4. **The landing keeps `robots.txt` and `sitemap.xml`.** The blog's sitemap is referenced from the landing's, not served at the root.
 5. **Do not copy the landing's `*.netlify.app` to www redirect** into `apps/blog/netlify.toml`: it would send the landing's rewrite to www and loop.
 
+**Owner item before the first real sign-in: check `x-nf-client-connection-ip` behind the rewrite on a deploy preview.** The blog limits sign-in attempts per client address, and reads that address only from this header (`ipAddress.ipAddressHeaders` in `src/shared/auth/server.ts`). Nothing local can say what the blog's function receives when the request came through the landing's rewrite. With the preview of both sites up, send four POSTs to `/api/auth/sign-in/social` from one device, then one from another network (a phone on mobile data), and read `select key from auth_rate_limits order by last_request desc limit 10;` in Neon:
+
+- Each device's own public address as the start of its key (`203.0.113.20|/sign-in/social`): correct, nothing to do.
+- No row for these requests, and `auth: no client address on /sign-in/social` in the function's log: the header does not arrive. The three sign-in paths are then not rate limited at all (deliberate: see below), and guessing is bounded only by the captcha on every code sent and 3 attempts per code. Fix the topology or point `ipAddressHeaders` at the header that does carry the reader's address.
+- Both devices under the same key: the header carries the landing's edge address, so all readers share one limit (10 codes a minute for everyone). Same fix, and until then raise nothing: this fails closed for readers, not open.
+
+Why the three sign-in paths (`/email-otp/send-verification-otp`, `/sign-in/email-otp`, `/sign-in/social`) skip the limit when the address is unknown: Better Auth counts a request before our captcha check runs, and with no address it puts every client in one bucket per path, so one anonymous client could lock every reader out without solving a captcha. Every other path keeps the shared bucket as its floor. The skip is logged once per path and instance.
+
 Not measured locally, to check on the first real deploy: Netlify's edge function before the rewrites, the Netlify runtime serving `/blog-static/_next/static/*` and the image path, `x-forwarded-host` on a rewrite, the 26-second timeout and the one-hop limit.
 
 ## Neon
