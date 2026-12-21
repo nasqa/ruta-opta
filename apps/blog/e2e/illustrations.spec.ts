@@ -67,10 +67,11 @@ test('a writer asks for three cover proposals and sees each one drawn', async ({
   expect(picture.headers()).toMatchObject({ 'content-type': 'image/webp', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
   const rows = await withDb((db) => db.query(`select status, provider, chosen, cost_credits from generations where post_id = $1`, [postId]));
   expect(rows.rows).toEqual(Array(3).fill({ status: 'succeeded', provider: 'stand-in', chosen: false, cost_credits: 0 }));
-  // The masters are in the private prefix, none in a public one
+  // The masters are in the private prefix, and nothing is public yet: no media row of the post has a variant, so none has an address
   const masters = readdirSync(storageFile(`uploads/illustrations/${postId}`));
   expect(masters).toHaveLength(3);
-  expect(existsSync(storageFile('media/illustrations'))).toBe(existsSync(storageFile('media/illustrations')));
+  const unpublished = await withDb((db) => db.query(`select m.status, m.variants from media_assets m where m.post_id = $1`, [postId]));
+  expect(unpublished.rows).toEqual(Array(3).fill({ status: 'processing', variants: [] }));
 
   await region(page, 'cover').getByRole('button', { name: copy.purposes.cover.more }).click();
   await expect(proposals(page)).toHaveCount(6, { timeout: 30_000 });
@@ -216,6 +217,8 @@ test('the panel fits the phone and has no accessibility violation in either colo
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+    // The buttons fade between schemes: axe reads the colours of the moment, so it waits for the fade to end
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished)));
     expect(await wcagViolations(page)).toEqual([]);
   }
   // A section proposal is the other purpose: its own batch, its own aspect
