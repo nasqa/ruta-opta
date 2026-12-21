@@ -12,7 +12,11 @@ const outbox = join(standInDir, 'outbox');
 
 // One set of people per project: desktop and phone run at the same time against one database, so they must never share a person
 // (a code replaces the one before it for the same address, so tests that run side by side never share one)
-export const people = ['signin', 'capitals', 'wrongcode', 'injection', 'admin', 'editor', 'viewer', 'invitee', 'drafter', 'bylined'] as const;
+export const people = [
+  'signin', 'capitals', 'wrongcode', 'injection', 'admin', 'editor', 'viewer', 'invitee', 'drafter', 'bylined',
+  // reactions.spec.ts: one person per test, so two tests never share a reader's reaction or burst window
+  'supporter', 'toggler', 'cacher', 'staler', 'speeder', 'leaver', 'dropper', 'looker',
+] as const;
 export const projects = ['desktop', 'phone'] as const;
 export const allowlist = projects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`));
 
