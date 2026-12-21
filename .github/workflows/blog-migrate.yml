@@ -22,13 +22,15 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      # Neon's direct (unpooled) endpoint: an advisory lock needs one session, which the pooler does not keep. Referenced by name only
-      DATABASE_URL_UNPOOLED: ${{ secrets.BLOG_DATABASE_URL_UNPOOLED }}
+    # The database URL is the Neon owner's: it is set on the two steps that read it, never on the job, because `npm ci` runs the install scripts
+    # of the whole dependency tree and a compromised package would read it. Neon's direct (unpooled) endpoint, since an advisory lock needs one
+    # session, which the pooler does not keep. Referenced by name only
     steps:
       - name: Is the database secret set
         id: guard
         shell: bash
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.BLOG_DATABASE_URL_UNPOOLED }}
         run: |
           if [ -z "$DATABASE_URL_UNPOOLED" ]; then
             echo "::notice::BLOG_DATABASE_URL_UNPOOLED is not set, so nothing was migrated (docs/runbooks/blog-infra.md, Neon)."
@@ -59,3 +61,5 @@ jobs:
           NASQA_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run db:migrate -w apps/blog
         if: steps.guard.outputs.ready == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.BLOG_DATABASE_URL_UNPOOLED }}
