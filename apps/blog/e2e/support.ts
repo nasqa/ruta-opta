@@ -19,11 +19,15 @@ export const databaseUrl = `postgres://postgres@127.0.0.1:${dbPort}/postgres`;
 export const standInDir = join(__dirname, '..', '.standin', 'e2e-accounts');
 const outbox = join(standInDir, 'outbox');
 
-// The accounts and smoke specs say nothing about colour, so they run on the light pair only (playwright.config.ts skips them on the dark one).
+// The accounts, smoke and reactions specs do not depend on the colour scheme, so they run on the light pair only (playwright.config.ts skips them on the dark one).
 // One set of people per project that runs them: desktop and phone run at the same time against one database, so they must never share a person
 // (a code replaces the one before it for the same address, so tests that run side by side never share one)
 export const lightProjects = ['desktop-light', 'phone-light'] as const;
-export const people = ['signin', 'capitals', 'wrongcode', 'injection', 'admin', 'editor', 'viewer', 'invitee', 'drafter', 'bylined'] as const;
+export const people = [
+  'signin', 'capitals', 'wrongcode', 'injection', 'admin', 'editor', 'viewer', 'invitee', 'drafter', 'bylined',
+  // reactions.spec.ts: one person per test, so two tests never share a reader's reaction or burst window
+  'supporter', 'toggler', 'cacher', 'staler', 'speeder', 'leaver', 'dropper', 'looker',
+] as const;
 export const allowlist = lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`));
 
 export const address = (info: TestInfo, person: (typeof people)[number] | 'stranger') => `${info.project.name}-${person}@example.test`;

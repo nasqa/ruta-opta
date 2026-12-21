@@ -3,7 +3,7 @@
 import { Button, Modal } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
-import { deleteAccount } from '@/modules/accounts/actions';
+import { deleteMyAccount } from './delete-account-action';
 import styles from './delete-account.module.css';
 
 // Two steps: the button asks, the dialog says what goes and confirms. `done` is where to land once the account is gone
@@ -15,7 +15,7 @@ export const DeleteAccount = ({ done }: { done: string }) => {
 
   const confirm = () =>
     startTransition(async () => {
-      const result = await deleteAccount();
+      const result = await deleteMyAccount();
       if (result.status === 'deleted') window.location.assign(done);
       else setFailed(true);
     });

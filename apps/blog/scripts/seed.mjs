@@ -7,9 +7,14 @@
 //
 // It writes through the same rules as the publish action: a post is inserted as a draft, gets its revision, and only then is published, with
 // its authors, terms and slug history in one transaction.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { v7 as newId } from 'uuid';
+
+// A post's id comes from its slug, so a database seeded twice gives the same post the same id: a build made against one database serves pages
+// that stay true against another (what the e2e does). Still a UUIDv7: the library sets the version and variant bits
+const stablePostId = (slug) => newId({ msecs: Date.UTC(2026, 0, 1), seq: 0, random: createHash('sha256').update(`post:${slug}`).digest().subarray(0, 16) });
 
 const text = (value) => ({ type: 'text', text: value });
 const marked = (value, ...marks) => ({ type: 'text', text: value, marks: marks.map((type) => ({ type })) });
@@ -161,7 +166,7 @@ const createPost = async (post, ids) => {
   const primaryTopicId = ids.topics.get(post.topics[0]);
   const taxonomy = JSON.stringify({ authorIds, termIds, primaryTopicId });
   const body = JSON.stringify(post.body);
-  const postId = newId();
+  const postId = stablePostId(post.slug);
   const revisionId = newId();
   await client.query(
     `insert into posts (id, locale, status, format, slug, title, summary, body, draft_taxonomy) values ($1, $2, 'draft', $3, $4, $5, $6, $7::jsonb, $8::jsonb)`,

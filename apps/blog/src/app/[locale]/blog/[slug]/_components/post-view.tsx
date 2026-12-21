@@ -17,6 +17,7 @@ import {
 import { PostBody, findCurrentSlug, getPostBySlug } from '@/modules/reader/server';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
+import { ReactionsSlot } from './reactions-slot';
 import { ShareLinks } from './share-links';
 import styles from './view.module.css';
 
@@ -67,8 +68,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
       </header>
       {post.cover && <CoverPicture cover={post.cover} />}
       {post.body ? <PostBody doc={post.body} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
-      {/* SLOT: reactions workstream (E). Its "Apoyo" island renders here, between the body and the share links, and takes the post's id from
-          the post above. Nothing is drawn until it exists: no placeholder, no empty box */}
+      <ReactionsSlot postId={post.id} path={path} />
       <ShareLinks title={post.title} url={absolute(path)} />
       <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>
     </article>
