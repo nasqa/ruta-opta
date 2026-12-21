@@ -47,6 +47,8 @@ const disabledPaths = [
 ];
 
 export const auth = betterAuth({
+  // The public address. Its origin is also Better Auth's one trusted origin (checked on every cookie-bearing POST), the Google redirect URI's host,
+  // and the host next.config.ts hands Server Actions: all three move together (tests/blog-auth.test.mjs)
   baseURL: SITE_URL,
   basePath: '/api/auth',
   secret: BETTER_AUTH_SECRET,

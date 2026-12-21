@@ -23,6 +23,18 @@ if (context === 'production' && !siteUrl) {
   throw new Error(`Production builds need SITE_URL=https://www.rutaopta.org (Netlify, Production context): the build never takes the blog site's own address as the public one.`);
 }
 
+// Behind the landing's rewrite the browser's Origin is the public host while this site sees its own, and Next rejects a Server Action whose
+// Origin host differs from the host it sees (docs: serverActions.allowedOrigins, matched on host, port included). The public host comes from the
+// same address as everything else, so previews, e2e (localhost:<port>, which needs no entry) and production each get theirs
+const publicHost = (() => {
+  if (!siteUrl) return undefined;
+  try {
+    return new URL(siteUrl).host;
+  } catch {
+    throw new Error(`SITE_URL is not an absolute URL: ${siteUrl}`);
+  }
+})();
+
 // Until launch every response says noindex. Fail closed: only the exact value 'on' lifts it. It is read here, at build, because the proxy may
 // import only i18n and src/ reads process.env through shared/env.ts alone; a catch-all header rule also covers prerendered pages, route
 // handlers and assets, and next-intl's rewrites to English folder names do not change which rule matches. Flipping BLOG_INDEXING needs a rebuild
@@ -48,7 +60,7 @@ const nextConfig: NextConfig = {
     { source: '/:locale/blog/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
     ...(indexing ? [] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
   ],
-  experimental: { agentFeedback: false },
+  experimental: { agentFeedback: false, serverActions: { allowedOrigins: publicHost ? [publicHost] : [] } },
 };
 
 export default withNextIntl(nextConfig);

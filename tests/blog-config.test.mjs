@@ -26,6 +26,7 @@ const withEnv = async (env, check) => {
 };
 
 const siteUrlOf = (env) => withEnv(env, async () => (await load()).default.env.SITE_URL);
+const originsOf = (env) => withEnv(env, async () => (await load()).default.experimental.serverActions.allowedOrigins);
 
 const urls = { URL: 'https://blog-site.netlify.app', DEPLOY_PRIME_URL: 'https://deploy-preview-12--blog-site.netlify.app' };
 const publicUrl = 'https://www.rutaopta.org';
@@ -56,6 +57,20 @@ test('a production build never takes Netlify\'s address as the public one: witho
   await assert.rejects(siteUrlOf({ ...urls, CONTEXT: 'production' }), message);
   await assert.rejects(siteUrlOf({ ...urls, CONTEXT: 'production', SITE_URL: '' }), message);
   assert.equal(await siteUrlOf({ ...urls, CONTEXT: 'production', SITE_URL: publicUrl }), publicUrl);
+});
+
+test('Server Actions accept the public host: allowedOrigins is the host of SITE_URL, port included', async () => {
+  assert.deepEqual(await originsOf({ CONTEXT: 'production', SITE_URL: publicUrl }), ['www.rutaopta.org']);
+  // The address Netlify gives the site is never the one the browser's Origin carries, so an explicit one replaces it
+  assert.deepEqual(await originsOf({ ...urls, CONTEXT: 'production', SITE_URL: publicUrl }), ['www.rutaopta.org']);
+  assert.deepEqual(await originsOf({ ...urls, CONTEXT: 'deploy-preview' }), ['deploy-preview-12--blog-site.netlify.app']);
+  // e2e and a local build with SITE_URL: the host the server already sees, harmless; the port is part of what Next matches
+  assert.deepEqual(await originsOf({ SITE_URL: 'http://localhost:3480' }), ['localhost:3480']);
+  assert.deepEqual(await originsOf({}), []);
+});
+
+test('a SITE_URL that is not an absolute URL stops the build and names the variable', async () => {
+  await assert.rejects(originsOf({ SITE_URL: 'www.rutaopta.org' }), /SITE_URL is not an absolute URL/);
 });
 
 test('the app reads its public address from SITE_URL alone, never from Netlify\'s variables or a request header', async () => {
