@@ -14,6 +14,41 @@
   status = 301
   force = true
 
+# The blog is its own Netlify site (apps/blog, docs/decisions/0007-blog-app.md) and these four paths are its: the pages, the assets under its
+# assetPrefix and images.path, and Better Auth (Google redirects to www.rutaopta.org/api/auth/callback/google, and the session cookie lives on www).
+# Order: Netlify runs edge functions first (the Next proxy, whose matcher skips these paths) and then the first matching rule from the top. The
+# default-hostname redirect stays first so that host never serves the blog, which does not trust it; these sit above every rule below. None of
+# them overlaps /o/, so the analytics proxy is unaffected whatever its form. A rewrite passes the browser's cookie on, which the blog needs.
+# force: a matching rewrite already precedes the Next server, and force also keeps a file of the landing from shadowing a blog path. The bare
+# /es/blog is its own rule because the docs do not say that /es/blog/* matches it. /api/media-cleanup is the blog's scheduled function, called on
+# its own address with a bearer token: never mount it here. Held in step by tests/blog-mount.test.mjs.
+# PLACEHOLDER: blog-site-placeholder.invalid stands for the blog site's *.netlify.app name until that site exists (.invalid never resolves, so a
+# missed replacement answers 502 and nobody else can claim the name). Replace all four with the same host before this merges; the test holds
+# them to one origin, and the site must be in the same Netlify team as this one.
+[[redirects]]
+  from = "/es/blog"
+  to = "https://blog-site-placeholder.invalid/es/blog"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/es/blog/*"
+  to = "https://blog-site-placeholder.invalid/es/blog/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/blog-static/*"
+  to = "https://blog-site-placeholder.invalid/blog-static/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/auth/*"
+  to = "https://blog-site-placeholder.invalid/api/auth/:splat"
+  status = 200
+  force = true
+
 # The home's first social card shipped at a content-hashed path (PR #10); links shared since then keep that URL in their cached
 # preview, so it points at the stable per-locale card once the hashed file is gone. Not forced: it applies only when the file is missing
 [[redirects]]
