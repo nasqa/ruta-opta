@@ -7,6 +7,9 @@ const blog = join(import.meta.dirname, '../apps/blog');
 
 const { paths } = await import(join(blog, 'src/shared/paths.ts'));
 const { handleFromSegment, isHandle, isPostSlug } = await import(join(blog, 'src/shared/slug.ts'));
+const proxy = (await import(join(blog, 'src/proxy.ts'))).default;
+const { NextRequest } = await import('next/server');
+const { parseSegment } = await import(join(blog, 'src/app/[locale]/blog/[slug]/_components/segment.ts'));
 const { routing } = await import(join(blog, 'src/i18n/routing.ts'));
 const { localesFor } = await import(join(blog, 'src/i18n/coverage.ts'));
 
@@ -38,8 +41,32 @@ test('the segment reaches the page as @handle or %40handle, and both are the aut
   assert.equal(handleFromSegment('first-steps'), undefined);
   // An escaped escape is not an @: %2540 decodes once to %40
   assert.equal(handleFromSegment('%2540lena-brook'), undefined);
-  // A malformed escape throws: the page turns it into a 404
-  assert.throws(() => handleFromSegment('%zz'), URIError);
+  // A malformed escape is no handle, and never a URIError for the caller to remember to catch
+  for (const malformed of ['%zz', '%', '%4', '%40%zz', '@%e0%a4%a', '%c3%28', '%ZZ']) assert.equal(handleFromSegment(malformed), undefined, malformed);
+});
+
+// notFound() throws an error whose digest the router turns into the 404 page
+const isNotFound = (error) => error?.digest === 'NEXT_HTTP_ERROR_FALLBACK;404';
+
+test('a segment is a post, an author, or a 404 before the database is read', () => {
+  assert.deepEqual(parseSegment('first-steps'), { kind: 'post', slug: 'first-steps' });
+  assert.deepEqual(parseSegment('@lena-brook'), { kind: 'author', handle: 'lena-brook' });
+  assert.deepEqual(parseSegment('%40lena-brook'), { kind: 'author', handle: 'lena-brook' });
+  // Malformed escapes, reserved words, a handle that is not one and an escaped @ are all 404s, none of them a URIError
+  for (const bad of ['%zz', '%', '%4', '%40%zz', '%c3%28', '%2540lena-brook', 'tema', '__placeholder__', '@ab', '@', '%40', '@Lena-Brook', 'a%20b']) {
+    assert.throws(() => parseSegment(bad), isNotFound, bad);
+  }
+});
+
+test('the proxy answers a malformed escape in the path with a 404 itself, which Next would answer with a 500', () => {
+  const answer = (path) => proxy(new NextRequest(`http://localhost:3200${path}`));
+  for (const path of ['/es/blog/%zz', '/es/blog/%40%zz', '/es/blog/%c3%28', '/es/blog/tema/%zz', '/es/%zz', '/%zz']) {
+    const response = answer(path);
+    assert.equal(response.status, 404, path);
+    assert.equal(response.headers.get('x-middleware-rewrite'), null, path);
+  }
+  // Well-formed escapes, including an escaped percent, are next-intl's as before
+  for (const path of ['/es/blog', '/es/blog/%40lena-brook', '/es/blog/%25zz', '/es/blog/@lena-brook']) assert.notEqual(answer(path).status, 404, path);
 });
 
 test('what is not a slug or a handle never reaches the database', () => {

@@ -2,11 +2,17 @@ import 'server-only';
 import { z } from 'zod';
 
 // The only place (with a module's server.ts) that reads process.env. Parsed once at boot (instrumentation.ts): a missing or malformed
-// variable stops the server with every problem listed, never a half-configured app. Stand-ins are refused in Netlify's production
-// context by next.config.ts, which sees CONTEXT at build.
+// variable stops the server with every problem listed, never a half-configured app. Production also refuses, here at runtime, what must
+// never serve real readers: a stand-in adapter (except the art director's, which calls nothing), AUTH_RATE_LIMIT=off, and the secret that is
+// public in .env.example. next.config.ts refuses the stand-ins at build too, but a variable scoped to the runtime only would pass the build
 const adapter = <T extends [string, ...string[]]>(values: T) => z.enum(values);
 const blankToUndefined = (value: unknown) => (value === '' ? undefined : value);
 const optional = z.preprocess(blankToUndefined, z.string().min(1).optional());
+
+// The secret in .env.example, which this repository publishes: it signs cookies and OAuth state and keys the stand-in upload signatures
+export const publicExampleSecret = 'local-development-secret-not-for-use-0123456789';
+// The one stand-in production may run (see ART_DIRECTOR_ADAPTER below); next.config.ts keeps the same list for the build
+const callsNothing = new Set(['ART_DIRECTOR_ADAPTER']);
 
 const schema = z
   .object({
@@ -17,7 +23,8 @@ const schema = z
     // Until the privacy policy is approved only these addresses (comma-separated) may sign in; AUTH_OPEN_SIGNUP=on lifts it
     AUTH_ALLOWLIST: z.preprocess(blankToUndefined, z.string().optional()),
     AUTH_OPEN_SIGNUP: z.enum(['on', 'off']).default('off'),
-    // Better Auth's rate limits key on the client IP; e2e traffic all comes from 127.0.0.1 and turns them off here, never through NODE_ENV
+    // Better Auth's rate limits key on the client IP; e2e traffic all comes from 127.0.0.1 and turns them off here, never through NODE_ENV.
+    // Production refuses 'off'
     AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
     AUTH_GOOGLE_CLIENT_ID: optional,
     AUTH_GOOGLE_CLIENT_SECRET: optional,
@@ -35,6 +42,9 @@ const schema = z
     MEDIA_PUBLIC_BASE_URL: z.preprocess(blankToUndefined, z.url().optional()),
     ILLUSTRATION_ADAPTER: adapter(['elevenlabs', 'stand-in', 'off']).default('off'),
     ELEVENLABS_API_KEY: optional,
+    // Proposes the three concepts a picture is made from. Its stand-in is a deterministic function that calls nothing and reads no secret, so
+    // unlike every other stand-in it is allowed in production (next.config.ts exempts it by name), and it only runs when ILLUSTRATION_ADAPTER is
+    // live: with 'off' the use cases refuse before they reach it. Add a value here, and drop the exemption, when a real art director exists
     ART_DIRECTOR_ADAPTER: adapter(['stand-in']).default('stand-in'),
     ILLUSTRATION_MONTHLY_CAP: z.coerce.number().int().min(0).default(60),
     ILLUSTRATION_AUTHOR_MONTHLY_CAP: z.coerce.number().int().min(0).default(12),
@@ -42,6 +52,14 @@ const schema = z
     STANDIN_DIR: z.string().default('.standin'),
     // Off until launch: every page answers X-Robots-Tag noindex and the sitemap is empty
     BLOG_INDEXING: z.enum(['on', 'off']).default('off'),
+    // Where this code is known to run. Netlify sets CONTEXT only while building, so next.config.ts inlines it as BLOG_DEPLOY_CONTEXT and the
+    // running function still knows it. Both are read by name in env() (Next inlines only member reads), as is NODE_ENV
+    CONTEXT: optional,
+    BLOG_DEPLOY_CONTEXT: optional,
+    NODE_ENV: optional,
+    // "This process is a local or CI run": stand-ins, no rate limit and the public secret are fine in a `next start` of a build (e2e, the budget,
+    // a demo). It is in .env.example and nowhere else, and it cannot unlock a production context
+    BLOG_LOCAL_RUN: z.enum(['on', 'off']).default('off'),
   })
   .superRefine((env, ctx) => {
     const need = (when: boolean, names: (keyof typeof env)[]) =>
@@ -52,6 +70,19 @@ const schema = z
     need(env.ILLUSTRATION_ADAPTER === 'elevenlabs', ['ELEVENLABS_API_KEY']);
     need(Boolean(env.AUTH_GOOGLE_CLIENT_ID) !== Boolean(env.AUTH_GOOGLE_CLIENT_SECRET), ['AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET']);
     need(env.AUTH_OPEN_SIGNUP === 'off', ['AUTH_ALLOWLIST']);
+
+    // Production is the Netlify production context, named at build (CONTEXT) or by the build for the running function (BLOG_DEPLOY_CONTEXT). A
+    // context that is known and not production (a deploy preview, development) is left alone; with none known, NODE_ENV=production is treated
+    // as production unless the run says it is local. The messages name variables, never values
+    const contexts = [env.CONTEXT, env.BLOG_DEPLOY_CONTEXT];
+    const production = contexts.includes('production') || (!contexts.some(Boolean) && env.NODE_ENV === 'production' && env.BLOG_LOCAL_RUN !== 'on');
+    if (!production) return;
+    const refuse = (name: string, message: string) => ctx.addIssue({ code: 'custom', path: [name], message });
+    Object.entries(env)
+      .filter(([name, value]) => name.endsWith('_ADAPTER') && value === 'stand-in' && !callsNothing.has(name))
+      .forEach(([name]) => refuse(name, 'a stand-in adapter is refused in production'));
+    if (env.AUTH_RATE_LIMIT === 'off') refuse('AUTH_RATE_LIMIT', 'off is refused in production');
+    if (env.BETTER_AUTH_SECRET === publicExampleSecret) refuse('BETTER_AUTH_SECRET', 'the secret published in .env.example is refused in production');
   });
 
 export type Env = z.infer<typeof schema>;
@@ -65,6 +96,7 @@ export const parseEnv = (source: Record<string, string | undefined>): Env => {
 };
 
 let cached: Env | undefined;
-// SITE_URL is inlined by next.config at build; Next replaces only member reads, so it is read by name here, not through the spread
-export const env = (): Env => (cached ??= parseEnv({ ...process.env, SITE_URL: process.env.SITE_URL }));
+// SITE_URL and BLOG_DEPLOY_CONTEXT are inlined by next.config at build, and NODE_ENV by Next; Next replaces only member reads, so they are read by
+// name here, not through the spread
+export const env = (): Env => (cached ??= parseEnv({ ...process.env, SITE_URL: process.env.SITE_URL, BLOG_DEPLOY_CONTEXT: process.env.BLOG_DEPLOY_CONTEXT, NODE_ENV: process.env.NODE_ENV }));
 export const siteUrl = () => new URL(env().SITE_URL);

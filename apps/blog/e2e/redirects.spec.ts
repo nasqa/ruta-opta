@@ -89,3 +89,15 @@ test('a page past the last, a malformed page number and a page of a post are all
   ];
   for (const path of missing) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
 });
+
+// Next's router decodes the path after the proxy and answers 500 text/plain when it cannot; the blog's proxy answers these 404 itself. The auth
+// API and the assets are outside its matcher and stay Next's (docs/decisions/0007-blog-app.md)
+test('a malformed percent-escape in a page path is a 404, never a 500', async ({ request }) => {
+  for (const path of ['/es/blog/%zz', '/es/blog/%40%zz', '/es/blog/%c3%28', '/es/blog/tema/%zz', '/es/blog/pagina/%zz', `/es/blog/${posts.cover}/%zz`, '/es/%zz', '/%zz']) {
+    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+  }
+  // An escaped percent is a literal %zz: the page reads it as a segment and 404s
+  expect((await request.get('/es/blog/%25zz', { maxRedirects: 0 })).status()).toBe(404);
+  // A well-formed escape still reaches the author
+  expect((await request.get(`/es/blog/%40${authors.lena}`, { maxRedirects: 0 })).status()).toBe(200);
+});

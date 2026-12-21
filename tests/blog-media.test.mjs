@@ -62,7 +62,8 @@ test('no output carries EXIF, GPS, XMP, IPTC, an ICC profile or an orientation, 
     assert.equal(variant.height / variant.width, 1.5, `${label}: upright (the sensor's 3:2 turned a quarter)`);
     for (const field of ['exif', 'xmp', 'iptc', 'icc', 'orientation', 'comments']) assert.equal(meta[field], undefined, `${label}: ${field}`);
     const raw = Buffer.from(variant.bytes).toString('latin1');
-    for (const marker of ['secret caption', 'PixelTest', 'Exif\0\0', 'ns.adobe.com', 'GPS', 'ICC_PROFILE']) assert.equal(raw.includes(marker), false, `${label}: ${marker}`);
+    // 'GPSLatitude' is the name XMP gives it. A bare 'GPS' is only three bytes, and the fixture is random noise: it turned up by chance once
+    for (const marker of ['secret caption', 'PixelTest', 'Exif\0\0', 'ns.adobe.com', 'GPSLatitude', 'ICC_PROFILE']) assert.equal(raw.includes(marker), false, `${label}: ${marker}`);
   }
   assert.match(processed.contentHash, /^[0-9a-f]{64}$/);
 });

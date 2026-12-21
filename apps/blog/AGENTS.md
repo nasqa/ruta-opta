@@ -40,9 +40,13 @@ npm run dev -w apps/blog                   # http://localhost:3200/es/blog
 ## URLs
 
 - Every URL comes from `src/shared/paths.ts` (on `getPathname`); never join a path or a locale by hand. The author page is `/es/blog/@handle`, one segment of `[slug]` told apart by its leading `@`.
-- That segment reaches `params` as `%40handle` in the page and as `@handle` in `generateMetadata`, whichever form the request used. `_components/segment.ts` (`parseSegment`) decodes both, turns a malformed escape into a 404 and checks `isPostSlug` / `isHandle` before anything reads the database. Use it in every route that takes the segment.
-- A malformed escape in the path (`/es/blog/%zz`, `/es/%zz`, `/_next/%zz`) answers 500 from Next itself: its router sends the DecodeError to a `/400` page that an app-router app does not have. No app code runs; it is not a blog bug. A `%25zz` reaches the page as `%zz` and `parseSegment` makes it a 404.
+- That segment reaches `params` as `%40handle` in the page and as `@handle` in `generateMetadata`, whichever form the request used. `_components/segment.ts` (`parseSegment`) decodes both, turns a malformed escape into a 404 and checks `isPostSlug` / `isHandle` before anything reads the database. Use it in every route that takes the segment. `handleFromSegment` is total (a malformed escape is no handle), so nothing needs its own `try`.
+- A malformed escape in the path (`/es/blog/%zz`, `/es/%zz`) never reaches a page: Next's router decodes every segment itself and, when it cannot, asks for a `/400` page an app-router app does not have and answers 500 text/plain (measured on 16.5.3). A middleware rewrite does not avoid it, because Next decodes the original path again to apply the rewrite. `src/proxy.ts` therefore answers 404 itself, with no body, for any path its matcher covers (pages and the locale root). The auth API and the assets (`/api/auth/%zz`, `/blog-static/%zz`, `/_next/%zz`) are outside the matcher on purpose and stay a 500 from Next. A `%25zz` reaches the page as `%zz` and `parseSegment` makes it a 404. `e2e/redirects.spec.ts` pins the pages, `tests/blog-paths.test.mjs` the proxy.
 - Links in lists are plain `<a href={paths.…}>`: next-intl's `Link` takes internal pathnames, not the localized strings `paths` returns.
+
+## Static files
+
+The landing answers every path the rewrite does not send here, so nothing the blog serves may sit at the site root. `assetPrefix` and `images.path` move `/_next/` and the image optimizer under `/blog-static`; a file in `public/` is served at the root, so it goes in `public/blog-static/` (today there is no `public/` at all). Root metadata files (`favicon.ico`, `icon`, `manifest`, `robots`, `sitemap`, `opengraph-image` in `src/app`) are served at the root too, and the landing owns those. `tests/blog-config.test.mjs` fails on either, and `e2e/smoke.spec.ts` fails on any request outside `/blog-static` or `/es/blog`. `/api/standin-storage/*` (the stand-in upload target, dev and e2e only) answers 404 with any other adapter.
 
 ## Light and dark, no cookie
 
@@ -56,7 +60,7 @@ Every response says `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`. `next.conf
 
 ## Adapters
 
-`*_ADAPTER=stand-in` is refused by the build in Netlify's production context (`next.config.ts`). `ART_DIRECTOR_ADAPTER` accepts only `stand-in` and defaults to it, so the guard cannot catch it when unset: it needs a live adapter before the production guard means anything for it.
+Production refuses a stand-in adapter, `AUTH_RATE_LIMIT=off` and the secret published in `.env.example` twice: the build in Netlify's production context (`next.config.ts`) and, when the function boots, `src/shared/env.ts`, which also covers a variable scoped to the runtime only. The running function does not see `CONTEXT`, so `next.config.ts` inlines it as `BLOG_DEPLOY_CONTEXT`. The guard is on when the context is `production`, or when no context is known and `NODE_ENV=production` without `BLOG_LOCAL_RUN=on` (a `next start` of a build outside Netlify). `.env.example` sets `BLOG_LOCAL_RUN=on`, so e2e, the budget, CI and a demo run unchanged; the flag cannot unlock the production context, and a deploy preview or development keeps its stand-ins. `tests/blog-env.test.mjs` pins all of it. The one exemption is `ART_DIRECTOR_ADAPTER`: its only value is `stand-in`, a deterministic function that calls no service and reads no secret, so refusing it would make the guard impossible to pass. It runs only when `ILLUSTRATION_ADAPTER` is live (the use cases answer `disabled` before they reach it). When a real art director exists, give the variable a live value and remove it from `callsNothing` in `next.config.ts` and `src/shared/env.ts`; `tests/blog-config.test.mjs` pins both sides.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

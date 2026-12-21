@@ -125,6 +125,19 @@ test('the migrate workflow waits instead of cancelling, runs on the blog migrati
   assert.doesNotMatch(source, /^\s+environment:/m);
 });
 
+// A job-level env reaches every step, and `npm ci` runs install scripts of the dependency tree (and the root `prepare`) with it: a compromised
+// package would read the Neon owner credential. Only the guard (which tests it) and the migration (which uses it) get it
+test('the migrate workflow gives the database URL to the two steps that read it and to nothing else, never to the job', () => {
+  const [header, steps] = text['blog-migrate'].split(/^ {4}steps:\n/m);
+  assert.ok(steps, 'the job has no steps');
+  assert.doesNotMatch(header, /DATABASE_URL_UNPOOLED|BLOG_DATABASE_URL_UNPOOLED/, 'the job-level env holds the database URL');
+  const holders = steps.split(/^ {6}- /m).slice(1).filter((block) => block.includes('secrets.BLOG_DATABASE_URL_UNPOOLED'));
+  assert.equal(holders.length, 2);
+  assert.ok(holders.some((block) => block.includes('name: Is the database secret set')));
+  assert.ok(holders.some((block) => block.includes('run: npm run db:migrate -w apps/blog')));
+  for (const block of holders) assert.match(block, /\n {8}env:\n {10}DATABASE_URL_UNPOOLED: \$\{\{ secrets\.BLOG_DATABASE_URL_UNPOOLED \}\}/);
+});
+
 test('the migrate workflow ends green until its secret exists, and refuses the pooled endpoint', async () => {
   const guard = stepScript(text['blog-migrate'], 'Is the database secret set');
   assert.deepEqual(await runBash(guard, { DATABASE_URL_UNPOOLED: '' }), { status: 0, stdout: '::notice::BLOG_DATABASE_URL_UNPOOLED is not set, so nothing was migrated (docs/runbooks/blog-infra.md, Neon).\n', ready: 'false' });
@@ -194,7 +207,8 @@ test('every repository path a runbook names exists', async () => {
 test('the runbook lists every secret the workflows read, and every secret it lists is read', () => {
   const read = new Set(['blog-migrate', 'blog-backup'].flatMap((name) => [...text[name].matchAll(/secrets\.(BLOG_[A-Z0-9_]+)/g)].map(([, secret]) => secret)));
   const listed = new Set([...runbookText['docs/runbooks/blog-infra.md'].matchAll(/`(BLOG_[A-Z0-9_]+)`/g)].map(([, secret]) => secret));
-  listed.delete('BLOG_INDEXING');
+  // Settings the runbook names, not secrets a workflow reads
+  for (const setting of ['BLOG_INDEXING', 'BLOG_LOCAL_RUN', 'BLOG_DEPLOY_CONTEXT']) listed.delete(setting);
   assert.deepEqual([...listed].toSorted(), [...read].toSorted());
 });
 

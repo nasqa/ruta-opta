@@ -21,8 +21,13 @@ export const slugify = (value: string, maxLength = 80) =>
 export const isPostSlug = (slug: string) => slugPattern.test(slug) && !reservedSlugs.has(slug);
 export const isHandle = (handle: string) => slugPattern.test(handle) && handle.length >= 3 && handle.length <= 30 && !reservedSlugs.has(handle);
 
-// /es/blog/@ana arrives as "@ana" or "%40ana" depending on the client: one segment, branched on the leading @
+// /es/blog/@ana arrives as "@ana" or "%40ana" depending on the client: one segment, branched on the leading @. Total: a malformed escape (%zz)
+// is not a handle, and decodeURIComponent would throw a URIError (a 500) for a caller that did not expect it
 export const handleFromSegment = (segment: string) => {
-  const decoded = decodeURIComponent(segment);
-  return decoded.startsWith('@') ? decoded.slice(1) : undefined;
+  try {
+    const decoded = decodeURIComponent(segment);
+    return decoded.startsWith('@') ? decoded.slice(1) : undefined;
+  } catch {
+    return undefined;
+  }
 };

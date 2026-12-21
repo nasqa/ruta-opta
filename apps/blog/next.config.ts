@@ -1,20 +1,48 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
-// Netlify sets CONTEXT only while building, so the deploy context is checked here: the production site must never answer with a stand-in
-// adapter (fake mail, captcha, storage or illustrations). Every *_ADAPTER variable is checked, so a new adapter is covered by its name
+// Netlify sets CONTEXT only while building, so the deploy context is checked here, and inlined below (BLOG_DEPLOY_CONTEXT) so that src/shared/env.ts
+// can check it again when the function boots: the production site must never answer with a stand-in adapter (fake mail, captcha, storage or
+// illustrations), with the rate limit off or with the secret that is public in .env.example. Every *_ADAPTER variable is checked, so a new
+// adapter is covered by its name
 const context = process.env.CONTEXT;
+// The one stand-in production may run: the art director's is a deterministic function that calls no service and reads no secret, and it runs
+// only when ILLUSTRATION_ADAPTER is live (the use cases refuse otherwise), which is guarded like the rest. Its only value is the stand-in, so
+// refusing it would make the guard impossible to pass. Remove it from this set the day a real art director exists (env.ts keeps the same set)
+const callsNothing = new Set(['ART_DIRECTOR_ADAPTER']);
 const standIns = Object.entries(process.env)
-  .filter(([name, value]) => name.endsWith('_ADAPTER') && value === 'stand-in')
+  .filter(([name, value]) => name.endsWith('_ADAPTER') && value === 'stand-in' && !callsNothing.has(name))
   .map(([name]) => name);
 if (context === 'production' && standIns.length > 0) {
   throw new Error(`Production builds refuse the stand-in adapters: set ${standIns.join(', ')} to a live adapter (Netlify, Production context).`);
 }
+if (context === 'production' && process.env.AUTH_RATE_LIMIT === 'off') {
+  throw new Error('Production builds refuse AUTH_RATE_LIMIT=off: unset it (Netlify, Production context).');
+}
 
-// The site's own address: production answers on URL, the primary domain; a deploy preview or branch deploy on DEPLOY_PRIME_URL, where its new
-// files exist. Netlify Functions see only URL at runtime, so the choice is inlined at build for every server bundle; a local build has neither
+// The site's own address, which canonical links, the sitemap, the feed, Open Graph URLs, Better Auth's base URL and the Server Actions origin
+// check all read. An explicit SITE_URL always wins: production sets https://www.rutaopta.org, the public host the landing rewrites to this site,
+// while Netlify's URL here is the blog site's own *.netlify.app host. Without one, a deploy preview or branch deploy uses DEPLOY_PRIME_URL (its
+// new files exist there) and a local build uses URL if the shell has it. Production never falls back to Netlify's address: it stops the build.
+// Netlify Functions see only URL at runtime, so the choice is inlined at build for every server bundle (changing SITE_URL needs a rebuild); a
+// local build with none leaves env.ts to read the runtime variable, then localhost
 const preview = context === 'deploy-preview' || context === 'branch-deploy';
-const siteUrl = (preview && process.env.DEPLOY_PRIME_URL) || process.env.URL;
+const siteUrl = process.env.SITE_URL || (preview && process.env.DEPLOY_PRIME_URL) || (context === 'production' ? undefined : process.env.URL) || undefined;
+if (context === 'production' && !siteUrl) {
+  throw new Error(`Production builds need SITE_URL=https://www.rutaopta.org (Netlify, Production context): the build never takes the blog site's own address as the public one.`);
+}
+
+// Behind the landing's rewrite the browser's Origin is the public host while this site sees its own, and Next rejects a Server Action whose
+// Origin host differs from the host it sees (docs: serverActions.allowedOrigins, matched on host, port included). The public host comes from the
+// same address as everything else, so previews, e2e (localhost:<port>, which needs no entry) and production each get theirs
+const publicHost = (() => {
+  if (!siteUrl) return undefined;
+  try {
+    return new URL(siteUrl).host;
+  } catch {
+    throw new Error(`SITE_URL is not an absolute URL: ${siteUrl}`);
+  }
+})();
 
 // Until launch every response says noindex. Fail closed: only the exact value 'on' lifts it. It is read here, at build, because the proxy may
 // import only i18n and src/ reads process.env through shared/env.ts alone; a catch-all header rule also covers prerendered pages, route
@@ -35,13 +63,15 @@ const nextConfig: NextConfig = {
   env: {
     // Next skips an undefined value, so src/shared/env.ts then reads the runtime environment and falls back to localhost
     SITE_URL: siteUrl,
+    // The running function does not see CONTEXT, so env.ts learns from this whether it is the production site
+    BLOG_DEPLOY_CONTEXT: context,
   },
   headers: async () => [
     // The invitation's token is in its path: the page sends no Referer, so Turnstile's script and any link on it never learn the token
     { source: '/:locale/blog/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
     ...(indexing ? [] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
   ],
-  experimental: { agentFeedback: false },
+  experimental: { agentFeedback: false, serverActions: { allowedOrigins: publicHost ? [publicHost] : [] } },
 };
 
 export default withNextIntl(nextConfig);

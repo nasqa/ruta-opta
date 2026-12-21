@@ -426,6 +426,8 @@ test('with the adapter off nothing runs, and a style that was never synced stops
   assert.equal(await codeOf(off.service.request(contributor, { postId: post.id, purpose: 'cover' })), 'disabled');
   assert.equal(await codeOf(off.service.choose(contributor, { postId: post.id, generationId: post.id })), 'disabled');
   assert.equal((await rows()).length, 0);
+  // The art director, which production may run as its stand-in, is never asked while the feature is off
+  assert.deepEqual(off.artDirector.briefs, []);
 
   await db().delete(schema.styleVersions);
   const { service } = build({ db: db() });

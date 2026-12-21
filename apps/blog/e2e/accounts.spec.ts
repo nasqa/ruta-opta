@@ -92,7 +92,7 @@ test.describe('sign-in', () => {
     expect(wrong.status()).toBe(403);
     const social = await request.post('/api/auth/sign-in/social', { data: { provider: 'google', callbackURL: '/es/blog' }, headers: origin(baseURL) });
     expect(social.status()).toBe(403);
-    for (const path of ['/email-otp/verify-email', '/email-otp/check-verification-otp', '/email-otp/reset-password', '/update-user', '/delete-user']) {
+    for (const path of ['/email-otp/verify-email', '/email-otp/check-verification-otp', '/email-otp/reset-password', '/update-user', '/delete-user', '/link-social', '/unlink-account']) {
       const closed = await request.post(`/api/auth${path}`, { data: {}, headers: { ...origin(baseURL), ...captcha } });
       expect(closed.status(), path).toBe(404);
     }

@@ -31,6 +31,20 @@ test('safeNextPath resolves dot segments instead of trusting them', () => {
   assert.equal(safeNextPath('/es/./blog', home), '/es/blog');
 });
 
+test('safeNextPath judges the path after normalizing: removing dots may not leave a protocol-relative URL behind', () => {
+  // Each of these starts with a single slash and normalizes to //evil.example, which the browser reads as https://evil.example
+  for (const raw of ['/.//evil.example', '/.//evil.example/x', '/a/..//evil.example', '/%2e//evil.example', '/es/blog/../..//evil.example/path', '/%2e%2e//evil.example', '/./\\evil.example']) {
+    assert.equal(safeNextPath(raw, home), home, raw);
+  }
+});
+
+test('safeNextPath refuses an encoded slash or backslash in the path, and keeps one in the query or hash', () => {
+  for (const raw of ['/%2F%2Fevil.example', '/%2f%2fevil.example', '/es/blog%2f..%2f..%2fevil', '/%5Cevil.example', '/es%5cblog']) {
+    assert.equal(safeNextPath(raw, home), home, raw);
+  }
+  assert.equal(safeNextPath('/es/blog/mi-entrada?next=%2Fes%2Fblog#a%2Fb', home), '/es/blog/mi-entrada?next=%2Fes%2Fblog#a%2Fb');
+});
+
 test('an invitation token is 43 base64url characters, never repeats, and only its hash is kept', () => {
   const token = newInviteToken();
   assert.equal(isInviteToken(token), true);

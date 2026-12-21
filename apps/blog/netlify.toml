@@ -1,7 +1,7 @@
 [build]
   command = "npm run build -w apps/blog"
   # Exit 1 builds, exit 0 skips. The lockfile and root package.json are listed so a dependency-only bump still rebuilds.
-  # Equal refs mean "Trigger deploy" with no new commit, which always builds: the app bakes Netlify's URL at build time.
+  # Equal refs mean "Trigger deploy" with no new commit, which always builds: the app bakes its public address (SITE_URL) at build time.
   ignore = '[ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- apps/blog package.json package-lock.json'
 
 # This site is reached through the landing's rewrites of /es/blog/*, /blog-static/* and /api/auth/* (docs/decisions/0007-blog-app.md), which
