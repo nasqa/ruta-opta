@@ -1,7 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { and, eq, inArray, isNull, like } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
-import { purgePublicKeys } from '@/shared/adapters/cache-purge';
 import { storage } from '@/shared/adapters/storage';
 import { type Actor, can } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
@@ -10,6 +9,7 @@ import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slu
 import { publishTags } from '@/shared/cache-tags';
 import { canonicalVariant } from '@/shared/media-variants';
 import { mediaIdsOf } from './body-images';
+import type { MediaPort } from './media-port';
 import { audit, coverAltOf, failure, loadPost, ownerOf, sameVersion, storedBody, taxonomyFacts, versionMatches } from './drafts';
 import type { PostRow } from './drafts';
 import { revisionColumns } from './revision-columns';
@@ -25,15 +25,6 @@ import { checkTaxonomy } from './taxonomy';
 // pool for another would wait for itself forever.
 export type CardText = { brand: string; byline: (names: string[]) => string };
 
-// What the media module does for publishing, handed in by the route (modules do not import each other): the pictures of an upload are private
-// until a post that shows them is published. promote runs inside the publish transaction, with the transaction as its reader; retire and erase
-// say whether the cleanup they did was finished
-export type MediaPort = {
-  promote: (reader: Transaction, mediaIds: string[]) => Promise<void>;
-  retire: (mediaIds: string[]) => Promise<{ settled: boolean }>;
-  erase: (mediaIds: string[]) => Promise<{ settled: boolean }>;
-};
-
 const uniqueViolation = (error: unknown): boolean => typeof error === 'object' && error !== null && ('code' in error ? error.code === '23505' : 'cause' in error && uniqueViolation(error.cause));
 
 const oldSets = async (postId: string) => {
@@ -46,8 +37,8 @@ const oldSets = async (postId: string) => {
 };
 
 // The pictures a post's published revision shows: its body's images and its cover
-const publishedMediaOf = async (postId: string) => {
-  const [revision] = await db()
+const publishedMediaOf = async (postId: string, reader: Pick<ReturnType<typeof db>, 'select'> = db()) => {
+  const [revision] = await reader
     .select({ body: postRevisions.body, coverMediaId: postRevisions.coverMediaId })
     .from(posts)
     .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
@@ -64,7 +55,7 @@ const invalidate = (postId: string, authorIds: string[], termIds: string[]) => {
 // What the card is drawn over: the post's cover when it has one and storage can read it, nothing otherwise
 const coverArt = async (coverMediaId: string | null) => {
   if (!coverMediaId) return null;
-  const [asset] = await db().select({ variants: mediaAssets.variants }).from(mediaAssets).where(and(eq(mediaAssets.id, coverMediaId), eq(mediaAssets.status, 'ready'))).limit(1);
+  const [asset] = await db().select({ variants: mediaAssets.variants }).from(mediaAssets).where(and(eq(mediaAssets.id, coverMediaId), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt))).limit(1);
   const widest = asset ? canonicalVariant(asset.variants) : undefined;
 
   return widest ? storage().get(widest.key, 8 * 1024 * 1024).catch(() => null) : null;
@@ -84,20 +75,6 @@ export const previewCard = async (actor: Actor, id: string, text: CardText): Pro
   return { status: 'ok', dataUrl: await previewDataUrl(await renderOgCard(await cardInput(row, row.draftTaxonomy.authorIds, text))) };
 };
 
-// A share card is a public object: deleting it is not enough while the CDN holds a copy for a year, so the purge follows the delete. Says whether both worked
-const dropCard = async (key: string) => {
-  try {
-    await storage().delete(key);
-    await purgePublicKeys([key]);
-
-    return true;
-  } catch (error) {
-    console.error(`og: a share card was not fully removed (${error instanceof Error ? error.name : 'unknown'})`);
-
-    return false;
-  }
-};
-
 const takenSlugs = async (tx: Transaction, locale: string, base: string) => {
   const [inPosts, inHistory] = await Promise.all([
     tx.select({ slug: posts.slug }).from(posts).where(and(eq(posts.locale, locale), like(posts.slug, `${base}%`))),
@@ -111,9 +88,10 @@ export type PublishInput = { id: string; version: string; peopleConfirmed: boole
 
 // gate is what the route adds to publishing: another module's check that nothing unreviewed would go out with the post. It runs after the role and the
 // version, and the post's cover is checked again under the lock, so a cover swapped after the gate answered stops the publish instead of going out.
-// media is the other thing the route adds: the pictures this post shows get their public copy in the transaction, after the lock and the version
-// check have passed, so a stale tab never makes anything public. A publish that fails after that takes the copies back (retire keeps any a live
-// revision still shows)
+// media is the other thing the route adds: the pictures this post shows get their public copy in the transaction, after the post is locked and its
+// version checked, so a stale tab never makes anything public, and a picture an editor withdrew meanwhile stops the publish (conflict). Before the
+// transaction a guard row is committed for the copies it is about to make; the transaction deletes it. A publish that fails, or a server that dies,
+// after the copy leaves the row for the cleanup to find, and the cleanup removes those copies unless a published revision shows them by then
 export const publish = async (actor: Actor, input: PublishInput, text: CardText, gate: (postId: string) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
   if (!can(actor, 'post:publish')) return failure('forbidden');
   const row = await loadPost(input.id);
@@ -135,17 +113,17 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   const coverAlt = await coverAltOf(row.coverMediaId);
   const { taxonomy } = checked;
   const shown = [...new Set([...body.assets.map((asset) => asset.id), ...(row.coverMediaId ? [row.coverMediaId] : [])])];
-  const shownBefore = await publishedMediaOf(row.id);
 
   const now = new Date();
+  const guardId = await media.guard(shown);
+  let retired: string[] = [];
   let slug = row.slug;
-  let promoting = false;
   try {
     slug = await db().transaction(async (tx) => {
       const [locked] = await tx.select({ slug: posts.slug, firstPublishedAt: posts.firstPublishedAt, coverMediaId: posts.coverMediaId }).from(posts).where(and(eq(posts.id, row.id), versionMatches(input.version), isNull(posts.deletedAt))).for('update');
       if (!locked || locked.coverMediaId !== row.coverMediaId) throw new Error('stale');
-      promoting = true;
-      await media.promote(tx, shown);
+      const shownBefore = await publishedMediaOf(row.id, tx);
+      await media.promote(tx, shown, guardId);
       const finalSlug = locked.slug ?? chooseSlug(row.title, row.id, await takenSlugs(tx, row.locale, slugBase(row.title)));
       const [revision] = await tx
         .insert(postRevisions)
@@ -175,30 +153,36 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
         imageIds: body.assets.map((asset) => asset.id),
         peopleConfirmed: people.length > 0,
       });
+      // A picture the last revision showed and this one does not has no reason to stay public: queued here, next to the change that made it so
+      retired = await media.retireIn(tx, shownBefore.filter((id) => !shown.includes(id)));
 
       return finalSlug;
     });
   } catch (error) {
-    if (promoting) await media.retire(shown).catch(() => undefined);
-    if (error instanceof Error && error.message === 'stale') return failure('conflict');
+    // The copies this publish may have made: removed unless a published revision shows them (the guard row says which)
+    if (guardId) await media.process([guardId]);
+    if (error instanceof Error && (error.message === 'stale' || error.name === 'MediaGone')) return failure('conflict');
     // Two editors publishing namesakes at once: the unique address went to the other one
     if (uniqueViolation(error)) return failure('conflict');
     throw error;
   }
-  // A picture the last revision showed and this one does not has no reason to stay public
-  const dropped = shownBefore.filter((id) => !shown.includes(id));
-  let settled = dropped.length === 0 || (await media.retire(dropped).catch(() => ({ settled: false }))).settled;
 
-  // The card: best effort, after the post is public. A failure leaves the post without one (the page then has no og:image) and is logged by renderOgCard
-  const stale = (await db().select({ key: posts.ogImageKey }).from(posts).where(eq(posts.id, row.id)).limit(1))[0]?.key ?? null;
+  // The card: best effort, after the post is public. A failure leaves the post without one (the page then has no og:image) and is logged by renderOgCard.
+  // The card it replaces is queued for deletion in the transaction that points the post at the new one
   try {
     const card = await renderOgCard(await cardInput(row, taxonomy.authorIds, text));
     await storage().put(card.key, card.jpeg, 'image/jpeg', card.cacheControl);
-    await db().update(posts).set({ ogImageKey: card.key }).where(eq(posts.id, row.id));
-    if (stale && stale !== card.key) settled = (await dropCard(stale)) && settled;
+    const replaced = await db().transaction(async (tx) => {
+      const [current] = await tx.select({ key: posts.ogImageKey }).from(posts).where(eq(posts.id, row.id)).for('update');
+      await tx.update(posts).set({ ogImageKey: card.key }).where(eq(posts.id, row.id));
+
+      return current?.key && current.key !== card.key ? media.retireIn(tx, [], [current.key]) : [];
+    });
+    retired = [...retired, ...replaced];
   } catch (error) {
     console.error(`og: no card for post ${row.id} (${error instanceof Error ? error.name : 'unknown'})`);
   }
+  const { settled } = await media.process(retired);
   invalidate(row.id, [...before.authorIds, ...taxonomy.authorIds], [...before.termIds, ...taxonomy.termIds]);
   const [current] = await db().select({ updatedAt: posts.updatedAt }).from(posts).where(eq(posts.id, row.id)).limit(1);
 
@@ -206,37 +190,35 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
 };
 
 // Takes a post off the public site: readers get a 404 on its address, its author and term pages and the feed stop listing it, its share card and
-// the public copies of its pictures (unless another published post shows them) are deleted, and the CDN is told to forget them. The private
-// variants stay, so the same post can come back at the same address with the same pictures. Unpublishing is not erasing: a picture that must go
-// for good is withdrawn (withdraw.ts)
-export const unpublish = async (actor: Actor, input: { id: string; version: string }, media: Pick<MediaPort, 'retire'>): Promise<StepResult> => {
+// the public copies of its pictures (unless another published post shows them) are deleted, and the CDN is told to forget them. The deletions are
+// queued in the same transaction as the unpublish and run after it commits, a failed one stays queued for the next run. The private variants stay, so
+// the same post can come back at the same address with the same pictures. Unpublishing is not erasing: a picture that must go for good is
+// withdrawn (withdraw.ts)
+export const unpublish = async (actor: Actor, input: { id: string; version: string }, media: Pick<MediaPort, 'retireIn' | 'process'>): Promise<StepResult> => {
   if (!can(actor, 'post:unpublish')) return failure('forbidden');
   const row = await loadPost(input.id);
   if (!row) return failure('notFound');
   if (row.status !== 'published') return failure('state');
   if (!sameVersion(row.updatedAt, input.version)) return failure('conflict');
   const before = await oldSets(row.id);
-  const key = (await db().select({ key: posts.ogImageKey }).from(posts).where(eq(posts.id, row.id)).limit(1))[0]?.key ?? null;
-  const shown = await publishedMediaOf(row.id);
 
   const now = new Date();
-  const done = await db().transaction(async (tx) => {
-    const [updated] = await tx
-      .update(posts)
-      .set({ status: 'unpublished', publishedRevisionId: null, primaryTopicId: null, ogImageKey: null, updatedAt: now })
-      .where(and(eq(posts.id, row.id), versionMatches(input.version)))
-      .returning({ id: posts.id });
-    if (!updated) return false;
+  const queued = await db().transaction(async (tx) => {
+    const [locked] = await tx.select({ card: posts.ogImageKey }).from(posts).where(and(eq(posts.id, row.id), versionMatches(input.version))).for('update');
+    if (!locked) return null;
+    const shown = await publishedMediaOf(row.id, tx);
+    await tx.update(posts).set({ status: 'unpublished', publishedRevisionId: null, primaryTopicId: null, ogImageKey: null, updatedAt: now }).where(eq(posts.id, row.id));
     await tx.delete(postAuthors).where(eq(postAuthors.postId, row.id));
     await tx.delete(postTerms).where(eq(postTerms.postId, row.id));
     await audit(tx, actor.userId, 'post.unpublish', row.id);
 
-    return true;
+    // The share card leaves the post and joins the queue in this same transaction: no crash between the two can lose it
+    return media.retireIn(tx, shown, locked.card ? [locked.card] : []);
   });
-  if (!done) return failure('conflict');
+  if (!queued) return failure('conflict');
   // The pages stop being served first; the objects go after, so no reader gets a page whose pictures are already gone
   invalidate(row.id, before.authorIds, before.termIds);
-  const [card, pictures] = await Promise.all([key ? dropCard(key) : true, media.retire(shown).catch(() => ({ settled: false }))]);
+  const { settled } = await media.process(queued);
 
-  return { status: 'ok', version: now.toISOString(), postStatus: 'unpublished', slug: row.slug, ...(card && pictures.settled ? {} : { warning: 'cleanup' as const }) };
+  return { status: 'ok', version: now.toISOString(), postStatus: 'unpublished', slug: row.slug, ...(settled ? {} : { warning: 'cleanup' as const }) };
 };

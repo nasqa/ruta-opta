@@ -4,8 +4,6 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
 import { z } from 'zod';
 import { routing } from '@/i18n/routing';
-import { purgePublicKeys } from '@/shared/adapters/cache-purge';
-import { storage } from '@/shared/adapters/storage';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
 import { authors, mediaAssets, postAuthors, postRevisions, posts, termTranslations, terms } from '@/shared/db/schema';
@@ -15,13 +13,14 @@ import { mediaIdsOf } from './body-images';
 import { type Format, withdrawReasons } from './constants';
 import type { DeskItem, DeskLists, DeskPost, PostStatus, TaxonomyOptions, WithdrawableImage } from './dto';
 import { missingFor } from './readiness';
-import { type MediaPort, publish, unpublish } from './publish';
+import type { MediaPort } from './media-port';
+import { publish, unpublish } from './publish';
 import { cardText, publishInput, step, withActor } from './steps';
 import { failure } from './drafts';
 import type { StepResult, WithdrawResult } from './dto';
-import { clearMediaFromDrafts as clearDrafts, withdrawImage } from './withdraw';
+import { discardAccountUploads as discardUploads, withdrawImage } from './withdraw';
 
-export type { MediaPort } from './publish';
+export type { MediaPort } from './media-port';
 
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
 const locale = 'es';
@@ -197,7 +196,7 @@ export const publishPost = async (input: unknown, gate: (postId: string) => Prom
 };
 
 // The same for taking a post down: its pictures' public copies go with it, which only the media module knows how to do
-export const unpublishPost = async (input: unknown, media: Pick<MediaPort, 'retire'>): Promise<StepResult> => {
+export const unpublishPost = async (input: unknown, media: Pick<MediaPort, 'retireIn' | 'process'>): Promise<StepResult> => {
   const parsed = step.safeParse(input);
   if (!parsed.success) return failure('invalid');
 
@@ -206,16 +205,18 @@ export const unpublishPost = async (input: unknown, media: Pick<MediaPort, 'reti
 
 const withdrawInput = z.object({ postId: z.uuid(), mediaId: z.uuid(), reason: z.enum(withdrawReasons) });
 
-// An editor's "withdraw this image": the bytes, public and private, go; every draft loses the reference; a post that showed it must be published again
-export const withdrawPostImage = async (input: unknown, media: Pick<MediaPort, 'erase'>): Promise<WithdrawResult> => {
+// An editor's "withdraw this image": the asset is tombstoned and every copy of its bytes queued for deletion in the same transaction that takes it out of
+// every draft; a post that showed it must be published again
+export const withdrawPostImage = async (input: unknown, media: Pick<MediaPort, 'eraseIn' | 'process'>): Promise<WithdrawResult> => {
   const parsed = withdrawInput.safeParse(input);
   if (!parsed.success) return { status: 'error', error: 'invalid' };
   const actor = await getActor();
   if (!actor) return { status: 'error', error: 'signIn' };
   if (!can(actor, 'post:create')) return { status: 'error', error: 'forbidden' };
 
-  return withdrawImage({ db: db(), media, storage: storage(), purge: purgePublicKeys, invalidate: (tags) => tags.forEach((tag) => updateTag(tag)) }, actor, parsed.data);
+  return withdrawImage({ db: db(), media, invalidate: (tags) => tags.forEach((tag) => updateTag(tag)) }, actor, parsed.data);
 };
 
-// For the route that deletes an account: the pictures it erased are taken out of the drafts that used them
-export const clearMediaFromDrafts = (mediaIds: string[]) => clearDrafts(db(), mediaIds);
+// For the route that deletes an account: the person's uploads that no published post shows are tombstoned and queued, and the drafts lose them, in one
+// transaction. It throws when that fails, and the route then leaves the account alone. Returns the queued rows, which the route runs once the account is gone
+export const discardAccountUploads = (userId: string, media: Pick<MediaPort, 'eraseIn' | 'uploadsOf' | 'unshown'>) => discardUploads(db(), media, userId);

@@ -7,6 +7,16 @@ type Config = { zoneId: string; token: string; fetch?: typeof fetch };
 
 const endpoint = 'https://api.cloudflare.com/client/v4/zones';
 export const urlsPerCall = 100;
+
+// What a failure says: the HTTP status and Cloudflare's error codes, never the token or the body. A caller may keep status in a log or a column
+export class CachePurgeError extends Error {
+  status: number;
+  constructor(status: number, codes: string[]) {
+    super(`cache purge: Cloudflare answered ${status}${codes.length > 0 ? ` (error ${codes.join(', ')})` : ''}`);
+    this.name = 'CachePurgeError';
+    this.status = status;
+  }
+}
 const timeoutMs = 10_000;
 
 export const createCloudflareCachePurge = ({ zoneId, token, fetch: doFetch = fetch }: Config): CachePurgePort => {
@@ -21,7 +31,7 @@ export const createCloudflareCachePurge = ({ zoneId, token, fetch: doFetch = fet
     const accepted = typeof body === 'object' && body !== null && 'success' in body && body.success === true;
     if (response.ok && accepted) return;
     const codes = typeof body === 'object' && body !== null && 'errors' in body && Array.isArray(body.errors) ? body.errors.flatMap((error: unknown) => (typeof error === 'object' && error !== null && 'code' in error ? [String(error.code)] : [])) : [];
-    throw new Error(`cache purge: Cloudflare answered ${response.status}${codes.length > 0 ? ` (error ${codes.join(', ')})` : ''}`);
+    throw new CachePurgeError(response.status, codes);
   };
 
   return {

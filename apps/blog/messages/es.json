@@ -557,7 +557,7 @@
       "cancel": "Cancelar"
     },
     "warnings": {
-      "cleanup": "Hecho, pero la limpieza de imágenes o de la caché no terminó. Retira las imágenes afectadas o avisa a quien administra el sitio."
+      "cleanup": "Hecho, pero la limpieza de las imágenes o de la caché no terminó del todo. Avisa a quien administra el sitio."
     }
   }
 }
