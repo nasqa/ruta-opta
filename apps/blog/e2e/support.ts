@@ -31,6 +31,8 @@ export const people = [
   'drawer', 'reviewer', 'outsider',
   // accounts.spec.ts: the person who deletes an account that has an upload no published post shows, and the one who accepts an invitation before the page has hydrated
   'departing', 'latecomer',
+  // accounts.spec.ts: the first admin, who signs in once before the script raises them
+  'founder',
 ] as const;
 // editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
 // after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader
@@ -105,9 +107,12 @@ export const withDb = async <T>(run: (client: pg.Client) => Promise<T>) => {
   }
 };
 
-// The real bootstrap script, run against the run's own database
-export const grantRole = (email: string, role: string) =>
-  execFileSync('node', [join(__dirname, '..', 'scripts', 'grant-role.mjs'), email, role], { env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: 'pipe' });
+// The real bootstrap script, run against the run's own database. The e2e signs people in with the e-mailed code, so it may make their row
+// before their first sign-in (--precreate); grantRoleToExisting is the production path, which needs the person to have signed in once
+const runGrantRole = (...args: string[]) =>
+  execFileSync('node', [join(__dirname, '..', 'scripts', 'grant-role.mjs'), ...args], { env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: 'pipe' });
+export const grantRole = (email: string, role: string) => runGrantRole(email, role, '--precreate');
+export const grantRoleToExisting = (email: string, role: string) => runGrantRole(email, role);
 
 // The object store's address never resolves, so the browser is answered here: a plain picture in the format the key names, sized by the key
 // (`-960.`, `-800x450.`; 16:9 otherwise, the OG card 1200 by 630). Nothing leaves the machine

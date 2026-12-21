@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { address, grantRole, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
+import { address, grantRole, grantRoleToExisting, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
 
 const origin = (baseURL: string | undefined) => ({ Origin: new URL(baseURL ?? '').origin });
 const captcha = { 'x-captcha-response': 'stand-in-captcha-token' };
@@ -256,6 +256,20 @@ test.describe('the team and its invitations', () => {
     expect(sent.length).toBeGreaterThan(0);
     expect(sent.some((referer) => referer.includes(token))).toBe(false);
     await early.close();
+  });
+
+  test('the script raises a person who signed in once, and stops for an address with no account unless told to make one', async ({ page }, info) => {
+    // Without --precreate an address nobody signed in with gets nothing: a row made in advance could only be entered with the e-mailed code
+    const stranger = address(info, 'stranger');
+    expect(() => grantRoleToExisting(stranger, 'admin')).toThrow();
+    await withDb(async (db) => expect((await db.query('select 1 from users where email = $1', [stranger])).rowCount).toBe(0));
+
+    // The production order: sign in once (a reader), then the script raises the existing row
+    const founder = address(info, 'founder');
+    await signIn(page, founder);
+    grantRoleToExisting(founder, 'admin');
+    await page.goto('/es/blog/escritorio/equipo');
+    await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toBeVisible();
   });
 
   test('an editor can invite contributors and nobody else', async ({ page }, info) => {
