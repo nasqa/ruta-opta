@@ -1,18 +1,23 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
-// Netlify sets CONTEXT only while building, so the deploy context is checked here: the production site must never answer with a stand-in
-// adapter (fake mail, captcha, storage or illustrations). Every *_ADAPTER variable is checked, so a new adapter is covered by its name
+// Netlify sets CONTEXT only while building, so the deploy context is checked here, and inlined below (BLOG_DEPLOY_CONTEXT) so that src/shared/env.ts
+// can check it again when the function boots: the production site must never answer with a stand-in adapter (fake mail, captcha, storage or
+// illustrations), with the rate limit off or with the secret that is public in .env.example. Every *_ADAPTER variable is checked, so a new
+// adapter is covered by its name
 const context = process.env.CONTEXT;
 // The one stand-in production may run: the art director's is a deterministic function that calls no service and reads no secret, and it runs
 // only when ILLUSTRATION_ADAPTER is live (the use cases refuse otherwise), which is guarded like the rest. Its only value is the stand-in, so
-// refusing it would make the guard impossible to pass. Remove it from this set the day a real art director exists
+// refusing it would make the guard impossible to pass. Remove it from this set the day a real art director exists (env.ts keeps the same set)
 const callsNothing = new Set(['ART_DIRECTOR_ADAPTER']);
 const standIns = Object.entries(process.env)
   .filter(([name, value]) => name.endsWith('_ADAPTER') && value === 'stand-in' && !callsNothing.has(name))
   .map(([name]) => name);
 if (context === 'production' && standIns.length > 0) {
   throw new Error(`Production builds refuse the stand-in adapters: set ${standIns.join(', ')} to a live adapter (Netlify, Production context).`);
+}
+if (context === 'production' && process.env.AUTH_RATE_LIMIT === 'off') {
+  throw new Error('Production builds refuse AUTH_RATE_LIMIT=off: unset it (Netlify, Production context).');
 }
 
 // The site's own address, which canonical links, the sitemap, the feed, Open Graph URLs, Better Auth's base URL and the Server Actions origin
@@ -58,6 +63,8 @@ const nextConfig: NextConfig = {
   env: {
     // Next skips an undefined value, so src/shared/env.ts then reads the runtime environment and falls back to localhost
     SITE_URL: siteUrl,
+    // The running function does not see CONTEXT, so env.ts learns from this whether it is the production site
+    BLOG_DEPLOY_CONTEXT: context,
   },
   headers: async () => [
     // The invitation's token is in its path: the page sends no Referer, so Turnstile's script and any link on it never learn the token

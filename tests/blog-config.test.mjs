@@ -11,7 +11,7 @@ let run = 0;
 const load = () => import(`${config}?case=${++run}`);
 
 // Everything next.config.ts reads, cleared first so a shell that sourced .env.example or runs on Netlify cannot skew a case
-const controlled = ['CONTEXT', 'SITE_URL', 'URL', 'DEPLOY_PRIME_URL', 'BLOG_INDEXING', 'MAIL_ADAPTER', 'CAPTCHA_ADAPTER', 'STORAGE_ADAPTER', 'ILLUSTRATION_ADAPTER', 'ART_DIRECTOR_ADAPTER'];
+const controlled = ['CONTEXT', 'AUTH_RATE_LIMIT', 'SITE_URL', 'URL', 'DEPLOY_PRIME_URL', 'BLOG_INDEXING', 'MAIL_ADAPTER', 'CAPTCHA_ADAPTER', 'STORAGE_ADAPTER', 'ILLUSTRATION_ADAPTER', 'ART_DIRECTOR_ADAPTER'];
 
 const withEnv = async (env, check) => {
   const wanted = { ...Object.fromEntries(controlled.map((name) => [name, undefined])), ...env };
@@ -99,6 +99,20 @@ test('a production build refuses every stand-in adapter except the art director\
   );
   // Outside production a stand-in is what dev, e2e and previews run
   assert.equal(await siteUrlOf({ CONTEXT: 'deploy-preview', SITE_URL: publicUrl, MAIL_ADAPTER: 'stand-in', ART_DIRECTOR_ADAPTER: 'stand-in' }), publicUrl);
+});
+
+test('a production build refuses AUTH_RATE_LIMIT=off, and every other context keeps it for e2e', async () => {
+  const production = { CONTEXT: 'production', SITE_URL: publicUrl, ...live };
+  await assert.rejects(siteUrlOf({ ...production, AUTH_RATE_LIMIT: 'off' }), { message: /AUTH_RATE_LIMIT=off/ });
+  assert.equal(await siteUrlOf({ ...production, AUTH_RATE_LIMIT: 'on' }), publicUrl);
+  for (const context of ['deploy-preview', 'branch-deploy', 'dev', undefined]) assert.equal(await siteUrlOf({ CONTEXT: context, SITE_URL: publicUrl, AUTH_RATE_LIMIT: 'off' }), publicUrl, String(context));
+});
+
+test('the build context is inlined for the running function, which does not see CONTEXT', async () => {
+  const inlined = (env) => withEnv({ SITE_URL: publicUrl, ...env }, async () => (await load()).default.env.BLOG_DEPLOY_CONTEXT);
+  assert.equal(await inlined({ CONTEXT: 'production', ...live }), 'production');
+  assert.equal(await inlined({ CONTEXT: 'deploy-preview' }), 'deploy-preview');
+  assert.equal(await inlined({}), undefined);
 });
 
 // The landing owns every path the rewrite does not send here (docs/runbooks/blog-infra.md, "Mounting"): a file in public/ is served at the site

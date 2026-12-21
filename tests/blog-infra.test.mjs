@@ -194,7 +194,8 @@ test('every repository path a runbook names exists', async () => {
 test('the runbook lists every secret the workflows read, and every secret it lists is read', () => {
   const read = new Set(['blog-migrate', 'blog-backup'].flatMap((name) => [...text[name].matchAll(/secrets\.(BLOG_[A-Z0-9_]+)/g)].map(([, secret]) => secret)));
   const listed = new Set([...runbookText['docs/runbooks/blog-infra.md'].matchAll(/`(BLOG_[A-Z0-9_]+)`/g)].map(([, secret]) => secret));
-  listed.delete('BLOG_INDEXING');
+  // Settings the runbook names, not secrets a workflow reads
+  for (const setting of ['BLOG_INDEXING', 'BLOG_LOCAL_RUN', 'BLOG_DEPLOY_CONTEXT']) listed.delete(setting);
   assert.deepEqual([...listed].toSorted(), [...read].toSorted());
 });
 

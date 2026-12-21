@@ -49,7 +49,9 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 | `ILLUSTRATION_ADAPTER` | no | leave unset (off) until ElevenLabs is bought and the privacy actions close |
 | `ELEVENLABS_API_KEY` | yes | only with `ILLUSTRATION_ADAPTER=elevenlabs` |
 
-Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, a function that calls no service; the production build refuses every other `*_ADAPTER=stand-in` but exempts this one by name, and it runs only when `ILLUSTRATION_ADAPTER` is live), `STANDIN_DIR`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_RATE_LIMIT` (on), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `DATABASE_POOL_MAX` (1).
+Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, a function that calls no service; the production build refuses every other `*_ADAPTER=stand-in` but exempts this one by name, and it runs only when `ILLUSTRATION_ADAPTER` is live), `STANDIN_DIR`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_RATE_LIMIT` (on), `BLOG_LOCAL_RUN` (only `.env.example` sets it: never here), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `DATABASE_POOL_MAX` (1).
+
+What the production context refuses: the build stops on a stand-in adapter (except the art director's) or `AUTH_RATE_LIMIT=off`, and the function refuses to boot on those or on `BETTER_AUTH_SECRET` equal to the value published in `.env.example`, listing the variable names. Netlify names the context only while building, so the build inlines it for the running function (`BLOG_DEPLOY_CONTEXT`); a variable that exists at runtime but not at build still stops the boot. Deploy previews are not guarded (they may run stand-ins), which is one more reason to keep them off until the per-context check above.
 
 Scopes on Netlify's free tier and per-context secrets are unresolved (research note `infra-iac.md`, 2026-12-20): look at the variable form once. If a secret can be pinned to the Production context, do that. If not, deploy previews would build with production secrets: keep them off (below).
 
