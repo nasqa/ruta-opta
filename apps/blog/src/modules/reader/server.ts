@@ -7,7 +7,7 @@ import { db } from '@/shared/db/client';
 import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slugHistory, termTranslations, terms } from '@/shared/db/schema';
 import { env } from '@/shared/env';
 import { parseRichText } from '@/shared/rich-text/validate';
-import { toCover } from './cover';
+import { coverPicture, toCover } from './cover';
 import type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermPage } from './dto';
 
 export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
@@ -135,16 +135,16 @@ const termsOf = async (postId: string, primaryTopicId: string | null, locale: st
     .sort((a, b) => Number(b.primary) - Number(a.primary));
 };
 
-const coverOf = async (mediaId: string | null) => {
+const coverOf = async (mediaId: string | null, revisionAlt: string | null) => {
   if (!mediaId) return null;
-  // Only a finished, not deleted asset: a pending or rejected upload never reaches a reader
+  // Only a finished, not deleted asset: a pending or rejected upload never reaches a reader. Its alt is not read: the revision has it
   const [asset] = await db()
-    .select({ alt: mediaAssets.alt, variants: mediaAssets.variants })
+    .select({ variants: mediaAssets.variants })
     .from(mediaAssets)
     .where(and(eq(mediaAssets.id, mediaId), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
     .limit(1);
 
-  return asset ? toCover(asset, mediaUrl) : null;
+  return asset ? coverPicture(revisionAlt, asset, mediaUrl) : null;
 };
 
 // An image with a media id has no address in the body (the media module's variants are drawn from the media origin by construction); any other
@@ -161,12 +161,13 @@ const imagesOf = async (doc: JSONContent): Promise<Record<string, Cover>> => {
   const ids = [...new Set(mediaIdsIn(doc))];
   if (ids.length === 0) return {};
   const rows = await db()
-    .select({ id: mediaAssets.id, alt: mediaAssets.alt, variants: mediaAssets.variants })
+    .select({ id: mediaAssets.id, variants: mediaAssets.variants })
     .from(mediaAssets)
     .where(and(inArray(mediaAssets.id, ids), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)));
 
   return Object.fromEntries(rows.flatMap((row) => {
-    const cover = toCover(row, mediaUrl);
+    // The alt is the body's own (PostBody sets it from the node): nothing a record says is drawn
+    const cover = toCover({ alt: '', variants: row.variants }, mediaUrl);
     return cover ? [[row.id, cover]] : [];
   }));
 };
@@ -205,6 +206,7 @@ export const getPostBySlug = async (locale: string, slug: string): Promise<PostD
       ...summaryColumns,
       body: postRevisions.body,
       coverMediaId: postRevisions.coverMediaId,
+      coverAlt: postRevisions.coverAlt,
       primaryTopicId: posts.primaryTopicId,
       ogImageKey: posts.ogImageKey,
     })
@@ -216,7 +218,7 @@ export const getPostBySlug = async (locale: string, slug: string): Promise<PostD
   const [{ summaries, authorIds }, postTermChips, cover, resolved] = await Promise.all([
     withBylines([row]),
     termsOf(row.id, row.primaryTopicId, locale),
-    coverOf(row.coverMediaId),
+    coverOf(row.coverMediaId, row.coverAlt),
     resolveBody(row.id, row.body),
   ]);
   cacheTag(tags.post(row.id), ...authorIds.map(tags.author), ...postTermChips.flatMap((term) => [tags.term(term.id), tags.termPosts(term.id)]));

@@ -32,3 +32,11 @@ export const toCover = (asset: Asset, urlOf: (key: string) => string | null): Co
     fallback: { src: fallback.src, srcSet: fallback.srcSet },
   };
 };
+
+// What a page draws is what the published revision says, never the media record: the cover's alt was kept in the revision when an editor
+// published it, and a body picture's alt is in the body. A record changed later by anyone changes nothing public until an editor publishes again.
+// The record supplies only the variants, which are made once and never change. A revision without a kept alt draws the picture as decorative
+export const coverPicture = (revisionAlt: string | null, asset: { variants: Variant[] }, urlOf: (key: string) => string | null) =>
+  toCover({ alt: revisionAlt ?? '', variants: asset.variants }, urlOf);
+
+export const bodyPicture = (picture: Cover, bodyAlt: unknown): Cover => ({ ...picture, alt: typeof bodyAlt === 'string' ? bodyAlt : '' });

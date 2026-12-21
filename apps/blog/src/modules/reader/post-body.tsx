@@ -2,6 +2,7 @@ import 'server-only';
 import type { JSONContent } from '@tiptap/core';
 import { renderToReactElement } from '@tiptap/static-renderer/pm/react';
 import { richTextExtensions } from '@/shared/rich-text/extensions';
+import { bodyPicture } from './cover';
 import type { Cover } from './dto';
 import { isAllowedImageSrc, isAllowedLinkHref } from '@/shared/rich-text/uri';
 import styles from './post-body.module.css';
@@ -24,10 +25,10 @@ export const PostBody = ({ doc, images = {} }: { doc: JSONContent; images?: Reco
           heading: ({ node, children }) => (node.attrs.level === 2 ? <h2 className="t-heading-lg">{children}</h2> : <h3 className="t-heading-md">{children}</h3>),
           image: ({ node }) => {
             const { src, alt, width, height, mediaId } = node.attrs;
-            // A picture from the media module: its own variants in <picture>, the alt text of its record. Missing or unfinished: nothing
+            // A picture from the media module: its own variants in <picture> and the alt text the body holds (the revision's, not the record's). Missing or unfinished: nothing
             if (typeof mediaId === 'string') {
-              const cover = Object.hasOwn(images, mediaId) ? images[mediaId] : undefined;
-              if (!cover) return <></>;
+              if (!Object.hasOwn(images, mediaId)) return <></>;
+              const cover = bodyPicture(images[mediaId], alt);
               const sizes = '(min-width: 62em) 940px, 100vw';
               return (
                 <picture>

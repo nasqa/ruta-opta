@@ -10,6 +10,7 @@ import { type AssetFacts, mediaIdsOf, normalizeImages, strayImages } from './bod
 import { type Format, limits, snapshotEveryMs } from './constants';
 import type { EditorError, PostStatus, SaveResult, StepResult } from './dto';
 import { type Missing, missingFor } from './readiness';
+import { revisionColumns } from './revision-columns';
 import { type DraftTaxonomy, type TaxonomyFacts, checkTaxonomy } from './taxonomy';
 
 // The rules of a working draft, shared by save, submit and publish. Each takes the actor and the data it needs, reads everything before it writes,
@@ -116,14 +117,13 @@ export const storedBody = async (actor: Actor, postId: string, sent: unknown): P
 export const audit = (tx: Transaction, actorUserId: string, action: string, postId: string, data: Record<string, unknown> = {}) =>
   tx.insert(auditEvents).values({ actorUserId, action, entityType: 'post', entityId: postId, data });
 
-const snapshotColumns = (row: { title: string; summary: string; body: JSONContent; format: Format; coverMediaId: string | null }, taxonomy: DraftTaxonomy) => ({
-  title: row.title,
-  summary: row.summary,
-  body: row.body,
-  format: row.format,
-  coverMediaId: row.coverMediaId,
-  taxonomy,
-});
+// The alt text a cover has right now, to be kept in the revision that is being made
+export const coverAltOf = async (coverMediaId: string | null) => {
+  if (!coverMediaId) return null;
+  const [asset] = await db().select({ alt: mediaAssets.alt }).from(mediaAssets).where(eq(mediaAssets.id, coverMediaId)).limit(1);
+
+  return asset?.alt ?? null;
+};
 
 export type SaveInput = { id: string; version: string; title: string; summary: string; format: Format; body: unknown; taxonomy: DraftTaxonomy };
 
@@ -147,7 +147,9 @@ export const saveDraft = async (actor: Actor, input: SaveInput): Promise<SaveRes
   if (body.assets.length > 0) await db().update(mediaAssets).set({ postId: row.id }).where(and(inArray(mediaAssets.id, body.assets.map((asset) => asset.id)), isNull(mediaAssets.postId)));
   const [last] = await db().select({ at: postRevisions.createdAt }).from(postRevisions).where(and(eq(postRevisions.postId, row.id), eq(postRevisions.kind, 'snapshot'))).orderBy(desc(postRevisions.createdAt)).limit(1);
   if (!last || now.getTime() - last.at.getTime() >= snapshotEveryMs) {
-    await db().insert(postRevisions).values({ postId: row.id, kind: 'snapshot', createdById: actor.userId, ...snapshotColumns({ ...input, body: body.body, coverMediaId: row.coverMediaId }, checked.taxonomy) });
+    await db()
+      .insert(postRevisions)
+      .values({ postId: row.id, kind: 'snapshot', createdById: actor.userId, ...revisionColumns({ ...input, body: body.body, coverMediaId: row.coverMediaId }, checked.taxonomy, await coverAltOf(row.coverMediaId)) });
   }
 
   return { status: 'ok', version: now.toISOString(), missing: missingFor({ title: input.title, summary: input.summary, body: body.body, taxonomy: checked.taxonomy }) };
@@ -175,10 +177,11 @@ export const moveStatus = async (actor: Actor, input: { id: string; version: str
   if (to === 'in_review' && !parseRichText(row.body).ok) return failure('invalid');
 
   const now = new Date();
+  const coverAlt = await coverAltOf(row.coverMediaId);
   const changed = await db().transaction(async (tx) => {
     const [updated] = await tx.update(posts).set({ status: to, updatedAt: now }).where(and(eq(posts.id, row.id), versionMatches(input.version))).returning({ id: posts.id });
     if (!updated) return false;
-    if (to === 'in_review') await tx.insert(postRevisions).values({ postId: row.id, kind: 'submitted', createdById: actor.userId, ...snapshotColumns(row, row.draftTaxonomy) });
+    if (to === 'in_review') await tx.insert(postRevisions).values({ postId: row.id, kind: 'submitted', createdById: actor.userId, ...revisionColumns(row, row.draftTaxonomy, coverAlt) });
     await audit(tx, actor.userId, to === 'in_review' ? 'post.submit' : 'post.withdraw', row.id);
 
     return true;

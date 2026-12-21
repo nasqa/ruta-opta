@@ -7,8 +7,9 @@ import type { Transaction } from '@/shared/db/client';
 import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slugHistory } from '@/shared/db/schema';
 import { publishTags } from '@/shared/cache-tags';
 import { canonicalVariant } from '@/shared/media-variants';
-import { audit, failure, loadPost, ownerOf, sameVersion, storedBody, taxonomyFacts, versionMatches } from './drafts';
+import { audit, coverAltOf, failure, loadPost, ownerOf, sameVersion, storedBody, taxonomyFacts, versionMatches } from './drafts';
 import type { PostRow } from './drafts';
+import { revisionColumns } from './revision-columns';
 import type { PreviewResult, StepResult } from './dto';
 import { type OgInput, previewDataUrl, renderOgCard } from './og-card';
 import { missingFor } from './readiness';
@@ -87,6 +88,7 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText)
     .where(and(inArray(mediaAssets.id, body.assets.map((asset) => asset.id)), eq(mediaAssets.peoplePresence, 'authorized')));
   if (people.length > 0 && !input.peopleConfirmed) return failure('people');
   const before = await oldSets(row.id);
+  const coverAlt = await coverAltOf(row.coverMediaId);
   const { taxonomy } = checked;
 
   const now = new Date();
@@ -98,7 +100,7 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText)
       const finalSlug = locked.slug ?? chooseSlug(row.title, row.id, await takenSlugs(tx, row.locale, slugBase(row.title)));
       const [revision] = await tx
         .insert(postRevisions)
-        .values({ postId: row.id, kind: 'published', title: row.title, summary: row.summary, body: body.body, format: row.format, coverMediaId: row.coverMediaId, taxonomy, createdById: actor.userId })
+        .values({ postId: row.id, kind: 'published', createdById: actor.userId, ...revisionColumns({ ...row, body: body.body }, taxonomy, coverAlt) })
         .returning({ id: postRevisions.id });
       if (!revision) throw new Error('no revision');
       if (!locked.slug) await tx.insert(slugHistory).values({ entityType: 'post', entityId: row.id, locale: row.locale, slug: finalSlug });

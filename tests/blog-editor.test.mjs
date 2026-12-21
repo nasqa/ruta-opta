@@ -14,6 +14,8 @@ const { chooseSlug } = await editor('slug-choice.ts');
 const { checkTaxonomy } = await editor('taxonomy.ts');
 const { missingFor } = await editor('readiness.ts');
 const { mediaIdsOf, normalizeImages, strayImages, textOf } = await editor('body-images.ts');
+const { revisionColumns } = await editor('revision-columns.ts');
+const { bodyPicture, coverPicture } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
 const none = new Set();
 
@@ -226,4 +228,33 @@ test('flush saves at once and reports whether everything arrived; adopt moves th
   assert.equal(await saver.flush(), true);
   assert.deepEqual(sent, [['late', 'v0'], ['after', 'v-published']]);
   assert.equal(await saver.flush(), true, 'nothing to save is saved');
+});
+
+// A contributor must never change what a published post shows without an editor. The reader reads the published revision, so the cover's alt
+// text has to be kept in it, and the pictures a page draws must take their alt from there and from the body, never from the media record
+const draft = { title: 'T', summary: 'S', body: { type: 'doc', content: [] }, format: 'story', coverMediaId: '018f3c2a-7b1e-7000-8abc-0123456789ab' };
+const taxonomy = { authorIds: [], termIds: [], primaryTopicId: null };
+
+test('every revision keeps the cover with the alt text it had then, and no alt without a cover', () => {
+  assert.deepEqual(revisionColumns(draft, taxonomy, 'Two children on a path').coverAlt, 'Two children on a path');
+  assert.equal(revisionColumns(draft, taxonomy, 'Two children on a path').coverMediaId, draft.coverMediaId);
+  assert.equal(revisionColumns({ ...draft, coverMediaId: null }, taxonomy, 'left over').coverAlt, null);
+});
+
+const variants = [{ key: 'a-960.jpg', width: 960, height: 540, format: 'jpeg', bytes: 1 }];
+const urlOf = (key) => `https://media.example.org/${key}`;
+
+test('a cover page draws the alt text of the published revision, whatever the media record says now', () => {
+  const record = { alt: 'Changed by someone after it was published', variants };
+  assert.equal(coverPicture('Two children on a path', record, urlOf).alt, 'Two children on a path');
+  // A revision with no alt kept draws a decorative picture: it never falls back to the record
+  assert.equal(coverPicture(null, record, urlOf).alt, '');
+  assert.equal(coverPicture('Two children on a path', { variants: [] }, urlOf), null);
+});
+
+test('a body picture draws the alt text of the body, whatever the media record says now', () => {
+  const fromRecord = coverPicture(null, { alt: 'Changed by someone after it was published', variants }, urlOf);
+  assert.equal(bodyPicture(fromRecord, 'Two children on a path').alt, 'Two children on a path');
+  assert.equal(bodyPicture({ ...fromRecord, alt: 'from the record' }, undefined).alt, '');
+  assert.equal(bodyPicture({ ...fromRecord, alt: 'from the record' }, 42).alt, '');
 });

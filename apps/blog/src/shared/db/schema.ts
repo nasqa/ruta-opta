@@ -243,6 +243,9 @@ export const postRevisions = pgTable(
     body: jsonb('body').notNull(),
     format: postFormat('format').notNull(),
     coverMediaId: uuid('cover_media_id').references(() => mediaAssets.id, { onDelete: 'set null' }),
+    // The cover's alt text as it was when the revision was made. A page reads it from here, never from the media record, so changing a record
+    // changes nothing public until an editor publishes again
+    coverAlt: text('cover_alt'),
     // The byline and terms as published with this revision (audit; readers use post_authors and post_terms)
     taxonomy: jsonb('taxonomy').$type<{ authorIds: string[]; termIds: string[]; primaryTopicId: string | null }>().notNull(),
     createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
