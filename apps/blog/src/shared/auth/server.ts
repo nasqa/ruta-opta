@@ -97,6 +97,18 @@ const disabledPaths = [
 // update) goes through these hooks, which Better Auth merges over the data it is about to write; the token columns stay null
 const noTokens = { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null };
 
+// A request for a code takes this long for every address. Only an address that may sign in gets a mail, and a mail is a round trip to the
+// provider, so without a floor the time of an answer that says "sent" to everyone would say which addresses are allowlisted or have an account.
+// The send starts at once and is not awaited past the floor: Next documents after() as best-effort and says to use a background job for mail, and
+// the provider's own timeout (4 s) is longer than a floor a reader can bear. A send that outlives it (a slow provider) may be cut off with the
+// function, which a reader meets by asking again; a failure is logged and changes neither the answer nor the time
+const codeRequestMs = 1500;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const deliverCode = (email: string, otp: string) =>
+  buildSignInMail(otp)
+    .then((message) => mail().send({ to: email, ...message }))
+    .catch((error: unknown) => console.error(`auth: the sign-in code was not sent (${error instanceof Error ? error.message : 'unknown'})`));
+
 export const auth = betterAuth({
   // The public address. Its origin is also Better Auth's one trusted origin (checked on every cookie-bearing POST), the Google redirect URI's host,
   // and the host next.config.ts hands Server Actions: all three move together (tests/blog-auth.test.mjs)
@@ -169,12 +181,14 @@ export const auth = betterAuth({
       // 10 a minute per address of origin (the default 3 would lock out a workshop on one Wi-Fi); the captcha guards the sending
       rateLimit: { window: 60, max: 10 },
       // Only a sign-in code is ever sent. An address that may not create an account and has none gets nothing, and the answer is the same
-      // "sent" the others get (it does not say which addresses exist)
+      // "sent" the others get. The time is the same too: the send starts at once and the request waits out codeRequestMs, whether or not a mail
+      // went out (see there)
       sendVerificationOTP: async ({ email, otp, type }, ctx) => {
         if (type !== 'sign-in') return;
+        const floor = pause(codeRequestMs);
         const known = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-        if (!known && !mayCreateAccount(email, signUpPolicy)) return;
-        await mail().send({ to: email, ...(await buildSignInMail(otp)) });
+        if (known || mayCreateAccount(email, signUpPolicy)) void deliverCode(email, otp);
+        await floor;
       },
     }),
     // Must be last: it lets Server Actions set the session cookie

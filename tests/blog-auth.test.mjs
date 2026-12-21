@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import './support/next-resolution.mjs';
+import './support/next-intl-server.mjs';
 import './support/server-only.mjs';
 
 // The real Better Auth instance of apps/blog (src/shared/auth/server.ts) on a real Postgres in this process (PGlite) with the app's own
@@ -20,12 +21,25 @@ Object.assign(process.env, {
   AUTH_ALLOWLIST: 'writer@example.test',
   AUTH_GOOGLE_CLIENT_ID: 'google-client-id',
   AUTH_GOOGLE_CLIENT_SECRET: 'google-client-secret',
-  MAIL_ADAPTER: 'stand-in',
+  // The real ZeptoMail adapter over a stand-in network (below), so the timing of a send is the adapter's own
+  MAIL_ADAPTER: 'zeptomail',
+  ZEPTOMAIL_TOKEN: 'test-token',
+  MAIL_FROM_ADDRESS: 'blog@example.test',
   CAPTCHA_ADAPTER: 'stand-in',
   STORAGE_ADAPTER: 'stand-in',
 });
 delete process.env.BETTER_AUTH_URL;
 delete process.env.BETTER_AUTH_TRUSTED_ORIGINS;
+
+// The network ZeptoMail would be reached over: each send is recorded, waits `mailer.delay` and answers `mailer.status`
+const mailer = { delay: 0, status: 200, sent: [] };
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  if (!String(input).startsWith('https://cpaas.zoho.com/')) return realFetch(input, init);
+  mailer.sent.push(JSON.parse(init.body).to[0].email_address.address);
+  await new Promise((resolve) => setTimeout(resolve, mailer.delay));
+  return new Response('{}', { status: mailer.status });
+};
 
 const schema = await import(join(blog, 'src/shared/db/schema.ts'));
 const client = new PGlite();
@@ -181,4 +195,42 @@ test('linking, unlinking and listing accounts answer 404 over HTTP, with or with
     const answer = await auth.handler(new Request(`https://www.rutaopta.org/api/auth${path}`, { method, headers: { origin: 'https://www.rutaopta.org', 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) }));
     assert.equal(answer.status, 404, path);
   }
+});
+
+// Asking for a code answers {"success":true} for every address, but the answer's timing must not say which addresses may sign in: only those get
+// a mail, and a mail is a round trip to the provider. Both are asked at once so the test lasts one floor, not two
+const askForCode = async (email) => {
+  const started = performance.now();
+  const answer = await callAuthWith('/email-otp/send-verification-otp', { email, type: 'sign-in' }, { 'x-captcha-response': 'stand-in-captcha-token' });
+  return { ms: performance.now() - started, status: answer.status, body: await answer.json() };
+};
+const callAuthWith = (path, body, headers) =>
+  auth.handler(new Request(`https://www.rutaopta.org/api/auth${path}`, { method: 'POST', headers: { origin: 'https://www.rutaopta.org', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }));
+const bothAsk = async (settings) => {
+  Object.assign(mailer, { delay: 0, status: 200, sent: [] }, settings);
+  const [allowed, stranger] = await Promise.all([askForCode('writer@example.test'), askForCode('stranger@example.test')]);
+  return { allowed, stranger, sent: [...mailer.sent] };
+};
+const sameAnswer = ({ allowed, stranger }) => {
+  assert.deepEqual([allowed.status, allowed.body], [200, { success: true }]);
+  assert.deepEqual([stranger.status, stranger.body], [200, { success: true }]);
+};
+
+test('asking for a code takes as long for an address that gets a mail as for one that gets none', async () => {
+  const quick = await bothAsk({ delay: 400 });
+  sameAnswer(quick);
+  assert.deepEqual(quick.sent, ['writer@example.test'], 'only the allowlisted address got a mail');
+  for (const { ms } of [quick.allowed, quick.stranger]) assert.ok(ms >= 1400, `a request takes its floor, not ${Math.round(ms)} ms`);
+  assert.ok(Math.abs(quick.allowed.ms - quick.stranger.ms) < 250, `${Math.round(quick.allowed.ms)} ms against ${Math.round(quick.stranger.ms)} ms`);
+});
+
+test('a mailer that fails, or is slower than the floor, changes neither the answer nor the time', async () => {
+  const failing = await bothAsk({ delay: 100, status: 500 });
+  sameAnswer(failing);
+  assert.ok(Math.abs(failing.allowed.ms - failing.stranger.ms) < 250, `failing: ${Math.round(failing.allowed.ms)} against ${Math.round(failing.stranger.ms)}`);
+  const slow = await bothAsk({ delay: 3000 });
+  sameAnswer(slow);
+  assert.ok(slow.allowed.ms < 2400 && Math.abs(slow.allowed.ms - slow.stranger.ms) < 250, `slow: ${Math.round(slow.allowed.ms)} against ${Math.round(slow.stranger.ms)}`);
+  // The slow send was handed over, not dropped: it still finishes (and a late failure is not an unhandled rejection)
+  await new Promise((resolve) => setTimeout(resolve, 1800));
 });
