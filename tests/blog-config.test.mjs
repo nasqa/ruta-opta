@@ -82,3 +82,14 @@ test('the app reads its public address from SITE_URL alone, never from Netlify\'
     assert.doesNotMatch(code, /DEPLOY_PRIME_URL|process\.env\.URL\b|x-forwarded-host/i, `${file} takes the address from somewhere else than SITE_URL`);
   }
 });
+
+// The landing owns every path the rewrite does not send here (docs/runbooks/blog-infra.md, "Mounting"): a file in public/ is served at the site
+// root, where the landing answers, so it must sit under public/blog-static/ (spike 6, 2026-12-20). The same goes for the root-level metadata
+// file conventions, which Next serves at /favicon.ico, /icon.png, /manifest.webmanifest and so on
+test('nothing the blog serves sits at the site root: public/ holds only blog-static/, and src/app has no root metadata file', async () => {
+  const app = join(import.meta.dirname, '../apps/blog');
+  const names = async (folder) => readdir(join(app, folder)).catch((error) => (error.code === 'ENOENT' ? [] : Promise.reject(error)));
+  assert.deepEqual((await names('public')).filter((name) => name !== 'blog-static'), [], 'a file in apps/blog/public must live in apps/blog/public/blog-static/');
+  const rootMetadata = /^(favicon|icon\d*|apple-icon\d*|manifest|robots|sitemap|opengraph-image|twitter-image)(\.|$)/;
+  assert.deepEqual((await names('src/app')).filter((name) => rootMetadata.test(name)), [], 'a metadata file at the root of src/app is served at the site root, where the landing answers');
+});

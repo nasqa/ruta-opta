@@ -44,6 +44,10 @@ npm run dev -w apps/blog                   # http://localhost:3200/es/blog
 - A malformed escape in the path (`/es/blog/%zz`, `/es/%zz`, `/_next/%zz`) answers 500 from Next itself: its router sends the DecodeError to a `/400` page that an app-router app does not have. No app code runs; it is not a blog bug. A `%25zz` reaches the page as `%zz` and `parseSegment` makes it a 404.
 - Links in lists are plain `<a href={paths.…}>`: next-intl's `Link` takes internal pathnames, not the localized strings `paths` returns.
 
+## Static files
+
+The landing answers every path the rewrite does not send here, so nothing the blog serves may sit at the site root. `assetPrefix` and `images.path` move `/_next/` and the image optimizer under `/blog-static`; a file in `public/` is served at the root, so it goes in `public/blog-static/` (today there is no `public/` at all). Root metadata files (`favicon.ico`, `icon`, `manifest`, `robots`, `sitemap`, `opengraph-image` in `src/app`) are served at the root too, and the landing owns those. `tests/blog-config.test.mjs` fails on either, and `e2e/smoke.spec.ts` fails on any request outside `/blog-static` or `/es/blog`. `/api/standin-storage/*` (the stand-in upload target, dev and e2e only) answers 404 with any other adapter.
+
 ## Light and dark, no cookie
 
 - The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
