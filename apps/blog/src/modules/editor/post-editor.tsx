@@ -6,7 +6,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useRef, useState } from 'react';
 import { isAllowedLinkHref } from '@/shared/rich-text/uri';
-import { publishPost, savePost, submitPost, unpublishPost, withdrawPost } from './actions';
+import { savePost, submitPost, unpublishPost, withdrawPost } from './actions';
 import { plainBody } from './body-images';
 import { type Details, DetailsPanel } from './details-panel';
 import type { DeskPost, EditorError, StepResult, TaxonomyOptions } from './dto';
@@ -25,6 +25,11 @@ type Props = {
   options: TaxonomyOptions;
   // The image dialog belongs to the media module, which this one does not import: the route hands it in
   imageDialog: ImageDialogSlot;
+  // Publishing has one more gate than this module knows (the illustrations' review), and modules do not import each other: the route hands in the
+  // action that runs the gate and then this module's publishPost
+  publishAction: (input: unknown) => Promise<StepResult>;
+  // The illustrations panel, rendered by the route (another module's component): shown below the details when the person may use it
+  illustrations?: ReactNode;
   // `live` has `slug-placeholder` where the post's slug goes: the slug is only known after the first publish, and addresses come from paths.ts
   links: { desk: string; preview: string; live: string };
 };
@@ -56,7 +61,7 @@ const toDetails = (post: DeskPost, options: TaxonomyOptions): Details => {
   };
 };
 
-export const PostEditor = ({ post, options, imageDialog, links }: Props) => {
+export const PostEditor = ({ post, options, imageDialog, publishAction, illustrations, links }: Props) => {
   const t = useTranslations('Editor');
   const autosave = useAutosave<Draft>(saveDraft, post.version);
   const [title, setTitle] = useState(post.title);
@@ -156,7 +161,7 @@ export const PostEditor = ({ post, options, imageDialog, links }: Props) => {
 
   const publish = async (peopleConfirmed: boolean) => {
     await move(
-      (input) => publishPost({ ...input, peopleConfirmed }),
+      (input) => publishAction({ ...input, peopleConfirmed }),
       () => {
         setPublishOpen(false);
         setChangedSincePublish(false);
@@ -220,6 +225,7 @@ export const PostEditor = ({ post, options, imageDialog, links }: Props) => {
       </div>
       {post.can.edit && editor && <EditorToolbar editor={editor} onLink={openLink} onImage={() => setImageOpen(true)} />}
       <DetailsPanel details={details} options={options} viewer={post.viewer} disabled={disabled} onChange={changeDetails} />
+      {illustrations}
       {shownProblem && (
         <p role="alert" className={`${styles.alert} t-body-md`}>
           {shownProblem}

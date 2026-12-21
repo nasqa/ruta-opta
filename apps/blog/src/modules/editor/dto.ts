@@ -39,7 +39,7 @@ export type DeskPost = {
   missing: Missing[];
 };
 
-export type EditorError = 'signIn' | 'forbidden' | 'notFound' | 'invalid' | 'conflict' | 'taxonomy' | 'images' | 'incomplete' | 'people' | 'unavailable' | 'state';
+export type EditorError = 'signIn' | 'forbidden' | 'notFound' | 'invalid' | 'conflict' | 'taxonomy' | 'images' | 'incomplete' | 'people' | 'illustrations' | 'unavailable' | 'state';
 
 export type SaveResult = { status: 'ok'; version: string; missing: Missing[] } | { status: 'error'; error: EditorError };
 export type StepResult = { status: 'ok'; version: string; postStatus: PostStatus; slug: string | null } | { status: 'error'; error: EditorError; missing?: Missing[] };

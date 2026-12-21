@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, expect, type Page, test, type TestInfo } from '@playwright/test';
@@ -294,6 +295,36 @@ test.describe('writing, publishing and unpublishing a post', () => {
       expect((await db.query('select count(*)::int as n from slug_history where entity_id = $1', [postId])).rows[0].n).toBe(1);
     });
     await visitor.context.close();
+  });
+
+  test('an illustration that no editor has reviewed stops the publish, and the review lets it through', async ({ baseURL, page }, info) => {
+    const origin = baseURL ?? '';
+    const { postId, slug } = state;
+    const chief = address(info, 'chief');
+    // What the illustrations flow leaves behind when a writer chooses a proposal: a chosen generation, not reviewed. (The flow itself is illustrations.spec.ts)
+    const generationId = randomUUID();
+    await withDb((db) =>
+      db.query(
+        `insert into generations (id, post_id, style_version_id, provider, model, concept, prompt, status, chosen)
+         select $1, $2, id, 'stand-in', 'stand-in', $3::jsonb, 'a canoe', 'succeeded', true from style_versions limit 1`,
+        [generationId, postId, JSON.stringify({ metaphor: 'a canoe on a river', subject: 'a canoe', composition: 'wide and calm', batch: 'e2e', position: 0 })],
+      ),
+    );
+    await serveMedia(page.context(), origin);
+    await signIn(page, chief, `/es/blog/escritorio/${postId}`);
+    await page.getByRole('button', { name: es.Editor.actions.publish, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('img')).toBeVisible({ timeout: 30_000 });
+    await dialog.getByRole('button', { name: es.Editor.publish.confirm }).click();
+    await expect(dialog.getByRole('alert').filter({ hasText: es.Editor.errors.illustrations })).toBeVisible();
+    await withDb(async (db) => expect((await db.query('select status from posts where id = $1', [postId])).rows[0].status).toBe('unpublished'));
+    await look(page, info, '8-publish-blocked-by-review');
+
+    // An editor reviews it (what the illustrations flow does on its own screen): the same click now publishes, at the same address
+    await withDb((db) => db.query('update generations set reviewed_at = now(), reviewed_by_id = (select id from users where email = $1) where id = $2', [chief, generationId]));
+    await dialog.getByRole('button', { name: es.Editor.publish.confirm }).click();
+    await expect(page.getByRole('link', { name: es.Editor.actions.viewLive })).toBeVisible({ timeout: 30_000 });
+    await withDb(async (db) => expect((await db.query('select status, slug from posts where id = $1', [postId])).rows[0]).toEqual({ status: 'published', slug }));
   });
 });
 

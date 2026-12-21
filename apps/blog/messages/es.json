@@ -535,6 +535,7 @@
       "images": "Hay una imagen que no se subió con el botón Imagen. Bórrala e insértala de nuevo.",
       "incomplete": "Todavía falta algo para continuar.",
       "people": "Confirma la autorización de las personas que aparecen en las imágenes.",
+      "illustrations": "Hay ilustraciones que edición todavía no ha revisado. Hace falta revisarlas antes de publicar.",
       "unavailable": "No pudimos completar la acción ahora. Inténtalo de nuevo en un momento.",
       "state": "La entrada ya cambió de estado. Recarga la página."
     }

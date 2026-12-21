@@ -7,6 +7,8 @@ import { Skeleton } from '@mantine/core';
 import { z } from 'zod';
 import { redirect } from '@/i18n/navigation';
 import { getPostForEdit, getTaxonomyOptions } from '@/modules/editor/server';
+import { IllustrationsPanel } from '@/modules/illustrations';
+import { loadIllustrationsPanel } from '@/modules/illustrations/server';
 import { getActor } from '@/shared/auth/actor';
 import { paths } from '@/shared/paths';
 import { PostEditorIsland } from './_components/post-editor-island';
@@ -23,12 +25,17 @@ const EditContent = async ({ params }: { params: PageProps<'/[locale]/blog/desk/
   if (!actor) return redirect({ href: { pathname: '/blog/sign-in', query: { next: paths.deskPost(locale, id) } }, locale });
   // Not a post id, not a post, or not yours: all the same 404
   if (!z.uuid().safeParse(id).success) notFound();
-  const [post, options, messages] = await Promise.all([getPostForEdit(id), getTaxonomyOptions(), getMessages()]);
+  const [post, options, messages, panel] = await Promise.all([getPostForEdit(id), getTaxonomyOptions(), getMessages(), loadIllustrationsPanel(id)]);
   if (!post) notFound();
 
   return (
-    <NextIntlClientProvider messages={{ Editor: messages.Editor, Media: messages.Media }}>
-      <PostEditorIsland post={post} options={options} links={{ desk: paths.desk(locale), preview: paths.deskPreview(locale, post.id), live: paths.post(locale, 'slug-placeholder') }} />
+    <NextIntlClientProvider messages={{ Editor: messages.Editor, Media: messages.Media, Illustrations: messages.Illustrations }}>
+      <PostEditorIsland
+        post={post}
+        options={options}
+        illustrations={panel && <IllustrationsPanel initial={panel} />}
+        links={{ desk: paths.desk(locale), preview: paths.deskPreview(locale, post.id), live: paths.post(locale, 'slug-placeholder') }}
+      />
     </NextIntlClientProvider>
   );
 };

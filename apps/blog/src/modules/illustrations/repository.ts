@@ -199,8 +199,9 @@ const underPostLock = async <T>(db: Db, actor: Actor, generationId: string, run:
 };
 
 // What a person does to a generation is a draft: choosing it and describing it write the generation's own row (chosen, draft_alt) and the post's
-// draft cover, none of which a published page reads. What a published page reads, media_assets.alt, changes only when an editor or an admin
-// approves a text, so a contributor can never change what a published revision shows. Any change at all takes the review away in the same
+// draft cover, none of which a published page reads. media_assets.alt changes only when an editor or an admin approves a text, and a published
+// page reads the alt its revision kept when an editor published (post_revisions.cover_alt), so a contributor can never change what a published
+// revision shows. Any change at all takes the review away in the same
 // transaction; an editor's change keeps it only when the text they submitted is non-empty, and the text approved is that submitted text, never
 // the stored one they may not have seen
 export const markChosen = (db: Db, input: { actor: Actor; generationId: string; alt: string | undefined; now: Date }) =>
