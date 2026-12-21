@@ -3,7 +3,7 @@ import { storage } from '@/shared/adapters/storage';
 import { purgePublicKeys } from '@/shared/adapters/cache-purge';
 import { getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { env } from '@/shared/env';
 import { createMediaLifecycle } from './lifecycle';
 import { readPreview } from './preview';
@@ -14,7 +14,9 @@ export type { MediaLifecycle, Settled } from './lifecycle';
 // The editor does not import this module: the route hands it in (desk/[id]/_components/desk-actions.ts)
 export const mediaLifecycle = () => createMediaLifecycle({ db: db(), storage: storage(), purge: purgePublicKeys });
 
-const sameToken = (given: string, expected: string) => given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+// Compared as SHA-256 digests: always 32 bytes, so neither the length of the token nor a character outside ASCII changes what is compared or how long it takes
+const digest = (value: string) => createHash('sha256').update(value).digest();
+const sameToken = (given: string, expected: string) => timingSafeEqual(digest(given), digest(expected));
 
 // The scheduled retry: runs the rows that are due, a few at a time. No token configured means the route does not exist; a wrong or missing one is a
 // 401. The answer says how many rows ran and whether all finished, never what was in them

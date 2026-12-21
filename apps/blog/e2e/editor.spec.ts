@@ -480,6 +480,8 @@ test.describe('the media cleanup retry', () => {
   test('answers only to its token, and says how many rows it ran and whether they finished', async ({ request }) => {
     expect((await request.post('/api/media-cleanup')).status()).toBe(401);
     expect((await request.post('/api/media-cleanup', { headers: { authorization: 'Bearer not-the-token' } })).status()).toBe(401);
+    // Same number of characters as the token, more bytes: a refusal like any other, never a server error
+    expect((await request.post('/api/media-cleanup', { headers: { authorization: `Bearer ${'é'.repeat(cleanupToken.length)}` } })).status()).toBe(401);
     const answer = await request.post('/api/media-cleanup', { headers: { authorization: `Bearer ${cleanupToken}` } });
     expect(answer.status()).toBe(200);
     expect(answer.headers()['cache-control']).toBe('no-store');
