@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // The landing rewrites /es/blog/*, /blog-static/* and /api/auth/* to this site, so its own /_next/ never collides with ours
   assetPrefix: '/blog-static',
+  // The same for the image optimizer, which assetPrefix does not move: next/image would ask the landing for /_next/image (docs/runbooks/blog-infra.md)
+  images: { path: '/blog-static/_next/image' },
   env: {
     // Next skips an undefined value, so src/shared/env.ts then reads the runtime environment and falls back to localhost
     SITE_URL: siteUrl,
