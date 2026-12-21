@@ -38,17 +38,18 @@ const SignInContent = async ({ searchParams }: { searchParams: PageProps<'/[loca
   }
 
   const error = first(query.error);
+  const options = getSignInOptions();
   // The sheet's copy goes to the browser; the e-mail's stays on the server
   const SignIn = Object.fromEntries(Object.entries((await getMessages()).SignIn).filter(([key]) => key !== 'mail'));
 
   return (
     <>
       <h1 className="t-display-md">{t('title')}</h1>
-      <p className="t-body-lg">{t('intro')}</p>
+      <p className="t-body-lg">{t(options.email ? 'intro' : 'introGoogle')}</p>
       <NextIntlClientProvider messages={{ SignIn }}>
         <SignInPanel
           next={safeNextPath(first(query.next), paths.index(locale))}
-          options={getSignInOptions()}
+          options={options}
           error={error ? (Object.hasOwn(errorKeys, error) ? errorKeys[error] : 'generic') : undefined}
         />
       </NextIntlClientProvider>

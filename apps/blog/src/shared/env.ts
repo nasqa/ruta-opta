@@ -20,7 +20,9 @@ const schema = z
     DATABASE_URL: z.string().startsWith('postgres'),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(1),
     BETTER_AUTH_SECRET: z.string().min(32),
-    // Until the privacy policy is approved only these addresses (comma-separated) may sign in; AUTH_OPEN_SIGNUP=on lifts it
+    // With AUTH_OPEN_SIGNUP=off only these addresses (comma-separated) may create an account, and it is required. With on, anyone may create a
+    // reader account and the list is ignored (not read, not merged): publishers still come only from an invitation or grant-role.mjs. People who
+    // already have an account keep signing in whatever it says
     AUTH_ALLOWLIST: z.preprocess(blankToUndefined, z.string().optional()),
     AUTH_OPEN_SIGNUP: z.enum(['on', 'off']).default('off'),
     // Better Auth's rate limits key on the client IP; e2e traffic all comes from 127.0.0.1 and turns them off here, never through NODE_ENV.
@@ -28,6 +30,8 @@ const schema = z
     AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
     AUTH_GOOGLE_CLIENT_ID: optional,
     AUTH_GOOGLE_CLIENT_SECRET: optional,
+    // off: no e-mail at all. The one-time code does not exist (its plugin is not registered, its routes answer 404, the sheet shows Google
+    // only) and an invitation's link is shown once to the inviter instead of mailed. Google is then the only way in, so it is required
     MAIL_ADAPTER: adapter(['zeptomail', 'stand-in', 'off']),
     ZEPTOMAIL_TOKEN: optional,
     MAIL_FROM_ADDRESS: optional,
@@ -38,7 +42,10 @@ const schema = z
     R2_ACCOUNT_ID: optional,
     R2_ACCESS_KEY_ID: optional,
     R2_SECRET_ACCESS_KEY: optional,
+    // Two buckets: R2_BUCKET holds only the public prefixes (media/, og/) and is the one MEDIA_PUBLIC_BASE_URL's custom domain serves;
+    // R2_PRIVATE_BUCKET holds uploads/ and staged/ and has no public address. A custom domain serves a whole bucket, so they must differ
     R2_BUCKET: optional,
+    R2_PRIVATE_BUCKET: optional,
     MEDIA_PUBLIC_BASE_URL: z.preprocess(blankToUndefined, z.url().optional()),
     // No default, on purpose: an unset adapter must stop the boot, not become a purge that does nothing (a default would also slip past the
     // production build's refusal of *_ADAPTER=stand-in). The token carries the Cache Purge permission on the media zone and nothing else
@@ -74,10 +81,19 @@ const schema = z
       when && names.filter((name) => !env[name]).forEach((name) => ctx.addIssue({ code: 'custom', path: [name], message: 'required by the selected adapter' }));
     need(env.MAIL_ADAPTER === 'zeptomail', ['ZEPTOMAIL_TOKEN', 'MAIL_FROM_ADDRESS']);
     need(env.CAPTCHA_ADAPTER === 'turnstile', ['TURNSTILE_SECRET_KEY', 'NEXT_PUBLIC_TURNSTILE_SITE_KEY']);
-    need(env.STORAGE_ADAPTER === 'r2', ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'MEDIA_PUBLIC_BASE_URL']);
+    need(env.STORAGE_ADAPTER === 'r2', ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_PRIVATE_BUCKET', 'MEDIA_PUBLIC_BASE_URL']);
+    if (env.STORAGE_ADAPTER === 'r2' && env.R2_BUCKET && env.R2_BUCKET === env.R2_PRIVATE_BUCKET) {
+      ctx.addIssue({ code: 'custom', path: ['R2_PRIVATE_BUCKET'], message: 'must be another bucket than R2_BUCKET, whose custom domain would serve every private object' });
+    }
     need(env.CACHE_PURGE_ADAPTER === 'cloudflare', ['CLOUDFLARE_ZONE_ID', 'CLOUDFLARE_PURGE_TOKEN', 'MEDIA_PUBLIC_BASE_URL']);
     need(env.ILLUSTRATION_ADAPTER === 'elevenlabs', ['ELEVENLABS_API_KEY']);
     need(Boolean(env.AUTH_GOOGLE_CLIENT_ID) !== Boolean(env.AUTH_GOOGLE_CLIENT_SECRET), ['AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET']);
+    // With mail off and no Google nobody could sign in, publishers included: refused in every context, not only production
+    if (env.MAIL_ADAPTER === 'off') {
+      (['AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET'] as const)
+        .filter((name) => !env[name])
+        .forEach((name) => ctx.addIssue({ code: 'custom', path: [name], message: 'required when MAIL_ADAPTER=off: Google is then the only way to sign in' }));
+    }
     need(env.AUTH_OPEN_SIGNUP === 'off', ['AUTH_ALLOWLIST']);
 
     // Production is the Netlify production context, named at build (CONTEXT) or by the build for the running function (BLOG_DEPLOY_CONTEXT). A

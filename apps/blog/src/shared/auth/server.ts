@@ -15,9 +15,12 @@ import { buildSignInMail } from './otp-mail';
 import { roles } from './policy';
 import { routing } from '@/i18n/routing';
 
-const { SITE_URL, BETTER_AUTH_SECRET, AUTH_ALLOWLIST, AUTH_OPEN_SIGNUP, AUTH_RATE_LIMIT, AUTH_GOOGLE_CLIENT_ID, AUTH_GOOGLE_CLIENT_SECRET } = env();
+const { SITE_URL, BETTER_AUTH_SECRET, AUTH_ALLOWLIST, AUTH_OPEN_SIGNUP, AUTH_RATE_LIMIT, AUTH_GOOGLE_CLIENT_ID, AUTH_GOOGLE_CLIENT_SECRET, MAIL_ADAPTER } = env();
 const signUpPolicy = { allowlist: AUTH_ALLOWLIST, open: AUTH_OPEN_SIGNUP === 'on' };
 const googleEnabled = Boolean(AUTH_GOOGLE_CLIENT_ID && AUTH_GOOGLE_CLIENT_SECRET);
+// With MAIL_ADAPTER=off the e-mailed code does not exist: its plugin is not registered, so its routes answer 404 and no code row is ever written
+// (env.ts then requires Google, the only way left in)
+const emailCodeEnabled = MAIL_ADAPTER !== 'off';
 
 // The two requests that make us do something for a stranger: mail a code to an address, or send them to Google. Both take a captcha token the
 // sign-in sheet sends in x-captcha-response. A before hook on ctx.path, not Better Auth's captcha plugin or an onRequest check: the hook matches
@@ -109,6 +112,27 @@ const deliverCode = (email: string, otp: string) =>
     .then((message) => mail().send({ to: email, ...message }))
     .catch((error: unknown) => console.error(`auth: the sign-in code was not sent (${error instanceof Error ? error.message : 'unknown'})`));
 
+// The e-mailed six-digit code, registered only while emailCodeEnabled
+const emailCode = emailOTP({
+  otpLength: 6,
+  expiresIn: 300,
+  allowedAttempts: 3,
+  // The code is stored as a hash; the clear one exists only in the e-mail
+  storeOTP: 'hashed',
+  // 10 a minute per address of origin (the default 3 would lock out a workshop on one Wi-Fi); the captcha guards the sending
+  rateLimit: { window: 60, max: 10 },
+  // Only a sign-in code is ever sent. An address that may not create an account and has none gets nothing, and the answer is the same
+  // "sent" the others get. The time is the same too: the send starts at once and the request waits out codeRequestMs, whether or not a mail
+  // went out (see there)
+  sendVerificationOTP: async ({ email, otp, type }, ctx) => {
+    if (type !== 'sign-in') return;
+    const floor = pause(codeRequestMs);
+    const known = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
+    if (known || mayCreateAccount(email, signUpPolicy)) void deliverCode(email, otp);
+    await floor;
+  },
+});
+
 export const auth = betterAuth({
   // The public address. Its origin is also Better Auth's one trusted origin (checked on every cookie-bearing POST), the Google redirect URI's host,
   // and the host next.config.ts hands Server Actions: all three move together (tests/blog-auth.test.mjs)
@@ -172,25 +196,7 @@ export const auth = betterAuth({
     storeIdentifier: 'hashed',
   },
   plugins: [
-    emailOTP({
-      otpLength: 6,
-      expiresIn: 300,
-      allowedAttempts: 3,
-      // The code is stored as a hash; the clear one exists only in the e-mail
-      storeOTP: 'hashed',
-      // 10 a minute per address of origin (the default 3 would lock out a workshop on one Wi-Fi); the captcha guards the sending
-      rateLimit: { window: 60, max: 10 },
-      // Only a sign-in code is ever sent. An address that may not create an account and has none gets nothing, and the answer is the same
-      // "sent" the others get. The time is the same too: the send starts at once and the request waits out codeRequestMs, whether or not a mail
-      // went out (see there)
-      sendVerificationOTP: async ({ email, otp, type }, ctx) => {
-        if (type !== 'sign-in') return;
-        const floor = pause(codeRequestMs);
-        const known = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-        if (known || mayCreateAccount(email, signUpPolicy)) void deliverCode(email, otp);
-        await floor;
-      },
-    }),
+    ...(emailCodeEnabled ? [emailCode] : []),
     // Must be last: it lets Server Actions set the session cookie
     nextCookies(),
   ],

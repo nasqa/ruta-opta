@@ -11,6 +11,7 @@ type Selection = {
   R2_ACCESS_KEY_ID?: string;
   R2_SECRET_ACCESS_KEY?: string;
   R2_BUCKET?: string;
+  R2_PRIVATE_BUCKET?: string;
   MEDIA_PUBLIC_BASE_URL?: string;
   STANDIN_DIR: string;
   BETTER_AUTH_SECRET: string;
@@ -22,9 +23,10 @@ export const selectStorage = (env: Selection): { port: StoragePort; standIn: Sta
     return { port: standIn, standIn };
   }
   if (env.STORAGE_ADAPTER !== 'r2') throw new Error('STORAGE_ADAPTER is r2 or stand-in');
-  const { R2_ACCOUNT_ID: accountId, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket, MEDIA_PUBLIC_BASE_URL: publicBaseUrl } = env;
-  // env() refuses an r2 adapter without these; this keeps a broken invariant from falling back to something else
-  if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !publicBaseUrl) throw new Error('STORAGE_ADAPTER=r2 needs the R2_* variables and MEDIA_PUBLIC_BASE_URL');
+  const { R2_ACCOUNT_ID: accountId, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket, R2_PRIVATE_BUCKET: privateBucket, MEDIA_PUBLIC_BASE_URL: publicBaseUrl } = env;
+  // env() refuses an r2 adapter without these, or with one bucket for both; this keeps a broken invariant from falling back to something else
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !privateBucket || !publicBaseUrl) throw new Error('STORAGE_ADAPTER=r2 needs the R2_* variables and MEDIA_PUBLIC_BASE_URL');
+  if (bucket === privateBucket) throw new Error('STORAGE_ADAPTER=r2 needs R2_PRIVATE_BUCKET to be another bucket than R2_BUCKET');
 
-  return { port: createR2Storage({ accountId, accessKeyId, secretAccessKey, bucket, publicBaseUrl }), standIn: null };
+  return { port: createR2Storage({ accountId, accessKeyId, secretAccessKey, bucket, privateBucket, publicBaseUrl }), standIn: null };
 };

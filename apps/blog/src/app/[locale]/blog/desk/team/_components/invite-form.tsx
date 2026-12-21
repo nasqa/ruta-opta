@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Select, TextInput } from '@mantine/core';
+import { Button, CopyButton, Select, TextInput } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { initialInviteState } from '@/modules/accounts';
@@ -9,7 +9,8 @@ import styles from './invite-form.module.css';
 
 type Role = 'contributor' | 'editor' | 'admin';
 
-export const InviteForm = ({ roles }: { roles: Role[] }) => {
+// delivery is how the invitation reaches the person: by mail, or (mail off) as a link shown here once for the inviter to pass on
+export const InviteForm = ({ roles, delivery }: { roles: Role[]; delivery: 'mail' | 'link' }) => {
   const t = useTranslations('Team');
   const [state, action, pending] = useActionState(createInvite, initialInviteState);
 
@@ -36,8 +37,21 @@ export const InviteForm = ({ roles }: { roles: Role[] }) => {
           {t('sent', { email: state.email })}
         </p>
       )}
+      {state.status === 'link' && (
+        <div role="status" className={styles.link}>
+          <p className="t-body-md">{t('link.ready', { email: state.email })}</p>
+          <TextInput label={t('link.label')} value={state.link} readOnly onFocus={(event) => event.currentTarget.select()} />
+          <CopyButton value={state.link}>
+            {({ copied, copy }) => (
+              <Button variant="default" onClick={copy}>
+                {copied ? t('link.copied') : t('link.copy')}
+              </Button>
+            )}
+          </CopyButton>
+        </div>
+      )}
       <Button type="submit" loading={pending}>
-        {t('form.submit')}
+        {t(delivery === 'link' ? 'form.submitLink' : 'form.submit')}
       </Button>
     </form>
   );

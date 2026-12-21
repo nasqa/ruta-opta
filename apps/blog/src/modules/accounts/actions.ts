@@ -3,7 +3,7 @@
 import { refresh, revalidateTag } from 'next/cache';
 import { headers } from 'next/headers';
 import { z } from 'zod';
-import { mail } from '@/shared/adapters/mail';
+import { mail, mailIsOff } from '@/shared/adapters/mail';
 import { getActor } from '@/shared/auth/actor';
 import { can } from '@/shared/auth/policy';
 import { auth } from '@/shared/auth/server';
@@ -22,7 +22,8 @@ import { getMyAccount } from './server';
 const locale = routing.defaultLocale;
 
 // An editor or admin invites. The role is checked against what this actor may invite (editors: contributors only), the invitation is stored
-// with only its token's hash, and the link goes by mail; if the mail cannot be sent the row is removed, so no link exists that nobody holds
+// with only its token's hash, and the link goes by mail; if the mail cannot be sent the row is removed, so no link exists that nobody holds.
+// With MAIL_ADAPTER=off there is no mail to send: the link goes back to the inviter, once, and is never logged
 export const createInvite = async (_state: InviteFormState, formData: FormData): Promise<InviteFormState> => {
   const actor = await getActor();
   if (!actor || !can(actor, 'team:view')) return { status: 'error', error: 'forbidden' };
@@ -33,8 +34,12 @@ export const createInvite = async (_state: InviteFormState, formData: FormData):
   const created = await createInviteRecord(actor, parsed.data);
   if (!created.ok) return { status: 'error', error: created.error };
 
+  const link = new URL(paths.invite(locale, created.token), siteUrl()).href;
+  if (mailIsOff()) {
+    refresh();
+    return { status: 'link', email: parsed.data.email, link };
+  }
   try {
-    const link = new URL(paths.invite(locale, created.token), siteUrl()).href;
     await mail().send({ to: parsed.data.email, ...(await buildInviteMail(parsed.data.role, link)) });
   } catch (error) {
     console.error(`invite: the mail was not sent (${error instanceof Error ? error.message : 'unknown'})`);

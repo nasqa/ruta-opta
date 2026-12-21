@@ -35,7 +35,7 @@ test('readCapped refuses a declared length over the cap without reading, and sto
   assert.equal((await readCapped({ headers: new Headers(), body: null }, 10)).byteLength, 0);
 });
 
-const r2 = { accountId: 'acct', accessKeyId: 'key-id', secretAccessKey: 'secret', bucket: 'blog', publicBaseUrl: 'https://media.example.org/' };
+const r2 = { accountId: 'acct', accessKeyId: 'key-id', secretAccessKey: 'secret', bucket: 'blog', privateBucket: 'blog-private', publicBaseUrl: 'https://media.example.org/' };
 
 // Two presigns in the same second differ only in what they sign; retry across a second boundary
 const sameSecond = async (make) => {
@@ -51,7 +51,7 @@ test('R2 presigns a short-lived PUT that signs the content type and the exact le
   const { url, headers } = await storage.presignUpload('uploads/018f-x', 'image/jpeg', 123_456);
   const parsed = new URL(url);
   assert.equal(parsed.origin, 'https://acct.r2.cloudflarestorage.com');
-  assert.equal(parsed.pathname, '/blog/uploads/018f-x');
+  assert.equal(parsed.pathname, '/blog-private/uploads/018f-x', 'an upload goes to the private bucket');
   assert.equal(parsed.searchParams.get('X-Amz-Expires'), '300');
   assert.equal(parsed.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256');
   assert.match(parsed.searchParams.get('X-Amz-Credential'), /^key-id\/\d{8}\/auto\/s3\/aws4_request$/);
@@ -79,7 +79,7 @@ test('R2 reads, writes and deletes with signed header requests, and treats 404 a
 
   assert.deepEqual([...(await storage.get('uploads/a'))], [...bytesOf('hello')]);
   assert.equal(calls[0].method, 'GET');
-  assert.equal(calls[0].url, 'https://acct.r2.cloudflarestorage.com/blog/uploads/a');
+  assert.equal(calls[0].url, 'https://acct.r2.cloudflarestorage.com/blog-private/uploads/a');
   assert.match(calls[0].headers.get('authorization'), /^AWS4-HMAC-SHA256 Credential=key-id\/\d{8}\/auto\/s3\/aws4_request, SignedHeaders=.*host.*, Signature=[0-9a-f]{64}$/);
 
   answer = () => new Response(null, { status: 404 });
@@ -107,6 +107,22 @@ test('R2 reads, writes and deletes with signed header requests, and treats 404 a
   answer = () => new Response(null, { status: 500 });
   await assert.rejects(storage.delete('uploads/a'));
   await assert.rejects(storage.get('../etc/passwd'), /not a valid object key/);
+});
+
+test('R2 keeps uploads/ and staged/ in the private bucket and only media/ and og/ in the one the public domain serves', async () => {
+  const urls = [];
+  const storage = createR2Storage({ ...r2, fetch: async (request) => (urls.push(request.url), new Response(null, { status: 200 })) });
+  const body = bytesOf('x');
+  await storage.put('uploads/a', body, 'image/png', 'x');
+  await storage.put('staged/a/640.webp', body, 'image/webp', 'x');
+  await storage.put('uploads/illustrations/p/g-h.webp', body, 'image/webp', 'x');
+  await storage.put('media/a/640.webp', body, 'image/webp', 'x');
+  await storage.put('og/p/h.jpg', body, 'image/jpeg', 'x');
+  await storage.get('staged/a/640.webp');
+  await storage.delete('staged/a/640.webp');
+  await storage.delete('media/a/640.webp');
+  const bucketOf = (url) => new URL(url).pathname.split('/')[1];
+  assert.deepEqual(urls.map(bucketOf), ['blog-private', 'blog-private', 'blog-private', 'blog', 'blog', 'blog-private', 'blog-private', 'blog']);
 });
 
 test('R2 gives a public address only to processed objects', () => {
@@ -205,9 +221,10 @@ test('only the stand-in adapter has the stand-in routes, and an r2 selection nee
   const standIn = selectStorage({ ...base, STORAGE_ADAPTER: 'stand-in' });
   assert.ok(standIn.standIn && standIn.port === standIn.standIn);
 
-  const live = { ...base, STORAGE_ADAPTER: 'r2', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's', R2_BUCKET: 'b', MEDIA_PUBLIC_BASE_URL: 'https://media.example.org' };
+  const live = { ...base, STORAGE_ADAPTER: 'r2', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's', R2_BUCKET: 'b', R2_PRIVATE_BUCKET: 'p', MEDIA_PUBLIC_BASE_URL: 'https://media.example.org' };
   assert.equal(selectStorage(live).standIn, null, 'the routes answer 404 with r2');
-  for (const missing of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'MEDIA_PUBLIC_BASE_URL']) {
+  for (const missing of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_PRIVATE_BUCKET', 'MEDIA_PUBLIC_BASE_URL']) {
     assert.throws(() => selectStorage({ ...live, [missing]: undefined }), /needs the R2_/, missing);
   }
+  assert.throws(() => selectStorage({ ...live, R2_PRIVATE_BUCKET: 'b' }), /another bucket than R2_BUCKET/);
 });

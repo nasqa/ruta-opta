@@ -79,6 +79,7 @@
     "title": "Entrar",
     "sheetTitle": "Entra al blog",
     "intro": "Entra con tu correo o con Google. No necesitas contraseña.",
+    "introGoogle": "Entra con tu cuenta de Google. No necesitas contraseña.",
     "fields": {
       "email": {
         "label": "Tu correo",
@@ -275,6 +276,7 @@
   "Team": {
     "title": "Equipo",
     "intro": "Invita a quienes van a escribir. Cada invitación llega por correo, sirve una sola vez y dura 7 días.",
+    "introLink": "Invita a quienes van a escribir. Cada invitación es un enlace que sirve una sola vez y dura 7 días: lo copias aquí y se lo envías tú a la persona.",
     "roles": {
       "reader": "Lectura",
       "contributor": "Colaboración",
@@ -288,7 +290,8 @@
       "handle": "Nombre de autoría (@)",
       "handleHint": "De 3 a 30 letras minúsculas, números y guiones. No se puede cambiar después.",
       "displayName": "Nombre público",
-      "submit": "Enviar invitación"
+      "submit": "Enviar invitación",
+      "submitLink": "Crear invitación"
     },
     "list": {
       "title": "Invitaciones",
@@ -305,6 +308,12 @@
       "revoke": "Revocar"
     },
     "sent": "Invitación enviada a {email}.",
+    "link": {
+      "ready": "Invitación creada para {email}. Copia el enlace y envíaselo tú: solo se muestra ahora. Para aceptarla, esa persona debe entrar con una cuenta de Google de esa misma dirección.",
+      "label": "Enlace de la invitación",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado"
+    },
     "errors": {
       "invalid": "Revisa los datos: el correo, el nombre de autoría y el nombre público son obligatorios.",
       "role": "No puedes invitar con ese rol.",

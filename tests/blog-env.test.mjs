@@ -25,6 +25,7 @@ const live = {
   R2_ACCESS_KEY_ID: 'k',
   R2_SECRET_ACCESS_KEY: 's',
   R2_BUCKET: 'b',
+  R2_PRIVATE_BUCKET: 'p',
   MEDIA_PUBLIC_BASE_URL: 'https://media.example.test',
   CACHE_PURGE_ADAPTER: 'cloudflare',
   CLOUDFLARE_ZONE_ID: 'zone',
@@ -78,6 +79,46 @@ test('a production build served from an unknown place (NODE_ENV=production, no c
 test('a deploy preview, a branch deploy and development keep their stand-ins: only the production context is guarded', () => {
   const unsafe = { ...live, MAIL_ADAPTER: 'stand-in', CAPTCHA_ADAPTER: 'stand-in', CACHE_PURGE_ADAPTER: 'stand-in', AUTH_RATE_LIMIT: 'off', BETTER_AUTH_SECRET: publicExampleSecret };
   for (const where of [{ CONTEXT: 'deploy-preview', NODE_ENV: 'production' }, { BLOG_DEPLOY_CONTEXT: 'branch-deploy', NODE_ENV: 'production' }, { NODE_ENV: 'development' }, {}]) assert.deepEqual(problems({ ...unsafe, ...where }), [], JSON.stringify(where));
+});
+
+// The launch: Google only (no mail provider yet), anyone may make a reader account, no illustrations
+const without = (source, names) => Object.fromEntries(Object.entries(source).filter(([name]) => !names.includes(name)));
+const launch = { ...without(live, ['AUTH_ALLOWLIST', 'ZEPTOMAIL_TOKEN', 'MAIL_FROM_ADDRESS']), MAIL_ADAPTER: 'off', AUTH_OPEN_SIGNUP: 'on', AUTH_GOOGLE_CLIENT_ID: 'google-id', AUTH_GOOGLE_CLIENT_SECRET: 'google-secret', ILLUSTRATION_ADAPTER: 'off' };
+
+test('production boots with mail off and Google on, open sign-up without an allowlist, and illustrations off', () => {
+  for (const where of [{ CONTEXT: 'production' }, { BLOG_DEPLOY_CONTEXT: 'production' }]) assert.deepEqual(problems({ ...launch, ...where }), [], JSON.stringify(where));
+});
+
+test('mail off without Google leaves no way in, so it is refused in every context, not only production', () => {
+  const { AUTH_GOOGLE_CLIENT_ID, AUTH_GOOGLE_CLIENT_SECRET, ...noGoogle } = launch;
+  assert.ok(AUTH_GOOGLE_CLIENT_ID && AUTH_GOOGLE_CLIENT_SECRET);
+  for (const where of [{ CONTEXT: 'production' }, { CONTEXT: 'deploy-preview' }, { NODE_ENV: 'development' }, {}]) {
+    assert.deepEqual(named(problems({ ...noGoogle, ...where })), ['AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET'], JSON.stringify(where));
+  }
+  assert.match(problems(noGoogle).join(' '), /required when MAIL_ADAPTER=off/);
+  // One of the pair is no better than none
+  assert.ok(named(problems({ ...noGoogle, AUTH_GOOGLE_CLIENT_ID: 'google-id' })).includes('AUTH_GOOGLE_CLIENT_SECRET'));
+});
+
+test('the allowlist is required only while sign-up is closed; with it open the list may be left out', () => {
+  assert.deepEqual(named(problems({ ...launch, AUTH_OPEN_SIGNUP: 'off' })), ['AUTH_ALLOWLIST']);
+  assert.deepEqual(problems({ ...launch, AUTH_OPEN_SIGNUP: 'off', AUTH_ALLOWLIST: 'editor@example.test' }), []);
+  assert.deepEqual(problems({ ...launch, AUTH_ALLOWLIST: '' }), []);
+});
+
+test('production needs a live captcha and a live cache purge: neither has a default, and neither stand-in passes', () => {
+  for (const name of ['CAPTCHA_ADAPTER', 'CACHE_PURGE_ADAPTER']) {
+    for (const where of [{ CONTEXT: 'production' }, {}]) assert.ok(named(problems({ ...without(launch, [name]), ...where })).includes(name), `${name} unset, ${JSON.stringify(where)}`);
+    assert.deepEqual(named(problems({ ...launch, [name]: 'stand-in', CONTEXT: 'production' })), [name]);
+  }
+  assert.deepEqual(named(problems({ ...launch, TURNSTILE_SECRET_KEY: '', CLOUDFLARE_PURGE_TOKEN: '' })), ['CLOUDFLARE_PURGE_TOKEN', 'TURNSTILE_SECRET_KEY']);
+});
+
+test('r2 needs a private bucket of its own: the public bucket\'s custom domain would serve anything put in it', () => {
+  const { R2_PRIVATE_BUCKET, ...onePublicBucket } = launch;
+  assert.ok(R2_PRIVATE_BUCKET);
+  assert.deepEqual(named(problems(onePublicBucket)), ['R2_PRIVATE_BUCKET']);
+  assert.deepEqual(named(problems({ ...launch, R2_PRIVATE_BUCKET: launch.R2_BUCKET })), ['R2_PRIVATE_BUCKET']);
 });
 
 test('.env.example is the local run: its public secret is the one the guard knows, it says it is local, and it boots as the e2e and CI run it', async () => {

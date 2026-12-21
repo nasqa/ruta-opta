@@ -6,7 +6,7 @@ import { Suspense } from 'react';
 import { Button, Skeleton } from '@mantine/core';
 import { redirect } from '@/i18n/navigation';
 import { revokeInvite } from '@/modules/accounts/actions';
-import { listInvites } from '@/modules/accounts/server';
+import { inviteDelivery, listInvites } from '@/modules/accounts/server';
 import { getActor } from '@/shared/auth/actor';
 import { can } from '@/shared/auth/policy';
 import { paths } from '@/shared/paths';
@@ -29,19 +29,20 @@ const TeamContent = async () => {
   if (!invites) notFound();
 
   const { Team } = await getMessages();
+  const delivery = inviteDelivery();
 
   return (
     <>
       <header className={styles.head}>
         <h1 className="t-display-md">{t('title')}</h1>
-        <p className="t-body-lg">{t('intro')}</p>
+        <p className="t-body-lg">{t(delivery === 'link' ? 'introLink' : 'intro')}</p>
       </header>
       <section aria-labelledby="new-invite" className={styles.section}>
         <h2 id="new-invite" className="t-heading-sm">
           {t('form.title')}
         </h2>
         <NextIntlClientProvider messages={{ Team }}>
-          <InviteForm roles={inviteRoles.filter((role) => can(actor, 'invite:create', { role }))} />
+          <InviteForm roles={inviteRoles.filter((role) => can(actor, 'invite:create', { role }))} delivery={delivery} />
         </NextIntlClientProvider>
       </section>
       <section aria-labelledby="invites" className={styles.section}>

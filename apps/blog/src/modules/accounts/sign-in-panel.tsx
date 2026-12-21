@@ -108,31 +108,31 @@ const SignInForm = ({ next, options, error: initialError }: Omit<PanelProps, 'op
       {options && step === 'email' && (
         <>
           {options.google && (
-            <>
-              <Button variant="default" fullWidth disabled={!token || busy} onClick={() => void google()}>
-                {t('google')}
-              </Button>
-              <p className={`${styles.or} t-caption`}>{t('or')}</p>
-            </>
-          )}
-          <form className={styles.form} noValidate onSubmit={submitEmail}>
-            <TextInput
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              label={t('fields.email.label')}
-              placeholder={t('fields.email.placeholder')}
-              value={email}
-              onChange={(event) => setEmail(event.currentTarget.value)}
-              error={emailInvalid && t('fields.email.error')}
-              required
-              withAsterisk={false}
-            />
-            <Button type="submit" fullWidth loading={busy} disabled={!token}>
-              {t('sendCode')}
+            <Button variant="default" fullWidth disabled={!token || busy} onClick={() => void google()}>
+              {t('google')}
             </Button>
-          </form>
+          )}
+          {options.google && options.email && <p className={`${styles.or} t-caption`}>{t('or')}</p>}
+          {options.email && (
+            <form className={styles.form} noValidate onSubmit={submitEmail}>
+              <TextInput
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                label={t('fields.email.label')}
+                placeholder={t('fields.email.placeholder')}
+                value={email}
+                onChange={(event) => setEmail(event.currentTarget.value)}
+                error={emailInvalid && t('fields.email.error')}
+                required
+                withAsterisk={false}
+              />
+              <Button type="submit" fullWidth loading={busy} disabled={!token}>
+                {t('sendCode')}
+              </Button>
+            </form>
+          )}
         </>
       )}
       {options && step === 'code' && (
@@ -190,7 +190,8 @@ const PanelSkeleton = () => (
   </div>
 );
 
-// The sign-in form: Google when it is on, otherwise (and as well) an e-mail address and the six-digit code that comes to it. Used inline by the
+// The sign-in form: Google when it is on, and an e-mail address and the six-digit code that comes to it when mail is on (at least one of the two
+// always is: env.ts requires Google when MAIL_ADAPTER=off). Used inline by the
 // sign-in page and the invitation page, and inside the sheet other routes open. The route that renders it provides the SignIn messages
 export const SignInPanel = ({ options, ...props }: PanelProps) =>
   options ? (
