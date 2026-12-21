@@ -677,7 +677,7 @@ test('a publish whose guard was already taken by a cleanup stops before it copie
   assert.deepEqual(publicKeys(storage), []);
 });
 
-test('a cleanup that wants the guard while its publish copies waits for the publish, and finds nothing left to remove', async () => {
+test('a cleanup that reaches the guard while its publish copies leaves what the publish copied (PGlite queues it until the commit; on Postgres processOne skips the locked row)', async () => {
   const { storage, media } = setup();
   const owner = await makeUser(db);
   const asset = await makeUpload(db, storage, { owner });
