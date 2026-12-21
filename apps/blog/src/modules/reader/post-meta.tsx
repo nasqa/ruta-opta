@@ -3,8 +3,11 @@ import { paths } from '@/shared/paths';
 import type { Byline } from './dto';
 import styles from './post-meta.module.css';
 
-// "Por Ana, Luis y Carla · 3 de diciembre de 2026": each name links to its author page, in the locale's list and date formats
-export const PostMeta = ({ authors, publishedAt }: { authors: Byline[]; publishedAt: Date }) => {
+type PostMetaProps = { authors: Byline[]; publishedAt: Date; updatedAt?: Date; labelled?: boolean };
+
+// "Por Ana, Luis y Carla · 3 de diciembre de 2026": each name links to its author page, in the locale's list and date formats. The post's own
+// page labels its dates ("Publicado el …") and adds "Actualizado el …" when the last publish fell on another day than the first
+export const PostMeta = ({ authors, publishedAt, updatedAt, labelled = false }: PostMetaProps) => {
   const locale = useLocale();
   const t = useTranslations('Post');
   const format = useFormatter();
@@ -13,11 +16,23 @@ export const PostMeta = ({ authors, publishedAt }: { authors: Byline[]; publishe
       {displayName}
     </a>
   ));
+  const date = (value: Date) => format.dateTime(value, { dateStyle: 'long' });
+  const showUpdated = updatedAt !== undefined && date(updatedAt) !== date(publishedAt);
 
   return (
     <p className={`${styles.meta} t-body-sm`}>
-      <span>{t('by')} {format.list(links)}</span>
-      <time dateTime={publishedAt.toISOString()}>{format.dateTime(publishedAt, { dateStyle: 'long' })}</time>
+      <span>
+        {t('by')} {format.list(links)}
+      </span>
+      <span>
+        {labelled && `${t('publishedOn')} `}
+        <time dateTime={publishedAt.toISOString()}>{date(publishedAt)}</time>
+      </span>
+      {showUpdated && (
+        <span>
+          {t('updatedOn')} <time dateTime={updatedAt.toISOString()}>{date(updatedAt)}</time>
+        </span>
+      )}
     </p>
   );
 };

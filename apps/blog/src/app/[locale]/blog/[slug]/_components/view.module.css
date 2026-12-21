@@ -1,5 +1,6 @@
 .view {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
@@ -9,6 +10,7 @@
 
 .head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -24,14 +26,23 @@
   color: inherit;
 }
 
-.terms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-  padding: 0;
-  list-style: none;
+.share {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-5);
+  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
-.back {
+.share > * {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.view > a:last-child {
   justify-self: start;
 }

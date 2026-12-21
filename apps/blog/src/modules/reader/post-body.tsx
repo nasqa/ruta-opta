@@ -1,0 +1,42 @@
+import 'server-only';
+import type { JSONContent } from '@tiptap/core';
+import { renderToReactElement } from '@tiptap/static-renderer/pm/react';
+import { richTextExtensions } from '@/shared/rich-text/extensions';
+import { isAllowedImageSrc, isAllowedLinkHref } from '@/shared/rich-text/uri';
+import styles from './post-body.module.css';
+
+const refuse = (what: string): never => {
+  throw new Error(`post body: ${what} reached the renderer, which only draws what the validator let through`);
+};
+
+// A stored body, drawn on the server from validated JSON: no editor, no ProseMirror view and no client JavaScript. The extension list is the
+// editor's own (shared/rich-text), so what is drawn is exactly what can be written. Only link and image are drawn by hand, to decide every
+// attribute that reaches the page; the rest uses the extensions' own output. Anything the schema does not know throws: the validator has
+// refused it long before, and this is the second lock
+export const PostBody = ({ doc }: { doc: JSONContent }) => (
+  <div className={`${styles.body} t-body-lg`}>
+    {renderToReactElement({
+      extensions: richTextExtensions,
+      content: doc,
+      options: {
+        nodeMapping: {
+          heading: ({ node, children }) => (node.attrs.level === 2 ? <h2 className="t-heading-lg">{children}</h2> : <h3 className="t-heading-md">{children}</h3>),
+          image: ({ node }) => {
+            const { src, alt, width, height } = node.attrs;
+            if (!isAllowedImageSrc(src)) return refuse('an image address');
+            // Dimensions reserve the space; a picture without them would shift the text under it as it loads
+            return <img src={src} alt={alt ?? ''} width={width ?? undefined} height={height ?? undefined} loading="lazy" decoding="async" className={styles.image} />;
+          },
+        },
+        markMapping: {
+          link: ({ mark, children }) => {
+            if (!isAllowedLinkHref(mark.attrs.href)) return refuse('a link address');
+            return <a href={mark.attrs.href} rel="noopener noreferrer">{children}</a>;
+          },
+        },
+        unhandledNode: ({ node }) => refuse(`node "${node.type.name}"`),
+        unhandledMark: ({ mark }) => refuse(`mark "${mark.type.name}"`),
+      },
+    })}
+  </div>
+);

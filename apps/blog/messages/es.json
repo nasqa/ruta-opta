@@ -17,8 +17,18 @@
   },
   "Post": {
     "by": "Por",
-    "bodyPending": "El texto de esta entrada se mostrará aquí.",
-    "all": "Todas las entradas"
+    "publishedOn": "Publicado el",
+    "updatedOn": "Actualizado el",
+    "all": "Todas las entradas",
+    "bodyRefused": "No podemos mostrar el texto de esta entrada en este momento.",
+    "formats": {
+      "story": "Historia",
+      "news": "Noticia",
+      "opinion": "Opinión",
+      "report": "Informe",
+      "guide": "Guía"
+    },
+    "publisher": "Fundación Embajadores de la Paz"
   },
   "Author": {
     "overline": "Autoría",
@@ -28,7 +38,14 @@
   },
   "Term": {
     "topic": "Tema",
-    "territory": "Territorio"
+    "territory": "Territorio",
+    "topicPlural": "Temas",
+    "territoryPlural": "Territorios",
+    "postsHeading": "Entradas sobre {name}",
+    "empty": "Todavía no hay entradas en {name}.",
+    "all": "Todas las entradas",
+    "topicIntro": "Entradas del tema {name}.",
+    "territoryIntro": "Entradas del territorio {name}."
   },
   "NotFound": {
     "title": "No encontramos esta página",
@@ -158,7 +175,9 @@
     "placeholder": "Apoyo"
   },
   "Share": {
-    "placeholder": "Compartir"
+    "heading": "Compartir esta entrada",
+    "whatsapp": "Compartir por WhatsApp",
+    "more": "Más formas de compartir"
   },
   "Illustrations": {
     "placeholder": "Ilustraciones"
@@ -204,6 +223,41 @@
       "mail": "No pudimos enviar la invitación. No se guardó: inténtalo de nuevo.",
       "forbidden": "No tienes permiso para esto.",
       "generic": "Algo falló. Inténtalo de nuevo."
+    }
+  },
+  "Pagination": {
+    "label": "Páginas de entradas",
+    "newer": "Entradas más recientes",
+    "older": "Entradas anteriores",
+    "position": "Página {page} de {count}",
+    "titled": "{title}, página {page}"
+  },
+  "Breadcrumb": {
+    "label": "Ruta de navegación"
+  },
+  "SiteShell": {
+    "footer": {
+      "initiative": "Ruta Opta es una iniciativa de la Fundación Embajadores de la Paz.",
+      "privacy": "Política de tratamiento de datos",
+      "email": "privacidad@rutaopta.org",
+      "mission": "Conectamos el talento de las comunidades con oportunidades en el Eje Cafetero, Valle del Cauca, Chocó y Nariño.",
+      "explore": "Explora",
+      "contact": "Contacto",
+      "legal": "Legal",
+      "whatsapp": "WhatsApp +57 310 587 4657",
+      "whatsappNumber": "573105874657",
+      "infoEmail": "info@rutaopta.org",
+      "instagram": "Instagram @stepha_gestorasocial",
+      "instagramUrl": "https://www.instagram.com/stepha_gestorasocial/",
+      "place": "Armenia, Quindío, Colombia",
+      "rights": "© {year} Fundación Embajadores de la Paz"
+    },
+    "sections": {
+      "about": "Quiénes somos",
+      "how": "Cómo trabajamos",
+      "tourism": "OPTA Turismo",
+      "infancia": "OPTA Infancia",
+      "allies": "Aliados"
     }
   }
 }

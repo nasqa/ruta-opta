@@ -77,8 +77,8 @@ jobs:
       # Each step is a new shell: the stand-in environment goes to the steps after it through GITHUB_ENV
       - name: Stand-in environment
         run: grep -vE '^(#|$)' apps/blog/.env.example >> "$GITHUB_ENV"
-      # The build reads the posts while it prerenders, so it needs a migrated and seeded database. This one, on :5433 (.env.example), stays up for
-      # the budget run too. The e2e starts a fresh one of its own on :5540 and never reuses a server
+      # The build reads the posts while it prerenders, so it needs a migrated and seeded database: this one, on :5433 (.env.example). The e2e and
+      # the budget each start a fresh one of their own on :5540 (scripts/test-server.mjs), build against it and never reuse a server
       - name: Local database, migrated and seeded
         run: |
           set -euo pipefail

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getLocale } from 'next-intl/server';
-import { listAuthorHandles, listPostSlugs } from '@/modules/reader/server';
+import { listAuthorHandles, listOldPostSlugs, listPostSlugs } from '@/modules/reader/server';
 import { AuthorView, authorMetadata } from './_components/author-view';
 import { PostView, postMetadata } from './_components/post-view';
 import { parseSegment, placeholder } from './_components/segment';
@@ -12,8 +12,9 @@ export const ensureStatic = 'navigation';
 // Real params when the database has posts or authors; under Cache Components an empty list is a build error, so an empty database gets a
 // placeholder that answers 404. An author's segment is "@handle"
 export const generateStaticParams = async ({ params: { locale } }: { params: { locale: string } }) => {
-  const [slugs, handles] = await Promise.all([listPostSlugs(locale), listAuthorHandles(locale)]);
-  const segments = [...slugs, ...handles.map((handle) => `@${handle}`)];
+  const [slugs, oldSlugs, handles] = await Promise.all([listPostSlugs(locale), listOldPostSlugs(locale), listAuthorHandles(locale)]);
+  // Old slugs are prerendered too: their 308 is part of the build, so the first request for one is already a static answer
+  const segments = [...slugs, ...oldSlugs, ...handles.map((handle) => `@${handle}`)];
 
   return (segments.length > 0 ? segments : [placeholder]).map((slug) => ({ slug }));
 };

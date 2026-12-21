@@ -1,20 +1,30 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test as base, type Page, type TestInfo } from '@playwright/test';
 import pg from 'pg';
+import sharp from 'sharp';
+import { mediaBase } from '../scripts/e2e-data.mjs';
 
+export { expect };
+export { fixtures, mediaBase } from '../scripts/e2e-data.mjs';
+
+// Its own ports (scripts/test-server.mjs reads the same two): never the dev server (3200), the landing's e2e (3100) or anyone's demo
+export const port = Number(process.env.BLOG_E2E_PORT ?? 3400);
+export const origin = `http://localhost:${port}`;
 const dbPort = Number(process.env.BLOG_E2E_DB_PORT ?? 5540);
 export const databaseUrl = `postgres://postgres@127.0.0.1:${dbPort}/postgres`;
 // Where the stand-in mailer writes (the server's STANDIN_DIR): the specs read the sign-in codes and invitations from here
 export const standInDir = join(__dirname, '..', '.standin', 'e2e-accounts');
 const outbox = join(standInDir, 'outbox');
 
-// One set of people per project: desktop and phone run at the same time against one database, so they must never share a person
+// The accounts and smoke specs say nothing about colour, so they run on the light pair only (playwright.config.ts skips them on the dark one).
+// One set of people per project that runs them: desktop and phone run at the same time against one database, so they must never share a person
 // (a code replaces the one before it for the same address, so tests that run side by side never share one)
+export const lightProjects = ['desktop-light', 'phone-light'] as const;
 export const people = ['signin', 'capitals', 'wrongcode', 'injection', 'admin', 'editor', 'viewer', 'invitee', 'drafter', 'bylined'] as const;
-export const projects = ['desktop', 'phone'] as const;
-export const allowlist = projects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`));
+export const allowlist = lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`));
 
 export const address = (info: TestInfo, person: (typeof people)[number] | 'stranger') => `${info.project.name}-${person}@example.test`;
 
@@ -83,3 +93,37 @@ export const withDb = async <T>(run: (client: pg.Client) => Promise<T>) => {
 // The real bootstrap script, run against the run's own database
 export const grantRole = (email: string, role: string) =>
   execFileSync('node', [join(__dirname, '..', 'scripts', 'grant-role.mjs'), email, role], { env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: 'pipe' });
+
+// The object store's address never resolves, so the browser is answered here: a plain picture in the format the key names, sized by the key
+// (`-960.`, `-800x450.`; 16:9 otherwise, the OG card 1200 by 630). Nothing leaves the machine
+const picture = async (pathname: string) => {
+  const [, width, height] = /-(\d+)(?:x(\d+))?\.\w+$/.exec(pathname) ?? [];
+  const og = pathname.startsWith('/og/');
+  const w = og ? 1200 : Number(width ?? 640);
+  const h = og ? 630 : Number(height ?? Math.round((w * 9) / 16));
+  const extension = pathname.split('.').pop() ?? '';
+  const format = ({ avif: 'avif', webp: 'webp', jpg: 'jpeg', jpeg: 'jpeg', png: 'png' } as Record<string, 'avif' | 'webp' | 'jpeg' | 'png'>)[extension];
+  if (!format) return undefined;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8a9b7e"/><circle cx="${w / 2}" cy="${h / 2}" r="${h / 4}" fill="#f4efe6"/></svg>`;
+
+  return { body: await sharp(Buffer.from(svg)).toFormat(format).toBuffer(), contentType: `image/${format}` };
+};
+
+export const test = base.extend({
+  context: async ({ context }, provide) => {
+    await context.route(`${mediaBase}**`, async (route) => {
+      const found = await picture(new URL(route.request().url()).pathname);
+      return found ? route.fulfill({ status: 200, ...found }) : route.fulfill({ status: 404 });
+    });
+    await provide(context);
+  },
+});
+
+export const wcagViolations = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations;
+
+// What a status, a header or the markup says does not depend on the viewport or the colour scheme: those specs run on one project
+export const onceOnly = () =>
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-light', 'the same on every project: it runs once');
+  });
