@@ -246,9 +246,12 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await signIn(page, chief, `/es/blog/escritorio/${postId}`);
 
     // Edit: a published post keeps showing the old text until the change is published
-    await body(page).click();
-    await page.keyboard.press('Control+End');
+    await expect(body(page).locator('img[data-media-id]')).toHaveCount(1);
+    // The caret goes into the last sentence's text (a click in the middle of the box would select the picture, and typing would replace it)
+    await body(page).getByText('Una ruta que se cuida entre todos.').click();
+    await page.keyboard.press('End');
     await page.keyboard.type(' Y esta frase se añadió después de publicar.');
+    await expect(body(page).locator('img[data-media-id]')).toHaveCount(1);
     await saved(page);
     await expect(page.getByText(es.Editor.pending)).toBeVisible();
     const visitor = await newVisitor(browser, info, origin);
@@ -263,6 +266,14 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await visitor.page.reload();
     await expect(visitor.page.getByText('esta frase se añadió')).toBeVisible();
     expect(visitor.page.url()).toContain(`/es/blog/${slug}`);
+    // The picture survived the edit: the cover and the one in the body, with the alt text the revision holds
+    await expect(visitor.page.getByRole('main').getByRole('img', { name: 'Niñas y niños caminando por la ladera hacia la escuela' })).toHaveCount(2);
+    await withDb(async (db) => {
+      const revisions = (await db.query("select body from post_revisions where post_id = $1 and kind = 'published' order by created_at", [postId])).rows;
+      expect(revisions).toHaveLength(2);
+      expect(JSON.stringify(revisions[1].body)).toContain(state.mediaId);
+      expect(JSON.stringify(revisions[1].body)).toContain('esta frase se añadió');
+    });
 
     // Unpublish: a 404 on the address, and gone from the lists, the author page and the feed
     await page.getByRole('button', { name: es.Editor.actions.unpublish, exact: true }).click();
