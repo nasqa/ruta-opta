@@ -184,3 +184,10 @@
   border-radius: var(--shape-item);
   background: var(--color-surface-subtle);
 }
+
+.thumb {
+  inline-size: var(--space-9);
+  block-size: var(--space-9);
+  border-radius: var(--shape-item);
+  object-fit: cover;
+}

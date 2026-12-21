@@ -8,6 +8,7 @@ import { redirect } from '@/i18n/navigation';
 import { getPostForEdit } from '@/modules/editor/server';
 import { PostBody, resolveBody } from '@/modules/reader/server';
 import { getActor } from '@/shared/auth/actor';
+import { previewFileOfKey } from '@/shared/media-variants';
 import { paths } from '@/shared/paths';
 import styles from './page.module.css';
 
@@ -25,7 +26,8 @@ const PreviewContent = async ({ params }: { params: PageProps<'/[locale]/blog/de
   if (!z.uuid().safeParse(id).success) notFound();
   const post = await getPostForEdit(id);
   if (!post) notFound();
-  const body = await resolveBody(post.id, post.body);
+  // An upload has no public address until a post that shows it is published: the draft shows it through the desk's private route
+  const body = await resolveBody(post.id, post.body, (mediaId, key) => paths.deskMedia(locale, post.id, previewFileOfKey(mediaId, key)));
 
   return (
     <>

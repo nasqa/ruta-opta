@@ -10,6 +10,13 @@ export const mediaIdsOf = (doc: JSONContent) => [...new Set(imageNodes(doc).flat
 
 export const strayImages = (doc: JSONContent) => imageNodes(doc).filter((node) => typeof node.attrs?.mediaId !== 'string').length;
 
+// The body without the pictures of these assets, at any depth: what is left when an image is withdrawn, so no draft keeps a reference that every
+// save would refuse (a body may use only pictures that exist)
+export const removeImages = (doc: JSONContent, mediaIds: ReadonlySet<string>): JSONContent =>
+  doc.content
+    ? { ...doc, content: doc.content.filter((child) => !(child.type === 'image' && typeof child.attrs?.mediaId === 'string' && mediaIds.has(child.attrs.mediaId))).map((child) => removeImages(child, mediaIds)) }
+    : doc;
+
 export type AssetFacts = { alt: string; width: number; height: number };
 
 // The body as it is stored: every image is exactly {mediaId, alt, width, height} taken from its asset, whatever the client sent

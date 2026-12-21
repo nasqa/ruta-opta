@@ -10,6 +10,8 @@ import styles from './image-dialog.module.css';
 import { type UploadFailure, uploadImage } from './upload-image';
 
 export type ImageDialogProps = {
+  // The post the picture is for: it names the desk address the picture is shown at while the post is not published
+  postId: string;
   opened: boolean;
   onClose: () => void;
   // The processed image; the editor puts it in the body
@@ -20,7 +22,7 @@ const put = (url: string, init: { method: 'PUT'; headers: Record<string, string>
 
 // Picks a file, asks for its alt text (required) and whether people appear in it, uploads it straight to storage and has the server process it.
 // A bottom sheet like the sign-in one: on a phone it sits where the thumb is, and the file input is the system's own picker
-export const ImageDialog = ({ opened, onClose, onInserted }: ImageDialogProps) => {
+export const ImageDialog = ({ postId, opened, onClose, onInserted }: ImageDialogProps) => {
   const t = useTranslations('Media');
   const input = useRef<HTMLInputElement>(null);
   // The preview's object URL is made where the file is chosen and released when it is replaced or the dialog goes
@@ -63,6 +65,7 @@ export const ImageDialog = ({ opened, onClose, onInserted }: ImageDialogProps) =
     setBusy(true);
     setError(null);
     const outcome = await uploadImage({ requestUpload, finishUpload, put }, file, {
+      postId,
       alt: alt.trim(),
       peoplePresence: people ? 'authorized' : 'none',
       authorizationRef: people ? authorization.trim() : undefined,
