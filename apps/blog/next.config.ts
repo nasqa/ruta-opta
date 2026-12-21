@@ -11,10 +11,17 @@ if (context === 'production' && standIns.length > 0) {
   throw new Error(`Production builds refuse the stand-in adapters: set ${standIns.join(', ')} to a live adapter (Netlify, Production context).`);
 }
 
-// The site's own address: production answers on URL, the primary domain; a deploy preview or branch deploy on DEPLOY_PRIME_URL, where its new
-// files exist. Netlify Functions see only URL at runtime, so the choice is inlined at build for every server bundle; a local build has neither
+// The site's own address, which canonical links, the sitemap, the feed, Open Graph URLs, Better Auth's base URL and the Server Actions origin
+// check all read. An explicit SITE_URL always wins: production sets https://www.rutaopta.org, the public host the landing rewrites to this site,
+// while Netlify's URL here is the blog site's own *.netlify.app host. Without one, a deploy preview or branch deploy uses DEPLOY_PRIME_URL (its
+// new files exist there) and a local build uses URL if the shell has it. Production never falls back to Netlify's address: it stops the build.
+// Netlify Functions see only URL at runtime, so the choice is inlined at build for every server bundle (changing SITE_URL needs a rebuild); a
+// local build with none leaves env.ts to read the runtime variable, then localhost
 const preview = context === 'deploy-preview' || context === 'branch-deploy';
-const siteUrl = (preview && process.env.DEPLOY_PRIME_URL) || process.env.URL;
+const siteUrl = process.env.SITE_URL || (preview && process.env.DEPLOY_PRIME_URL) || (context === 'production' ? undefined : process.env.URL) || undefined;
+if (context === 'production' && !siteUrl) {
+  throw new Error(`Production builds need SITE_URL=https://www.rutaopta.org (Netlify, Production context): the build never takes the blog site's own address as the public one.`);
+}
 
 // Until launch every response says noindex. Fail closed: only the exact value 'on' lifts it. It is read here, at build, because the proxy may
 // import only i18n and src/ reads process.env through shared/env.ts alone; a catch-all header rule also covers prerendered pages, route

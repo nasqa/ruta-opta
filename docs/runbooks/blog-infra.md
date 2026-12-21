@@ -31,6 +31,7 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 |---|---|---|
 | `NASQA_PACKAGES_TOKEN` | yes | read-only GitHub Packages token, scope Builds, as on the landing's site |
 | `DATABASE_URL` | yes | Neon pooled URL of the runtime role (host contains `-pooler`) |
+| `SITE_URL` | no | `https://www.rutaopta.org`. Scope Builds, and **Production context only**: set for all contexts, a preview would name production in its canonical links and Better Auth's base URL, and sign-in on it would fail. The build stops without it in production. Inlined at build: changing it needs a rebuild |
 | `BETTER_AUTH_SECRET` | yes | at least 32 characters: `openssl rand -base64 48` |
 | `AUTH_ALLOWLIST` | no | comma-separated test identities, until the privacy policy for accounts is approved |
 | `AUTH_OPEN_SIGNUP` | no | leave unset (off). Setting `on` opens sign-up to everyone: only with the owner's yes and the policy published |
@@ -48,7 +49,7 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 | `ILLUSTRATION_ADAPTER` | no | leave unset (off) until ElevenLabs is bought and the privacy actions close |
 | `ELEVENLABS_API_KEY` | yes | only with `ILLUSTRATION_ADAPTER=elevenlabs` |
 
-Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, and the production build refuses any `*_ADAPTER=stand-in` it finds in the environment: an unset one takes the default without tripping that check), `STANDIN_DIR`, `AUTH_RATE_LIMIT` (on), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `SITE_URL` (see "Known gaps"), `DATABASE_POOL_MAX` (1).
+Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, and the production build refuses any `*_ADAPTER=stand-in` it finds in the environment: an unset one takes the default without tripping that check), `STANDIN_DIR`, `AUTH_RATE_LIMIT` (on), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `DATABASE_POOL_MAX` (1).
 
 Scopes on Netlify's free tier and per-context secrets are unresolved (research note `infra-iac.md`, 2026-12-20): look at the variable form once. If a secret can be pinned to the Production context, do that. If not, deploy previews would build with production secrets: keep them off (below).
 
@@ -241,7 +242,6 @@ If the backup bucket's token leaks, the files are still encrypted, but revoke it
 
 ## Known gaps
 
-- **The blog's own address.** `next.config.ts` inlines `SITE_URL` from Netlify's `URL`, which on the blog site is its `*.netlify.app` host, and that overrides any `SITE_URL` variable. Canonical links, the sitemap, Open Graph URLs and Better Auth's base URL would name that host, not `https://www.rutaopta.org`, and the Google redirect URI above would not match. Before the rewrite goes live, the build must prefer an explicit `SITE_URL` (Production context) over `URL`. The code is the blog's, not this runbook's: tell the lead.
 - Everything marked "to check on the first real deploy" under mounting, the per-context secret scoping, Neon's exact role behaviour, ZeptoMail's data centre and retention, and R2's bucket location (Automatic unless set at creation) are unverified until someone looks at the consoles.
 - No uptime or error monitoring exists yet.
 - Revisit Terraform or OpenTofu when the platform arrives or a second operator joins: Cloudflare's provider has had breaking minor releases, Neon's is beta, and Netlify cannot create a site or set a package directory by code, so the gain today is small.

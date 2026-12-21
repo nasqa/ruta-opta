@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import './support/next-resolution.mjs';
+
+const config = pathToFileURL(join(import.meta.dirname, '../apps/blog/next.config.ts')).href;
+let run = 0;
+// A new query string is a new module, so Node evaluates the file again under the env of each case
+const load = () => import(`${config}?case=${++run}`);
+
+// Everything next.config.ts reads, cleared first so a shell that sourced .env.example or runs on Netlify cannot skew a case
+const controlled = ['CONTEXT', 'SITE_URL', 'URL', 'DEPLOY_PRIME_URL', 'BLOG_INDEXING', 'MAIL_ADAPTER', 'CAPTCHA_ADAPTER', 'STORAGE_ADAPTER', 'ILLUSTRATION_ADAPTER', 'ART_DIRECTOR_ADAPTER'];
+
+const withEnv = async (env, check) => {
+  const wanted = { ...Object.fromEntries(controlled.map((name) => [name, undefined])), ...env };
+  const saved = Object.fromEntries(Object.keys(wanted).map((name) => [name, process.env[name]]));
+  const apply = (values) => Object.entries(values).forEach(([name, value]) => (value === undefined ? delete process.env[name] : (process.env[name] = value)));
+  try {
+    apply(wanted);
+    return await check();
+  } finally {
+    apply(saved);
+  }
+};
+
+const siteUrlOf = (env) => withEnv(env, async () => (await load()).default.env.SITE_URL);
+
+const urls = { URL: 'https://blog-site.netlify.app', DEPLOY_PRIME_URL: 'https://deploy-preview-12--blog-site.netlify.app' };
+const publicUrl = 'https://www.rutaopta.org';
+
+test('an explicit SITE_URL wins over Netlify\'s URL and DEPLOY_PRIME_URL in every context', async () => {
+  for (const context of ['production', 'deploy-preview', 'branch-deploy', 'dev', undefined]) {
+    assert.equal(await siteUrlOf({ ...urls, CONTEXT: context, SITE_URL: publicUrl }), publicUrl, String(context));
+  }
+});
+
+test('without SITE_URL a deploy preview or branch deploy uses its own address, and a local build uses URL when the shell has one', async () => {
+  assert.equal(await siteUrlOf({ ...urls, CONTEXT: 'deploy-preview' }), urls.DEPLOY_PRIME_URL);
+  assert.equal(await siteUrlOf({ ...urls, CONTEXT: 'branch-deploy' }), urls.DEPLOY_PRIME_URL);
+  assert.equal(await siteUrlOf({ ...urls, CONTEXT: 'deploy-preview', DEPLOY_PRIME_URL: undefined }), urls.URL);
+  assert.equal(await siteUrlOf({ ...urls, CONTEXT: 'dev' }), urls.URL);
+  assert.equal(await siteUrlOf({ ...urls, CONTEXT: undefined }), urls.URL);
+  // A plain local build has none: Next skips an undefined value and env.ts then reads the runtime variable, then localhost
+  assert.equal(await siteUrlOf({ CONTEXT: undefined }), undefined);
+  assert.equal(await siteUrlOf({ CONTEXT: 'deploy-preview' }), undefined);
+});
+
+test('a blank SITE_URL counts as unset', async () => {
+  assert.equal(await siteUrlOf({ ...urls, CONTEXT: 'deploy-preview', SITE_URL: '' }), urls.DEPLOY_PRIME_URL);
+});
+
+test('a production build never takes Netlify\'s address as the public one: without SITE_URL it stops', async () => {
+  const message = /Production builds need SITE_URL=https:\/\/www\.rutaopta\.org/;
+  await assert.rejects(siteUrlOf({ ...urls, CONTEXT: 'production' }), message);
+  await assert.rejects(siteUrlOf({ ...urls, CONTEXT: 'production', SITE_URL: '' }), message);
+  assert.equal(await siteUrlOf({ ...urls, CONTEXT: 'production', SITE_URL: publicUrl }), publicUrl);
+});
+
+test('the app reads its public address from SITE_URL alone, never from Netlify\'s variables or a request header', async () => {
+  const source = join(import.meta.dirname, '../apps/blog/src');
+  const files = (await readdir(source, { recursive: true })).filter((file) => /\.(ts|tsx)$/.test(file));
+  assert.ok(files.length > 100);
+  for (const file of files) {
+    const code = await readFile(join(source, file), 'utf8');
+    assert.doesNotMatch(code, /DEPLOY_PRIME_URL|process\.env\.URL\b|x-forwarded-host/i, `${file} takes the address from somewhere else than SITE_URL`);
+  }
+});
