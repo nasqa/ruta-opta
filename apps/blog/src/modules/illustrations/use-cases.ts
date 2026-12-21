@@ -47,6 +47,8 @@ const readMaster = (storage: StoragePort, key: string) =>
   });
 
 export const createIllustrations = ({ db, provider, placeholder, artDirector, storage, style, caps, enabled, now = () => new Date() }: IllustrationDeps) => {
+  // ILLUSTRATION_ADAPTER=off: every use case refuses, reads included (the panel, a candidate's preview, a review), so the feature does not exist.
+  // The publish gate (checkReview, below) is not a use case: it passes a post with no chosen illustration, which is every post while it is off
   const ensureEnabled = () => {
     if (!enabled) throw new IllustrationError('disabled');
   };
@@ -93,6 +95,7 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
 
   const publicUrl = (key: string) => storage.publicUrl(key);
   const candidates = async (actor: Actor, postId: string) => {
+    ensureEnabled();
     await repository.loadPost(db, actor, postId);
     return (await repository.candidateRows(db, postId)).map((row) => repository.toCandidate(row, publicUrl));
   };
@@ -143,6 +146,7 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
     },
 
     usage: async (actor: Actor) => {
+      ensureEnabled();
       if (!can(actor, 'post:create')) throw new IllustrationError('forbidden');
       return repository.usage(db, actor.userId, caps, now());
     },
@@ -175,6 +179,7 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
     // they were not shown: shownAlt must still be the stored draft). Approving it is what publishes the description. Any later change by a
     // contributor (another choice, another description) takes the review away
     review: async (actor: Actor, input: { postId: string; generationId: string; alt: string; shownAlt: string }) => {
+      ensureEnabled();
       if (!can(actor, 'post:publish')) throw new IllustrationError('forbidden');
       const row = await generationOf(actor, input.postId, input.generationId);
       await repository.markReviewed(db, { actor, generationId: row.id, alt: input.alt, shownAlt: input.shownAlt, now: now() });
@@ -183,6 +188,7 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
 
     // The bytes of a candidate for the person who may see it: private until it is chosen
     readCandidateImage: async (actor: Actor, input: { postId: string; generationId: string }) => {
+      ensureEnabled();
       const row = await generationOf(actor, input.postId, input.generationId);
       const key = row.originalKey ?? [...(row.variants ?? [])].sort((a, b) => b.width - a.width)[0]?.key;
       const bytes = key ? await readMaster(storage, key) : null;

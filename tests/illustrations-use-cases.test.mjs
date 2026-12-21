@@ -426,6 +426,13 @@ test('with the adapter off nothing runs, and a style that was never synced stops
   assert.equal(await codeOf(off.service.request(contributor, { postId: post.id, purpose: 'cover' })), 'disabled');
   assert.equal(await codeOf(off.service.choose(contributor, { postId: post.id, generationId: post.id })), 'disabled');
   assert.equal((await rows()).length, 0);
+  // Every use case refuses, reads included: the panel's list and usage, a review and a candidate's private preview
+  assert.equal(await codeOf(off.service.candidates(contributor, post.id)), 'disabled');
+  assert.equal(await codeOf(off.service.usage(contributor)), 'disabled');
+  assert.equal(await codeOf(off.service.review(editor, { postId: post.id, generationId: post.id, alt: 'x', shownAlt: 'x' })), 'disabled');
+  assert.equal(await codeOf(off.service.readCandidateImage(editor, { postId: post.id, generationId: post.id })), 'disabled');
+  // The publish gate is not one of them: a post with no illustration passes it, which is every post while the feature is off
+  assert.deepEqual(await modules.useCases.checkReview(db(), post.id), { ok: true, unreviewed: [] });
   // The art director, which production may run as its stand-in, is never asked while the feature is off
   assert.deepEqual(off.artDirector.briefs, []);
 
