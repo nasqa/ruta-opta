@@ -7,6 +7,12 @@
 # This site is reached through the landing's rewrites of /es/blog/*, /blog-static/* and /api/auth/* (docs/decisions/0007-blog-app.md), which
 # target this site's own *.netlify.app host: do not redirect that host to www as the landing does.
 #
-# Nothing else lives here on purpose. The file is public and its values override the dashboard's, so no secret and no [context.*] value
+# Nothing else lives here on purpose, apart from the functions directory at the end. The file is public and its values override the dashboard's, so no secret and no [context.*] value
 # belongs in it (docs/runbooks/blog-infra.md lists every variable and where it is set). A migration never runs in this build: the database
 # is migrated by .github/workflows/blog-migrate.yml, over the unpooled URL and under an advisory lock.
+
+# The retry of failed media deletions (netlify/functions/media-cleanup.mjs, docs/runbooks/blog-infra.md). This site's package directory is apps/blog
+# and its base directory is the repository root, and a functions path is relative to the base directory: the default netlify/functions would look at
+# the root, where nothing lives. After the first deploy, Functions on the dashboard lists media-cleanup with the schedule */15 * * * *.
+[functions]
+  directory = "apps/blog/netlify/functions"
