@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { PostMeta } from '@/modules/reader';
 import { getPostBySlug } from '@/modules/reader/server';
 import { paths } from '@/shared/paths';
+import { ReactionsSlot } from './reactions-slot';
 import styles from './view.module.css';
 
 export const postMetadata = async (slug: string, locale: Locale): Promise<Metadata> => {
@@ -30,6 +31,8 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
         <PostMeta authors={post.authors} publishedAt={post.publishedAt} />
       </header>
       <p className="t-body-lg">{t('bodyPending')}</p>
+      {/* SLOT (workstream E): the "Apoyo" island, between the body and what follows it. One line; it takes the post's id and path */}
+      <ReactionsSlot postId={post.id} path={paths.post(locale, post.slug)} />
       {post.terms.length > 0 && (
         <ul role="list" className={`${styles.terms} t-body-sm`}>
           {post.terms.map((term) => (
