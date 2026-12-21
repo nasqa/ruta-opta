@@ -78,6 +78,8 @@ const actionPins = {
   'blog-uploads-and-people': null,
   'blog-ai-illustrations': null,
   'blog-auth-config-matches-rows': null,
+  'blog-media-withdrawal': null,
+  'blog-staged-expiry': null,
 };
 
 const sortKeys = (value) =>
