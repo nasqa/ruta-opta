@@ -18,6 +18,7 @@ Day to day you need [Tagged links](#tagged-links), [Weekly review](#weekly-revie
 | Instagram | What does Instagram contribute to sign-ups and confirmations? | Whether Instagram keeps its weekly time |
 | Ally route | Which ally route or contact link turns clicks into real messages? | Which invitation or pre-written message to rewrite or push |
 | Funnel | Where does the funnel leak: visit, call to action, sign-up, confirmation? | Which step of the page or the sign-up to fix first |
+| Blog | Do visitors go on to the blog, and from which link: the header, the phone menu or the footer? | Which of those links keeps its place |
 
 ## Goals
 
@@ -40,11 +41,14 @@ Each name in the first column is an event the site sends. The Plausible goal mus
 | Footer WhatsApp | Ally route | Whether the footer brings contact clicks | Footer, every page; no written message |
 | Footer Email | Ally route | Whether the footer brings contact clicks | Footer, every page; no written subject |
 | Footer Instagram | Instagram | Whether the site sends people to the profile. It does not show what Instagram brings in: tagged links do | Footer, every page |
+| Header Blog | Blog | Whether people go from the home's header to the blog | Header of the home, from 66em wide, beside the section links |
+| Menu Blog | Blog | Whether people go from the phone menu to the blog | Phone menu of the home, last in its panel |
+| Footer Blog | Blog | Whether people go from the footer to the blog | Footer, every page, under "Explore". The English pages link to the Spanish blog too |
 | Signup Submit | Funnel, Channel, Instagram | Whether people who reach the form send it; by source, which channel produces attempts | Sign-up form, on submit. Its Total counts every attempt, refused ones included |
 
 Retired on 2026-12-17 (names never reused; `retiredGoals` in `catalog.ts` has the list): the twelve goals of the six old ally cards, `Ally Other WhatsApp`, `Ally Other Email` and `Copy Email`. The site has been sending events since 2026-11-26, so these names may already be among the events Plausible received: when you use the dashboard's step that adds every event already received, leave them out. Add the eight new goals by hand if they have not fired yet.
 
-Not counted, on purpose: menu links to the home's sections (in the header, and under "Explore" in the footer), the privacy e-mail addresses, and the "sign up again" links on the confirm page.
+Not counted, on purpose: menu links to the home's sections (in the header, and under "Explore" in the footer; the blog's links beside them are counted), the privacy e-mail addresses, and the "sign up again" links on the confirm page.
 
 ## Pageview goals
 
@@ -189,6 +193,7 @@ There are no goals in the dashboard yet, on purpose. After release:
 
 - [ ] Use the dashboard's step that adds every event already received. An event nobody has triggered yet is not among them: add it by hand with the exact name from [Goals](#goals). A goal also counts events received before it existed.
 - [ ] Add the 6 [pageview goals](#pageview-goals) by hand.
+- [ ] Add the three blog goals (`Header Blog`, `Menu Blog`, `Footer Blog`) by hand when the links go live: no visitor has triggered them before.
 
 ## Before the production variable is set
 

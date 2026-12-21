@@ -13,6 +13,8 @@ const site = 'https://www.rutaopta.org';
 const siteHosts = ['rutaopta.org', 'www.rutaopta.org'];
 const homePath = /^\/(?:(?:es|en)\/?)?$/;
 const sections = ['#lista', '#allies'];
+// The blog is another app behind a rewrite (netlify.toml): /es/blog and everything under it
+const blogPath = /^\/es\/blog(?:\/|$)/i;
 const instagramHandle = new URL(instagramUrl).pathname.split('/')[1];
 
 // Escape by escape, so it never throws and a malformed one cannot hide the addresses around it
@@ -43,6 +45,8 @@ const isContactPage = ({ hostname, pathname }: URL) => {
   return hostname === 'ig.me' && first === 'm' && second === instagramHandle;
 };
 
+const isBlogLink = ({ hostname, pathname }: URL) => siteHosts.includes(hostname) && blogPath.test(pathname);
+
 const isSectionLink = ({ hostname, pathname, hash }: URL) => siteHosts.includes(hostname) && homePath.test(pathname) && sections.includes(hash);
 
 export const violation = ({ href = '', inNav, optedOut, goal }: PageElement) => {
@@ -51,6 +55,7 @@ export const violation = ({ href = '', inNav, optedOut, goal }: PageElement) => 
   const recipients = recipientsOf(url);
   if (goal && includesAny(recipients, rightsEmails)) return 'A rights-request address must carry no event.';
   if (!goal && (includesAny(recipients, [infoEmail]) || isContactPage(url))) return 'A WhatsApp, contact e-mail or Instagram link must carry an event.';
+  if (!goal && isBlogLink(url)) return 'A link to the blog must carry an event.';
   const toSection = isSectionLink(url);
   if (optedOut && !toSection) return 'Only a link to the sign-up or the ally section may opt out of events.';
   if (toSection && !goal && !optedOut && !inNav) return 'A link to the sign-up or the ally section outside a <nav> must carry an event or opt out.';

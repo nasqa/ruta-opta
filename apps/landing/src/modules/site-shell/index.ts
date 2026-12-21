@@ -4,4 +4,4 @@ export { MediaPicture } from './media-picture';
 export { SceneBand } from './scene-band';
 export { SceneCard } from './scene-card';
 export { SiteFrame, type SiteTracking } from './site-frame';
-export { SiteHeader } from './site-header';
+export { type HeaderTracking, SiteHeader } from './site-header';

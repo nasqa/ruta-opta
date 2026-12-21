@@ -42,6 +42,9 @@ const goalLedger = [
   'Ally Join Email',
   'Ally Partner WhatsApp',
   'Ally Partner Email',
+  'Header Blog',
+  'Menu Blog',
+  'Footer Blog',
 ];
 
 const activeGoals = () => Object.values(events).map(({ goal }) => goal);

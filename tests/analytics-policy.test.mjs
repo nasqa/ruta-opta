@@ -29,6 +29,7 @@ const element = ({ href, inNav = false, optedOut = false, goal }) => ({ href, in
 const rules = {
   rights: 'A rights-request address ',
   contact: 'A WhatsApp, contact e-mail or Instagram link ',
+  blog: 'A link to the blog ',
   optOut: 'Only a link to the sign-up or the ally section ',
   section: 'A link to the sign-up or the ally section outside ',
 };
@@ -168,6 +169,28 @@ describe('the destination policy', () => {
         'https://example.org/stepha_gestorasocial',
       ]),
     );
+  });
+
+  const blogLinks = [
+    '/es/blog',
+    '/es/blog/',
+    '/es/blog/a-post',
+    '/es/blog/@ana',
+    '/es/blog?x=1',
+    '/ES/Blog',
+    'https://www.rutaopta.org/es/blog',
+    'https://rutaopta.org/es/blog/a-post',
+  ];
+
+  test('a link to the blog carries an event, in a <nav> or not', () => {
+    assertViolation('blog', untagged(blogLinks));
+    assertViolation('blog', untagged(blogLinks).map((fields) => ({ ...fields, inNav: true })));
+    assertViolation('blog', untagged(blogLinks).map((fields) => ({ ...fields, optedOut: true })));
+    assertFree(tagged(blogLinks));
+  });
+
+  test('only the blog itself needs that event: lookalikes and other hosts are free', () => {
+    assertFree(untagged(['/es/blogger', '/en/blog', '/blog', '/es/privacidad/blog', 'https://example.org/es/blog', 'https://blog.rutaopta.org/es/blog']));
   });
 
   const sections = [

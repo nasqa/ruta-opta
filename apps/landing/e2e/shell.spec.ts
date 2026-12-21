@@ -2,6 +2,8 @@ import { expect, type Locator, test } from '@playwright/test';
 import en from '../messages/en.json';
 import es from '../messages/es.json';
 import { routing } from '../src/i18n/routing';
+import { events } from '../src/modules/analytics/catalog';
+import { goalOfElement } from './fixtures';
 import { pages, pathFor } from './pages';
 
 const messages = { es, en };
@@ -67,6 +69,11 @@ for (const { locale, href, path } of pages) {
     for (const section of footerSections) {
       await expect(explore.getByRole('link', { name: SiteShell.sections[section], exact: true })).toHaveAttribute('href', `${pathFor(locale, '/')}#${section}`);
     }
+    // The blog is another app behind a Netlify rewrite: a plain anchor to its Spanish address from every page, with its own event
+    const blog = explore.getByRole('link', { name: SiteShell.sections.blog, exact: true });
+    await expect(blog).toHaveAttribute('href', '/es/blog');
+    await expect(blog).toHaveAttribute('hreflang', 'es');
+    expect(await goalOfElement(blog)).toBe(events['footer-blog'].goal);
     await expect(footer.getByRole('link', { name: SiteShell.footer.whatsapp, exact: true })).toHaveAttribute('href', `https://wa.me/${SiteShell.footer.whatsappNumber}`);
     await expect(footer.getByRole('link', { name: SiteShell.footer.infoEmail, exact: true })).toHaveAttribute('href', `mailto:${SiteShell.footer.infoEmail}`);
     // The round WhatsApp button floats over every page: a plain link to the same number with its own written message, in a new tab

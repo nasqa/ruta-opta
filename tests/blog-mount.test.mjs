@@ -6,6 +6,8 @@ import './support/next-resolution.mjs';
 
 const landing = join(import.meta.dirname, '../apps/landing');
 const { config } = await import(join(landing, 'src/proxy.ts'));
+const { blogHref } = await import(join(landing, 'src/modules/site-shell/blog.ts'));
+const { routing } = await import(join(landing, 'src/i18n/routing.ts'));
 
 // Read line by line, so a commented-out key never counts; each table ends where the next one starts
 const toml = await readFile(join(landing, 'netlify.toml'), 'utf8');
@@ -69,4 +71,16 @@ test('the proxy leaves the blog zone to the rewrites', () => {
   for (const path of [...blogZone, '/blog-static/x', '/api/auth/get-session']) assert.doesNotMatch(path, matcher, path);
   // A page that only starts with the same letters is still the landing's
   for (const path of ['/es/blogger', '/en/blog', '/blog', '/blog-statics', '/es/privacidad']) assert.match(path, matcher, path);
+});
+
+// The landing links to the blog by the path the first rewrite serves, and does not route it: a next-intl Link or a pathname here would
+// answer 404 inside the landing, where /es/blog is no page
+test('the landing links the blog by the rewritten path and keeps it out of its own routes', () => {
+  assert.equal(blogHref, blogPaths[0].from);
+  assert.ok(froms.includes(blogHref));
+  const routed = Object.values(routing.pathnames).flatMap((pathname) => (typeof pathname === 'string' ? [pathname] : Object.values(pathname)));
+  assert.deepEqual(
+    routed.filter((pathname) => pathname.includes('blog')),
+    [],
+  );
 });

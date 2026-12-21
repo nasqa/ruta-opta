@@ -5,18 +5,22 @@ import type { Href } from '@/i18n/coverage';
 import { Link } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import logo from './assets/opta-horizontal-mono.svg';
+import { blogHref } from './blog';
 import { MobileMenu } from './mobile-menu';
 import styles from './site-header.module.css';
+import { type Tracking, tagged } from './tracking';
 
 // 120 px wide on desktop; the CSS module narrows it to 96 px on phones
 const { props: logoProps } = getImageProps({ src: logo, alt: '', width: 120, loading: 'eager' });
 
 type Section = { id: string; label: string };
-type SiteHeaderProps = { href: Href; query?: Record<string, string>; sections?: Section[] };
+export type HeaderTracking = Record<'blog' | 'menuBlog', Tracking>;
+// The sections and the blog link's attributes come together: a link to the blog with no event fails the policy
+type SiteHeaderProps = { href: Href; query?: Record<string, string> } & ({ sections?: undefined; tracking?: undefined } | { sections: Section[]; tracking: HeaderTracking });
 
 // The switch opens this same page in each locale, query included (/confirm's token), so the page passes its own href. A long page
-// passes its sections, which become in-page links on wide screens and a menu on phones
-export const SiteHeader = ({ href, query, sections }: SiteHeaderProps) => {
+// passes its sections, which become in-page links on wide screens and a menu on phones, and the attributes of the blog link beside them
+export const SiteHeader = ({ href, query, sections, tracking }: SiteHeaderProps) => {
   const locale = useLocale();
   const t = useTranslations('SiteShell');
 
@@ -31,14 +35,20 @@ export const SiteHeader = ({ href, query, sections }: SiteHeaderProps) => {
       </Link>
       <div className={styles.end}>
         {sections && (
-          // Plain fragment links: no client navigation and no JS; hidden below 62em, where they would not fit on one line
-          <nav aria-label={t('sections.label')} className={styles.sections}>
-            {sections.map(({ id, label }) => (
-              <a key={id} href={`#${id}`} className={`${styles.section} t-label`}>
-                {label}
-              </a>
-            ))}
-          </nav>
+          // Plain links: no client navigation and no JS; hidden below 66em, where they would not fit on one line. The blog is not on this
+          // page, so it sits beside the nav that says "on this page", not in it
+          <div className={styles.links}>
+            <nav aria-label={t('sections.label')} className={styles.sections}>
+              {sections.map(({ id, label }) => (
+                <a key={id} href={`#${id}`} className={`${styles.section} t-label`}>
+                  {label}
+                </a>
+              ))}
+            </nav>
+            <a {...tagged(tracking.blog, `${styles.section} t-label`)} href={blogHref} hrefLang="es">
+              {t('sections.blog')}
+            </a>
+          </div>
         )}
         <nav aria-label={t('languageNav')} className={styles.switcher}>
           {routing.locales.map((language, index) => (
@@ -60,7 +70,7 @@ export const SiteHeader = ({ href, query, sections }: SiteHeaderProps) => {
             </Fragment>
           ))}
         </nav>
-        {sections && <MobileMenu sections={sections} label={t('menu')} />}
+        {sections && <MobileMenu sections={sections} label={t('menu')} blog={{ label: t('sections.blog'), tracking: tracking.menuBlog }} />}
       </div>
     </header>
   );
