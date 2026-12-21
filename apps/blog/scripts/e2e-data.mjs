@@ -18,6 +18,9 @@ const doc = (...content) => ({ type: 'doc', content });
 // reserved): the specs answer it from the browser's side (e2e/support.ts), so no request can leave the machine
 export const mediaBase = 'https://media.example.test/';
 
+// The bearer token of the cleanup retry route on the server the e2e starts (test-server.mjs sets it as MEDIA_CLEANUP_TOKEN)
+export const cleanupToken = 'e2e-cleanup-token-0123456789abcdefghij';
+
 export const fixtures = {
   authors: { lena: 'lena-brook', tomas: 'tomas-vale', quiet: 'quiet-writer' },
   topics: { learning: 'learning-paths', tourism: 'local-tourism', stories: 'community-stories', quiet: 'quiet-corner' },

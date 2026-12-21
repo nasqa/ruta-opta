@@ -38,6 +38,9 @@ const schema = z
     CACHE_PURGE_ADAPTER: adapter(['cloudflare', 'stand-in']),
     CLOUDFLARE_ZONE_ID: optional,
     CLOUDFLARE_PURGE_TOKEN: optional,
+    // The bearer token of the retry for media_cleanup rows (POST /api/media-cleanup, called by a Netlify scheduled function). Unset, the route does not
+    // exist (404) and the retry is inert; at least 32 characters when set
+    MEDIA_CLEANUP_TOKEN: z.preprocess(blankToUndefined, z.string().min(32).optional()),
     ILLUSTRATION_ADAPTER: adapter(['elevenlabs', 'stand-in', 'off']).default('off'),
     ELEVENLABS_API_KEY: optional,
     ART_DIRECTOR_ADAPTER: adapter(['stand-in']).default('stand-in'),

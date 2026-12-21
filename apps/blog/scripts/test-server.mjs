@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
-import { applyExtras, contentFor, mediaBase } from './e2e-data.mjs';
+import { applyExtras, cleanupToken, contentFor, mediaBase } from './e2e-data.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const port = Number(process.env.BLOG_E2E_PORT ?? 3400);
@@ -35,6 +35,8 @@ const env = {
   CAPTCHA_ADAPTER: 'stand-in',
   STORAGE_ADAPTER: 'stand-in',
   CACHE_PURGE_ADAPTER: 'stand-in',
+  // Not a secret: it only opens the retry route of a server this run starts and nobody else can reach
+  MEDIA_CLEANUP_TOKEN: cleanupToken,
   ILLUSTRATION_ADAPTER: 'stand-in',
   ART_DIRECTOR_ADAPTER: 'stand-in',
   DATABASE_URL: `postgres://postgres@127.0.0.1:${dbPort}/postgres`,
