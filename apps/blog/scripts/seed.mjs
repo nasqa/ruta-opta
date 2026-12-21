@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { v7 as newId } from 'uuid';
+import { syncStyles } from './sync-styles.mjs';
 
 // A post's id comes from its slug, so a database seeded twice gives the same post the same id: a build made against one database serves pages
 // that stay true against another (what the e2e does). Still a UUIDv7: the library sets the version and variant bits
@@ -195,6 +196,8 @@ try {
   for (const [index, territory] of data.territories.entries()) ids.territories.set(territory.slug, await termId('territory', territory, index));
   for (const post of data.posts) await createPost(post, ids);
   await client.query('commit');
+  // The illustration style versions are reference data too: a generation needs its row
+  await syncStyles(client);
   console.log(`seeded: ${created.authors} authors, ${created.terms} terms, ${created.posts} posts created (the rest already existed)`);
 } catch (error) {
   await client.query('rollback').catch(() => {});

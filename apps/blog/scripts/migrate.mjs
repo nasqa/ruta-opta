@@ -3,6 +3,7 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
+import { syncStyles } from './sync-styles.mjs';
 
 const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) throw new Error('Set DATABASE_URL (or DATABASE_URL_UNPOOLED) to migrate.');
@@ -14,6 +15,8 @@ try {
   await client.query('select pg_advisory_lock($1)', [lockKey]);
   await migrate(drizzle({ client }), { migrationsFolder: new URL('../drizzle', import.meta.url).pathname });
   console.log('migrations applied');
+  // Under the same lock: the app refuses a style version whose row is missing or different
+  await syncStyles(client);
 } finally {
   await client.query('select pg_advisory_unlock($1)', [lockKey]).catch(() => {});
   await client.end();

@@ -35,8 +35,12 @@ export const paths = {
   invite: (locale: Locale, token: string) => getPathname({ locale, href: { pathname: '/blog/invite/[token]', params: { token } } }),
   desk: (locale: Locale) => getPathname({ locale, href: '/blog/desk' }),
   deskTeam: (locale: Locale) => getPathname({ locale, href: '/blog/desk/team' }),
+  deskIllustrations: (locale: Locale, postId: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]/illustrations', params: { id: postId } } }),
   // The landing's privacy policy, at the same host once the blog is mounted under it
   privacy: (locale: Locale) => `/${locale}/privacidad`,
+  // The private preview of an illustration candidate: a route handler under the post's desk folder. It ends in .webp so the proxy leaves it alone (no
+  // Spanish name to map), and its path is the folder's own, under /es/blog/, which the landing rewrites to this app
+  illustrationPreview: (locale: Locale, postId: string, generationId: string) => `${index(locale)}/desk/${postId}/illustrations/preview/${generationId}.webp`,
   // Route handlers, not pages: they are not in routing.pathnames and have no localized name
   feed: (locale: Locale) => `${index(locale)}/feed.xml`,
   sitemap: (locale: Locale) => `${index(locale)}/sitemap.xml`,

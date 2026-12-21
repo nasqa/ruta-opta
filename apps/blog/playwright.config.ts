@@ -12,8 +12,8 @@ const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1280, height:
 const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 
 // Light and dark, on a desktop and a phone: the page follows prefers-color-scheme. The accounts and smoke specs say nothing about colour, and
-// reactions.spec.ts checks both schemes itself, so the dark pair does not run them
-const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts'];
+// reactions.spec.ts and illustrations.spec.ts check both schemes themselves, so the dark pair does not run them
+const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts', '**/illustrations.spec.ts'];
 const projects: Project[] = [
   { name: 'desktop-light', use: { ...desktop, colorScheme: 'light' } },
   { name: 'desktop-dark', use: { ...desktop, colorScheme: 'dark' } },
