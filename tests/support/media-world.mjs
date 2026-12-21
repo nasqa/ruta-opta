@@ -16,6 +16,8 @@ export const world = {
   lifecycle: await at('modules/media/lifecycle.ts'),
   preview: await at('modules/media/preview.ts'),
   withdraw: await at('modules/editor/withdraw.ts'),
+  card: await at('modules/editor/card-store.ts'),
+  uploads: await at('modules/media/uploads.ts'),
   variants: await at('shared/media-variants.ts'),
   keys: await at('shared/adapters/storage-keys.ts'),
   ports: await at('shared/adapters/ports.ts'),
