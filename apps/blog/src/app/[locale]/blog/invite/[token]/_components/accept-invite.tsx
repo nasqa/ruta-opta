@@ -2,17 +2,21 @@
 
 import { Button } from '@mantine/core';
 import { useTranslations } from 'next-intl';
-import { useActionState } from 'react';
+import { useActionState, useSyncExternalStore } from 'react';
 import { Link } from '@/i18n/navigation';
 import { initialAcceptState } from '@/modules/accounts';
 import { acceptInvite } from '@/modules/accounts/actions';
 import styles from './accept-invite.module.css';
+
+// False while the server renders and while the page hydrates, true after: the button must not work before the form has its handler
+const subscribeToNothing = () => () => {};
 
 const messageKeys = { unavailable: 'unavailable', wrongAccount: 'wrongAccount', signIn: 'signInFirst', handleTaken: 'errors.handleTaken', generic: 'errors.generic' } as const;
 
 export const AcceptInvite = ({ token }: { token: string }) => {
   const t = useTranslations('Invite');
   const [state, action, pending] = useActionState(acceptInvite, initialAcceptState);
+  const hydrated = useSyncExternalStore(subscribeToNothing, () => true, () => false);
 
   if (state.status === 'accepted') {
     return (
@@ -31,7 +35,8 @@ export const AcceptInvite = ({ token }: { token: string }) => {
           {t(messageKeys[state.error])}
         </p>
       )}
-      <Button type="submit" loading={pending}>
+      {/* Disabled until hydrated: a press before that is a plain form post, which accepts the invitation and then answers with a page that no longer knows it (the token is used), so the person would read "unavailable" */}
+      <Button type="submit" loading={pending} disabled={!hydrated}>
         {t('accept')}
       </Button>
     </form>

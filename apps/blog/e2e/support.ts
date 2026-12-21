@@ -29,8 +29,8 @@ export const people = [
   'supporter', 'toggler', 'cacher', 'staler', 'speeder', 'leaver', 'dropper', 'looker',
   // illustrations.spec.ts: the writer who asks for pictures, the editor who reviews them, and a writer with no part in the post
   'drawer', 'reviewer', 'outsider',
-  // accounts.spec.ts: the person who deletes an account that has an upload no published post shows
-  'departing',
+  // accounts.spec.ts: the person who deletes an account that has an upload no published post shows, and the one who accepts an invitation before the page has hydrated
+  'departing', 'latecomer',
 ] as const;
 // editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
 // after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader

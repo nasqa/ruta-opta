@@ -12,7 +12,7 @@ import styles from './page.module.css';
 export const generateMetadata = async (): Promise<Metadata> => {
   const t = await getTranslations('Invite');
 
-  // The token is in the URL: no robot indexes it, and next.config.ts sends Referrer-Policy: no-referrer for this path
+  // The token is in the URL: no robot indexes it, and next.config.ts sends Referrer-Policy: strict-origin for this path, so no request carries it
   return { title: t('title'), robots: { index: false, follow: false } };
 };
 
@@ -58,7 +58,7 @@ const InviteContent = async ({ params }: { params: PageProps<'/[locale]/blog/inv
       {viewer === 'anonymous' && (
         <>
           <p className="t-body-md">{t('signInFirst')}</p>
-          {/* Signing in here, not through /entrar?next=: the token never travels in another URL, and this page sends no Referer */}
+          {/* Signing in here, not through /entrar?next=: the token never travels in another URL, and no request from this page carries it as a Referer */}
           <NextIntlClientProvider messages={{ SignIn: withoutMail(messages.SignIn) }}>
             <SignInPanel next={paths.invite(locale, token)} options={getSignInOptions()} />
           </NextIntlClientProvider>

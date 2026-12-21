@@ -67,8 +67,10 @@ const nextConfig: NextConfig = {
     BLOG_DEPLOY_CONTEXT: context,
   },
   headers: async () => [
-    // The invitation's token is in its path: the page sends no Referer, so Turnstile's script and any link on it never learn the token
-    { source: '/:locale/blog/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] },
+    // The invitation's token is in its path, so no request from the page may carry the address: Turnstile's script and any link on it learn only the
+    // origin. Not no-referrer: a browser puts "Origin: null" on a form it submits itself (the button pressed before the page hydrated) when the policy
+    // is no-referrer, and Next refuses a Server Action whose origin is not the site's. strict-origin keeps the Origin header and drops the path
+    { source: '/:locale/blog/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }] },
     ...(indexing ? [] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
   ],
   experimental: { agentFeedback: false, serverActions: { allowedOrigins: publicHost ? [publicHost] : [] } },

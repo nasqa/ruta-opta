@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
@@ -166,7 +166,7 @@ test.describe('the team and its invitations', () => {
     const otherPage = await other.newPage();
     await signIn(otherPage, viewer);
     const response = await otherPage.goto(link);
-    expect(response?.headers()['referrer-policy']).toBe('no-referrer');
+    expect(response?.headers()['referrer-policy']).toBe('strict-origin');
     // The rule for the invitation did not replace the site-wide one: the link, whose path is a secret, is never indexed
     expect(response?.headers()['x-robots-tag']).toContain('noindex');
     await expect(otherPage.getByRole('main').getByText(es.Invite.wrongAccount)).toBeVisible();
@@ -218,6 +218,44 @@ test.describe('the team and its invitations', () => {
       expect(JSON.stringify(events.rows)).not.toMatch(/example\.test|e2e-/);
     });
     await guest.close();
+  });
+
+  test('the invitation page: the button waits for hydration, and a form the browser posts by itself reaches the server with the site\'s own origin', async ({ browser, baseURL, page }, info) => {
+    const invitee = address(info, 'latecomer');
+    const handle = `e2e-${info.project.name}-latecomer`;
+    const token = randomBytes(32).toString('base64url');
+    await withDb((db) =>
+      db.query("insert into invites (id, email, role, handle, display_name, token_hash, expires_at) values (gen_random_uuid(), $1, 'contributor', $2, 'Late Comer', $3, now() + interval '1 day')", [
+        invitee,
+        handle,
+        createHash('sha256').update(token).digest('hex'),
+      ]),
+    );
+    await signIn(page, invitee, '/es/blog/cuenta');
+    // The sheet signs in with a full navigation, so the page is on screen as plain HTML before its scripts have loaded and hydrated it (a slow phone, a
+    // busy server). Holding the scripts back stands for that moment, every time
+    const early = await browser.newContext({ baseURL, storageState: await page.context().storageState() });
+    await early.route('**/blog-static/_next/static/**/*.js', (route) => route.abort());
+    const bytes = await early.newPage();
+    const referers: Promise<string | null>[] = [];
+    bytes.on('request', (request) => referers.push(request.headerValue('referer')));
+    const arrival = await bytes.goto(`/es/blog/invitacion/${token}`);
+    expect(arrival?.status()).toBe(200);
+    // A press now would post the form without the page's handler, and the invitation would be used by a page that cannot say so
+    await expect(bytes.getByRole('button', { name: es.Invite.accept })).toBeDisabled();
+    // What the browser does by itself (Enter, a password manager, an extension) puts "Origin: null" on a form post when the page sends no Referer, and Next
+    // refuses a Server Action from an origin that is not the site's; the invitation page's policy keeps the origin and drops the path
+    await bytes.evaluate(() => document.querySelector('form')?.requestSubmit());
+    await expect(bytes.getByRole('main').getByText(es.Invite.unavailable)).toBeVisible();
+    await withDb(async (db) => {
+      expect((await db.query('select 1 from authors a join users u on u.id = a.user_id where u.email = $1 and a.handle = $2', [invitee, handle])).rowCount).toBe(1);
+      expect((await db.query('select 1 from invites where email = $1 and accepted_at is not null', [invitee])).rowCount).toBe(1);
+    });
+    // What the policy is for: the token is in the path, and no request the page made, the form's own included, sent that path as its Referer
+    const sent = (await Promise.all(referers)).filter((referer): referer is string => referer !== null);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.some((referer) => referer.includes(token))).toBe(false);
+    await early.close();
   });
 
   test('an editor can invite contributors and nobody else', async ({ page }, info) => {
