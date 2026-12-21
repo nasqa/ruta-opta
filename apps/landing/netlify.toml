@@ -3,6 +3,9 @@
   # Exit 1 builds, exit 0 skips. The lockfile and root package.json are listed so a dependency-only bump still rebuilds.
   # Equal refs mean "Trigger deploy" with no new commit, which always builds: the app bakes Netlify's URL at build time.
   ignore = '[ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- apps/landing package.json package-lock.json'
+  # Netlify resolves this from the base directory, which is the repository root here (the package directory is apps/landing), so the default
+  # netlify/edge-functions would name a folder at the root
+  edge_functions = "apps/landing/netlify/edge-functions"
 
 # Netlify's default hostname keeps serving the site after a custom domain is added; send it to the primary domain so there is one public address
 [[redirects]]
@@ -19,18 +22,10 @@
   status = 301
 
 # The analytics vendor behind first-party paths: proxyPaths in src/modules/analytics/plausible.ts, held in step by tests/analytics-wiring.test.mjs.
-# A rewrite passes the browser's headers on, so the headers map blanks the cookie and cuts the Referer to the home. NOT YET VERIFIED: that the map
-# overrides a header the browser sent, rather than only adding one
-[[redirects]]
-  from = "/o/s.js"
-  to = "https://plausible.io/js/pa-gVAEa_XsPsebKDIjckNPK.js"
-  status = 200
-  force = true
-  headers = { Cookie = "", Referer = "https://www.rutaopta.org/" }
-
-[[redirects]]
-  from = "/o/e"
-  to = "https://plausible.io/api/event"
-  status = 200
-  force = true
-  headers = { Cookie = "", Referer = "https://www.rutaopta.org/" }
+# An Edge Function, not a rewrite: a rewrite passes the browser's headers on, so a session cookie would reach the vendor, and the headers map of a
+# rewrite was never shown to replace one. The function builds a new request from an allowlist (see its header), so the cookie is removed by
+# construction. It owns everything under /o/: any path but the two it proxies answers 404. Netlify runs framework edge functions first (the Next
+# proxy, whose matcher skips /o/) and a function that answers ends the request before any redirect
+[[edge_functions]]
+  path = "/o/*"
+  function = "analytics-proxy"
