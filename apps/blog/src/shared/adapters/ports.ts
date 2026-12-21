@@ -13,10 +13,26 @@ export interface CaptchaPort {
 }
 
 export type StoredObject = { key: string; contentType: string; bytes: number };
+
+// Thrown by get() when an object is larger than the cap the caller gave, before its body is read in full
+export class ObjectTooLargeError extends Error {
+  maxBytes: number;
+
+  // No parameter property: the unit tests run this file with Node's type stripping, which has no TypeScript-only syntax
+  constructor(maxBytes: number) {
+    super(`storage: the object is larger than ${maxBytes} bytes`);
+    this.maxBytes = maxBytes;
+  }
+}
+
 export interface StoragePort {
-  // A short-lived URL the browser PUTs one file to, under the private uploads/ prefix
-  presignUpload(key: string, contentType: string, maxBytes: number): Promise<{ url: string; headers: Record<string, string> }>;
-  get(key: string): Promise<Uint8Array | null>;
+  // A short-lived URL the browser PUTs one file to, under the private uploads/ prefix. The URL signs the Content-Type and the exact
+  // Content-Length: it is good for one body of exactly `bytes` bytes (the size the client declared, which the caller has already checked
+  // against its limit), and the browser sends nothing else the storage's CORS rule would have to allow. R2 has no POST policy, so the
+  // limit is also enforced when the object is read (get's maxBytes)
+  presignUpload(key: string, contentType: string, bytes: number): Promise<{ url: string; headers: Record<string, string> }>;
+  // null when the object does not exist; ObjectTooLargeError when it is larger than maxBytes
+  get(key: string, maxBytes?: number): Promise<Uint8Array | null>;
   put(key: string, body: Uint8Array, contentType: string, cacheControl: string): Promise<StoredObject>;
   delete(key: string): Promise<void>;
   // Only processed objects under public prefixes (media/, og/) have a public URL
