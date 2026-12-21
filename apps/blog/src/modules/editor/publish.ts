@@ -71,7 +71,9 @@ const takenSlugs = async (tx: Transaction, locale: string, base: string) => {
 
 export type PublishInput = { id: string; version: string; peopleConfirmed: boolean };
 
-export const publish = async (actor: Actor, input: PublishInput, text: CardText): Promise<StepResult> => {
+// gate is what the route adds to publishing: another module's check that nothing unreviewed would go out with the post. It runs after the role and the
+// version, and the post's cover is checked again under the lock, so a cover swapped after the gate answered stops the publish instead of going out
+export const publish = async (actor: Actor, input: PublishInput, text: CardText, gate: (postId: string) => Promise<boolean>): Promise<StepResult> => {
   if (!can(actor, 'post:publish')) return failure('forbidden');
   const row = await loadPost(input.id);
   if (!row) return failure('notFound');
@@ -82,6 +84,7 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText)
   if (!body.ok) return failure(body.error);
   const checked = checkTaxonomy(row.draftTaxonomy, await taxonomyFacts(), actor);
   if (!checked.ok) return failure('taxonomy');
+  if (!(await gate(row.id))) return failure('illustrations');
   const people = await db()
     .select({ id: mediaAssets.id })
     .from(mediaAssets)
@@ -95,8 +98,8 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText)
   let slug = row.slug;
   try {
     slug = await db().transaction(async (tx) => {
-      const [locked] = await tx.select({ slug: posts.slug, firstPublishedAt: posts.firstPublishedAt }).from(posts).where(and(eq(posts.id, row.id), versionMatches(input.version), isNull(posts.deletedAt))).for('update');
-      if (!locked) throw new Error('stale');
+      const [locked] = await tx.select({ slug: posts.slug, firstPublishedAt: posts.firstPublishedAt, coverMediaId: posts.coverMediaId }).from(posts).where(and(eq(posts.id, row.id), versionMatches(input.version), isNull(posts.deletedAt))).for('update');
+      if (!locked || locked.coverMediaId !== row.coverMediaId) throw new Error('stale');
       const finalSlug = locked.slug ?? chooseSlug(row.title, row.id, await takenSlugs(tx, row.locale, slugBase(row.title)));
       const [revision] = await tx
         .insert(postRevisions)

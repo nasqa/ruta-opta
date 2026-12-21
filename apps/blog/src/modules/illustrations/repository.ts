@@ -217,7 +217,9 @@ export const markChosen = (db: Db, input: { actor: Actor; generationId: string; 
         .update(generations)
         .set({ chosen: false, reviewedById: null, reviewedAt: null })
         .where(and(eq(generations.postId, row.postId), eq(generations.purpose, 'cover'), ne(generations.id, row.id)));
-      await tx.update(posts).set({ coverMediaId: row.mediaId }).where(eq(posts.id, row.postId));
+      // updated_at is the version the editor's autosave holds: a cover is chosen on the same screen, and moving the version would tell the writer, on
+      // their next keystroke, that the post changed under them. The editor's publish checks the cover itself under its lock, so a swap cannot slip past it
+      await tx.update(posts).set({ coverMediaId: row.mediaId, updatedAt: sql`${posts.updatedAt}` }).where(eq(posts.id, row.postId));
     }
     await tx
       .update(generations)

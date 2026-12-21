@@ -344,6 +344,37 @@ test.describe('writing, publishing and unpublishing a post', () => {
   });
 });
 
+test.describe('the illustrations panel on the editor screen', () => {
+  test('choosing a cover there does not make the next autosave a conflict', async ({ page }, info) => {
+    const writer = address(info, 'illustrator');
+    grantRole(writer, 'contributor');
+    const userId = await withDb(async (db) => (await db.query<{ id: string }>('select id from users where email = $1', [writer])).rows[0]?.id);
+    const postId = randomUUID();
+    await withDb((db) =>
+      db.query(`insert into posts (id, title, summary, created_by_id) values ($1, 'A path through the coffee hills', 'How a family learns the route by walking it together.', $2)`, [postId, userId]),
+    );
+    await signIn(page, writer, `/es/blog/escritorio/${postId}`);
+    const cover = page.getByRole('region', { name: es.Illustrations.purposes.cover.title });
+    await cover.getByRole('button', { name: es.Illustrations.purposes.cover.request }).click();
+    await expect(page.getByRole('img', { name: /^Propuesta \d$/ })).toHaveCount(3, { timeout: 30_000 });
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('img', { name: 'Propuesta 1' }) }).first();
+    await card.getByRole('textbox', { name: es.Illustrations.alt.label }).fill('Colinas de papel en capas, con una finca al fondo');
+    await card.getByRole('button', { name: es.Illustrations.actions.choose }).click();
+    await expect(page.getByRole('status').filter({ hasText: es.Illustrations.notices.chosen })).toBeVisible();
+    // Choosing moves the post's own timestamp, which the editor's autosave uses as its version: the writer goes on typing and the save must be accepted
+    await body(page).click();
+    await page.keyboard.type('Un párrafo escrito después de elegir la portada.');
+    await saved(page);
+    await expect(page.getByRole('main').getByTestId('save-state')).not.toHaveAttribute('data-error', /.+/);
+    await withDb(async (db) => {
+      const row = (await db.query('select body, cover_media_id from posts where id = $1', [postId])).rows[0];
+      expect(JSON.stringify(row.body)).toContain('Un párrafo escrito después de elegir la portada.');
+      expect(row.cover_media_id).not.toBeNull();
+    });
+    await look(page, info, '9-cover-chosen-then-typing');
+  });
+});
+
 test.describe('who may reach the desk', () => {
   test('a reader finds nothing at the desk, the editor or the preview', async ({ page }, info) => {
     await signIn(page, address(info, 'bystander'), '/es/blog');

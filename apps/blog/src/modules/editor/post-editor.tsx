@@ -26,7 +26,7 @@ type Props = {
   // The image dialog belongs to the media module, which this one does not import: the route hands it in
   imageDialog: ImageDialogSlot;
   // Publishing has one more gate than this module knows (the illustrations' review), and modules do not import each other: the route hands in the
-  // action that runs the gate and then this module's publishPost
+  // action, which is this module's publishPost (server.ts) with the gate
   publishAction: (input: unknown) => Promise<StepResult>;
   // The illustrations panel, rendered by the route (another module's component): shown below the details when the person may use it
   illustrations?: ReactNode;

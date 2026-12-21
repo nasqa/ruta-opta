@@ -10,6 +10,10 @@ import { mediaIdsOf } from './body-images';
 import type { Format } from './constants';
 import type { DeskItem, DeskLists, DeskPost, EditorImage, PostStatus, TaxonomyOptions } from './dto';
 import { missingFor } from './readiness';
+import { publish } from './publish';
+import { cardText, publishInput, withActor } from './steps';
+import { failure } from './drafts';
+import type { StepResult } from './dto';
 
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
 const locale = 'es';
@@ -154,4 +158,13 @@ export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
     can: permissionsOf(actor, row.status, owner),
     missing: missingFor({ title: row.title, summary: row.summary, body, taxonomy: row.draftTaxonomy }),
   };
+};
+
+// Publishing, for the route's action: the route adds the gate (see publish.ts), so there is no publish action of this module's own that skips it
+export const publishPost = async (input: unknown, gate: (postId: string) => Promise<boolean>): Promise<StepResult> => {
+  const parsed = publishInput.safeParse(input);
+  if (!parsed.success) return failure('invalid');
+  const text = await cardText();
+
+  return withActor((actor) => publish(actor, parsed.data, text, gate));
 };
