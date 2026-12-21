@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, type BrowserContext, expect, type Page, test, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
@@ -10,8 +10,6 @@ import { cleanupToken, mediaBase } from '../scripts/e2e-data.mjs';
 // M2, on the phone and on the desktop: an invited contributor writes a post, with a photo and its alt text, a topic and a territory, and sends it; an editor publishes
 // it; it is live with its share card. Then spike 2's local half, on the server the run started and never rebuilt: the new address, the index, the author page,
 // the topic page and the feed show it at once; a republish changes the page; an unpublish takes it away, and the feed and the author page with it.
-const shots = '/private/tmp/claude-501/s/406078045024/editor';
-mkdirSync(shots, { recursive: true });
 
 // The browser's side of the media origin: the stand-in store's own files (media/ and og/), so what a page shows is what the server wrote
 const serveMedia = async (context: BrowserContext, origin: string) =>
@@ -38,7 +36,8 @@ const photo = () =>
 
 // Inside <main>: while React reveals a Suspense boundary the same markup also sits in a hidden container at the end of <body>
 const saved = (page: Page) => expect(page.getByRole('main').getByTestId('save-state')).toHaveAttribute('data-state', 'saved', { timeout: 15_000 });
-const look = (page: Page, info: TestInfo, name: string, fullPage = true) => page.screenshot({ path: join(shots, `${info.project.name}-${name}.png`), fullPage });
+// Screenshots and the share card go to the test's own folder under test-results/ (gitignored), kept for a look after a run
+const look = (page: Page, info: TestInfo, name: string, fullPage = true) => page.screenshot({ path: info.outputPath(`${name}.png`), fullPage });
 const body = (page: Page) => page.getByRole('textbox', { name: es.Editor.body.label });
 // Where the stand-in store and the stand-in CDN purge keep their files (the server's STANDIN_DIR): what the run deleted and what it asked the CDN to forget
 const stored = (key: string) => join(standInDir, 'storage', key);
@@ -241,7 +240,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     const meta = await sharp(bytes).metadata();
     expect([meta.format, meta.width, meta.height, meta.isProgressive]).toEqual(['jpeg', 1200, 630, false]);
     expect(bytes.length).toBeLessThanOrEqual(560_000);
-    writeFileSync(join(shots, `${info.project.name}-og-card.jpg`), bytes);
+    writeFileSync(info.outputPath('og-card.jpg'), bytes);
 
     // Every page that lists it, on the same server that was already running
     await reader.goto('/es/blog');
