@@ -30,9 +30,16 @@ export const people = [
   // illustrations.spec.ts: the writer who asks for pictures, the editor who reviews them, and a writer with no part in the post
   'drawer', 'reviewer', 'outsider',
 ] as const;
-export const allowlist = lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`));
+// editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
+// after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader
+export const editorProjects = ['editor-desktop', 'editor-phone'] as const;
+export const editorPeople = ['chief', 'writer', 'bystander'] as const;
+export const allowlist = [
+  ...lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`)),
+  ...editorProjects.flatMap((project) => editorPeople.map((person) => `${project}-${person}@example.test`)),
+];
 
-export const address = (info: TestInfo, person: (typeof people)[number] | 'stranger') => `${info.project.name}-${person}@example.test`;
+export const address = (info: TestInfo, person: (typeof people)[number] | (typeof editorPeople)[number] | 'stranger') => `${info.project.name}-${person}@example.test`;
 
 type Mail = { file: string; to: string; subject: string; text: string; html?: string };
 const readOutbox = (): Mail[] => {
