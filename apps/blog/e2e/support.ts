@@ -27,6 +27,8 @@ export const people = [
   'signin', 'capitals', 'wrongcode', 'injection', 'admin', 'editor', 'viewer', 'invitee', 'drafter', 'bylined',
   // reactions.spec.ts: one person per test, so two tests never share a reader's reaction or burst window
   'supporter', 'toggler', 'cacher', 'staler', 'speeder', 'leaver', 'dropper', 'looker',
+  // illustrations.spec.ts: the writer who asks for pictures, the editor who reviews them, and a writer with no part in the post
+  'drawer', 'reviewer', 'outsider',
 ] as const;
 export const allowlist = lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`));
 
