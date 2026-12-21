@@ -104,7 +104,7 @@ Decree 1074, art. 2.2.2.25.2.2: substantial changes about the controller's ident
    - update `tests/privacy-measurement.test.mjs`, which requires Plausible in the measurement section and `Plausible Insights OÜ` in the providers section;
    - update `growth-opta` rule 8, which allows only Plausible (only with the owner's yes), and `docs/analytics.md`;
    - record each new step that must come before measurement, such as the vendor's allow-list or its production variable, as an action with `blocks: "measurement"` ([open an action](#open-an-action));
-   - keep the new script, its rewrite in `apps/landing/netlify.toml` and its variable from going live before the policy version that names the vendor is published.
+   - keep the new script, its proxy (declared in `apps/landing/netlify.toml`) and its variable from going live before the policy version that names the vendor is published.
 7. Then [11](#11-publishing-a-policy-version).
 
 ## 4. A new script, cookie, storage, embed or analytics event
@@ -167,8 +167,8 @@ Already open: `delete-old-throttle-records`, because nothing deletes the sign-up
 
 **Blocks publishing** the sign-in until step 1 is settled.
 
-1. **You:** read `docs/analytics.md`, "Before the production variable is set", step 2, and its **Result**. The proxy rule there: before anything that signs people in shares this domain, either the header override is proven or the proxy goes. Otherwise the sign-in's session cookie reaches the analytics vendor.
-2. **Owner:** if the override is not proven, the proxy goes before the sign-in ships.
+1. **You:** read `docs/analytics.md`, "Before the production variable is set", step 2, and its **Result**. The proxy rule there: before anything that signs people in shares this domain, either the browser's cookie cannot reach the analytics vendor through `/o/*`, or the proxy goes. Otherwise the sign-in's session cookie reaches the vendor. From 2026-12-20 the first holds by construction: the Edge Function `apps/landing/netlify/edge-functions/analytics-proxy.ts` builds its request to the vendor from an allowlist of headers, and `tests/analytics-proxy.test.mjs` and `tests/analytics-wiring.test.mjs` fail if a cookie, an `Authorization` header or any other header gets through, or if a redirect rule proxies to the vendor again. Check that they pass and that `/o/*` is still that function.
+2. **Owner:** if the function is gone, if its allowlist now takes a header that can carry a credential, or if `/o/*` is a rewrite again, the proxy goes before the sign-in ships.
 3. **You:** an account holds data about a person: follow [1](#1-a-new-field-or-datum) to [4](#4-a-new-script-cookie-storage-embed-or-analytics-event) as they apply.
 
 ## 9. A person writes about their data
