@@ -13,11 +13,11 @@ Conventions: `<angle brackets>` are values you choose or copy from a console; a 
 | GitHub (`nasqa/ruta-opta`) | CI, migrations, nightly backup | exists | Settings, Secrets and variables, Actions |
 | Netlify, a second site for `apps/blog` | serves the blog behind the landing's rewrite | owner | the site's environment variables |
 | Neon, project in `aws-us-east-2` | Postgres | owner | Netlify (pooled) and GitHub (direct) |
-| Cloudflare R2 | media bucket (private uploads and variants, public copies only of what a published post shows) and a private backup bucket | owner | Netlify (media), GitHub (backup) |
+| Cloudflare R2 | a public media bucket (only the copies a published post shows, behind a custom domain), a private media bucket (uploads and their variants, no public address) and a private backup bucket | owner | Netlify (media), GitHub (backup) |
 | Cloudflare, the media host's zone | the cache purge that follows a deletion | owner | Netlify (`CLOUDFLARE_PURGE_TOKEN`) |
 | Cloudflare Turnstile | captcha on the sign-in sheet | owner | Netlify |
 | Google Cloud, OAuth client | "Sign in with Google" | owner | Netlify |
-| Zoho ZeptoMail | the e-mailed one-time code and invitations | owner | Netlify |
+| Zoho ZeptoMail | the e-mailed one-time code and invitations (optional: with `MAIL_ADAPTER=off` the blog runs on Google alone) | owner | Netlify |
 | ElevenLabs | illustrations (later) | owner | Netlify |
 
 Writing down who pays and who can recover each account (billing owner, recovery e-mail, expiry dates of tokens) belongs in the owner's password manager, not here.
@@ -34,24 +34,26 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 | `DATABASE_URL` | yes | Neon pooled URL of the runtime role (host contains `-pooler`) |
 | `SITE_URL` | no | `https://www.rutaopta.org`. Scope Builds, and **Production context only**: set for all contexts, a preview would name production in its canonical links and Better Auth's base URL, and sign-in on it would fail. The build stops without it in production. Inlined at build: changing it needs a rebuild |
 | `BETTER_AUTH_SECRET` | yes | at least 32 characters: `openssl rand -base64 48` |
-| `AUTH_ALLOWLIST` | no | comma-separated test identities, until the privacy policy for accounts is approved |
-| `AUTH_OPEN_SIGNUP` | no | leave unset (off). Setting `on` opens sign-up to everyone: only with the owner's yes and the policy published |
-| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | secret | both or neither |
-| `MAIL_ADAPTER` | no | `zeptomail` |
-| `ZEPTOMAIL_TOKEN` | yes | ZeptoMail send-mail token |
-| `MAIL_FROM_ADDRESS` | no | an address on the verified domain |
+| `AUTH_ALLOWLIST` | no | required while `AUTH_OPEN_SIGNUP` is off: the only addresses that may create an account. With `on` it is ignored entirely (not read, not merged): leave it unset |
+| `AUTH_OPEN_SIGNUP` | no | `on` lets anyone create a **reader** account (the public launch); publishers still come only from an invitation or `grant-role.mjs`. Only with the owner's yes and the policy published |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | secret | both or neither; **required** when `MAIL_ADAPTER=off` (the app does not boot without them, in any context: with neither there is no way in) |
+| `MAIL_ADAPTER` | no | `zeptomail`, or `off` until ZeptoMail's domain verifies. `off`: the e-mailed code does not exist (its plugin is not registered, its routes answer 404, the sheet shows Google only) and an invitation's link is shown once to the inviter instead of mailed. Switching to `zeptomail` later is these three variables and a redeploy, plus the policy's mail paragraph |
+| `ZEPTOMAIL_TOKEN` | yes | ZeptoMail send-mail token (only with `zeptomail`) |
+| `MAIL_FROM_ADDRESS` | no | an address on the verified domain (only with `zeptomail`) |
 | `CAPTCHA_ADAPTER` | no | `turnstile` |
 | `TURNSTILE_SECRET_KEY` | yes | the widget's secret |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | no | the widget's site key. Inlined at build: scope Builds |
 | `STORAGE_ADAPTER` | no | `r2` |
-| `R2_ACCOUNT_ID`, `R2_BUCKET` | no | the media bucket (not the backup one) |
-| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes | the upload token's S3 key pair (see "R2") |
-| `MEDIA_PUBLIC_BASE_URL` | no | the media bucket's public host |
+| `R2_ACCOUNT_ID` | no | the Cloudflare account id |
+| `R2_BUCKET` | no | the **public** media bucket: `media/` and `og/` only, the one the custom domain serves |
+| `R2_PRIVATE_BUCKET` | no | the **private** media bucket: `uploads/` and `staged/`, no custom domain, no public development URL. Must differ from `R2_BUCKET` (the app refuses one bucket for both) |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes | the upload token's S3 key pair, Object Read & Write on those two buckets only (see "R2") |
+| `MEDIA_PUBLIC_BASE_URL` | no | the public bucket's custom domain, e.g. `https://img.rutaopta.org` |
 | `CACHE_PURGE_ADAPTER` | no | `cloudflare`. No default: unset, the app does not start |
 | `CLOUDFLARE_ZONE_ID` | no | the zone that serves the media host |
 | `CLOUDFLARE_PURGE_TOKEN` | yes | an API token with only **Zone, Cache Purge, Purge**, limited to that zone (see "Deleting media") |
 | `MEDIA_CLEANUP_TOKEN` | yes | at least 32 characters: `openssl rand -base64 48`. Scope **Functions** as well as Runtime (see "Deleting media") |
-| `ILLUSTRATION_ADAPTER` | no | leave unset (off) until ElevenLabs is bought and the privacy actions close |
+| `ILLUSTRATION_ADAPTER` | no | `off` (also the default) until ElevenLabs is bought and the privacy actions close. Off, every illustration use case refuses (reads included), the desk shows no panel and the publish gate passes a post with no illustration |
 | `ELEVENLABS_API_KEY` | yes | only with `ILLUSTRATION_ADAPTER=elevenlabs` |
 
 Leave **unset** in production: `ART_DIRECTOR_ADAPTER` (its only value is `stand-in`, a function that calls no service; the production build refuses every other `*_ADAPTER=stand-in` but exempts this one by name, and it runs only when `ILLUSTRATION_ADAPTER` is live), `STANDIN_DIR`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_RATE_LIMIT` (on), `BLOG_LOCAL_RUN` (only `.env.example` sets it: never here), `BLOG_INDEXING` (off until launch; flipping it needs a rebuild), `DATABASE_POOL_MAX` (1).
@@ -86,12 +88,14 @@ The blog is its own site, in the same team as the landing (a rewrite between sit
 
 - [ ] Add new site, import `nasqa/ruta-opta`, **package directory `apps/blog`** (the dashboard field; it has no file or API equivalent). Site name of your choice: it becomes the rewrite target `https://<blog-site>.netlify.app`.
 - [ ] Build settings come from `apps/blog/netlify.toml` (command `npm run build -w apps/blog`; `ignore` rebuilds only when `apps/blog`, the root `package.json` or `package-lock.json` change). `.npmrc` installs `@nasqa/*` from GitHub Packages with `NASQA_PACKAGES_TOKEN`: set the same variable (a read-only packages token, scope Builds) on this site as on the landing's.
-- [ ] Site configuration, Build and deploy: **Deploy Previews: none**, and Branch deploys off. Deploy Previews build with whatever the site's variables are, and on a free plan those may be production's. Turn them on only after the per-context check above.
+- [ ] Site configuration, Build and deploy: **Deploy Previews: none**, and Branch deploys off. On the Free and Personal plans a variable has one value for every deploy context and every scope (per-context values and scope limits are Pro features, Netlify's pricing page, read 2026-12-20), so a preview would build and run with production's database and keys.
 - [ ] Build and deploy, "Deploy requests from forks": **Require approval**. Never "Build without restrictions" (the repository is public).
-- [ ] Environment variables from the table above, Production context. Do not set `URL`, `CONTEXT` or `DEPLOY_PRIME_URL`: Netlify owns them.
+- [ ] Environment variables from the table above. `netlify env:import` sets every variable in a `.env` file for all scopes (the build needs the database too) and all contexts, and **prints a table of every key and value** (its source, `src/commands/env/env-import.ts`): send its output to `/dev/null`, import a copy of the file without `DATABASE_URL_UNPOOLED` (the owner's direct URL never goes to Netlify), and list the keys back with `netlify env:list --json` piped to a one-liner that prints only `Object.keys`. `env:set` asks before overwriting unless `--force`, and echoes the value unless `--secret`. Do not set `URL`, `CONTEXT` or `DEPLOY_PRIME_URL`: Netlify owns them.
+- [ ] Project configuration, General, Visitor access, **Project visibility: Public** for production deploys (previews stay private). A private project answers with Netlify's login page, which would break the landing's rewrite and Google's callback. Teams created on or after 2026-07-28 make new projects private by default, and the setting can change only after one successful production deploy.
 - [ ] Do not add a domain. The blog answers on `https://<blog-site>.netlify.app` only for the landing's rewrite and for you; `www.rutaopta.org` stays the landing's.
 - [ ] After the first deploy, Functions on the dashboard lists `media-cleanup` with the schedule `*/15 * * * *` (see "Deleting media: the cleanup queue"); `apps/blog/netlify.toml` points the site at `apps/blog/netlify/functions`, because the base directory is the repository root.
-- [ ] No production deploy until the landing's rewrite pull request is ready: the blog's pages answer `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`, but sign-in works as soon as the variables exist.
+- [ ] The first production deploy is a smoke test on the blog's own host: `SITE_URL=https://<blog-site>.netlify.app` (Better Auth's origin and Google's redirect URI follow it), `AUTH_OPEN_SIGNUP=off` with `AUTH_ALLOWLIST` naming the testers (nobody else may create an account before the policy that covers accounts is published) and `BLOG_INDEXING=off`. The launch deploy sets `SITE_URL=https://www.rutaopta.org`, and `AUTH_OPEN_SIGNUP` and `BLOG_INDEXING` to `on`, right before the landing's rewrite goes live. Each production deploy costs 15 credits on the credit-based plans; deploy previews, branch deploys, failed deploys and rollbacks cost none (Netlify, "How credits work", updated 2026-12-10).
+- [ ] **First admin:** sign in once with Google, then run `node --env-file=<prod env file> apps/blog/scripts/grant-role.mjs <address> admin` from a laptop (it reads `DATABASE_URL_UNPOOLED` and prints the host, never the URL). The script stops for an address with no account: with `MAIL_ADAPTER=off` a row it created would be an unconfirmed address, and Better Auth refuses to link Google to one. `--precreate` is only for runs with the e-mailed code.
 
 Verify: Deploys shows the last build; `curl -sI https://<blog-site>.netlify.app/es/blog | grep -i x-robots-tag` says `noindex`.
 
@@ -149,16 +153,17 @@ If you want a human gate on migrations, move the secret to a GitHub environment 
 
 ## Cloudflare R2
 
-Two buckets, so personal data never shares a bucket with a public host:
+Three buckets, so personal data never shares a bucket with a public host (a custom domain serves a whole bucket, whatever the key):
 
-- **Media bucket** (`<blog-bucket>`): public copies under `media/` and `og/` through a custom domain, which exist only for pictures a published post shows; private originals under `uploads/` that the server deletes after processing, and private variants under `staged/`, which have no public address.
+- **Public media bucket** (`<blog-media>`, `R2_BUCKET`): only `media/` and `og/`, the copies that exist while a published post shows a picture, and the share cards. The only bucket with a custom domain.
+- **Private media bucket** (`<blog-private>`, `R2_PRIVATE_BUCKET`): `uploads/` (what a browser sent, deleted once processed) and `staged/` (the processed variants of every upload, published or not). No custom domain, no public development URL. The app routes every key by its prefix (`src/shared/adapters/storage-r2.ts`) and refuses to boot with one bucket for both.
 - **Backup bucket** (`<blog-backups>`): private, no custom domain, no public development URL. Only the backup job writes it.
 
 The landing's `rutaopta-media` bucket and `media.rutaopta.org` host stay as they are (`docs/media.md`); do not reuse them.
 
-- [ ] Create both buckets, location as for `rutaopta-media` (`--location enam`), and disable the public development URL on both: `npx wrangler@4 r2 bucket dev-url disable <bucket>`.
-- [ ] Custom domain for the media bucket only, on a host you choose (for example `img.rutaopta.org`): `npx wrangler@4 r2 bucket domain add <blog-bucket> --domain <media-host> --zone-id "$ZONE_ID" --min-tls 1.2`. DNS: the proxied record it adds; `@` and `www` stay DNS-only.
-- [ ] **WAF custom rule, Block**, on that host, allowing only the public prefixes (the media host of the landing does the same with `/p/*`), otherwise `uploads/` would be public:
+- [ ] Create the three buckets with the location hint for Eastern North America (`--location enam`, as `rutaopta-media`; Netlify's functions and Neon run in us-east-2), and disable the public development URL on each: `npx wrangler@4 r2 bucket dev-url disable <bucket>`.
+- [ ] Custom domain for the public media bucket only, on a host you choose (for example `img.rutaopta.org`): `npx wrangler@4 r2 bucket domain add <blog-media> --domain <media-host> --zone-id "$ZONE_ID" --min-tls 1.2`. DNS: the proxied record it adds; `@` and `www` stay DNS-only.
+- [ ] Recommended second lock (no longer the only one): a **WAF custom rule, Block**, on that host, allowing only the public prefixes, so a key written to the wrong bucket by a future bug would still not be served:
 
   ```
   (http.host eq "<media-host>") and not (
@@ -168,18 +173,18 @@ The landing's `rutaopta-media` bucket and `media.rutaopta.org` host stay as they
 
   Same response headers and no-cookie rules as `docs/media.md` (Transform rule for `X-Robots-Tag`, `nosniff`; Bot Fight Mode off, no challenge on this host: a Cloudflare cookie would be a new one for the privacy workbook, case 4).
 - [ ] Tokens (Manage account, API tokens, R2). R2 shows each token's Access Key ID and Secret Access Key once, when you create it.
-  - Upload token: Object Read & Write, limited to the media bucket. Its key pair goes to Netlify (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`).
+  - Upload token: Object Read & Write, limited to the two media buckets. Its key pair goes to Netlify (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`).
   - Backup token: Object Read & Write, limited to the backup bucket. Its key pair goes to GitHub (`BLOG_BACKUP_R2_*`).
   - Configuration changes below use `wrangler login` (OAuth in the browser, nothing on disk); no account-wide token is stored anywhere.
-- [ ] Apply CORS and lifecycle from the repository (each `set` replaces the whole configuration, so re-running one is harmless; `-y` skips the confirmation):
+- [ ] Apply CORS and lifecycle from the repository. Both belong to the **private** bucket, where the browser uploads (each `set` replaces the whole configuration, so re-running one is harmless; `-y` skips the confirmation):
 
   ```sh
-  npx wrangler@4 r2 bucket cors set <blog-bucket> --file apps/blog/infra/r2-cors.json -y
-  npx wrangler@4 r2 bucket lifecycle set <blog-bucket> --file apps/blog/infra/r2-lifecycle.json -y
+  npx wrangler@4 r2 bucket cors set <blog-private> --file apps/blog/infra/r2-cors.json -y
+  npx wrangler@4 r2 bucket lifecycle set <blog-private> --file apps/blog/infra/r2-lifecycle.json -y
   npx wrangler@4 r2 bucket lifecycle set <blog-backups> --file apps/blog/infra/r2-backups-lifecycle.json -y
   ```
 
-  - CORS is bucket-wide: it lets `https://www.rutaopta.org` `PUT` with `Content-Type`, which is what a presigned upload from the sign-in-protected editor sends. The `uploads/` limit comes from the presigned key, not from CORS. To test from a Netlify preview or the blog's own host, add that origin to `r2-cors.json` in a pull request: the file is the record.
+  - CORS is bucket-wide: it lets `https://www.rutaopta.org` `PUT` with `Content-Type`, which is what a presigned upload from the sign-in-protected editor sends. The `uploads/` limit comes from the presigned key, not from CORS. The public bucket needs no CORS: readers only `GET` through the custom domain. To test from the blog's own `*.netlify.app` host, apply a temporary copy of the file with that origin added, and re-apply the repository's file afterwards: the file is the record.
   - Uploads expire after one day, backups after 35. A bucket also keeps a default rule that aborts incomplete multipart uploads after 7 days: after the first `set`, check that it survived with `lifecycle list`, and add it to the JSON if it did not.
   - Optional: lock the backups against deletion by a leaked token for 30 days (lock rules take precedence over the 35-day lifecycle): `npx wrangler@4 r2 bucket lock add <blog-backups> keep-30-days backups/ --retention-days 30 -y`. A locked backup cannot be deleted early, even by you; remove the rule (`lock remove`) before tearing the bucket down.
 - [ ] Billing: R2 has no spending limit. A budget alert at $1, as for the landing's bucket (Billing, Billable Usage).
@@ -187,18 +192,17 @@ The landing's `rutaopta-media` bucket and `media.rutaopta.org` host stay as they
 Verify:
 
 ```sh
-npx wrangler@4 r2 bucket cors list <blog-bucket>
-npx wrangler@4 r2 bucket lifecycle list <blog-bucket>
+npx wrangler@4 r2 bucket cors list <blog-private>
+npx wrangler@4 r2 bucket lifecycle list <blog-private>
 npx wrangler@4 r2 bucket lifecycle list <blog-backups>
-curl -sI https://<media-host>/uploads/x | head -1    # 403 from the WAF rule
+npx wrangler@4 r2 bucket dev-url get <blog-private>   # disabled
+curl -sI https://<media-host>/uploads/x | head -1    # 404 (not in this bucket), or 403 from the WAF rule
 curl -sI https://<media-host>/ | head -1             # 403 or 404, never a listing
 ```
 
-Single-bucket risk if you decide against the second bucket: the backup would sit beside the public prefixes, protected by the WAF rule alone, and a rule edited by mistake would publish personal data. Keep two.
-
 ## Deleting media: the cleanup queue
 
-An image has three kinds of copy: the private upload (`uploads/`, deleted when it has been processed), the private variants (`staged/<id>/`, kept so a post can be published again), and the public copies (`media/<id>/`, which exist only while a published revision shows the picture), plus the share card of a post (`og/`). Nothing is public from upload: `staged/` and `uploads/` have no public address (the WAF rule above allows only `/media/*` and `/og/*`). Publishing copies the variants to `media/`; unpublishing, or publishing a revision without the picture, deletes the copies.
+An image has three kinds of copy: the private upload (`uploads/`, deleted when it has been processed), the private variants (`staged/<id>/`, kept so a post can be published again), and the public copies (`media/<id>/`, which exist only while a published revision shows the picture), plus the share card of a post (`og/`). Nothing is public from upload: `staged/` and `uploads/` live in the private media bucket, which has no public address (and the WAF rule above, if you add it, serves only `/media/*` and `/og/*` on the public one). Publishing copies the variants to `media/`; unpublishing, or publishing a revision without the picture, deletes the copies.
 
 **Every deletion is written down first.** The table `media_cleanup` holds one row per cleanup (the storage keys to delete, the public keys to purge from the CDN, a reason, the number of attempts and the last error, which is an error name and a status code, never a message). The row is written in the same transaction as the change that made the objects unwanted: a post unpublished, an image withdrawn, an account deleted. After the commit the app deletes the objects, then purges the CDN, and removes the row only when both worked. A row that is left is retried with a growing delay (2 minutes, doubling, up to 6 hours), and an object a published post shows again by then is not deleted.
 
@@ -210,21 +214,23 @@ An image has three kinds of copy: the private upload (`uploads/`, deleted when i
 
 ## Cloudflare Turnstile
 
-- [ ] Widget, mode Managed, hostname `www.rutaopta.org` only (production). Site key to `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, secret to `TURNSTILE_SECRET_KEY`.
+- [ ] Widget, mode Managed, hostname `www.rutaopta.org`, plus `<blog-site>.netlify.app` only while the smoke deploy runs there (remove it after the launch deploy). A hostname also covers its subdomains, wildcards are not accepted, and the free plan allows 10 per widget. Site key to `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, secret to `TURNSTILE_SECRET_KEY`.
 - [ ] Local and e2e use the stand-in adapter or Cloudflare's published dummy keys, never the production widget.
 - [ ] Rotating the secret keeps the old one valid for two hours: update Netlify inside that window.
 - [ ] Turnstile runs in the reader's browser and may store something there: check in a real browser (Application tab, cookies and local storage) and record the result in the privacy workbook before sign-in goes live.
 
 ## Google OAuth
 
-- [ ] Google Cloud project, OAuth consent screen: audience External, **publishing status Testing**. Only the listed test users (up to 100) can sign in, which matches `AUTH_ALLOWLIST`; sign-ins show an "unverified app" warning and a test user's refresh token lasts 7 days.
-- [ ] Branding: app name, home page `https://www.rutaopta.org`, privacy policy link to the published policy, authorized domain `rutaopta.org` (needs Search Console verification of the domain). **The policy and consent wording are Santiago's to approve** (`docs/privacy/workbook.md`); do not press "Verify branding" before he has.
-- [ ] Client, type Web application. Authorized JavaScript origin `https://www.rutaopta.org`. Authorized redirect URI **exactly** `https://www.rutaopta.org/api/auth/callback/google` (no wildcards; add `http://localhost:3200/api/auth/callback/google` only if you test Google locally).
+- [ ] Google Cloud project, Google Auth Platform: audience External, scopes `openid`, `userinfo.email` and `userinfo.profile` only, then **Publish app** (In production) for open reader sign-up. With only these non-sensitive scopes the app needs no verification; who may sign in is decided by the blog (`AUTH_ALLOWLIST` while `AUTH_OPEN_SIGNUP=off`), not by Google's test-user list.
+- [ ] Branding: app name, home page `https://www.rutaopta.org`, privacy policy link to the published policy, authorized domain `rutaopta.org`. Brand verification is optional: it only lets the consent screen show the name and logo, takes minutes when automated or 2 to 3 business days by hand, and requires Search Console verification of every authorized domain, which a `*.netlify.app` host cannot have. **The policy and consent wording are Santiago's to approve** (`docs/privacy/workbook.md`); do not press "Verify branding" before he has and before the smoke-test URIs are gone.
+- [ ] Client, type Web application. Authorized JavaScript origin `https://www.rutaopta.org`. Authorized redirect URI **exactly** `https://www.rutaopta.org/api/auth/callback/google` (no wildcards; add `http://localhost:3200/api/auth/callback/google` only if you test Google locally). For the smoke deploy add `https://<blog-site>.netlify.app` and its `/api/auth/callback/google`, and remove both after the launch deploy: Google's policy asks that a production client hold no test URIs. Changes can take from 5 minutes to a few hours.
 - The app asks Google for sign-in only and keeps none of what comes back: no access, refresh or ID token is stored (a database hook nulls them on every create and update of an `accounts` row, and every Better Auth route the app does not call is closed, among them `/link-social`, `/unlink-account`, `/list-accounts`, `/get-access-token`, `/refresh-token` and `/account-info`; `tests/blog-auth.test.mjs` fails when the library serves a route that is neither open on purpose nor closed), so there is nothing to encrypt or rotate in that table. `tests/blog-auth.test.mjs` runs Better Auth's own callback code against a real database to prove it.
 - [ ] The client secret is shown once: straight into Netlify as `AUTH_GOOGLE_CLIENT_SECRET`, then the id as `AUTH_GOOGLE_CLIENT_ID`. Rotation: add a second secret, update Netlify, disable the old, delete it.
-- [ ] Before real readers: move the app to In production only after the owner decides and the policy is published. Until then Google sign-in is for the allowlist.
+- [ ] Before real readers: `AUTH_OPEN_SIGNUP=on` only after the owner approves the policy text and it is published.
 
 ## Zoho ZeptoMail
+
+Optional at launch. With `MAIL_ADAPTER=off` there is no e-mailed code (Google is the only way in and is then required) and an invitation's link is shown once to the inviter instead of mailed. Switch to `zeptomail` once the domain is verified and the policy names the provider: set `ZEPTOMAIL_TOKEN` and `MAIL_FROM_ADDRESS`, then deploy.
 
 - [ ] Sign up (mobile verification), add the domain `rutaopta.org`, create a mail agent and a send-mail token.
 - [ ] DNS in Cloudflare, **DNS only (proxy off)**: the DKIM TXT at the selector ZeptoMail shows and the bounce CNAME it gives. Use a host for the bounce CNAME that no Zoho Campaigns return path uses. **Add no second SPF record**: the apex already has one (`v=spf1 include:zohomail.com include:zcsend.net ~all`); if ZeptoMail ever asks for an include, merge it into that record. DMARC stays at `p=none`.
@@ -272,6 +278,6 @@ If the backup bucket's token leaks, the files are still encrypted, but revoke it
 
 ## Known gaps
 
-- Everything marked "to check on the first real deploy" under mounting, the per-context secret scoping, Neon's exact role behaviour, ZeptoMail's data centre and retention, and R2's bucket location (Automatic unless set at creation) are unverified until someone looks at the consoles.
+- Everything marked "to check on the first real deploy" under mounting, whether the plan lets secrets be flagged (they need explicit contexts, which Free and Personal do not split), Neon's exact role behaviour, ZeptoMail's data centre and retention, and R2's bucket location (Automatic unless set at creation) are unverified until someone looks at the consoles.
 - No uptime or error monitoring exists yet.
 - Revisit Terraform or OpenTofu when the platform arrives or a second operator joins: Cloudflare's provider has had breaking minor releases, Neon's is beta, and Netlify cannot create a site or set a package directory by code, so the gain today is small.
