@@ -1,11 +1,12 @@
 import { ObjectTooLargeError } from './ports';
 
 // Object keys are made by this app (an id and a fixed word), never a client's string; every adapter checks the shape anyway, so no key can
-// leave its prefix or climb out of the stand-in's folder
+// leave its prefix or climb out of the stand-in's folder. uploads/ holds what a browser sent (deleted once processed), staged/ the processed
+// variants of an upload that no editor has published yet; neither has a public address. media/ and og/ do
 export const privatePrefix = 'uploads/';
 const publicPrefixes = ['media/', 'og/'];
 
-const keyPattern = /^(uploads|media|og)(\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/;
+const keyPattern = /^(uploads|staged|media|og)(\/[A-Za-z0-9][A-Za-z0-9._-]*)+$/;
 export const isStorageKey = (key: string) => key.length <= 200 && keyPattern.test(key) && !key.includes('..');
 export const isPublicKey = (key: string) => isStorageKey(key) && publicPrefixes.some((prefix) => key.startsWith(prefix));
 export const isUploadKey = (key: string) => isStorageKey(key) && key.startsWith(privatePrefix);

@@ -26,7 +26,7 @@ const standIn = Object.fromEntries(
     .filter((line) => /^[A-Z_]+=/.test(line))
     .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
 );
-const blank = ['ZEPTOMAIL_TOKEN', 'MAIL_FROM_ADDRESS', 'TURNSTILE_SECRET_KEY', 'NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'ELEVENLABS_API_KEY', 'AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET'];
+const blank = ['CLOUDFLARE_ZONE_ID', 'CLOUDFLARE_PURGE_TOKEN', 'ZEPTOMAIL_TOKEN', 'MAIL_FROM_ADDRESS', 'TURNSTILE_SECRET_KEY', 'NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'ELEVENLABS_API_KEY', 'AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET'];
 const env = {
   ...process.env,
   ...standIn,
@@ -34,6 +34,7 @@ const env = {
   MAIL_ADAPTER: 'stand-in',
   CAPTCHA_ADAPTER: 'stand-in',
   STORAGE_ADAPTER: 'stand-in',
+  CACHE_PURGE_ADAPTER: 'stand-in',
   ILLUSTRATION_ADAPTER: 'stand-in',
   ART_DIRECTOR_ADAPTER: 'stand-in',
   DATABASE_URL: `postgres://postgres@127.0.0.1:${dbPort}/postgres`,

@@ -33,6 +33,11 @@ const schema = z
     R2_SECRET_ACCESS_KEY: optional,
     R2_BUCKET: optional,
     MEDIA_PUBLIC_BASE_URL: z.preprocess(blankToUndefined, z.url().optional()),
+    // No default, on purpose: an unset adapter must stop the boot, not become a purge that does nothing (a default would also slip past the
+    // production build's refusal of *_ADAPTER=stand-in). The token carries the Cache Purge permission on the media zone and nothing else
+    CACHE_PURGE_ADAPTER: adapter(['cloudflare', 'stand-in']),
+    CLOUDFLARE_ZONE_ID: optional,
+    CLOUDFLARE_PURGE_TOKEN: optional,
     ILLUSTRATION_ADAPTER: adapter(['elevenlabs', 'stand-in', 'off']).default('off'),
     ELEVENLABS_API_KEY: optional,
     ART_DIRECTOR_ADAPTER: adapter(['stand-in']).default('stand-in'),
@@ -49,6 +54,7 @@ const schema = z
     need(env.MAIL_ADAPTER === 'zeptomail', ['ZEPTOMAIL_TOKEN', 'MAIL_FROM_ADDRESS']);
     need(env.CAPTCHA_ADAPTER === 'turnstile', ['TURNSTILE_SECRET_KEY', 'NEXT_PUBLIC_TURNSTILE_SITE_KEY']);
     need(env.STORAGE_ADAPTER === 'r2', ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'MEDIA_PUBLIC_BASE_URL']);
+    need(env.CACHE_PURGE_ADAPTER === 'cloudflare', ['CLOUDFLARE_ZONE_ID', 'CLOUDFLARE_PURGE_TOKEN', 'MEDIA_PUBLIC_BASE_URL']);
     need(env.ILLUSTRATION_ADAPTER === 'elevenlabs', ['ELEVENLABS_API_KEY']);
     need(Boolean(env.AUTH_GOOGLE_CLIENT_ID) !== Boolean(env.AUTH_GOOGLE_CLIENT_SECRET), ['AUTH_GOOGLE_CLIENT_ID', 'AUTH_GOOGLE_CLIENT_SECRET']);
     need(env.AUTH_OPEN_SIGNUP === 'off', ['AUTH_ALLOWLIST']);
