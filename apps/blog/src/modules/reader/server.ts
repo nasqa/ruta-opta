@@ -8,7 +8,7 @@ import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slu
 import { env } from '@/shared/env';
 import { parseRichText } from '@/shared/rich-text/validate';
 import { toCover } from './cover';
-import type { AuthorProfile, Byline, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermPage } from './dto';
+import type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermPage } from './dto';
 
 export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
 // The renderer imports Tiptap's static renderer and the extension list: it stays behind this entry point so index.ts, which client code may
@@ -147,8 +147,29 @@ const coverOf = async (mediaId: string | null) => {
   return asset ? toCover(asset, mediaUrl) : null;
 };
 
+// An image with a media id has no address in the body (the media module's variants are drawn from the media origin by construction); any other
+// image has an https: address and must be on that origin
 const imagesFrom = (node: JSONContent, origin: string): boolean =>
-  (node.type !== 'image' || new URL(String(node.attrs?.src)).origin === origin) && (node.content ?? []).every((child) => imagesFrom(child, origin));
+  (node.type !== 'image' || typeof node.attrs?.mediaId === 'string' || new URL(String(node.attrs?.src)).origin === origin) &&
+  (node.content ?? []).every((child) => imagesFrom(child, origin));
+
+const mediaIdsIn = (node: JSONContent): string[] => [...(node.type === 'image' && typeof node.attrs?.mediaId === 'string' ? [node.attrs.mediaId as string] : []), ...(node.content ?? []).flatMap(mediaIdsIn)];
+
+// The pictures a body points at, ready for <picture>: only finished, not deleted uploads. An id with no such asset has no entry, and the body
+// draws nothing for it
+const imagesOf = async (doc: JSONContent): Promise<Record<string, Cover>> => {
+  const ids = [...new Set(mediaIdsIn(doc))];
+  if (ids.length === 0) return {};
+  const rows = await db()
+    .select({ id: mediaAssets.id, alt: mediaAssets.alt, variants: mediaAssets.variants })
+    .from(mediaAssets)
+    .where(and(inArray(mediaAssets.id, ids), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)));
+
+  return Object.fromEntries(rows.flatMap((row) => {
+    const cover = toCover(row, mediaUrl);
+    return cover ? [[row.id, cover]] : [];
+  }));
+};
 
 // A body is shown only if it passes the closed schema and its images come from the media origin. Otherwise the page gets null and says so;
 // the log names the post and the problem, never the content
@@ -165,6 +186,13 @@ const checkedBody = (postId: string, raw: unknown): JSONContent | null => {
   }
 
   return result.doc;
+};
+
+// A body and its pictures, checked the way a reader's page checks them. The desk's preview uses it on a draft, so what an author sees is what a reader will
+export const resolveBody = async (postId: string, raw: unknown): Promise<{ doc: JSONContent; images: Record<string, Cover> } | null> => {
+  const doc = checkedBody(postId, raw);
+
+  return doc ? { doc, images: await imagesOf(doc) } : null;
 };
 
 // A miss is cached too (null), under tags.slugs: publishing a post invalidates that tag, so a slug that was a 404 turns into the post
@@ -185,14 +213,20 @@ export const getPostBySlug = async (locale: string, slug: string): Promise<PostD
     .where(and(published(locale), eq(posts.slug, slug)))
     .limit(1);
   if (!row) return null;
-  const [{ summaries, authorIds }, postTermChips, cover] = await Promise.all([withBylines([row]), termsOf(row.id, row.primaryTopicId, locale), coverOf(row.coverMediaId)]);
+  const [{ summaries, authorIds }, postTermChips, cover, resolved] = await Promise.all([
+    withBylines([row]),
+    termsOf(row.id, row.primaryTopicId, locale),
+    coverOf(row.coverMediaId),
+    resolveBody(row.id, row.body),
+  ]);
   cacheTag(tags.post(row.id), ...authorIds.map(tags.author), ...postTermChips.flatMap((term) => [tags.term(term.id), tags.termPosts(term.id)]));
 
   return {
     ...summaries[0],
     updatedAt: row.updatedAt ?? row.publishedAt ?? new Date(0),
     terms: postTermChips,
-    body: checkedBody(row.id, row.body),
+    body: resolved?.doc ?? null,
+    images: resolved?.images ?? {},
     cover,
     ogImageUrl: row.ogImageKey ? mediaUrl(row.ogImageKey) : null,
   };

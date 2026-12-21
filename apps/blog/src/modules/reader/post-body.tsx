@@ -2,6 +2,7 @@ import 'server-only';
 import type { JSONContent } from '@tiptap/core';
 import { renderToReactElement } from '@tiptap/static-renderer/pm/react';
 import { richTextExtensions } from '@/shared/rich-text/extensions';
+import type { Cover } from './dto';
 import { isAllowedImageSrc, isAllowedLinkHref } from '@/shared/rich-text/uri';
 import styles from './post-body.module.css';
 
@@ -13,7 +14,7 @@ const refuse = (what: string): never => {
 // editor's own (shared/rich-text), so what is drawn is exactly what can be written. Only link and image are drawn by hand, to decide every
 // attribute that reaches the page; the rest uses the extensions' own output. Anything the schema does not know throws: the validator has
 // refused it long before, and this is the second lock
-export const PostBody = ({ doc }: { doc: JSONContent }) => (
+export const PostBody = ({ doc, images = {} }: { doc: JSONContent; images?: Record<string, Cover> }) => (
   <div className={`${styles.body} t-body-lg`}>
     {renderToReactElement({
       extensions: richTextExtensions,
@@ -22,7 +23,21 @@ export const PostBody = ({ doc }: { doc: JSONContent }) => (
         nodeMapping: {
           heading: ({ node, children }) => (node.attrs.level === 2 ? <h2 className="t-heading-lg">{children}</h2> : <h3 className="t-heading-md">{children}</h3>),
           image: ({ node }) => {
-            const { src, alt, width, height } = node.attrs;
+            const { src, alt, width, height, mediaId } = node.attrs;
+            // A picture from the media module: its own variants in <picture>, the alt text of its record. Missing or unfinished: nothing
+            if (typeof mediaId === 'string') {
+              const cover = Object.hasOwn(images, mediaId) ? images[mediaId] : undefined;
+              if (!cover) return <></>;
+              const sizes = '(min-width: 62em) 940px, 100vw';
+              return (
+                <picture>
+                  {cover.sources.map(({ type, srcSet }) => (
+                    <source key={type} type={type} srcSet={srcSet} sizes={sizes} />
+                  ))}
+                  <img src={cover.fallback.src} srcSet={cover.fallback.srcSet} sizes={sizes} width={cover.width} height={cover.height} alt={cover.alt} loading="lazy" decoding="async" className={styles.image} />
+                </picture>
+              );
+            }
             if (!isAllowedImageSrc(src)) return refuse('an image address');
             // Dimensions reserve the space; a picture without them would shift the text under it as it loads
             return <img src={src} alt={alt ?? ''} width={width ?? undefined} height={height ?? undefined} loading="lazy" decoding="async" className={styles.image} />;

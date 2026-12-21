@@ -21,3 +21,6 @@ export const isAllowedLinkHref = (value: unknown) => {
 };
 
 export const isAllowedImageSrc = (value: unknown) => /^https:\/\//i.test(String(value)) && parse(value)?.protocol === 'https:';
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const isMediaId = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
