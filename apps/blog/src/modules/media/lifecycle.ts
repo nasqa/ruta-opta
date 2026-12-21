@@ -219,9 +219,6 @@ export const createMediaLifecycle = ({ db, storage, purge, now = () => new Date(
 
     process,
 
-    // Objects written for an asset that was erased while its upload was being processed: nothing may keep them. Written down, then deleted
-    abandon: async (keys: string[]) => process(await enqueue(db, { reason: 'erase', mediaIds: [], keys })),
-
     // The retry: every row that is due, oldest first, a few at a time (a scheduled function has 30 seconds). Says how many it ran and whether all of them finished
     processPending: async (limit = 25) => {
       const due = await db.select({ id: mediaCleanup.id }).from(mediaCleanup).where(lte(mediaCleanup.nextAttemptAt, now())).orderBy(asc(mediaCleanup.createdAt)).limit(limit);

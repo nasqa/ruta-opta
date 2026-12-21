@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/shared/db/client';
-import { actionLimits, mediaAssets } from '@/shared/db/schema';
+import { actionLimits, mediaAssets, mediaCleanup } from '@/shared/db/schema';
 import type { MediaVariant } from '@/shared/media-variants';
 
 // A person may start this many uploads an hour: a trusted publisher, but an upload URL is a write to a bucket and a decode of a file
@@ -50,6 +50,12 @@ type Ready = {
   authorizationRef: string | null;
 };
 
-// Says whether the row took it: an upload erased while it was being processed stays a tombstone, and the caller must remove what it wrote
-export const completeUpload = async (id: string, ready: Ready, database: Pick<ReturnType<typeof db>, 'update'> = db()) =>
-  (await database.update(mediaAssets).set({ ...ready, status: 'ready', originalKey: null }).where(and(eq(mediaAssets.id, id), isNull(mediaAssets.deletedAt))).returning({ id: mediaAssets.id })).length > 0;
+// Makes the upload ready, and deletes its guard row (the queue's note of the objects the upload wrote) in the same transaction: either both happen or the
+// guard stays and the cleanup removes the objects. Says whether the row took it: an upload erased while it was being processed stays a tombstone
+export const completeUpload = (id: string, ready: Ready, { database = db(), guardId = null }: { database?: Pick<ReturnType<typeof db>, 'transaction'>; guardId?: string | null } = {}) =>
+  database.transaction(async (tx) => {
+    const done = (await tx.update(mediaAssets).set({ ...ready, status: 'ready', originalKey: null }).where(and(eq(mediaAssets.id, id), isNull(mediaAssets.deletedAt))).returning({ id: mediaAssets.id })).length > 0;
+    if (done && guardId) await tx.delete(mediaCleanup).where(eq(mediaCleanup.id, guardId));
+
+    return done;
+  });
