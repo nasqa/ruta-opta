@@ -1,0 +1,36 @@
+.plus {
+  z-index: var(--mantine-z-index-app);
+}
+
+.menu {
+  z-index: var(--mantine-z-index-popover);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-1);
+  min-width: calc(var(--space-9) * 2);
+  padding: var(--space-1);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+  background: var(--color-surface-overlay);
+  box-shadow: var(--shadow-overlay);
+}
+
+.item {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--shape-item);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.item[aria-selected='true'] {
+  background: var(--color-surface-element-hover);
+}
+
+/* A small screen has the docked toolbar, and no margin for the "+" */
+@media (max-width: 48em) {
+  .plus {
+    display: none;
+  }
+}

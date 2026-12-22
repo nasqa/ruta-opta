@@ -760,17 +760,18 @@ test('a card for a post that was unpublished, or published again, while it was d
   assert.deepEqual(purge.calls.flat().sort(), [republished.key, unpublished.key].sort());
 });
 
-test('a card drawn over a cover that changed or was withdrawn meanwhile is queued, not stored', async () => {
+test('a card drawn over a cover that was withdrawn meanwhile is queued, not stored; the draft\'s own cover moving on does not matter', async () => {
   const { storage, media } = setup();
   const owner = await makeUser(db);
   const cover = await makeUpload(db, storage, { owner });
   const made = await publishedWithCard(storage, media, { cover });
 
   await db.update(schema.posts).set({ coverMediaId: null }).where(eq(schema.posts.id, made.post.id));
-  const changed = await store(media, made);
-  assert.equal(await cardOf(made.post), null, 'a cover that changed');
-  await media.process(changed);
-  assert.equal(storage.objects.has(made.key), false);
+  const [before] = await db.select({ at: schema.posts.updatedAt }).from(schema.posts).where(eq(schema.posts.id, made.post.id));
+  await store(media, made);
+  assert.equal(await cardOf(made.post), made.key, 'readers see the revision, not the draft');
+  const [after] = await db.select({ at: schema.posts.updatedAt }).from(schema.posts).where(eq(schema.posts.id, made.post.id));
+  assert.deepEqual(after.at, before.at, 'the version of a writer who is still typing does not move');
 
   const second = await publishedWithCard(storage, media, { cover });
   await db.transaction((tx) => media.eraseIn(tx, [cover.id]));

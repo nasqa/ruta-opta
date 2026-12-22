@@ -28,7 +28,7 @@ const attributeProblem = (kind: 'node' | 'mark', name: string, attrs: Record<str
     if (attrs.mediaId !== undefined && attrs.mediaId !== null) {
       if (!isMediaId(attrs.mediaId) || attrs.src !== undefined && attrs.src !== null) return 'image media id';
     } else if (!isAllowedImageSrc(attrs.src)) return 'image src is not an https: address';
-    return isTextOrNull(attrs.alt, 1000) && isTextOrNull(attrs.title, 1000) && isDimension(attrs.width) && isDimension(attrs.height) ? null : 'image attributes';
+    return isTextOrNull(attrs.alt, 1000) && isTextOrNull(attrs.caption, 1000) && isTextOrNull(attrs.title, 1000) && isDimension(attrs.width) && isDimension(attrs.height) ? null : 'image attributes';
   }
   if (kind === 'node' && name === 'orderedList') return attrs.start === undefined || Number.isInteger(attrs.start) ? null : 'list start';
   if (kind === 'mark' && name === 'link') {

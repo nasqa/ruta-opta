@@ -1,0 +1,38 @@
+import { getLocale, getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
+import { Skeleton } from '@mantine/core';
+import { getMyAccount } from '@/modules/accounts/server';
+import { getActor } from '@/shared/auth/actor';
+import { can } from '@/shared/auth/policy';
+import { paths } from '@/shared/paths';
+import { DeskNav } from './_components/desk-nav';
+import styles from './layout.module.css';
+
+// What the bar offers depends on who is looking: nothing for a visitor or a reader, who get no desk either
+const Bar = async () => {
+  const [locale, t, actor, account] = await Promise.all([getLocale(), getTranslations('Desk'), getActor(), getMyAccount()]);
+  if (!actor || !account || !can(actor, 'post:create')) return null;
+
+  return (
+    <>
+      <DeskNav label={t('title')} items={[{ href: paths.desk(locale), route: '/blog/desk', name: t('posts') }, ...(can(actor, 'team:view') ? [{ href: paths.deskTeam(locale), route: '/blog/desk/team', name: t('team') }] : [])]} />
+      <a className={`${styles.profile} t-label`} href={paths.account(locale)}>
+        {account.displayName ?? account.email}
+      </a>
+    </>
+  );
+};
+
+// The desk has no public header and no footer: it lives outside blog/layout.tsx, in its own route group
+const ListLayout = ({ children }: { children: React.ReactNode }) => (
+  <>
+    <header className={styles.bar}>
+      <Suspense fallback={<Skeleton className={styles.waiting} />}>
+        <Bar />
+      </Suspense>
+    </header>
+    <main className={styles.main}>{children}</main>
+  </>
+);
+
+export default ListLayout;

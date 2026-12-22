@@ -1,0 +1,82 @@
+/* One line at the top of the writing screens, always in view: where you are on the left, what you can do on the right */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--mantine-z-index-app);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--space-8);
+  padding: var(--space-2) var(--space-inset-page);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface-canvas);
+}
+
+.back {
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.back:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* A small square says the state by its fill; the word beside it says it to everyone */
+.status::before {
+  content: '';
+  width: var(--space-2);
+  height: var(--space-2);
+  border: var(--border-width-hairline) solid currentcolor;
+}
+
+.status[data-status='in_review']::before {
+  border-color: var(--color-warning-solid);
+  background: var(--color-warning-solid);
+}
+
+.status[data-status='published']::before {
+  border-color: var(--color-success-solid);
+  background: var(--color-success-solid);
+}
+
+.save {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+@media (max-width: 48em) {
+  .bar {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    padding-inline: var(--space-4);
+  }
+
+  .end {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+
+  .end > :first-child {
+    margin-inline-end: auto;
+  }
+}

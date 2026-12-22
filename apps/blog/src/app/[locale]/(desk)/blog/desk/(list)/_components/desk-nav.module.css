@@ -1,0 +1,25 @@
+.nav {
+  display: flex;
+  gap: var(--space-5);
+}
+
+.link {
+  padding-block: var(--space-2);
+  border-block: var(--border-width-state) solid transparent;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.link:hover,
+.link[aria-current] {
+  color: var(--color-text-primary);
+}
+
+.link[aria-current] {
+  border-block-end-color: var(--color-action-solid);
+}
+
+.link:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}

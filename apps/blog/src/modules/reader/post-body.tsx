@@ -24,19 +24,28 @@ export const PostBody = ({ doc, images = {} }: { doc: JSONContent; images?: Reco
         nodeMapping: {
           heading: ({ node, children }) => (node.attrs.level === 2 ? <h2 className="t-heading-lg">{children}</h2> : <h3 className="t-heading-md">{children}</h3>),
           image: ({ node }) => {
-            const { src, alt, width, height, mediaId } = node.attrs;
+            const { src, alt, width, height, mediaId, caption } = node.attrs;
             // A picture from the media module: its own variants in <picture> and the alt text the body holds (the revision's, not the record's). Missing or unfinished: nothing
             if (typeof mediaId === 'string') {
               if (!Object.hasOwn(images, mediaId)) return <></>;
               const cover = bodyPicture(images[mediaId], alt);
               const sizes = '(min-width: 62em) 940px, 100vw';
-              return (
+              const picture = (
                 <picture>
                   {cover.sources.map(({ type, srcSet }) => (
                     <source key={type} type={type} srcSet={srcSet} sizes={sizes} />
                   ))}
                   <img src={cover.fallback.src} srcSet={cover.fallback.srcSet} sizes={sizes} width={cover.width} height={cover.height} alt={cover.alt} loading="lazy" decoding="async" className={styles.image} />
                 </picture>
+              );
+              // Only a picture with a caption is a figure: the others keep the markup they were published with
+              return caption ? (
+                <figure className={styles.figure}>
+                  {picture}
+                  <figcaption className="t-body-sm">{caption}</figcaption>
+                </figure>
+              ) : (
+                picture
               );
             }
             if (!isAllowedImageSrc(src)) return refuse('an image address');

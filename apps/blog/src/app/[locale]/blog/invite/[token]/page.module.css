@@ -12,10 +12,15 @@
   margin: 0;
 }
 
-.alert {
-  padding: var(--space-inset-container);
-  border: var(--border-width-hairline) solid var(--alert-danger-border);
-  border-radius: var(--shape-item);
-  background: var(--alert-danger-bg);
-  color: var(--alert-danger-fg);
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.account > * {
+  margin: 0;
 }

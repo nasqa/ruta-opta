@@ -15,10 +15,13 @@ type Rules = {
   'post:submit': PostOwnership;
   'post:publish': undefined;
   'post:unpublish': undefined;
+  'post:trash': PostOwnership & { published: boolean };
+  'label:create': undefined;
   'taxonomy:manage': undefined;
   'team:view': undefined;
   'invite:create': { role: Role };
   'invite:revoke': { role: Role };
+  'member:manage': undefined;
   react: undefined;
 };
 export type Action = keyof Rules;
@@ -38,10 +41,16 @@ const rules: { [A in Action]: (actor: Actor, resource: Rules[A]) => boolean } = 
   'post:submit': (actor, post) => atLeast(actor, 'editor') || (atLeast(actor, 'contributor') && owns(actor, post)),
   'post:publish': (actor) => atLeast(actor, 'editor'),
   'post:unpublish': (actor) => atLeast(actor, 'editor'),
+  // Out of sight for 30 days, not gone: whoever started the post, or an editor. A post that readers can see leaves only by an editor's hand
+  'post:trash': (actor, post) => atLeast(actor, 'editor') || (!post.published && atLeast(actor, 'contributor') && post.createdById === actor.userId),
+  // A label is made by typing it, by anyone who writes
+  'label:create': (actor) => atLeast(actor, 'contributor'),
   'taxonomy:manage': (actor) => atLeast(actor, 'editor'),
   'team:view': (actor) => atLeast(actor, 'editor'),
   'invite:create': (actor, { role }) => invitable(actor, role),
   'invite:revoke': (actor, { role }) => invitable(actor, role),
+  // Changing a colleague's role, or taking them off the team
+  'member:manage': (actor) => atLeast(actor, 'admin'),
   // Any signed-in person, a plain reader included
   react: () => true,
 };

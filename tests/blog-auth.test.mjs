@@ -35,7 +35,11 @@ delete process.env.BETTER_AUTH_TRUSTED_ORIGINS;
 // The network ZeptoMail would be reached over: each send is recorded, waits `mailer.delay` and answers `mailer.status`
 const mailer = { delay: 0, status: 200, sent: [] };
 const realFetch = globalThis.fetch;
+// Google's token endpoint: hands back the identity a test puts here, as the ID token Better Auth reads
+let googleIdentity = null;
+const jwt = (claims) => ['{"alg":"none"}', JSON.stringify(claims), ''].map((part) => Buffer.from(part).toString('base64url')).join('.');
 globalThis.fetch = async (input, init) => {
+  if (String(input).startsWith('https://oauth2.googleapis.com/token')) return Response.json({ access_token: 'a', expires_in: 3600, id_token: jwt(googleIdentity), scope: 'openid email profile', token_type: 'Bearer' });
   if (!String(input).startsWith('https://cpaas.zoho.com/')) return realFetch(input, init);
   mailer.sent.push(JSON.parse(init.body).to[0].email_address.address);
   await new Promise((resolve) => setTimeout(resolve, mailer.delay));
@@ -49,6 +53,7 @@ await migrate(db, { migrationsFolder: join(blog, 'drizzle') });
 // db() keeps its pool on globalThis: this one is already there, so the app's code runs against PGlite and never opens a connection
 globalThis.blogDb = db;
 const { auth } = await import(join(blog, 'src/shared/auth/server.ts'));
+const { hashInviteToken, newInviteToken } = await import(join(blog, 'src/modules/accounts/invite-token.ts'));
 const context = await auth.$context;
 
 after(() => client.close());
@@ -234,4 +239,54 @@ test('a mailer that fails, or is slower than the floor, changes neither the answ
   assert.ok(slow.allowed.ms < 2400 && Math.abs(slow.allowed.ms - slow.stranger.ms) < 250, `slow: ${Math.round(slow.allowed.ms)} against ${Math.round(slow.stranger.ms)}`);
   // The slow send was handed over, not dropped: it still finishes (and a late failure is not an unhandled rejection)
   await new Promise((resolve) => setTimeout(resolve, 1800));
+});
+
+// The way in with Google from an invitation, through the routes the browser calls: the sheet's request, and Google's return with the state it was given
+const inviteOf = async (change = {}) => {
+  const token = newInviteToken();
+  const [row] = await db.insert(schema.invites).values({ email: 'invited@example.test', role: 'contributor', tokenHash: hashInviteToken(token), expiresAt: new Date(Date.now() + 60_000), ...change }).returning();
+
+  return { token, row };
+};
+const returnFromGoogle = async (email, headers = {}, body = {}) => {
+  googleIdentity = { iss: 'https://accounts.google.com', aud: 'google-client-id', sub: `google-${email}`, email, email_verified: true, name: 'Someone', exp: 4_000_000_000, iat: 1 };
+  const base = 'https://www.rutaopta.org/api/auth';
+  const started = await auth.handler(new Request(`${base}/sign-in/social`, { method: 'POST', headers: { origin: 'https://www.rutaopta.org', 'content-type': 'application/json', 'x-captcha-response': 'stand-in-captcha-token', ...headers }, body: JSON.stringify({ provider: 'google', callbackURL: '/es/blog', errorCallbackURL: '/es/blog/entrar', ...body }) }));
+  const state = new URL((await started.json()).url).searchParams.get('state');
+  const cookie = started.headers.getSetCookie().map((each) => each.split(';')[0]).join('; ');
+
+  return (await auth.handler(new Request(`${base}/callback/google?code=c&state=${state}`, { headers: { cookie } }))).headers.get('location');
+};
+const accountsOf = async (email) => (await db.select().from(schema.users).where(eq(schema.users.email, email))).length;
+
+test('with the link of an open invitation any Google account may sign up; without it, or with anything less, none outside the list', async () => {
+  const { token, row } = await inviteOf();
+  assert.equal(await returnFromGoogle('any.account@example.test', { 'x-invite-token': token }), '/es/blog');
+  assert.equal(await accountsOf('any.account@example.test'), 1);
+
+  const refused = {
+    'no token': [{}, {}],
+    'a made-up token': [{ 'x-invite-token': newInviteToken() }, {}],
+    'the invitation id, which is no secret': [{ 'x-invite-token': row.id }, {}],
+    'the hash the database holds': [{ 'x-invite-token': row.tokenHash }, {}],
+    'an id slipped into the state by the browser': [{}, { additionalData: { inviteId: row.id, serverContext: { inviteId: row.id } } }],
+  };
+  for (const [name, [headers, body]] of Object.entries(refused)) {
+    const email = `${name.replace(/[^a-z]+/g, '-')}@example.test`;
+    assert.match(await returnFromGoogle(email, headers, body), /error=/, name);
+    assert.equal(await accountsOf(email), 0, name);
+  }
+});
+
+test('a revoked, expired or used invitation opens nothing, and one cancelled while the person is at Google does not either', async () => {
+  for (const [index, change] of [{ revokedAt: new Date() }, { expiresAt: new Date(Date.now() - 1000) }, { acceptedAt: new Date() }].entries()) {
+    const { token } = await inviteOf({ email: `closed-${index}@example.test`, ...change });
+    assert.match(await returnFromGoogle(`late-${index}@example.test`, { 'x-invite-token': token }), /error=/);
+    assert.equal(await accountsOf(`late-${index}@example.test`), 0);
+  }
+  const { row } = await inviteOf({ email: 'cancelled@example.test' });
+  const { inviteIsOpen } = await import(join(blog, 'src/shared/auth/invite-gate.ts'));
+  assert.equal(await inviteIsOpen(row.id), true);
+  await db.update(schema.invites).set({ revokedAt: new Date() }).where(eq(schema.invites.id, row.id));
+  assert.equal(await inviteIsOpen(row.id), false);
 });

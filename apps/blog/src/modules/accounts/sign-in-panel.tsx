@@ -16,6 +16,8 @@ type PanelProps = {
   next: string;
   // Given by a page that read it on the server; a sheet opened from a static page leaves it out and the panel asks /api/auth/sign-in-options
   options?: SignInOptions;
+  // On the invitation page: its token, which lets an address outside the allowlist create the account that will accept it
+  invite?: string;
   // Why a previous attempt ended (Better Auth's redirect back from Google carries it in ?error=)
   error?: SignInErrorKey;
 };
@@ -32,7 +34,7 @@ const loadOptions = () =>
 const sendErrors: Record<Exclude<SendCodeResult, 'sent'>, SignInErrorKey> = { captcha: 'captcha', tooMany: 'tooMany', mail: 'mail', generic: 'generic' };
 const verifyErrors: Record<Exclude<VerifyCodeResult, 'ok' | 'wrong'>, SignInErrorKey> = { tooMany: 'tooMany', notAllowed: 'notAllowed', generic: 'generic' };
 
-const SignInForm = ({ next, options, error: initialError }: Omit<PanelProps, 'options'> & { options: SignInOptions | null }) => {
+const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelProps, 'options'> & { options: SignInOptions | null }) => {
   const t = useTranslations('SignIn');
   const locale = useLocale();
   const { mount, token, failed: captchaFailed, renew } = useCaptcha(options?.captcha ?? null);
@@ -48,7 +50,7 @@ const SignInForm = ({ next, options, error: initialError }: Omit<PanelProps, 'op
     if (!token) return;
     setBusy(true);
     setError(null);
-    const result = await sendCode(email.trim(), token);
+    const result = await sendCode(email.trim(), token, fetch, invite);
     renew();
     setBusy(false);
     if (result === 'sent') {
@@ -70,7 +72,7 @@ const SignInForm = ({ next, options, error: initialError }: Omit<PanelProps, 'op
   const submitCode = async (code: string) => {
     setBusy(true);
     setError(null);
-    const result = await verifyCode(email.trim(), code);
+    const result = await verifyCode(email.trim(), code, fetch, invite);
     if (result === 'ok') {
       // A full navigation, so the next page is rendered with the new session cookie
       window.location.assign(next);
@@ -86,7 +88,7 @@ const SignInForm = ({ next, options, error: initialError }: Omit<PanelProps, 'op
     if (!token) return;
     setBusy(true);
     setError(null);
-    const result = await startGoogle(next, paths.signIn(locale), token);
+    const result = await startGoogle(next, invite ? next : paths.signIn(locale), token, fetch, invite);
     renew();
     if (typeof result === 'object') {
       window.location.assign(result.url);

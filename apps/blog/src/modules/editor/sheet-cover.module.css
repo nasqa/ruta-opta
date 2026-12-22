@@ -1,0 +1,51 @@
+.empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: var(--space-9);
+  padding: var(--space-5);
+  border: var(--border-width-hairline) dashed var(--color-border-interactive);
+  border-radius: var(--shape-container);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.empty:hover,
+.empty[data-over] {
+  background: var(--color-surface-element-hover);
+  color: var(--color-text-primary);
+}
+
+.empty:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.cover {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.cover[data-over] .image {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--shape-container);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.failed {
+  margin: 0;
+  color: var(--color-danger-text);
+}

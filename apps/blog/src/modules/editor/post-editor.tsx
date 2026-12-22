@@ -1,353 +1,557 @@
 'use client';
 
-import { Badge, Button, Drawer, Textarea, TextInput } from '@mantine/core';
+import { Button, Drawer, Modal, Textarea } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import type { JSONContent } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { useTranslations } from 'next-intl';
-import { type ReactNode, useRef, useState } from 'react';
-import { isAllowedLinkHref } from '@/shared/rich-text/uri';
-import { savePost, submitPost, withdrawPost } from './actions';
+import { useFormatter, useTranslations } from 'next-intl';
+import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { addLabel, savePost, submitPost, withdrawPost } from './actions';
 import { plainBody } from './body-images';
-import { type Details, DetailsPanel } from './details-panel';
-import type { DeskPost, EditorError, StepResult, TaxonomyOptions, WithdrawResult } from './dto';
-import { editorExtensions } from './editor-extensions';
-import { EditorToolbar } from './editor-toolbar';
-import { ImageWithdraw } from './image-withdraw';
+import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
+import dialog from './dialog.module.css';
+import type { DeskPost, EditorCover, EditorError, StepResult, TaxonomyOptions, TermOption, TrashResult, WithdrawResult } from './dto';
+import bar from './editor-bar.module.css';
+import { editorExtensions } from './editor-extensions';
+import { DockedToolbar, SelectionMenu } from './format-menu';
+import { HistorySection } from './history-section';
+import { ImageWithdraw } from './image-withdraw';
+import { type InsertKeys, InsertMenu } from './insert-menu';
+import { LinkDialog } from './link-dialog';
+import { PhotoContext } from './photo-context';
+import { type UploadPhoto, createPhotoStore } from './photo-store';
 import styles from './post-editor.module.css';
-import { PublishDialog } from './publish-dialog';
+import { type Details, PropertiesPanel } from './properties-panel';
+import panel from './properties-panel.module.css';
+import { type Blocker, PublishDialog } from './publish-dialog';
+import { missingFor } from './readiness';
+import { SheetCover } from './sheet-cover';
+import { deriveSummary } from './summary';
 import { useAutosave } from './use-autosave';
-
-export type InsertedImage = { mediaId: string; src: string; width: number; height: number; alt: string; people: boolean };
-export type ImageDialogSlot = (props: { opened: boolean; onClose: () => void; onInserted: (image: InsertedImage) => void }) => ReactNode;
+import { linesOf } from './version-text';
 
 type Props = {
   post: DeskPost;
   options: TaxonomyOptions;
-  // The image dialog belongs to the media module, which this one does not import: the route hands it in
-  imageDialog: ImageDialogSlot;
-  // Publishing has one more gate than this module knows (the illustrations' review), and modules do not import each other: the route hands in the
-  // action, which is this module's publishPost (server.ts) with the gate
+  // The media module sends the photos and the illustrations' review and the public copies of the pictures belong to publishing; this module knows neither, so
+  // the route hands in what it needs of them
+  uploadPhoto: UploadPhoto;
+  accept: string;
   publishAction: (input: unknown) => Promise<StepResult>;
-  // Unpublishing and withdrawing an image also need the media module (the public copies of the pictures), so the route hands those in as well
   unpublishAction: (input: unknown) => Promise<StepResult>;
   withdrawImageAction: (input: unknown) => Promise<WithdrawResult>;
-  // The illustrations panel, rendered by the route (another module's component): shown below the details when the person may use it
+  trashAction: (input: unknown) => Promise<TrashResult>;
+  // The illustrations panel, rendered by the route (another module's component): shown in the properties when the person may use it
   illustrations?: ReactNode;
-  // `live` has `slug-placeholder` where the post's slug goes: the slug is only known after the first publish, and addresses come from paths.ts
-  links: { desk: string; preview: string; live: string };
+  // `live` has `slug-placeholder` where the post's slug goes: it is only known after the first publish, and addresses come from paths.ts
+  links: { desk: string; trashed: string; self: string; preview: string; live: string; signIn: string };
 };
 
-type Draft = { id: string; title: string; summary: string; body: JSONContent; format: Details['format']; taxonomy: { authorIds: string[]; termIds: string[]; primaryTopicId: string | null } };
-
-// The editor shows a picture through an address it is given for display; the stored body holds only the media id
-const withSources = (node: JSONContent, images: DeskPost['images']): JSONContent =>
-  node.type === 'image' && typeof node.attrs?.mediaId === 'string'
-    ? { ...node, attrs: { ...node.attrs, src: images[node.attrs.mediaId]?.src ?? null } }
-    : node.content
-      ? { ...node, content: node.content.map((child) => withSources(child, images)) }
-      : node;
+type Fields = Details & { title: string; summary: string; cover?: { mediaId: string; alt: string } | null };
+type Draft = Parameters<typeof missingFor>[0] & { id: string; summary: string; format: Details['format']; cover?: Fields['cover'] };
 
 // The module-level save function the autosave hook reads once
-const saveDraft = (draft: Draft, version: string) => savePost({ ...draft, version });
+const saveDraft = (draft: Draft, version: string | null, { overOther }: { overOther: boolean }) => savePost({ ...draft, version, overOther });
 
-const toDetails = (post: DeskPost, options: TaxonomyOptions): Details => {
-  const topicIds = new Set(options.topics.map((topic) => topic.id));
-  const territoryIds = new Set(options.territories.map((territory) => territory.id));
-  const { taxonomy } = post;
+const toDetails = ({ format, taxonomy }: DeskPost, { labels, territories }: TaxonomyOptions): Details => ({
+  format,
+  // The first label leads: it is the one over the title
+  labels: [...new Set([...(taxonomy.primaryTopicId ? [taxonomy.primaryTopicId] : []), ...taxonomy.termIds])].flatMap((id) => labels.find((label) => label.id === id) ?? []),
+  territoryIds: taxonomy.termIds.filter((id) => territories.some((territory) => territory.id === id)),
+  authorIds: taxonomy.authorIds,
+});
 
-  return {
-    format: post.format,
-    primaryTopicId: taxonomy.primaryTopicId,
-    topicIds: taxonomy.termIds.filter((id) => topicIds.has(id) && id !== taxonomy.primaryTopicId),
-    territoryIds: taxonomy.termIds.filter((id) => territoryIds.has(id)),
-    authorIds: taxonomy.authorIds,
-  };
-};
+const imagesOf = (files: FileList | undefined | null) => [...(files ?? [])].filter((file) => file.type.startsWith('image/'));
+const isFileDrag = (event: DragEvent) => event.dataTransfer.types.includes('Files');
+const sameName = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0;
 
-export const PostEditor = ({ post, options, imageDialog, publishAction, unpublishAction, withdrawImageAction, illustrations, links }: Props) => {
+export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, links }: Props) => {
   const t = useTranslations('Editor');
-  const autosave = useAutosave<Draft>(saveDraft, post.version);
+  const format = useFormatter();
+  // The post as it was when the screen opened. A Server Action may render the route again, and a blank sheet would then come with another id
+  const [post] = useState(initial);
+  const [photos] = useState(() => createPhotoStore({ upload: uploadPhoto }));
+  const autosave = useAutosave<Draft>(saveDraft, {
+    initialVersion: post.version,
+    // The blank sheet is a post now: a reload must find it
+    onFirstSave: () => window.history.replaceState(null, '', links.self),
+    alsoBusy: photos.uploading,
+  });
   const [title, setTitle] = useState(post.title);
   const [summary, setSummary] = useState(post.summary);
   const [details, setDetails] = useState(() => toDetails(post, options));
-  const fields = useRef({ title: post.title, summary: post.summary, details });
+  const [labels, setLabels] = useState(options.labels);
+  const [labelProblem, setLabelProblem] = useState<string | null>(null);
+  const [cover, setCoverState] = useState<EditorCover | null>(post.cover);
+  const [pendingCover, setPendingCover] = useState<string | null>(null);
+  const fields = useRef<Fields>({ ...details, title: post.title, summary: post.summary });
+  const coverAlt = useRef(post.cover?.alt ?? null);
   const [status, setStatus] = useState(post.status);
   const [slug, setSlug] = useState(post.slug);
-  const [peopleImages, setPeopleImages] = useState(post.peopleImages);
-  const [imageOpen, setImageOpen] = useState(false);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [linkValue, setLinkValue] = useState('');
-  const [linkInvalid, setLinkInvalid] = useState(false);
-  const [publishOpen, setPublishOpen] = useState(false);
-  const [unpublishOpen, setUnpublishOpen] = useState(false);
+  const [changed, setChanged] = useState(post.unpublishedChanges || post.changedSinceSubmit);
+  const [started, setStarted] = useState(post.version !== null);
+  const [derived, setDerived] = useState(() => deriveSummary(post.body));
+  const wide = useMediaQuery('(min-width: 62em)');
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [open, setOpen] = useState<'link' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
+  const [blockers, setBlockers] = useState<Blocker[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<EditorError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [changedSincePublish, setChangedSincePublish] = useState(post.unpublishedChanges);
+  const picker = useRef<HTMLInputElement>(null);
+  const picking = useRef<'cover' | 'body'>('body');
+  const insertKeys = useRef<InsertKeys>(null);
+  const titleInput = useRef<HTMLTextAreaElement>(null);
+  const [extensions] = useState(() => editorExtensions(t('body.placeholder')));
 
   const draftOf = (body: JSONContent): Draft => {
-    const { title: nextTitle, summary: nextSummary, details: next } = fields.current;
+    const { labels: chosen, territoryIds, authorIds, ...rest } = fields.current;
 
     return {
+      ...rest,
       id: post.id,
-      title: nextTitle,
-      summary: nextSummary,
-      body: plainBody(body),
-      format: next.format,
-      taxonomy: { authorIds: next.authorIds, termIds: [...new Set([...next.topicIds, ...next.territoryIds])], primaryTopicId: next.primaryTopicId },
+      body: photos.settle(plainBody(body)),
+      taxonomy: { authorIds, termIds: [...new Set([...chosen.map((label) => label.id), ...territoryIds])], primaryTopicId: chosen[0]?.id ?? null },
+      coverAlt: coverAlt.current,
     };
   };
 
   const editor = useEditor({
-    extensions: editorExtensions(t('body.placeholder')),
-    content: withSources(post.body, post.images),
+    extensions,
+    content: post.body,
     editable: post.can.edit,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: `${styles.prose} t-body-lg`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
-      // An image pasted from elsewhere has no media id; the server would refuse it, so it never gets in
-      transformPastedHTML: (html) => html.replace(/<img\b[^>]*>/gi, ''),
+      handleKeyDown: (_view, event) => {
+        if (insertKeys.current?.onKeyDown(event)) return true;
+        if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return false;
+        event.preventDefault();
+        setOpen('link');
+
+        return true;
+      },
+      handlePaste: (_view, event) => {
+        // A copied photo comes as a file; text copied with its pictures (a document, a web page) comes as HTML, and its words are what matters
+        const files = imagesOf(event.clipboardData?.files);
+        if (files.length === 0 || event.clipboardData?.getData('text/plain')) return false;
+        insertPhotos(files);
+
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = imagesOf(event.dataTransfer?.files);
+        if (moved || files.length === 0) return false;
+        event.preventDefault();
+        insertPhotos(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+
+        return true;
+      },
+      // A picture of another page cannot come with its text: it is left out, and the person is told, never in silence
+      transformPastedHTML: (html) => {
+        let lost = 0;
+        const kept = html.replace(/<img\b[^>]*>/gi, (tag) => {
+          const own = /\sdata-media-id="[0-9a-f-]{36}"/i.test(tag) || photos.get(/\ssrc="(blob:[^"]*)"/i.exec(tag)?.[1] ?? '') !== undefined;
+          if (!own) lost += 1;
+
+          return own ? tag : '';
+        });
+        if (lost > 0) setNotice(t('pastedPhotos', { count: lost }));
+
+        return kept;
+      },
     },
     onUpdate: ({ editor: current }) => {
-      setChangedSincePublish(true);
-      autosave.schedule(draftOf(current.getJSON()));
+      const body = current.getJSON();
+      setDerived(deriveSummary(body));
+      touch(body);
     },
   });
 
-  const edit = (patch: Partial<typeof fields.current>) => {
+  function touch(body: JSONContent) {
+    setChanged(true);
+    setStarted(true);
+    autosave.schedule(draftOf(body));
+  }
+  const edit = (patch: Partial<Fields>) => {
     fields.current = { ...fields.current, ...patch };
-    setChangedSincePublish(true);
-    autosave.schedule(draftOf(editor?.getJSON() ?? post.body));
+    touch(editor?.getJSON() ?? post.body);
   };
+  const changeTitle = (typed: string) => {
+    const value = typed.replace(/\n/g, ' ');
+    setTitle(value);
+    edit({ title: value });
+  };
+  // On a slow phone a title can be typed on the blank sheet before the page has its handlers: it is in the field and nowhere else, until it is read here
+  const readEarlyTitle = useEffectEvent(() => {
+    const typed = titleInput.current?.value ?? '';
+    if (typed && typed !== fields.current.title) changeTitle(typed);
+  });
+  useEffect(() => readEarlyTitle(), []);
   const changeDetails = (patch: Partial<Details>) => {
-    const next = { ...fields.current.details, ...patch };
-    setDetails(next);
-    edit({ details: next });
+    setDetails((before) => ({ ...before, ...patch }));
+    edit(patch);
   };
 
-  const insertImage = (image: InsertedImage) => {
-    editor?.chain().focus().insertContent({ type: 'image', attrs: { mediaId: image.mediaId, src: image.src, alt: image.alt, width: image.width, height: image.height } }).run();
-    if (image.people) setPeopleImages((count) => count + 1);
+  function insertPhotos(files: File[], at?: number) {
+    if (!editor) return;
+    let to = at;
+    for (const file of files) {
+      const { name, done } = photos.add(file);
+      const picture = { type: 'image', attrs: { src: name } };
+      if (to === undefined) editor.chain().focus().insertContent(picture).run();
+      else editor.chain().focus().insertContentAt(to, picture).run();
+      to = undefined;
+      void done.then((image) => image && !editor.isDestroyed && touch(editor.getJSON()));
+    }
+  }
+  const setCover = (next: EditorCover | null) => {
+    setCoverState(next);
+    setPendingCover(null);
+    coverAlt.current = next?.alt ?? null;
+    edit({ cover: next && { mediaId: next.mediaId, alt: next.alt } });
+  };
+  const uploadCover = (file: File) => {
+    const { name, done } = photos.add(file);
+    setPendingCover(name);
+    void done.then((image) => image && setCover({ mediaId: image.mediaId, src: name, alt: '' }));
+  };
+  const pick = (what: 'cover' | 'body') => {
+    picking.current = what;
+    picker.current?.click();
+  };
+  const picked = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = imagesOf(event.currentTarget.files);
+    event.currentTarget.value = '';
+    if (picking.current === 'cover') files.slice(0, 1).forEach(uploadCover);
+    else insertPhotos(files);
   };
 
-  const applyLink = () => {
-    if (!isAllowedLinkHref(linkValue.trim())) return setLinkInvalid(true);
-    editor?.chain().focus().extendMarkRange('link').setLink({ href: linkValue.trim() }).run();
-    setLinkOpen(false);
-  };
-  const openLink = () => {
-    setLinkValue(String(editor?.getAttributes('link').href ?? ''));
-    setLinkInvalid(false);
-    setLinkOpen(true);
+  // The field gives names. One that is not a label yet becomes one; the field goes back to what it had if that fails
+  const changeLabels = async (names: string[]) => {
+    setLabelProblem(null);
+    const chosen: TermOption[] = [];
+    for (const name of names) {
+      const known = labels.find((label) => sameName(label.name, name));
+      const made = known ? null : await addLabel({ name }).catch(() => null);
+      const label = known ?? (made?.status === 'ok' ? made.label : null);
+      if (!label) {
+        setLabelProblem(t(made?.status === 'error' && made.error === 'limit' ? 'details.labelLimit' : 'details.labelFailed'));
+        continue;
+      }
+      if (!known) setLabels((all) => (all.some((each) => each.id === label.id) ? all : [...all, label]));
+      if (!chosen.some((each) => each.id === label.id)) chosen.push(label);
+    }
+    changeDetails({ labels: chosen });
   };
 
-  const errorText = (error: EditorError | null) => (error ? t(`errors.${error}`) : null);
+  // What stands between the text and its readers, from what is on the screen right now
+  const findBlockers = (): Blocker[] => [...missingFor(draftOf(editor?.getJSON() ?? post.body)).filter((item) => item !== 'body' || !photos.uploading()), ...(photos.uploading() ? (['photos'] as const) : [])];
 
   // Saves what is typed, then runs a step that changes the post's state; the step's own version becomes the one later saves start from
   const move = async (step: (input: { id: string; version: string }) => Promise<StepResult>, done?: (result: Extract<StepResult, { status: 'ok' }>) => void) => {
     setBusy(true);
     setProblem(null);
     setNotice(null);
-    if (!(await autosave.flush())) {
-      setBusy(false);
-      return setProblem('unavailable');
-    }
-    const result = await step({ id: post.id, version: autosave.version() }).catch((): StepResult => ({ status: 'error', error: 'unavailable' }));
+    const saved = await autosave.flush();
+    const version = autosave.version();
+    const result: StepResult = saved && version ? await step({ id: post.id, version }).catch(() => ({ status: 'error', error: 'unavailable' })) : { status: 'error', error: 'unavailable' };
     setBusy(false);
-    if (result.status === 'error') return setProblem(result.error);
+    if (result.status === 'error') {
+      if (result.missing) setBlockers(result.missing);
+      return setProblem(result.error);
+    }
     autosave.adopt(result.version);
     setStatus(result.postStatus);
     setSlug(result.slug);
+    setOpen(null);
     if (result.warning) setNotice(t('warnings.cleanup'));
     done?.(result);
   };
-
-  const publish = async (peopleConfirmed: boolean) => {
-    await move(
-      (input) => publishAction({ ...input, peopleConfirmed }),
-      () => {
-        setPublishOpen(false);
-        setChangedSincePublish(false);
-      },
-    );
+  const submit = () => {
+    const found = findBlockers();
+    setBlockers(found);
+    if (found.length > 0) return setOpen('submit');
+    void move(submitPost, () => {
+      setChanged(false);
+      setNotice(t('submitted'));
+    });
+  };
+  const askPublish = () => {
+    setProblem(null);
+    setBlockers(findBlockers());
+    setOpen('publish');
+  };
+  const fix = (item: Blocker) => {
+    setOpen(null);
+    if (item === 'authors') setPropertiesOpen(true);
+    // After the dialog has let go of the focus
+    setTimeout(() => {
+      const empty = (selector: string) => [...document.querySelectorAll<HTMLInputElement>(selector)].find((input) => !input.value.trim());
+      if (item === 'title') titleInput.current?.focus();
+      if (item === 'body') editor?.commands.focus('end');
+      if (item === 'alt') empty('[data-photo-alt]')?.focus();
+      if (item === 'coverAlt') empty('[data-cover-alt]')?.focus();
+      if (item === 'authors') document.querySelector<HTMLElement>('[data-authors] input, [data-authors] button')?.focus();
+    }, 250);
+  };
+  const trash = async () => {
+    setBusy(true);
+    await autosave.flush();
+    const result = await trashAction({ id: post.id }).catch((): TrashResult => ({ status: 'error', error: 'unavailable' }));
+    if (result.status === 'ok') return window.location.assign(links.trashed);
+    setBusy(false);
+    setProblem(result.error);
+  };
+  const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    event.preventDefault();
+    void autosave.flush().then((saved) => saved && window.location.assign(href));
   };
 
-  const missing = autosave.missing ?? post.missing;
-  const disabled = !post.can.edit || autosave.state === 'conflict';
   const live = status === 'published';
-  const bylines = details.authorIds.flatMap((id) => options.authors.find((author) => author.id === id)?.name ?? []);
-  const topic = options.topics.find((item) => item.id === details.primaryTopicId)?.name ?? null;
-  const saveText = { saved: t('save.saved'), saving: t('save.saving'), unsaved: t('save.unsaved'), failed: t('save.failed'), conflict: t('save.conflict') }[autosave.state];
-  const shownProblem = errorText(problem ?? (autosave.state === 'failed' || autosave.state === 'conflict' ? autosave.error : null));
+  const frozen = !post.can.edit || autosave.state === 'conflict';
+  const liveLink = live && slug ? links.live.replace('slug-placeholder', slug) : null;
+  // The one thing to do next: nothing but reading it when what is live is what is here
+  const primary = live && (!changed || !post.can.publish) ? 'view' : post.can.publish ? 'publish' : 'submit';
+  const primaryLabel = { publish: live ? t('actions.republish') : t('actions.publish'), submit: status === 'in_review' ? t('actions.submitAgain') : t('actions.submit'), view: t('actions.viewLive') }[primary];
 
-  return (
-    <div className={styles.page}>
-      <div className={styles.bar}>
-        <a className="t-body-md" href={links.desk}>
-          {t('actions.back')}
-        </a>
-        <span className={styles.barEnd}>
-          <Badge variant="light">{t(`status.${status}`)}</Badge>
-          <span role="status" aria-live="polite" className="t-body-sm" data-testid="save-state" data-state={autosave.state} data-error={autosave.error ?? undefined}>
-            {saveText}
-          </span>
-        </span>
-      </div>
-      <Textarea
-        classNames={{ input: `${styles.titleInput} t-display-md` }}
-        variant="unstyled"
-        autosize
-        minRows={1}
-        aria-label={t('title.label')}
-        placeholder={t('title.placeholder')}
-        maxLength={limits.title}
-        value={title}
-        disabled={disabled}
-        onChange={(event) => {
-          const value = event.currentTarget.value.replace(/\n/g, ' ');
-          setTitle(value);
-          edit({ title: value });
-        }}
-      />
-      <Textarea
-        label={t('summary.label')}
-        description={t('summary.description')}
-        placeholder={t('summary.placeholder')}
-        autosize
-        minRows={2}
-        maxLength={limits.summary}
-        value={summary}
-        disabled={disabled}
-        onChange={(event) => {
-          setSummary(event.currentTarget.value);
-          edit({ summary: event.currentTarget.value });
-        }}
-      />
-      <div className={styles.body}>
-        <EditorContent editor={editor} />
-      </div>
-      {post.can.edit && editor && <EditorToolbar editor={editor} onLink={openLink} onImage={() => setImageOpen(true)} />}
-      <DetailsPanel details={details} options={options} viewer={post.viewer} disabled={disabled} onChange={changeDetails} />
+  const tools = useMemo(
+    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover }),
+    // setCover only touches refs and setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [photos, post, cover?.mediaId, editor],
+  );
+
+  const bylines = details.authorIds.flatMap((id) => options.authors.find((author) => author.id === id)?.name ?? []);
+  const shownProblem = problem ?? (autosave.state === 'failed' ? autosave.error : null);
+  const properties = (
+    <PropertiesPanel
+      details={details}
+      labels={labels}
+      options={options}
+      viewer={post.viewer}
+      summary={summary}
+      derivedSummary={derived}
+      disabled={frozen}
+      labelProblem={labelProblem}
+      onChange={changeDetails}
+      onLabels={(names) => void changeLabels(names)}
+      onSummary={(value) => {
+        setSummary(value);
+        edit({ summary: value });
+      }}
+    >
+      {started && (
+        <HistorySection postId={post.id} settle={async () => ((await autosave.flush()) ? autosave.version() : null)} onRestored={() => window.location.reload()} />
+      )}
       {illustrations}
       {post.can.withdrawImage && (
-        <ImageWithdraw
-          images={post.withdrawable}
-          postId={post.id}
-          action={withdrawImageAction}
-          settle={autosave.flush}
-          // The server rewrote the draft (the picture is out of it, the version moved): the screen starts over from what is saved
-          onWithdrawn={() => window.location.reload()}
-        />
+        // The server rewrites the draft (the picture is out of it, the version moved): the screen starts over from what is saved
+        <ImageWithdraw images={post.withdrawable} postId={post.id} action={withdrawImageAction} settle={autosave.flush} onWithdrawn={() => window.location.reload()} />
       )}
-      {shownProblem && (
-        <p role="alert" className={`${styles.alert} t-body-md`}>
-          {shownProblem}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className={`${styles.notice} t-body-md`}>
-          {notice}
-        </p>
-      )}
-      {missing.length > 0 && status !== 'published' && (
-        <div className={styles.missing}>
-          <p className="t-title">{t('missing.title')}</p>
-          <ul>
-            {missing.map((item) => (
-              <li key={item}>{t(`missing.items.${item}`)}</li>
-            ))}
-          </ul>
+      {started && (
+        <div className={panel.section}>
+          {!wide && (
+            <Button component="a" size="sm" href={links.preview} variant="default" onClick={(event: MouseEvent<HTMLAnchorElement>) => follow(event, links.preview)}>
+              {t('actions.preview')}
+            </Button>
+          )}
+          {status === 'in_review' && post.can.submit && (
+            <Button type="button" size="sm" variant="default" loading={busy} onClick={() => void move(withdrawPost)}>
+              {t('actions.withdraw')}
+            </Button>
+          )}
+          {live && post.can.publish && (
+            <Button type="button" size="sm" variant="default" onClick={() => setOpen('unpublish')}>
+              {t('actions.unpublish')}
+            </Button>
+          )}
+          {(live ? post.can.publish : post.can.trash) && (
+            <Button type="button" size="sm" variant="default" onClick={() => (live ? setOpen('trash') : void trash())}>
+              {t('actions.trash')}
+            </Button>
+          )}
         </div>
       )}
-      {live && changedSincePublish && <p className="t-body-sm">{t('pending')}</p>}
-      <div className={styles.actions}>
-        <Button component="a" href={links.preview} variant="default" onClick={(event) => void autosave.flush().then((saved) => !saved && event.preventDefault())}>
-          {t('actions.preview')}
-        </Button>
-        {post.can.submit && (
-          <Button type="button" loading={busy} disabled={missing.length > 0} onClick={() => void move(submitPost, () => setNotice(t('submitted')))}>
-            {t('actions.submit')}
+    </PropertiesPanel>
+  );
+
+  return (
+    <div
+      className={styles.page}
+      data-properties={(wide && propertiesOpen) || undefined}
+      // A photo let go beside the sheet must not make the browser leave the page and open it
+      onDragOver={(event) => isFileDrag(event) && event.preventDefault()}
+      onDrop={(event) => {
+        if (event.defaultPrevented || !isFileDrag(event)) return;
+        event.preventDefault();
+        if (!frozen) insertPhotos(imagesOf(event.dataTransfer.files), editor?.state.doc.content.size);
+      }}
+    >
+      <header className={bar.bar}>
+        <a className={`${bar.back} t-label`} href={links.desk} onClick={(event) => follow(event, links.desk)}>
+          {t('actions.back')}
+        </a>
+        <span className={`${bar.status} t-body-sm`} data-status={status}>
+          {t(`status.${status}`)}
+        </span>
+        <span role="status" aria-live="polite" className={`${bar.save} t-body-sm`} data-testid="save-state" data-state={autosave.state} data-error={autosave.error ?? undefined}>
+          {started && t(`save.${autosave.state}`)}
+        </span>
+        <span className={bar.end}>
+          <Button type="button" variant="subtle" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen((before) => !before)}>
+            {t('actions.properties')}
           </Button>
-        )}
-        {post.can.withdraw && (
-          <Button type="button" variant="default" loading={busy} onClick={() => void move(withdrawPost)}>
-            {t('actions.withdraw')}
+          <Button component="a" href={links.preview} variant="subtle" className={styles.preview} data-disabled={!started || undefined} aria-disabled={!started || undefined} onClick={(event) => (started ? follow(event, links.preview) : event.preventDefault())}>
+            {t('actions.preview')}
           </Button>
+          {primary === 'view' ? (
+            liveLink && (
+              <Button component="a" href={liveLink} data-testid="primary">
+                {primaryLabel}
+              </Button>
+            )
+          ) : (
+            <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} data-testid="primary">
+              {primaryLabel}
+            </Button>
+          )}
+        </span>
+      </header>
+
+      <main className={styles.sheet}>
+        {autosave.state === 'signedOut' && (
+          <div role="alert" className={`${styles.alert} t-body-md`}>
+            <p>{t('signedOut.text')}</p>
+            <span className={styles.row}>
+              <Button component="a" size="sm" href={links.signIn} target="_blank" rel="noopener">
+                {t('signedOut.signIn')}
+              </Button>
+              <Button type="button" size="sm" variant="default" onClick={() => void autosave.resume()}>
+                {t('signedOut.retry')}
+              </Button>
+            </span>
+          </div>
         )}
-        {post.can.publish && (
-          <Button type="button" disabled={missing.length > 0 || busy} onClick={() => setPublishOpen(true)}>
-            {live ? t('actions.republish') : t('actions.publish')}
-          </Button>
+        {shownProblem && open !== 'publish' && (
+          <p role="alert" className={`${styles.alert} t-body-md`}>
+            {t(`errors.${shownProblem}`)}
+          </p>
         )}
-        {post.can.unpublish && live && (
-          <Button type="button" variant="default" disabled={busy} onClick={() => setUnpublishOpen(true)}>
-            {t('actions.unpublish')}
-          </Button>
+        {post.note && status === 'draft' && (
+          <aside className={`${styles.note} t-body-md`} aria-label={t('returned')}>
+            <p className="t-title">{t('returned')}</p>
+            <p>{post.note}</p>
+          </aside>
         )}
-        {live && slug && (
-          <Button component="a" href={links.live.replace('slug-placeholder', slug)} variant="default">
-            {t('actions.viewLive')}
-          </Button>
+        {(notice || autosave.droppedImages > 0) && (
+          <p role="status" className={`${styles.note} t-body-md`}>
+            {notice ?? t('droppedPhotos', { count: autosave.droppedImages })}
+          </p>
         )}
-      </div>
-      {imageDialog({ opened: imageOpen, onClose: () => setImageOpen(false), onInserted: insertImage })}
-      <Drawer opened={linkOpen} onClose={() => setLinkOpen(false)} position="bottom" size="auto" radius="lg" title={t('link.title')}>
-        <form
-          className={styles.dialog}
-          noValidate
-          onSubmit={(event) => {
+
+        <SheetCover cover={cover} pending={pendingCover} store={photos} disabled={frozen} onPick={() => pick('cover')} onDrop={uploadCover} onAlt={(alt) => cover && setCover({ ...cover, alt })} onRemove={() => (pendingCover ? setPendingCover(null) : setCover(null))} />
+        <button type="button" className={`${styles.label} t-overline`} onClick={() => setPropertiesOpen(true)}>
+          {details.labels[0]?.name ?? t('addLabel')}
+        </button>
+        <Textarea
+          ref={titleInput}
+          classNames={{ input: `${styles.title} t-display-lg` }}
+          variant="unstyled"
+          autosize
+          minRows={1}
+          autoFocus={post.version === null}
+          aria-label={t('title.label')}
+          placeholder={t('title.placeholder')}
+          maxLength={limits.title}
+          value={title}
+          disabled={frozen}
+          onChange={(event) => changeTitle(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.metaKey || event.ctrlKey) return;
             event.preventDefault();
-            applyLink();
+            // At once: the focus command alone waits for the next frame, and a fast typist's first letter would stay in the title
+            editor?.view.focus();
+            editor?.commands.focus('start');
           }}
-        >
-          <TextInput label={t('link.label')} description={t('link.description')} value={linkValue} error={linkInvalid ? t('link.invalid') : undefined} onChange={(event) => setLinkValue(event.currentTarget.value)} data-autofocus />
-          <div className={styles.row}>
-            <Button type="submit">{t('link.apply')}</Button>
-            <Button
-              type="button"
-              variant="default"
-              onClick={() => {
-                editor?.chain().focus().extendMarkRange('link').unsetLink().run();
-                setLinkOpen(false);
-              }}
-            >
-              {t('link.remove')}
-            </Button>
-            <Button type="button" variant="default" onClick={() => setLinkOpen(false)}>
-              {t('link.cancel')}
-            </Button>
+        />
+        {bylines.length > 0 && <p className={`${styles.byline} t-body-sm`}>{t('card.by', { names: format.list(bylines) })}</p>}
+        <PhotoContext value={tools}>
+          <div className={styles.body}>
+            <EditorContent editor={editor} />
+            {post.can.edit && editor && (
+              <>
+                <SelectionMenu editor={editor} onLink={() => setOpen('link')} />
+                <InsertMenu editor={editor} onPhoto={() => pick('body')} keys={insertKeys} />
+              </>
+            )}
           </div>
-        </form>
-      </Drawer>
+        </PhotoContext>
+        {post.can.edit && editor && <DockedToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+        <input ref={picker} type="file" accept={accept} multiple hidden onChange={picked} data-testid="photo-file" />
+      </main>
+
+      {wide ? (
+        propertiesOpen && (
+          <aside className={styles.properties} aria-label={t('actions.properties')}>
+            {properties}
+          </aside>
+        )
+      ) : (
+        <Drawer opened={propertiesOpen} onClose={() => setPropertiesOpen(false)} position="right" title={t('actions.properties')}>
+          {properties}
+        </Drawer>
+      )}
+
+      {editor && <LinkDialog editor={editor} opened={open === 'link'} onClose={() => setOpen(null)} />}
       <PublishDialog
-        opened={publishOpen}
-        onClose={() => setPublishOpen(false)}
+        opened={open === 'submit' || open === 'publish'}
+        onClose={() => {
+          setOpen(null);
+          setProblem(null);
+        }}
         postId={post.id}
-        republish={live}
-        everPublished={post.everPublished || live}
-        bylines={bylines}
-        topic={topic}
-        askPeople={peopleImages > 0 || problem === 'people'}
+        mode={open === 'submit' ? 'submit' : live ? 'republish' : 'publish'}
+        missing={blockers}
+        onFix={fix}
         busy={busy}
-        error={errorText(problem)}
+        error={problem && problem !== 'incomplete' ? t(`errors.${problem}`) : null}
         settled={autosave.flush}
-        onConfirm={(peopleConfirmed) => void publish(peopleConfirmed)}
+        onConfirm={() => void move(publishAction, () => setChanged(false))}
       />
-      <Drawer opened={unpublishOpen} onClose={() => setUnpublishOpen(false)} position="bottom" size="auto" radius="lg" title={t('unpublishDialog.title')}>
-        <div className={styles.dialog}>
-          <p className="t-body-md">{t('unpublishDialog.text')}</p>
-          <div className={styles.row}>
-            <Button type="button" loading={busy} onClick={() => void move(unpublishAction, () => setUnpublishOpen(false))}>
-              {t('unpublishDialog.confirm')}
-            </Button>
-            <Button type="button" variant="default" onClick={() => setUnpublishOpen(false)} disabled={busy}>
-              {t('unpublishDialog.cancel')}
+      <Modal opened={open === 'unpublish' || open === 'trash'} onClose={() => setOpen(null)} title={t(open === 'trash' ? 'trashDialog.title' : 'unpublishDialog.title')} centered>
+        <div className={dialog.body}>
+          <p className="t-body-md">{t(open === 'trash' ? 'trashDialog.text' : 'unpublishDialog.text')}</p>
+          <div className={dialog.row}>
+            <Button type="button" loading={busy} onClick={() => void (open === 'trash' ? trash() : move(unpublishAction))}>
+              {t(open === 'trash' ? 'trashDialog.confirm' : 'unpublishDialog.confirm')}
             </Button>
           </div>
         </div>
-      </Drawer>
+      </Modal>
+      <CompareDialog
+        opened={autosave.state === 'conflict'}
+        title={t('conflict.title')}
+        busy={busy}
+        sides={
+          autosave.conflict && [
+            { name: t('conflict.mine'), text: { title, lines: linesOf(editor?.getJSON() ?? post.body), at: autosave.conflict.seenAt, by: null }, action: { label: t('conflict.keepMine'), onClick: () => void autosave.resume(autosave.conflict?.version) } },
+            {
+              name: t('conflict.other'),
+              text: autosave.conflict.current,
+              action: {
+                label: t('conflict.keepOther'),
+                onClick: () => {
+                  autosave.discard();
+                  window.location.reload();
+                },
+              },
+            },
+          ]
+        }
+      />
     </div>
   );
 };

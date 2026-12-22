@@ -20,7 +20,7 @@ export const reactionKind = pgEnum('reaction_kind', ['apoyo']);
 export const mediaKind = pgEnum('media_kind', ['upload', 'illustration', 'og']);
 export const mediaStatus = pgEnum('media_status', ['pending', 'processing', 'ready', 'rejected']);
 export const peoplePresence = pgEnum('people_presence', ['none', 'authorized']);
-export const revisionKind = pgEnum('revision_kind', ['snapshot', 'submitted', 'published']);
+export const revisionKind = pgEnum('revision_kind', ['snapshot', 'submitted', 'published', 'conflict']);
 export const generationStatus = pgEnum('generation_status', ['pending', 'succeeded', 'failed', 'deferred']);
 
 // Better Auth's models (property names are its field names; ids come from advanced.database.generateId = newId)
@@ -181,8 +181,9 @@ export const mediaAssets = pgTable(
     height: integer('height'),
     contentHash: text('content_hash'),
     alt: text('alt').notNull().default(''),
-    // A photo shows no identifiable person, or one whose written authorization the editor checked (reference kept outside the repo)
-    peoplePresence: peoplePresence('people_presence').notNull().default('none'),
+    // Null: nobody was asked whether people appear, which is every upload since the writer's redesign. The two values are answers given before it, and
+    // the reference of an authorization goes with the second
+    peoplePresence: peoplePresence('people_presence'),
     authorizationRef: text('authorization_ref'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -207,6 +208,8 @@ export const posts = pgTable(
     summary: text('summary').notNull().default(''),
     body: jsonb('body').notNull().default({ type: 'doc', content: [] }),
     coverMediaId: uuid('cover_media_id').references(() => mediaAssets.id, { onDelete: 'set null' }),
+    // The cover's description as the writer typed it for this post; null for a cover set by the illustrations, whose own record has it
+    coverAlt: text('cover_alt'),
     // Published state: post_terms, post_authors and primary_topic_id change only in the publish and unpublish actions. The working draft's
     // choices live in draft_taxonomy, so editing a published post changes nothing public until it is published again
     primaryTopicId: uuid('primary_topic_id').references(() => terms.id),
@@ -248,6 +251,8 @@ export const postRevisions = pgTable(
     coverAlt: text('cover_alt'),
     // The byline and terms as published with this revision (audit; readers use post_authors and post_terms)
     taxonomy: jsonb('taxonomy').$type<{ authorIds: string[]; termIds: string[]; primaryTopicId: string | null }>().notNull(),
+    // Why an editor returned a submitted revision; null on every other one
+    note: text('note'),
     createdById: uuid('created_by_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },

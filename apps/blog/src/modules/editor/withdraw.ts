@@ -51,7 +51,7 @@ export const clearMediaIn = async (tx: Db, mediaIds: string[], now: Date, rows: 
   for (const row of rows) {
     await tx
       .update(posts)
-      .set({ body: removeImages(row.body as JSONContent, ids), coverMediaId: row.coverMediaId && ids.has(row.coverMediaId) ? null : row.coverMediaId, updatedAt: now })
+      .set({ body: removeImages(row.body as JSONContent, ids), ...(row.coverMediaId && ids.has(row.coverMediaId) ? { coverMediaId: null, coverAlt: null } : {}), updatedAt: now })
       .where(eq(posts.id, row.id));
   }
 };

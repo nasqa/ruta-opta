@@ -95,22 +95,23 @@ test('with sign-up open, anyone\'s first Google sign-in makes a reader account, 
   }
 });
 
-test('a publisher comes from an invitation: Google sign-in with the invited address, then accepting it, raises the role and makes the byline', async () => {
+test('a publisher comes from an invitation: whichever account opens the link accepts it, once, and signs as it chooses', async () => {
   const [admin] = await db.insert(schema.users).values({ name: 'Admin', email: 'admin@example.test', emailVerified: true, role: 'admin' }).returning();
-  const created = await createInviteRecord({ userId: admin.id, role: 'admin', authorId: null }, { email: 'writer@example.test', role: 'contributor', handle: 'new-writer', displayName: 'New Writer' });
+  const created = await createInviteRecord({ userId: admin.id, role: 'admin', authorId: null }, { email: 'writer@example.test', role: 'contributor' });
   assert.equal(created.ok, true);
 
-  // Someone signed in with another Google account cannot take it
+  // Another Google account than the address it was sent to
   assert.equal((await signInWithGoogle('google-other', 'other@example.test')).error, null);
-  assert.deepEqual(await acceptInviteRecord((await userByEmail('other@example.test')).id, 'other@example.test', created.token), { ok: false, error: 'wrongAccount' });
+  const other = await userByEmail('other@example.test');
+  assert.equal(other.role, 'reader', 'signing in alone gives no publishing role');
+  const byline = { displayName: 'New Writer', handle: 'new-writer' };
+  assert.deepEqual(await acceptInviteRecord(other.id, byline, created.token), { ok: true, handle: 'new-writer' });
+  assert.equal((await userByEmail('other@example.test')).role, 'contributor');
+  const [profile] = await db.select().from(schema.authors).where(eq(schema.authors.userId, other.id));
+  assert.deepEqual([profile.handle, profile.displayName], ['new-writer', 'New Writer']);
 
   assert.equal((await signInWithGoogle('google-writer', 'writer@example.test')).error, null);
-  const writer = await userByEmail('writer@example.test');
-  assert.equal(writer.role, 'reader', 'signing in alone gives no publishing role');
-  assert.deepEqual(await acceptInviteRecord(writer.id, writer.email, created.token), { ok: true, handle: 'new-writer' });
-  assert.equal((await userByEmail('writer@example.test')).role, 'contributor');
-  const [byline] = await db.select().from(schema.authors).where(eq(schema.authors.userId, writer.id));
-  assert.deepEqual([byline.handle, byline.displayName], ['new-writer', 'New Writer']);
+  assert.deepEqual(await acceptInviteRecord((await userByEmail('writer@example.test')).id, { displayName: 'Late', handle: 'late' }, created.token), { ok: false, error: 'unavailable' });
 });
 
 // grant-role.mjs without --precreate only updates a person who already signed in. A row it makes in advance has an unconfirmed address, and

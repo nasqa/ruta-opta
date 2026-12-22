@@ -1,98 +1,96 @@
 'use client';
 
-import { Button, Checkbox, Drawer, Image, Skeleton } from '@mantine/core';
+import { Button, Image, Modal, Skeleton } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { previewOgCard } from './actions';
-import styles from './post-editor.module.css';
+import dialog from './dialog.module.css';
+import type { Missing } from './readiness';
+
+export type Blocker = Missing | 'photos';
 
 type Props = {
   opened: boolean;
   onClose: () => void;
   postId: string;
-  republish: boolean;
-  everPublished: boolean;
-  bylines: string[];
-  topic: string | null;
-  askPeople: boolean;
+  // Publishing what was submitted, not the draft
+  revisionId?: string;
+  mode: 'submit' | 'publish' | 'republish';
+  missing: Blocker[];
+  // Takes the person to what is missing; without it (the review) the list only says it
+  onFix?: (item: Blocker) => void;
   busy: boolean;
   error: string | null;
   // Saves what is typed and resolves once the server holds it, so the card below is drawn from the saved text
   settled: () => Promise<boolean>;
-  onConfirm: (peopleConfirmed: boolean) => void;
+  onConfirm: () => void;
 };
 
-type Card = { status: 'loading' } | { status: 'ready'; dataUrl: string } | { status: 'failed' };
+type Card = { status: 'loading' } | { status: 'ready'; dataUrl: string; address: string } | { status: 'failed' };
 
 // Mounted only while the dialog is open, so every opening draws the card again from what was saved a moment ago
-const CardPreview = ({ postId, settled }: Pick<Props, 'postId' | 'settled'>) => {
+const CardPreview = ({ postId, revisionId, settled }: Pick<Props, 'postId' | 'revisionId' | 'settled'>) => {
   const t = useTranslations('Editor.publish');
   const [card, setCard] = useState<Card>({ status: 'loading' });
 
   useEffect(() => {
     let current = true;
     void settled()
-      .then((saved) => (saved ? previewOgCard({ id: postId }) : null))
-      .then((result) => current && setCard(result?.status === 'ok' ? { status: 'ready', dataUrl: result.dataUrl } : { status: 'failed' }))
+      .then((saved) => (saved ? previewOgCard({ id: postId, revisionId }) : null))
+      .then((result) => current && setCard(result?.status === 'ok' ? { status: 'ready', dataUrl: result.dataUrl, address: result.address } : { status: 'failed' }))
       .catch(() => current && setCard({ status: 'failed' }));
 
     return () => {
       current = false;
     };
-  }, [postId, settled]);
+  }, [postId, revisionId, settled]);
+
+  if (card.status === 'loading') return <Skeleton className={dialog.card} aria-label={t('cardLoading')} />;
+  if (card.status === 'failed') return <p className="t-body-sm">{t('cardFailed')}</p>;
 
   return (
-    <div className={styles.card} aria-live="polite">
-      <p className="t-title">{t('card')}</p>
-      {card.status === 'loading' && <Skeleton className={styles.cardImage} aria-label={t('cardLoading')} />}
-      {card.status === 'ready' && <Image className={styles.cardImage} src={card.dataUrl} alt="" />}
-      {card.status === 'failed' && <p className="t-body-sm">{t('cardFailed')}</p>}
-    </div>
+    <>
+      <Image className={dialog.card} src={card.dataUrl} alt={t('card')} />
+      <p className={`${dialog.address} t-body-sm`}>{t('address', { address: card.address.replace(/^https?:\/\//, '') })}</p>
+    </>
   );
 };
 
-// What publishing does, said before it is done: the card people will see when it is shared, who signs it, where it goes, and, when a picture shows
-// people, a box the editor ticks to say the written authorization is on file
-export const PublishDialog = ({ opened, onClose, postId, republish, everPublished, bylines, topic, askPeople, busy, error, settled, onConfirm }: Props) => {
+// What is missing, each with the way to it; or, when nothing is, the card people will see and the address the post will keep, and the button that does it
+export const PublishDialog = ({ opened, onClose, postId, revisionId, mode, missing, onFix, busy, error, settled, onConfirm }: Props) => {
   const t = useTranslations('Editor.publish');
-  const [people, setPeople] = useState(false);
 
   return (
-    <Drawer opened={opened} onClose={busy ? () => undefined : onClose} position="bottom" size="auto" radius="lg" title={republish ? t('republishTitle') : t('title')}>
-      <div className={styles.dialog}>
-        <p className="t-body-md">{t('intro')}</p>
-        <CardPreview postId={postId} settled={settled} />
-        <dl className={styles.facts}>
-          <dt className="t-title">{t('byline')}</dt>
-          <dd className="t-body-md">{bylines.join(', ')}</dd>
-          {topic && (
-            <>
-              <dt className="t-title">{t('topic')}</dt>
-              <dd className="t-body-md">{topic}</dd>
-            </>
-          )}
-          {!everPublished && (
-            <>
-              <dt className="t-title">{t('address')}</dt>
-              <dd className="t-body-md">{t('addressFirst')}</dd>
-            </>
-          )}
-        </dl>
-        {askPeople && <Checkbox label={t('people')} checked={people} onChange={(event) => setPeople(event.currentTarget.checked)} />}
+    <Modal opened={opened} onClose={busy ? () => undefined : onClose} title={missing.length > 0 ? t('missingTitle') : t(`titles.${mode}`)} centered returnFocus={missing.length === 0}>
+      <div className={dialog.body}>
+        {missing.length > 0 && (
+          <ul className={dialog.missing}>
+            {missing.map((item) => (
+              <li key={item} className="t-body-md">
+                {t(`missing.${item}`)}
+                {onFix && item !== 'photos' && (
+                  <Button type="button" size="compact-md" variant="default" onClick={() => onFix(item)}>
+                    {t(`fix.${item}`)}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {missing.length === 0 && mode !== 'submit' && <CardPreview postId={postId} revisionId={revisionId} settled={settled} />}
         {error && (
-          <p role="alert" className={`${styles.alert} t-body-md`}>
+          <p role="alert" className={`${dialog.alert} t-body-md`}>
             {error}
           </p>
         )}
-        <div className={styles.row}>
-          <Button type="button" loading={busy} disabled={askPeople && !people} onClick={() => onConfirm(people)}>
-            {t('confirm')}
-          </Button>
-          <Button type="button" variant="default" onClick={onClose} disabled={busy}>
-            {t('cancel')}
-          </Button>
-        </div>
+        {missing.length === 0 && (
+          <div className={dialog.row}>
+            <Button type="button" loading={busy} onClick={onConfirm} data-autofocus>
+              {t(`confirm.${mode}`)}
+            </Button>
+          </div>
+        )}
       </div>
-    </Drawer>
+    </Modal>
   );
 };

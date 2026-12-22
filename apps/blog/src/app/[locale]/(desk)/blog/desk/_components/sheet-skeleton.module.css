@@ -1,0 +1,12 @@
+.bar {
+  height: var(--space-8);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.sheet {
+  display: grid;
+  gap: var(--space-4);
+  max-width: calc(var(--mantine-breakpoint-xs) + var(--space-7) * 2);
+  margin-inline: auto;
+  padding: var(--space-7);
+}

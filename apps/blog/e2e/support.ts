@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test as base, type Page, type TestInfo } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Locator, test as base, type Page, type TestInfo } from '@playwright/test';
 import pg from 'pg';
 import sharp from 'sharp';
 import { mediaBase } from '../scripts/e2e-data.mjs';
@@ -37,13 +37,27 @@ export const people = [
 // editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
 // after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader
 export const editorProjects = ['editor-desktop', 'editor-phone'] as const;
-export const editorPeople = ['chief', 'writer', 'bystander', 'illustrator', 'passerby'] as const;
+export const editorPeople = [
+  'chief', 'writer', 'bystander', 'illustrator', 'passerby',
+  // writer.spec.ts: one person per test, because tests run side by side and a new sign-in code replaces the one before it
+  'founder', 'drafter', 'rival', 'leaver', 'paster', 'keyboard', 'tidier', 'looker', 'boss', 'mate', 'reviewer', 'author',
+] as const;
 export const allowlist = [
   ...lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`)),
   ...editorProjects.flatMap((project) => editorPeople.map((person) => `${project}-${person}@example.test`)),
 ];
 
-export const address = (info: TestInfo, person: (typeof people)[number] | (typeof editorPeople)[number] | 'stranger') => `${info.project.name}-${person}@example.test`;
+// 'stranger' and 'newcomer' are on no list: the first never gets in, the second only with an invitation
+export const address = (info: TestInfo, person: (typeof people)[number] | (typeof editorPeople)[number] | 'stranger' | 'newcomer') => `${info.project.name}-${person}@example.test`;
+
+// A person who writes, ready to: the role, and the byline the desk asks for on a first visit
+export const makeWriter = async (email: string, role: 'contributor' | 'editor' | 'admin', name: string) => {
+  grantRole(email, role);
+  const handle = email.split('@')[0]?.slice(0, 30).replace(/-+$/, '') ?? '';
+  await withDb((db) => db.query('insert into authors (id, user_id, handle, display_name) select gen_random_uuid(), id, $2, $3 from users where email = $1 on conflict do nothing', [email, handle, name]));
+
+  return { handle, name };
+};
 
 type Mail = { file: string; to: string; subject: string; text: string; html?: string };
 const readOutbox = (): Mail[] => {
@@ -147,3 +161,56 @@ export const onceOnly = () =>
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop-light', 'the same on every project: it runs once');
   });
+
+// The desk's writing screen (editor.spec.ts, writer.spec.ts)
+// The browser's side of the media origin: the stand-in store's own files (media/ and og/), so what a page shows is what the server wrote
+export const serveMedia = async (context: BrowserContext, base: string) =>
+  context.route(`${mediaBase}**`, async (route) => {
+    const key = new URL(route.request().url()).pathname.slice(1);
+    const answer = /^(media|og)\//.test(key) ? await context.request.get(`${base}/blog-static/standin-media/${key}`) : null;
+    if (!answer) return route.fulfill({ status: 404 });
+    return route.fulfill({ status: answer.status(), headers: answer.headers(), body: await answer.body() });
+  });
+
+export const newVisitor = async (browser: Browser, info: TestInfo, base: string) => {
+  const context = await browser.newContext({ ...info.project.use, baseURL: base });
+  await serveMedia(context, base);
+
+  return { context, page: await context.newPage() };
+};
+
+// A phone photo as a phone writes it: sideways, with the place it was taken in its metadata
+export const photo = () =>
+  sharp({ create: { width: 800, height: 1200, channels: 3, background: { r: 120, g: 140, b: 110 }, noise: { type: 'gaussian', mean: 128, sigma: 40 } } })
+    .jpeg({ quality: 88 })
+    .withMetadata({ orientation: 6, exif: { IFD0: { Make: 'PixelTest', ImageDescription: 'caption with a name' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '4/1 36/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '74/1 5/1 0/1' } } })
+    .toBuffer();
+
+export const titleOf = (page: Page) => page.getByRole('textbox', { name: 'Título', exact: true });
+export const bodyOf = (page: Page) => page.getByRole('textbox', { name: 'Texto de la entrada' });
+export const primaryOf = (page: Page) => page.getByTestId('primary').filter({ visible: true });
+// Only the one on the screen: while React reveals a Suspense boundary the same markup also sits in a hidden container at the end of <body>
+export const saved = (page: Page) => expect(page.getByTestId('save-state').filter({ hasText: /./, visible: true })).toHaveAttribute('data-state', 'saved', { timeout: 15_000 });
+
+// A file let go over an element, as the browser hands it: the picker's own dialog is not involved
+export const dropFile = async (target: Locator, file: { name: string; mimeType: string; buffer: Buffer }) => {
+  const transfer = await target.page().evaluateHandle(
+    ({ name, mimeType, base64 }) => {
+      const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], name, { type: mimeType }));
+      return data;
+    },
+    { name: file.name, mimeType: file.mimeType, base64: file.buffer.toString('base64') },
+  );
+  const box = await target.boundingBox();
+  const at = { clientX: (box?.x ?? 0) + (box?.width ?? 0) / 2, clientY: (box?.y ?? 0) + Math.min(20, (box?.height ?? 0) / 2) };
+  await target.dispatchEvent('dragover', { dataTransfer: transfer, ...at });
+  await target.dispatchEvent('drop', { dataTransfer: transfer, ...at });
+};
+
+// How many times a person presses something: the measure the redesign is held to
+export const countingClicks = () => {
+  let clicks = 0;
+
+  return { click: async (target: Locator) => ((clicks += 1), await target.click()), count: () => clicks };
+};

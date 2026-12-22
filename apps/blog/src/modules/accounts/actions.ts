@@ -10,14 +10,16 @@ import { auth } from '@/shared/auth/server';
 import { tags } from '@/shared/cache-tags';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
+import { redirect } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import { deleteAccountRecord } from './account-deletion';
-import type { AcceptState, DeleteAccountResult, InviteFormState } from './invite-state';
+import { createByline } from './bylines';
+import type { BylineState, DeleteAccountResult, InviteFormState, TeamResult } from './invite-state';
 import { buildInviteMail } from './invite-mail';
-import { inviteInput } from './invite-input';
+import { bylineInput, inviteInput } from './invite-input';
 import { isInviteToken } from './invite-token';
-import { acceptInviteRecord, createInviteRecord, deleteInviteRecord, revokeInviteRecord } from './invites';
-import { getMyAccount } from './server';
+import { acceptInviteRecord, createInviteRecord, deleteInviteRecord, renewInviteRecord, revokeInviteRecord } from './invites';
+import { changeRole } from './team';
 
 const locale = routing.defaultLocale;
 
@@ -51,32 +53,72 @@ export const createInvite = async (_state: InviteFormState, formData: FormData):
   return { status: 'sent', email: parsed.data.email };
 };
 
-const revokeInput = z.object({ id: z.uuid() });
+const idInput = z.object({ id: z.uuid() });
 
-export const revokeInvite = async (formData: FormData): Promise<void> => {
+export const revokeInvite = async (input: unknown): Promise<TeamResult> => {
   const actor = await getActor();
-  const parsed = revokeInput.safeParse(Object.fromEntries(formData));
-  if (!actor || !can(actor, 'team:view') || !parsed.success) return;
-  await revokeInviteRecord(actor, parsed.data.id);
+  const parsed = idInput.safeParse(input);
+  if (!actor || !can(actor, 'team:view') || !parsed.success) return { status: 'error', error: 'forbidden' };
+  const outcome = await revokeInviteRecord(actor, parsed.data.id);
   refresh();
+
+  return outcome === 'revoked' ? { status: 'ok' } : { status: 'error', error: outcome };
 };
 
-const acceptInput = z.object({ token: z.string().refine(isInviteToken) });
+export const renewInvite = async (input: unknown): Promise<TeamResult> => {
+  const actor = await getActor();
+  const parsed = idInput.safeParse(input);
+  if (!actor || !can(actor, 'team:view') || !parsed.success) return { status: 'error', error: 'forbidden' };
+  const renewed = await renewInviteRecord(actor, parsed.data.id);
+  if (!renewed) return { status: 'error', error: 'missing' };
+  refresh();
 
-// The person signs in first (with the invited address), then taps accept: the link alone never changes a role, and a mail scanner that opens it
-// changes nothing. The new profile's handle was chosen by the inviter and never changes
-export const acceptInvite = async (_state: AcceptState, formData: FormData): Promise<AcceptState> => {
+  return { status: 'ok', link: new URL(paths.invite(locale, renewed.token), siteUrl()).href };
+};
+
+const memberInput = z.object({ id: z.uuid(), role: z.enum(['contributor', 'editor', 'admin', 'reader']) });
+
+// 'reader' takes the person off the team
+export const setMemberRole = async (input: unknown): Promise<TeamResult> => {
+  const actor = await getActor();
+  const parsed = memberInput.safeParse(input);
+  if (!actor || !can(actor, 'member:manage') || !parsed.success) return { status: 'error', error: 'forbidden' };
+  const outcome = await changeRole(actor, parsed.data.id, parsed.data.role);
+  refresh();
+
+  return outcome === 'done' ? { status: 'ok' } : { status: 'error', error: outcome };
+};
+
+const acceptInput = bylineInput.extend({ token: z.string().refine(isInviteToken) });
+
+// The person signs in first, sees which account will accept and how it will sign, and confirms: the link alone never changes a role, and a mail
+// scanner that opens it changes nothing. It ends on a blank sheet
+export const acceptInvite = async (_state: BylineState, formData: FormData): Promise<BylineState> => {
   const parsed = acceptInput.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { status: 'error', error: 'unavailable' };
-  const [actor, account] = await Promise.all([getActor(), getMyAccount()]);
-  if (!actor || !account) return { status: 'error', error: 'signIn' };
-
-  const accepted = await acceptInviteRecord(actor.userId, account.email, parsed.data.token);
-  if (!accepted.ok) return { status: 'error', error: accepted.error };
-  // No refresh(): the page would re-render with an invitation that is no longer open and drop the confirmation
+  if (!parsed.success) return { status: 'error', error: 'invalid' };
+  const actor = await getActor();
+  if (!actor) return { status: 'error', error: 'signIn' };
+  const { token, ...byline } = parsed.data;
+  const accepted = await acceptInviteRecord(actor.userId, byline, token);
+  if (!accepted.ok) return accepted.error === 'handleTaken' ? { status: 'handleTaken', handle: accepted.handle } : { status: 'error', error: accepted.error };
   revalidateTag(tags.slugs, 'max');
 
-  return { status: 'accepted', handle: accepted.handle };
+  return redirect({ href: '/blog/desk/new', locale });
+};
+
+// Someone who may write and has no profile yet (an admin raised by scripts/grant-role.mjs): the one question of the first visit
+export const saveByline = async (_state: BylineState, formData: FormData): Promise<BylineState> => {
+  const parsed = bylineInput.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: 'error', error: 'invalid' };
+  const actor = await getActor();
+  if (!actor) return { status: 'error', error: 'signIn' };
+  if (!can(actor, 'post:create')) return { status: 'error', error: 'forbidden' };
+  const signed = await createByline(actor.userId, parsed.data);
+  if (!signed.ok) return { status: 'handleTaken', handle: signed.handle };
+  revalidateTag(tags.slugs, 'max');
+  refresh();
+
+  return { status: 'idle' };
 };
 
 // The one way to delete an account (Better Auth's own deleteUser is closed): it also settles the byline, the invitations and the audit trail.

@@ -11,10 +11,15 @@ const sharp = createRequire(join(blog, 'package.json'))('sharp');
 const editor = (file) => import(join(blog, 'src/modules/editor', file));
 
 const { chooseSlug } = await editor('slug-choice.ts');
-const { checkTaxonomy } = await editor('taxonomy.ts');
+const { keepValid } = await editor('taxonomy.ts');
 const { missingFor } = await editor('readiness.ts');
-const { mediaIdsOf, normalizeImages, plainBody, strayImages, textOf } = await editor('body-images.ts');
-const { revisionColumns } = await editor('revision-columns.ts');
+const { deriveSummary, summaryOf } = await editor('summary.ts');
+const { linkAddress } = await editor('link-address.ts');
+const { linesOf } = await editor('version-text.ts');
+const { createPhotoStore } = await editor('photo-store.ts');
+const { summaryLeads } = await import(join(blog, 'src/modules/reader/lead.ts'));
+const { mediaIdsOf, normalizeImages, plainBody, textOf } = await editor('body-images.ts');
+const { differs, revisionColumns } = await editor('revision-columns.ts');
 const { bodyPicture, coverPicture } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
 const none = new Set();
@@ -43,41 +48,92 @@ const facts = { topicIds: new Set(['t1', 't2']), territoryIds: new Set(['r1']), 
 const contributor = { role: 'contributor', authorId: 'a1' };
 const editorActor = { role: 'editor', authorId: null };
 
-test('a draft keeps to active authors and terms, with the primary topic among them and no repeats', () => {
-  const ok = checkTaxonomy({ authorIds: ['a1', 'a1', 'a2'], termIds: ['r1', 'r1'], primaryTopicId: 't1' }, facts, contributor);
-  assert.deepEqual(ok, { ok: true, taxonomy: { authorIds: ['a1', 'a2'], termIds: ['r1', 't1'], primaryTopicId: 't1' } });
-  assert.deepEqual(checkTaxonomy({ authorIds: ['a1', 'zz'], termIds: [], primaryTopicId: null }, facts, contributor), { ok: false, problem: 'authors' });
-  assert.deepEqual(checkTaxonomy({ authorIds: ['a1'], termIds: ['zz'], primaryTopicId: null }, facts, contributor), { ok: false, problem: 'terms' });
-  assert.deepEqual(checkTaxonomy({ authorIds: ['a1'], termIds: [], primaryTopicId: 'r1' }, facts, contributor), { ok: false, problem: 'primary' });
-  assert.deepEqual(checkTaxonomy({ authorIds: ['a1'], termIds: Array.from({ length: 13 }, (_, index) => `x${index}`), primaryTopicId: null }, facts, contributor), { ok: false, problem: 'terms' });
+test('a draft keeps to active authors and terms, with the first label leading and no repeats: it corrects and never refuses', () => {
+  assert.deepEqual(keepValid({ authorIds: ['a1', 'a1', 'a2'], termIds: ['r1', 'r1'], primaryTopicId: 't1' }, facts, contributor), { authorIds: ['a1', 'a2'], termIds: ['t1', 'r1'], primaryTopicId: 't1' });
+  assert.deepEqual(keepValid({ authorIds: ['a1', 'gone'], termIds: ['retired', 't2'], primaryTopicId: 'retired' }, facts, contributor), { authorIds: ['a1'], termIds: ['t2'], primaryTopicId: 't2' });
+  assert.deepEqual(keepValid({ authorIds: ['a1'], termIds: ['r1'], primaryTopicId: null }, facts, contributor), { authorIds: ['a1'], termIds: ['r1'], primaryTopicId: null }, 'a territory is not a label');
 });
 
-test('a contributor cannot sign a post without their own byline, an editor can sign it as anyone', () => {
-  assert.deepEqual(checkTaxonomy({ authorIds: ['a2'], termIds: [], primaryTopicId: null }, facts, contributor), { ok: false, problem: 'byline' });
-  assert.equal(checkTaxonomy({ authorIds: ['a2'], termIds: [], primaryTopicId: null }, facts, editorActor).ok, true);
-  assert.equal(checkTaxonomy({ authorIds: [], termIds: [], primaryTopicId: null }, facts, editorActor).ok, true);
+test('a contributor always signs their own post, an editor may sign it as anyone', () => {
+  assert.deepEqual(keepValid({ authorIds: ['a2'], termIds: [], primaryTopicId: null }, facts, contributor).authorIds, ['a1', 'a2']);
+  assert.deepEqual(keepValid({ authorIds: ['a2'], termIds: [], primaryTopicId: null }, facts, editorActor).authorIds, ['a2']);
+  assert.deepEqual(keepValid({ authorIds: [], termIds: [], primaryTopicId: null }, facts, editorActor).authorIds, []);
 });
 
 const paragraph = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 const doc = (...content) => ({ type: 'doc', content });
-const longText = 'Una historia contada con calma, desde el territorio y con las voces de quienes la viven cada día.';
-const ready = { title: 'Rutas de paz', summary: 'Cómo una vereda tejió su ruta de regreso a la escuela.', body: doc(paragraph(longText)), taxonomy: { authorIds: ['a1'], termIds: ['t1'], primaryTopicId: 't1' } };
+const picture = (attrs) => ({ type: 'image', attrs: { mediaId: 'm1', ...attrs } });
+const ready = { title: 'Paz', body: doc(paragraph('Sí.')), taxonomy: { authorIds: ['a1'], termIds: [], primaryTopicId: null }, coverAlt: null };
 
-test('a post is ready with a title, a summary, enough body, a primary topic and a byline; territory is optional', () => {
+test('a post is ready with any title, any text and somebody who signs: no minimum, and labels are never asked for', () => {
   assert.deepEqual(missingFor(ready), []);
-  assert.deepEqual(missingFor({ ...ready, title: ' ab ', summary: 'corto', body: doc(paragraph('hola')), taxonomy: { authorIds: [], termIds: [], primaryTopicId: null } }), ['title', 'summary', 'body', 'topic', 'authors']);
+  assert.deepEqual(missingFor({ ...ready, title: ' ', body: doc({ type: 'paragraph' }), taxonomy: { ...ready.taxonomy, authorIds: [] } }), ['title', 'body', 'authors']);
 });
 
-test('body images are references: the stored node is the media id with the asset facts, whatever the client sent', () => {
-  const body = doc(paragraph('antes'), { type: 'image', attrs: { mediaId: 'm1', src: 'http://evil.example/x.png', alt: 'lo que sea', width: 1, height: 1, title: 'x' } }, paragraph('después'));
+test('every picture needs its description before the post goes out, the cover too', () => {
+  assert.deepEqual(missingFor({ ...ready, body: doc(picture({ alt: ' ' })) }), ['alt']);
+  assert.deepEqual(missingFor({ ...ready, body: doc(picture({ alt: 'Un río' })) }), [], 'a picture alone is something to read');
+  assert.deepEqual(missingFor({ ...ready, coverAlt: '' }), ['coverAlt']);
+});
+
+test('the summary nobody wrote is the first sentences, and the one somebody wrote wins', () => {
+  assert.equal(deriveSummary(doc({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Título' }] }, paragraph('Uno.'), paragraph('Dos.'))), 'Uno. Dos.');
+  const long = doc(paragraph(`Primera frase corta. ${'palabra '.repeat(40)}final.`));
+  assert.equal(deriveSummary(long), 'Primera frase corta.');
+  const endless = deriveSummary(doc(paragraph('palabra '.repeat(60))));
+  assert.ok(endless.length <= 201 && endless.endsWith('palabra…'));
+  assert.equal(summaryOf({ summary: ' Escrito a mano ', body: long }), 'Escrito a mano');
+  assert.equal(summaryOf({ summary: '', body: long }), 'Primera frase corta.');
+});
+
+test('the page of a post leaves out only the summary that repeats its own first sentences', () => {
+  const body = doc(paragraph('Uno. Dos. Tres.'));
+  assert.equal(summaryLeads('Uno. Dos.', body), false);
+  assert.equal(summaryLeads(deriveSummary(doc(paragraph('palabra '.repeat(60)))), doc(paragraph('palabra '.repeat(60)))), false);
+  assert.equal(summaryLeads('Otra cosa.', body), true);
+  assert.equal(summaryLeads('Uno.', null), true);
+});
+
+test('a link is what a person types: the scheme is added, and nothing unsafe gets one', () => {
+  assert.equal(linkAddress(' rutaopta.org/es '), 'https://rutaopta.org/es');
+  assert.equal(linkAddress('http://rutaopta.org'), 'https://rutaopta.org');
+  assert.equal(linkAddress('hola@example.org'), 'mailto:hola@example.org');
+  assert.equal(linkAddress('+57 300 000 0000'), 'tel:+573000000000');
+  assert.equal(linkAddress('example.org:8080/x'), 'https://example.org:8080/x');
+  for (const bad of ['', 'hola', 'dos palabras', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', 'https://user:pass@example.org']) assert.equal(linkAddress(bad), null, bad);
+});
+
+test('body images are references: the media id, the size of the asset, and what the writer says of it here', () => {
+  const body = doc(paragraph('antes'), picture({ src: 'http://evil.example/x.png', alt: ' Un  río ', caption: '', width: 1, height: 1, title: 'x' }), paragraph('después'));
   assert.deepEqual(mediaIdsOf(body), ['m1']);
-  assert.equal(strayImages(body), 0);
-  const stored = normalizeImages(body, new Map([['m1', { alt: 'Un río al amanecer', width: 1600, height: 900 }]]));
-  assert.deepEqual(stored.content[1], { type: 'image', attrs: { mediaId: 'm1', alt: 'Un río al amanecer', width: 1600, height: 900 } });
-  assert.deepEqual(stored.content[0], body.content[0]);
-  assert.equal(strayImages(doc({ type: 'image', attrs: { src: 'https://x.example/a.png' } })), 1);
-  assert.throws(() => normalizeImages(body, new Map()), /without a known asset/);
+  const facts1 = new Map([['m1', { width: 1600, height: 900 }]]);
+  const stored = normalizeImages(body, facts1);
+  assert.deepEqual(stored.body.content[1], { type: 'image', attrs: { mediaId: 'm1', alt: 'Un río', width: 1600, height: 900 } });
+  assert.deepEqual(stored.body.content[0], body.content[0]);
+  assert.equal(normalizeImages(doc(picture({ caption: 'En marzo' })), facts1).body.content[0].attrs.caption, 'En marzo');
+  // A picture that may not be here goes, and the words stay
+  assert.deepEqual(normalizeImages(doc(paragraph('antes'), { type: 'image', attrs: { src: 'https://x.example/a.png' } }, picture({})), new Map()), { body: doc(paragraph('antes')), dropped: 2 });
   assert.equal(textOf(body).includes('antes'), true);
+});
+
+test('a version reads as lines, a picture by its description', () => {
+  assert.deepEqual(linesOf(doc(paragraph('Uno'), { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('Dos')] }] }, picture({ alt: 'Un río' }))), ['Uno', 'Dos', '▣ Un río']);
+});
+
+test('a photo is on the sheet at once and reaches the server only when it is up; one that failed can be sent again', async () => {
+  const image = { mediaId: 'm9', src: '/x', width: 10, height: 5 };
+  let fail = true;
+  const store = createPhotoStore({ urlOf: () => 'blob:1', upload: async (_file, onProgress) => (onProgress(40), fail ? { status: 'error', message: 'no' } : { status: 'ok', image }) });
+  const sheet = doc(paragraph('a'), { type: 'image', attrs: { src: 'blob:1', alt: 'x' } });
+  const { name, done } = store.add({});
+  assert.deepEqual(store.get(name), { status: 'uploading', percent: 40 });
+  assert.equal(store.uploading(), true);
+  assert.deepEqual(store.settle(sheet), doc(paragraph('a')), 'not there yet: left out');
+  assert.equal(await done, null);
+  assert.deepEqual(store.get(name), { status: 'error', message: 'no' });
+  fail = false;
+  await store.retry(name);
+  assert.deepEqual(store.settle(sheet).content[1].attrs, { src: 'blob:1', alt: 'x', mediaId: 'm9', width: 10, height: 5 });
 });
 
 // What the share card may draw: read the cmap of both static fonts and prove the safe set is a subset of what each has
@@ -165,7 +221,7 @@ const make = (save, overrides = {}) => {
 
 test('typing is saved once after a pause, with the version the last save returned', async () => {
   const sent = [];
-  const { saver, states } = make(async (draft, version) => (sent.push([draft, version]), { status: 'ok', version: `v${sent.length}`, missing: [] }));
+  const { saver, states } = make(async (draft, version) => (sent.push([draft, version]), { status: 'ok', version: `v${sent.length}`, missing: [], droppedImages: 0 }));
   saver.schedule('a');
   saver.schedule('ab');
   saver.schedule('abc');
@@ -186,7 +242,7 @@ test('what is typed while a save is in flight goes in the next round, in order a
     await wait(40);
     inFlight--;
     sent.push([draft, version]);
-    return { status: 'ok', version: `v${sent.length}`, missing: [] };
+    return { status: 'ok', version: `v${sent.length}`, missing: [], droppedImages: 0 };
   });
   saver.schedule('one');
   await wait(25);
@@ -198,7 +254,7 @@ test('what is typed while a save is in flight goes in the next round, in order a
 
 test('a refused save keeps the draft and tries again; a conflict stops everything', async () => {
   let calls = 0;
-  const { saver, states } = make(async () => (++calls === 1 ? { status: 'error', error: 'unavailable' } : { status: 'ok', version: 'v1', missing: [] }));
+  const { saver, states } = make(async () => (++calls === 1 ? { status: 'error', error: 'unavailable' } : { status: 'ok', version: 'v1', missing: [], droppedImages: 0 }));
   saver.schedule('a');
   await wait(25);
   assert.equal(saver.isDirty(), true);
@@ -218,9 +274,41 @@ test('a refused save keeps the draft and tries again; a conflict stops everythin
   assert.equal(await other.flush(), false);
 });
 
+test('after a stop the newest text is still held: the person chooses it over the saved one, or signs in again, and it goes', async () => {
+  const sent = [];
+  let answer = { status: 'error', error: 'conflict', conflict: { version: 'v7' } };
+  const { saver, states } = make(async (draft, version, options) => (sent.push([draft, version, options.overOther]), answer));
+  saver.schedule('mine');
+  await wait(30);
+  saver.schedule('mine, longer');
+  answer = { status: 'ok', version: 'v8', missing: [], droppedImages: 0 };
+  assert.equal(await saver.resume('v7'), true);
+  assert.deepEqual(sent, [['mine', 'v0', false], ['mine, longer', 'v7', true]]);
+
+  answer = { status: 'error', error: 'signIn' };
+  saver.schedule('later');
+  await wait(30);
+  assert.equal(states().at(-1), 'signedOut');
+  assert.equal(saver.isDirty(), true);
+  answer = { status: 'ok', version: 'v9', missing: [], droppedImages: 0 };
+  assert.equal(await saver.resume(), true);
+  assert.deepEqual(sent.at(-1), ['later', 'v8', false]);
+});
+
+test('the first save of a blank sheet has no version, and says it made the post once', async () => {
+  let made = 0;
+  const sent = [];
+  const { saver } = make(async (_draft, version) => (sent.push(version), { status: 'ok', version: `v${sent.length}`, missing: [], droppedImages: 0 }), { initialVersion: null, onFirstSave: () => (made += 1) });
+  saver.schedule('a');
+  await saver.flush();
+  saver.schedule('ab');
+  await saver.flush();
+  assert.deepEqual([sent, made], [[null, 'v1'], 1]);
+});
+
 test('flush saves at once and reports whether everything arrived; adopt moves the version on', async () => {
   const sent = [];
-  const { saver } = make(async (draft, version) => (sent.push([draft, version]), { status: 'ok', version: 'v-next', missing: ['title'] }), { delay: 5000 });
+  const { saver } = make(async (draft, version) => (sent.push([draft, version]), { status: 'ok', version: 'v-next', missing: ['title'], droppedImages: 0 }), { delay: 5000 });
   saver.schedule('late');
   assert.equal(await saver.flush(), true);
   saver.adopt('v-published');
@@ -239,6 +327,12 @@ test('every revision keeps the cover with the alt text it had then, and no alt w
   assert.deepEqual(revisionColumns(draft, taxonomy, 'Two children on a path').coverAlt, 'Two children on a path');
   assert.equal(revisionColumns(draft, taxonomy, 'Two children on a path').coverMediaId, draft.coverMediaId);
   assert.equal(revisionColumns({ ...draft, coverMediaId: null }, taxonomy, 'left over').coverAlt, null);
+});
+
+test('a draft differs from a version by what it says, not by when it was saved or how its summary came to be', () => {
+  const kept = { ...draft, body: doc(paragraph('Uno.')), summary: 'Uno.', taxonomy: { authorIds: ['a'], termIds: ['t', 'r'], primaryTopicId: 't' }, coverAlt: 'x' };
+  assert.equal(differs({ ...kept, summary: '', taxonomy: { ...kept.taxonomy, termIds: ['r', 't'] } }, kept), false);
+  for (const change of [{ title: 'Otro' }, { summary: 'Otro' }, { body: doc(paragraph('Dos.')) }, { coverAlt: 'y' }, { coverMediaId: null }, { taxonomy: { ...kept.taxonomy, authorIds: ['b'] } }]) assert.equal(differs({ ...kept, ...change }, kept), true, JSON.stringify(change));
 });
 
 const variants = [{ key: 'a-960.jpg', width: 960, height: 540, format: 'jpeg', bytes: 1 }];

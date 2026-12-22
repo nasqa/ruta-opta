@@ -131,12 +131,13 @@ test.describe('the team and its invitations', () => {
     await expect(page.getByRole('heading', { name: es.NotFound.title })).toBeVisible();
   });
 
-  test('an admin made by the script invites a contributor, who accepts, has a profile, and deletes the account', async ({ page, browser, baseURL }, info) => {
+  test('an admin made by the script invites someone by e-mail and role; the link is enough to make an account, with any address', async ({ page, browser, baseURL }, info) => {
     const admin = address(info, 'admin');
-    const invitee = address(info, 'invitee');
-    const viewer = address(info, 'viewer');
-    const handle = `e2e-${info.project.name}-writer`;
+    // On no list: without the invitation this address could not have an account
+    const newcomer = address(info, 'newcomer');
+    const invitedAs = address(info, 'invitee');
     const displayName = `Writer ${info.project.name}`;
+    const handle = `writer-${info.project.name}`;
 
     // The script is the only way to make an admin; the row it creates has an address nobody has proven yet, and signing in must still work
     grantRole(admin, 'admin');
@@ -144,52 +145,55 @@ test.describe('the team and its invitations', () => {
     await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toBeVisible();
 
     const mark = outboxMark();
-    await page.getByRole('textbox', { name: es.Team.form.email }).fill(invitee);
-    await page.getByRole('textbox', { name: es.Team.form.handle }).fill(`@${handle}`);
-    await page.getByRole('textbox', { name: es.Team.form.displayName }).fill(displayName);
+    await page.getByRole('textbox', { name: es.Team.form.email }).fill(invitedAs);
     await page.getByRole('button', { name: es.Team.form.submit }).click();
-    await expect(page.getByRole('status').filter({ hasText: invitee })).toBeVisible();
-    await expect(page.getByRole('listitem').filter({ hasText: `${displayName} (@${handle})` })).toContainText(es.Team.list.status.open);
+    await expect(page.getByRole('status').filter({ hasText: invitedAs })).toBeVisible();
+    await expect(page.getByRole('region', { name: es.Team.list.title }).getByText(invitedAs)).toBeVisible();
 
-    const mail = await waitForMail(invitee, mark);
-    const link = mail.text.match(/https?:\/\/\S+\/es\/blog\/invitacion\/[\w-]+/)?.[0] ?? '';
-    expect(link).toContain(`${baseURL}/es/blog/invitacion/`);
+    const mail = await waitForMail(invitedAs, mark);
+    const mailed = mail.text.match(/https?:\/\/\S+\/es\/blog\/invitacion\/[\w-]+/)?.[0] ?? '';
+    expect(mailed).toContain(`${baseURL}/es/blog/invitacion/`);
     await withDb(async (db) => {
-      const row = await db.query('select token_hash, email from invites where email = $1', [invitee]);
+      const row = await db.query('select token_hash, email from invites where email = $1', [invitedAs]);
       expect(row.rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
-      expect(link.endsWith(row.rows[0].token_hash)).toBe(false);
+      expect(mailed.endsWith(row.rows[0].token_hash)).toBe(false);
       expect(JSON.stringify((await db.query('select data from audit_events where action = $1', ['invite.created'])).rows)).not.toContain('example.test');
     });
 
-    // A person signed in with another address is told so, and nothing changes
-    const other = await browser.newContext({ baseURL });
-    const otherPage = await other.newPage();
-    await signIn(otherPage, viewer);
-    const response = await otherPage.goto(link);
+    // "Copy link" gives a new one and ends the one before it: only the hash of a link is kept
+    await page.getByRole('button', { name: es.Team.list.linkLabel.replace('{email}', invitedAs) }).click();
+    const copied = page.getByRole('textbox', { name: es.Team.link.renewed });
+    await expect(copied).toHaveValue(/\/es\/blog\/invitacion\//);
+    const link = await copied.inputValue();
+    expect(link).not.toBe(mailed);
+
+    const guest = await browser.newContext({ baseURL });
+    const guestPage = await guest.newPage();
+    await guestPage.goto(mailed);
+    await expect(guestPage.getByRole('main').getByText(es.Invite.unavailable)).toBeVisible();
+    const response = await guestPage.goto(link);
     expect(response?.headers()['referrer-policy']).toBe('strict-origin');
     // The rule for the invitation did not replace the site-wide one: the link, whose path is a secret, is never indexed
     expect(response?.headers()['x-robots-tag']).toContain('noindex');
-    await expect(otherPage.getByRole('main').getByText(es.Invite.wrongAccount)).toBeVisible();
-    await expect(otherPage.getByRole('button', { name: es.Invite.accept })).toHaveCount(0);
-    await other.close();
+    // Who it was meant for is not shown to whoever holds the link
+    await expect(guestPage.getByRole('main').getByText(invitedAs)).toHaveCount(0);
+    await signInOnThisPage(guestPage, newcomer);
 
-    // The invited person: the link shows the invitation with the address masked, asks to sign in, and only then offers to accept
-    const guest = await browser.newContext({ baseURL });
-    const guestPage = await guest.newPage();
-    await guestPage.goto(link);
-    await expect(guestPage.getByRole('main').getByText(es.Invite.signInFirst)).toBeVisible();
-    await expect(guestPage.getByRole('main').getByText(invitee)).toHaveCount(0);
-    await expect(guestPage.getByRole('main').getByText(`${invitee[0]}***@example.test`)).toBeVisible();
-    await expect(guestPage.getByRole('button', { name: es.Invite.accept })).toHaveCount(0);
-    await signInOnThisPage(guestPage, invitee);
-    await guestPage.getByRole('button', { name: es.Invite.accept }).click();
-    await expect(guestPage.getByRole('status').filter({ hasText: handle })).toBeVisible();
+    // The account that will accept is on the screen before anything is confirmed, with the @ the name gives
+    await expect(guestPage.getByRole('main').getByText(newcomer)).toBeVisible();
+    const accept = guestPage.getByRole('button', { name: es.Invite.accept });
+    await expect(accept).toBeDisabled();
+    await guestPage.getByRole('textbox', { name: es.Byline.label }).fill(displayName);
+    await expect(guestPage.getByText(es.Byline.handle.replace('{handle}', handle))).toBeVisible();
+    await accept.click();
+    await guestPage.waitForURL('**/es/blog/escritorio/nuevo');
+    await expect(guestPage.getByRole('textbox', { name: es.Editor.title.label })).toBeFocused();
 
     await guestPage.goto('/es/blog/cuenta');
     await expect(guestPage.getByRole('main').getByText(es.Account.roles.contributor)).toBeVisible();
     await expect(guestPage.getByRole('main').getByText(`${displayName} (@${handle})`)).toBeVisible();
     await withDb(async (db) => {
-      const user = await db.query('select id, role from users where email = $1', [invitee]);
+      const user = await db.query('select id, role from users where email = $1', [newcomer]);
       expect(user.rows[0].role).toBe('contributor');
       expect((await db.query('select 1 from authors where user_id = $1 and handle = $2', [user.rows[0].id, handle])).rowCount).toBe(1);
     });
@@ -209,25 +213,37 @@ test.describe('the team and its invitations', () => {
     await guestPage.waitForURL('**/es/blog/cuenta?deleted=1');
     await expect(guestPage.getByRole('main').getByText(es.Account.delete.done)).toBeVisible();
     await withDb(async (db) => {
-      expect((await db.query('select 1 from users where email = $1', [invitee])).rowCount).toBe(0);
-      expect((await db.query('select 1 from sessions s join users u on u.id = s.user_id where u.email = $1', [invitee])).rowCount).toBe(0);
+      expect((await db.query('select 1 from users where email = $1', [newcomer])).rowCount).toBe(0);
+      expect((await db.query('select 1 from sessions s join users u on u.id = s.user_id where u.email = $1', [newcomer])).rowCount).toBe(0);
       // No byline had been published, and nothing refers to the profile: it is gone and the handle is free
       expect((await db.query('select 1 from authors where handle = $1', [handle])).rowCount).toBe(0);
-      expect((await db.query("select 1 from invites where email = $1 or display_name = $2 or handle = $3", [invitee, displayName, handle])).rowCount).toBe(0);
+      expect((await db.query('select 1 from invites where email = any($1)', [[newcomer, invitedAs]])).rowCount).toBe(0);
       const events = await db.query("select data from audit_events where action = 'account.deleted'");
-      expect(JSON.stringify(events.rows)).not.toMatch(/example\.test|e2e-/);
+      expect(JSON.stringify(events.rows)).not.toMatch(/example\.test|writer-/);
     });
     await guest.close();
   });
 
+  test('without a valid token an address outside the list still gets no code and no account', async ({ request, baseURL }, info) => {
+    const email = address(info, 'stranger');
+    const mark = outboxMark();
+    for (const token of [randomBytes(32).toString('base64url'), 'short', '']) {
+      const sent = await request.post('/api/auth/email-otp/send-verification-otp', { data: { email, type: 'sign-in' }, headers: { ...origin(baseURL), ...captcha, 'x-invite-token': token } });
+      expect(sent.ok()).toBe(true);
+    }
+    expect(mailsAfter(email, mark)).toEqual([]);
+    await withDb(async (db) => expect((await db.query('select 1 from users where email = $1', [email])).rowCount).toBe(0));
+  });
+
   test('the invitation page: the button waits for hydration, and a form the browser posts by itself reaches the server with the site\'s own origin', async ({ browser, baseURL, page }, info) => {
     const invitee = address(info, 'latecomer');
-    const handle = `e2e-${info.project.name}-latecomer`;
+    const name = `Late ${info.project.name}`;
     const token = randomBytes(32).toString('base64url');
+    // An invitation from before the redesign, with the name the inviter chose: it is what the form suggests
     await withDb((db) =>
-      db.query("insert into invites (id, email, role, handle, display_name, token_hash, expires_at) values (gen_random_uuid(), $1, 'contributor', $2, 'Late Comer', $3, now() + interval '1 day')", [
+      db.query("insert into invites (id, email, role, handle, display_name, token_hash, expires_at) values (gen_random_uuid(), $1, 'contributor', 'old-handle', $2, $3, now() + interval '1 day')", [
         invitee,
-        handle,
+        name,
         createHash('sha256').update(token).digest('hex'),
       ]),
     );
@@ -241,14 +257,14 @@ test.describe('the team and its invitations', () => {
     bytes.on('request', (request) => referers.push(request.headerValue('referer')));
     const arrival = await bytes.goto(`/es/blog/invitacion/${token}`);
     expect(arrival?.status()).toBe(200);
-    // A press now would post the form without the page's handler, and the invitation would be used by a page that cannot say so
+    // A press now would post the form without the page's handler, which could not say what went wrong
     await expect(bytes.getByRole('button', { name: es.Invite.accept })).toBeDisabled();
     // What the browser does by itself (Enter, a password manager, an extension) puts "Origin: null" on a form post when the page sends no Referer, and Next
     // refuses a Server Action from an origin that is not the site's; the invitation page's policy keeps the origin and drops the path
     await bytes.evaluate(() => document.querySelector('form')?.requestSubmit());
-    await expect(bytes.getByRole('main').getByText(es.Invite.unavailable)).toBeVisible();
+    await bytes.waitForURL('**/es/blog/escritorio/nuevo');
     await withDb(async (db) => {
-      expect((await db.query('select 1 from authors a join users u on u.id = a.user_id where u.email = $1 and a.handle = $2', [invitee, handle])).rowCount).toBe(1);
+      expect((await db.query('select 1 from authors a join users u on u.id = a.user_id where u.email = $1 and a.handle = $2', [invitee, `late-${info.project.name}`])).rowCount).toBe(1);
       expect((await db.query('select 1 from invites where email = $1 and accepted_at is not null', [invitee])).rowCount).toBe(1);
     });
     // What the policy is for: the token is in the path, and no request the page made, the form's own included, sent that path as its Referer
@@ -277,9 +293,10 @@ test.describe('the team and its invitations', () => {
     grantRole(editor, 'editor');
     await signIn(page, editor, '/es/blog/escritorio/equipo');
     await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toBeVisible();
-    await page.getByRole('textbox', { name: es.Team.form.email }).fill(address(info, 'stranger'));
     await page.getByRole('combobox', { name: es.Team.form.role }).click();
     await expect(page.getByRole('option')).toHaveText([es.Team.roles.contributor]);
+    // Nor changes anybody's role: that is an admin's
+    await expect(page.getByRole('button', { name: /^Quitar del equipo/ })).toHaveCount(0);
   });
 });
 

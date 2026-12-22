@@ -6,8 +6,9 @@ import './support/next-resolution.mjs';
 const accounts = join(import.meta.dirname, '../apps/blog/src/modules/accounts');
 
 const { safeNextPath } = await import(join(accounts, 'safe-next.ts'));
-const { hashInviteToken, isInviteToken, maskEmail, newInviteToken } = await import(join(accounts, 'invite-token.ts'));
-const { inviteInput } = await import(join(accounts, 'invite-input.ts'));
+const { hashInviteToken, isInviteToken, newInviteToken } = await import(join(accounts, 'invite-token.ts'));
+const { bylineInput, inviteInput } = await import(join(accounts, 'invite-input.ts'));
+const { deriveHandle } = await import(join(accounts, 'handle.ts'));
 const { isUniqueViolation } = await import(join(accounts, 'unique-violation.ts'));
 const { sendCode, signOut, startGoogle, verifyCode } = await import(join(accounts, 'sign-in-requests.ts'));
 
@@ -55,18 +56,25 @@ test('an invitation token is 43 base64url characters, never repeats, and only it
   for (const bad of ['', 'short', `${token}x`, `${token.slice(0, 42)}!`, `${token.slice(0, 42)} `]) assert.equal(isInviteToken(bad), false, bad);
 });
 
-test('the masked address keeps the domain and one letter', () => {
-  assert.equal(maskEmail('writer@example.test'), 'w***@example.test');
+test('the team form needs an address and a role, and lowercases the address', () => {
+  assert.deepEqual(inviteInput.parse({ email: '  Writer@Example.TEST ', role: 'contributor' }), { email: 'writer@example.test', role: 'contributor' });
+  for (const bad of [{ email: 'nope', role: 'editor' }, { email: 'writer@example.test', role: 'reader' }, { email: 'writer@example.test', role: 'owner' }]) assert.equal(inviteInput.safeParse(bad).success, false, JSON.stringify(bad));
 });
 
-test('the team form lowercases the address, drops a typed @ and refuses what is not a handle', () => {
-  const parsed = inviteInput.parse({ email: '  Writer@Example.TEST ', role: 'contributor', handle: ' @Ana-Maria ', displayName: '  Ana María  ' });
-  assert.deepEqual(parsed, { email: 'writer@example.test', role: 'contributor', handle: 'ana-maria', displayName: 'Ana María' });
-  const bad = { email: 'writer@example.test', role: 'contributor', handle: 'ana', displayName: 'Ana' };
-  for (const change of [{ email: 'nope' }, { role: 'reader' }, { role: 'owner' }, { handle: 'ab' }, { handle: 'Ana Maria' }, { handle: 'cuenta' }, { handle: 'a'.repeat(31) }, { displayName: 'A' }, { displayName: 'Ana\u0000' }]) {
-    assert.equal(inviteInput.safeParse({ ...bad, ...change }).success, false, JSON.stringify(change));
-  }
-  assert.equal(inviteInput.safeParse(bad).success, true);
+test('a byline is a name and the @ that was on the screen', () => {
+  assert.deepEqual(bylineInput.parse({ displayName: '  Ana María ', handle: 'ana-maria' }), { displayName: 'Ana María', handle: 'ana-maria' });
+  const good = { displayName: 'Ana', handle: 'ana' };
+  for (const change of [{ handle: 'ab' }, { handle: 'Ana Maria' }, { handle: 'cuenta' }, { handle: 'a'.repeat(31) }, { displayName: 'A' }, { displayName: 'Ana\u0000' }]) assert.equal(bylineInput.safeParse({ ...good, ...change }).success, false, JSON.stringify(change));
+});
+
+test('the @ comes from the name: folded, never a word of the site, never too short, and the next number when it is taken', () => {
+  assert.equal(deriveHandle('Ana María Ruiz'), 'ana-maria-ruiz');
+  assert.equal(deriveHandle('Al'), 'al-2');
+  assert.equal(deriveHandle('Editor'), 'editor-2');
+  assert.equal(deriveHandle('日本'), 'autor-2');
+  assert.equal(deriveHandle('Ana Ruiz', new Set(['ana-ruiz', 'ana-ruiz-2'])), 'ana-ruiz-3');
+  const long = 'Bartolomé Maximiliano Fernández de Castro';
+  for (const handle of [deriveHandle(long), deriveHandle(long, new Set([deriveHandle(long)]))]) assert.equal(bylineInput.safeParse({ displayName: long, handle }).success, true, handle);
 });
 
 test('isUniqueViolation reads Postgres 23505 directly and through the driver wrapper', () => {
@@ -90,6 +98,17 @@ test('sending a code puts the captcha token in x-captcha-response and the addres
   assert.equal(seen.url, '/api/auth/email-otp/send-verification-otp');
   assert.equal(seen.init.headers['x-captcha-response'], 'the-token');
   assert.deepEqual(JSON.parse(seen.init.body), { email: 'a@example.test', type: 'sign-in' });
+});
+
+test('on the invitation page the token travels in a header of our own requests, never in an address or a body', async () => {
+  const seen = [];
+  const spy = async (url, init) => (seen.push({ url, init }), new Response('{}', { status: 200 }));
+  await sendCode('a@example.test', 'cap', spy, 'the-invite');
+  await verifyCode('a@example.test', '123456', spy, 'the-invite');
+  await startGoogle('/es/blog', '/es/blog/entrar', 'cap', spy, 'the-invite');
+  await sendCode('a@example.test', 'cap', spy);
+  assert.deepEqual(seen.map(({ init }) => init.headers['x-invite-token']), ['the-invite', 'the-invite', 'the-invite', undefined]);
+  assert.equal(seen.some(({ url, init }) => `${url}${init.body}`.includes('the-invite')), false);
 });
 
 test('checking a code tells a wrong or used-up code from a refusal and an outage', async () => {

@@ -1,0 +1,485 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
+import es from '../messages/es.json';
+import { cleanupToken } from '../scripts/e2e-data.mjs';
+import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, wcagViolations, withDb } from './support';
+
+// What the writing screen, the desk and the team page do on their own, one person per test (the way of a post from one end to the other is editor.spec.ts)
+const phone = (info: TestInfo) => info.project.name === 'editor-phone';
+const blank = '/es/blog/escritorio/nuevo';
+const deskRow = (page: Page, title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+const postOf = async (title: string) => (await withDb((db) => db.query('select id, status, body, summary, draft_taxonomy, deleted_at from posts where title = $1', [title]))).rows[0];
+const userIdOf = async (email: string) => (await withDb((db) => db.query('select id from users where email = $1', [email]))).rows[0].id as string;
+const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+const addPost = async (email: string, title: string, body = [paragraph('Un texto de prueba.')]) => {
+  const id = randomUUID();
+  await withDb((db) =>
+    db.query("insert into posts (id, title, body, created_by_id, draft_taxonomy) select $1, $2, $3, u.id, jsonb_build_object('authorIds', jsonb_build_array(a.id::text), 'termIds', '[]'::jsonb, 'primaryTopicId', null) from users u join authors a on a.user_id = u.id where u.email = $4", [
+      id,
+      title,
+      JSON.stringify({ type: 'doc', content: body }),
+      email,
+    ]),
+  );
+
+  return id;
+};
+const arrive = async (page: Page, info: TestInfo, person: Parameters<typeof address>[1], role: 'contributor' | 'editor' | 'admin', next = blank) => {
+  const email = address(info, person);
+  const byline = await makeWriter(email, role, `${person} ${info.project.name}`);
+  await signIn(page, email, next);
+  if (next === blank) await expect(titleOf(page)).toBeFocused();
+
+  return { email, ...byline };
+};
+
+// Someone who signs in in more than one test, or in none: a session made without a code. Better Auth's cookie is the token and its HMAC with the run's secret, which .env.example publishes
+const sessionCookie = (token: string, url: string) => {
+  const secret = /^BETTER_AUTH_SECRET=(.*)$/m.exec(readFileSync(join(__dirname, '..', '.env.example'), 'utf8'))?.[1] ?? '';
+
+  return { name: 'ruta-opta.session_token', value: encodeURIComponent(`${token}.${createHmac('sha256', secret).update(token).digest('base64')}`), url };
+};
+const enterAs = async (page: Page, email: string, base: string) => {
+  const token = randomUUID();
+  await withDb((db) => db.query("insert into sessions (id, token, user_id, expires_at) select gen_random_uuid(), $2, id, now() + interval '1 hour' from users where email = $1", [email, token]));
+  await page.context().addCookies([sessionCookie(token, base)]);
+};
+
+test.describe('the first visit', () => {
+  test('an admin raised by the script has no byline: the desk asks for it, once, and nothing else', async ({ page }, info) => {
+    const email = address(info, 'founder');
+    grantRole(email, 'admin');
+    await signIn(page, email, '/es/blog/escritorio');
+    await expect(page.getByRole('heading', { level: 1, name: es.Byline.question })).toBeVisible();
+    const name = `Fundadora ${info.project.name}`;
+    await page.getByRole('textbox', { name: es.Byline.label }).fill(name);
+    await expect(page.getByText(es.Byline.handle.replace('{handle}', `fundadora-${info.project.name}`))).toBeVisible();
+    await page.getByRole('button', { name: es.Byline.submit }).click();
+    await expect(page.getByRole('heading', { level: 1, name: es.Desk.posts })).toBeVisible();
+
+    // And may publish from there
+    await page.keyboard.press('n');
+    await page.waitForURL(`**${blank}`);
+    await expect(titleOf(page)).toBeFocused();
+    await page.keyboard.type(`Primera de ${name}`);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Hola.');
+    await saved(page);
+    await primaryOf(page).click();
+    await page.getByRole('dialog').getByRole('button', { name: es.Editor.publish.confirm.publish }).click();
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive, { timeout: 30_000 });
+  });
+
+  test('a taken @ is never given: the next one is shown and confirmed', async ({ page }, info) => {
+    const email = address(info, 'mate');
+    grantRole(email, 'contributor');
+    const name = `Nombre Repetido ${info.project.name}`;
+    const handle = `nombre-repetido-${info.project.name}`.slice(0, 30);
+    await withDb((db) => db.query("insert into authors (id, handle, display_name) values (gen_random_uuid(), $1, 'Otra persona')", [handle]));
+    await signIn(page, email, '/es/blog/escritorio');
+    await page.getByRole('textbox', { name: es.Byline.label }).fill(name);
+    await page.getByRole('button', { name: es.Byline.submit }).click();
+    const next = `${handle.slice(0, 28)}-2`;
+    await expect(page.getByRole('alert').filter({ hasText: `@${next}` })).toBeVisible();
+    await withDb(async (db) => expect((await db.query('select 1 from authors where handle = $1', [next])).rowCount).toBe(0));
+    await page.getByRole('button', { name: es.Byline.submit }).click();
+    await expect(page.getByRole('heading', { level: 1, name: es.Desk.posts })).toBeVisible();
+    await withDb(async (db) => expect((await db.query('select 1 from authors where handle = $1', [next])).rowCount).toBe(1));
+  });
+});
+
+test.describe('nothing a person writes is lost', () => {
+  test('two tabs on one post: both texts are kept, shown side by side, and the person chooses', async ({ browser, baseURL, page }, info) => {
+    const { email } = await arrive(page, info, 'drafter', 'contributor', '/es/blog/escritorio');
+    const title = `Dos manos ${info.project.name}`;
+    const id = await addPost(email, title, [paragraph('La base común.')]);
+    await page.goto(`/es/blog/escritorio/${id}`);
+    const other = await newVisitor(browser, info, baseURL ?? '');
+    await arrive(other.page, info, 'rival', 'editor', `/es/blog/escritorio/${id}`);
+
+    const add = async (where: Page, text: string) => {
+      await bodyOf(where).getByText('La base común.').click();
+      await where.keyboard.press('ControlOrMeta+End');
+      await where.keyboard.type(text);
+    };
+    await add(other.page, ' Lo que añadió edición.');
+    await saved(other.page);
+    await add(page, ' Lo que añadí yo.');
+
+    const dialog = page.getByRole('dialog', { name: es.Editor.conflict.title });
+    await expect(dialog.getByRole('region', { name: es.Editor.conflict.mine }).getByText('La base común. Lo que añadí yo.')).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByRole('region', { name: es.Editor.conflict.other }).getByText('La base común. Lo que añadió edición.')).toBeVisible();
+    // Refused, and already on the server
+    const kept = () => withDb(async (db) => (await db.query("select body::text as body from post_revisions where post_id = $1 and kind = 'conflict' order by created_at", [id])).rows.map((row) => row.body as string));
+    expect((await kept()).some((body) => body.includes('Lo que añadí yo.'))).toBe(true);
+    await page.screenshot({ path: info.outputPath('conflict.png'), animations: 'disabled' });
+    await dialog.getByRole('button', { name: es.Editor.conflict.keepMine }).click();
+    await saved(page);
+    await expect(dialog).toHaveCount(0);
+    expect(JSON.stringify((await postOf(title)).body)).toContain('Lo que añadí yo.');
+    // The one that was not chosen is in the history too
+    expect((await kept()).some((body) => body.includes('Lo que añadió edición.'))).toBe(true);
+
+    // Which can be read and brought back, and what was there is kept again
+    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+    await page.getByRole('button', { name: es.Editor.history.show }).click();
+    await page.getByRole('button', { name: new RegExp(es.Editor.history.kinds.conflict) }).first().click();
+    const compare = page.getByRole('dialog', { name: es.Editor.history.compare });
+    await expect(compare.getByText('La base común. Lo que añadió edición.')).toBeVisible();
+    await compare.getByRole('button', { name: es.Editor.history.restore }).click();
+    await expect(bodyOf(page)).toContainText('Lo que añadió edición.');
+    const snapshots = await withDb(async (db) => (await db.query("select body::text as body from post_revisions where post_id = $1 and kind = 'snapshot'", [id])).rows.map((row) => row.body as string));
+    expect(snapshots.some((body) => body.includes('Lo que añadí yo.'))).toBe(true);
+    await other.context.close();
+  });
+
+  test('a session that ends says so, keeps the text on the screen, and saves it after signing in again', async ({ page }, info) => {
+    const { email } = await arrive(page, info, 'leaver', 'contributor');
+    const title = `Sesión ${info.project.name}`;
+    await page.keyboard.type(title);
+    await saved(page);
+    await withDb((db) => db.query('delete from sessions where user_id = (select id from users where email = $1)', [email]));
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Esto se escribió sin sesión.');
+    const notice = page.getByRole('alert').filter({ hasText: es.Editor.signedOut.text });
+    await expect(notice).toBeVisible({ timeout: 15_000 });
+    await expect(bodyOf(page)).toContainText('Esto se escribió sin sesión.');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.keyboard.type(' Y esto también.');
+
+    const [again] = await Promise.all([page.context().waitForEvent('page'), notice.getByRole('link', { name: es.Editor.signedOut.signIn }).click()]);
+    await again.waitForURL('**/es/blog/entrar**');
+    await signInOnThisPage(again, email);
+    await again.waitForURL('**/es/blog/escritorio');
+    await again.close();
+    await notice.getByRole('button', { name: es.Editor.signedOut.retry }).click();
+    await saved(page);
+    await expect(notice).toHaveCount(0);
+    expect(JSON.stringify((await postOf(title)).body)).toContain('sin sesión. Y esto también.');
+  });
+
+  test('a label retired and an author gone while someone writes do not cost them the text, and labels are made once by typing', async ({ page }, info) => {
+    await arrive(page, info, 'tidier', 'contributor');
+    const title = `Etiquetas ${info.project.name}`;
+    const label = `Educación ${info.project.name}`;
+    await page.keyboard.type(title);
+    await saved(page);
+    await page.getByRole('button', { name: es.Editor.addLabel }).click();
+    const field = page.getByRole('combobox', { name: es.Editor.details.labels });
+    await field.fill(label);
+    await field.press('Enter');
+    // Without its accent and its capital it is the same label
+    await field.fill(label.replace('Educación', 'educacion'));
+    await field.press('Enter');
+    const terms = () => withDb(async (db) => (await db.query('select t.id, t.status from terms t join term_translations tt on tt.term_id = t.id where tt.slug = $1', [`educacion-${info.project.name}`])).rows);
+    await expect.poll(async () => (await postOf(title)).draft_taxonomy.primaryTopicId).not.toBeNull();
+    await saved(page);
+    expect(await terms()).toEqual([{ id: (await postOf(title)).draft_taxonomy.primaryTopicId, status: 'active' }]);
+
+    await withDb(async (db) => {
+      await db.query("update terms set status = 'retired' where id = $1", [(await terms())[0].id]);
+      await db.query("update posts set draft_taxonomy = jsonb_set(draft_taxonomy, '{authorIds}', draft_taxonomy->'authorIds' || to_jsonb($2::text)) where title = $1", [title, randomUUID()]);
+    });
+    if (phone(info)) await page.getByRole('dialog').getByRole('button', { name: es.Common.close }).click();
+    await titleOf(page).press('Enter');
+    await page.keyboard.type('El texto llega igual.');
+    await saved(page);
+    const post = await postOf(title);
+    expect(JSON.stringify(post.body)).toContain('El texto llega igual.');
+    expect(post.draft_taxonomy).toMatchObject({ termIds: [], primaryTopicId: null });
+  });
+
+  test('a title typed before the page has its scripts is saved', async ({ page }, info) => {
+    await arrive(page, info, 'author', 'contributor', '/es/blog/escritorio');
+    const held: (() => void)[] = [];
+    let holding = true;
+    await page.route('**/blog-static/_next/static/**/*.js', async (route) => {
+      if (holding) await new Promise<void>((resolve) => held.push(resolve));
+      await route.continue();
+    });
+    await page.goto(blank, { waitUntil: 'commit' });
+    const title = `Con prisa ${info.project.name}`;
+    await titleOf(page).last().fill(title);
+    holding = false;
+    held.forEach((release) => release());
+    await saved(page);
+    await expect.poll(async () => Boolean(await postOf(title))).toBe(true);
+  });
+});
+
+test.describe('photos', () => {
+  test('dropped, pasted or set as the cover, a photo goes up at once; one that cannot come says so', async ({ page }, info) => {
+    await arrive(page, info, 'paster', 'contributor');
+    const title = `Fotos ${info.project.name}`;
+    const file = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await photo() };
+    // Before a single word: the post is made by the photo
+    await dropFile(page.getByRole('button', { name: es.Editor.cover.add }), file);
+    await expect(page.getByTestId('cover')).toBeVisible();
+    await page.getByRole('textbox', { name: es.Editor.cover.alt }).fill('Una ladera');
+    await titleOf(page).fill(title);
+    await saved(page);
+
+    await titleOf(page).press('Enter');
+    await page.keyboard.type('Texto. ');
+    await dropFile(bodyOf(page), file);
+    const pictures = bodyOf(page).locator('img[data-media-id]');
+    await expect(pictures).toHaveCount(1, { timeout: 30_000 });
+    await bodyOf(page).getByRole('textbox', { name: es.Editor.photo.alt }).fill('Un camino');
+    await bodyOf(page).getByRole('textbox', { name: es.Editor.photo.caption }).fill('El camino, en marzo');
+    await saved(page);
+
+    // A photo on the clipboard is a file; a text copied from a page brings its words, and says its pictures stayed behind
+    const paste = (data: { html?: string; text?: string; image?: string }) =>
+      bodyOf(page).evaluate((element, { html, text, image }) => {
+        const clipboard = new DataTransfer();
+        if (html) clipboard.setData('text/html', html);
+        if (text) clipboard.setData('text/plain', text);
+        if (image) clipboard.items.add(new File([Uint8Array.from(atob(image), (char) => char.charCodeAt(0))], 'pegada.jpg', { type: 'image/jpeg' }));
+        element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
+      }, data);
+    await bodyOf(page).getByText('Texto.').click();
+    await paste({ image: file.buffer.toString('base64') });
+    await expect(pictures).toHaveCount(2, { timeout: 30_000 });
+    await bodyOf(page).getByText('Texto.').click();
+    await paste({ html: '<p>Palabras copiadas</p><img src="https://example.org/x.png">', text: 'Palabras copiadas' });
+    await expect(bodyOf(page)).toContainText('Palabras copiadas');
+    await expect(page.getByRole('status').filter({ hasText: 'no se pudo traer' })).toBeVisible();
+    await expect(bodyOf(page).locator('img')).toHaveCount(2);
+    await saved(page);
+
+    const post = await postOf(title);
+    const images = (post.body.content as { type: string; attrs?: Record<string, unknown> }[]).filter((node) => node.type === 'image');
+    expect(images).toHaveLength(2);
+    expect(images.some((image) => image.attrs?.alt === 'Un camino' && image.attrs.caption === 'El camino, en marzo')).toBe(true);
+    await withDb(async (db) => expect((await db.query('select p.cover_alt, m.status from posts p join media_assets m on m.id = p.cover_media_id where p.id = $1', [post.id])).rows).toEqual([{ cover_alt: 'Una ladera', status: 'ready' }]));
+
+    // "As it will be published" has the cover, the byline and the caption, and is the draft's own
+    await page.goto(`/es/blog/escritorio/${post.id}/vista-previa`);
+    const article = page.getByRole('article');
+    await expect(article.getByRole('img', { name: 'Una ladera' })).toBeVisible();
+    await expect(article.getByText('El camino, en marzo')).toBeVisible();
+    await expect(article.getByText(`paster ${info.project.name}`)).toBeVisible();
+  });
+});
+
+test.describe('the desk', () => {
+  test('one list with tabs, counts and a search; an editor sees every post, a contributor their own; the trash can be undone and empties itself after 30 days', async ({ page, request }, info) => {
+    const boss = address(info, 'boss');
+    await makeWriter(boss, 'contributor', 'Someone Else');
+    const theirs = `Ajena ${info.project.name}`;
+    await addPost(boss, theirs);
+    const { email } = await arrive(page, info, 'looker', 'contributor', '/es/blog/escritorio');
+    await expect(page.getByRole('main').getByText(es.Desk.empty).filter({ visible: true })).toBeVisible();
+    const mine = `Mía de Ñame ${info.project.name}`;
+    const id = await addPost(email, mine);
+    await page.reload();
+    await expect(deskRow(page, mine)).toBeVisible();
+    await expect(page.getByText(theirs)).toHaveCount(0);
+
+    await page.getByRole('button', { name: /^En revisión 0$/ }).click();
+    await expect(page.getByRole('main').getByText(es.Desk.nothing).filter({ visible: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Borradores 1$/ }).click();
+    await page.getByRole('searchbox', { name: es.Desk.search }).fill('name');
+    await expect(deskRow(page, mine)).toBeVisible();
+    await page.getByRole('searchbox', { name: es.Desk.search }).fill('otra cosa');
+    await expect(page.getByRole('main').getByText(es.Desk.nothing).filter({ visible: true })).toBeVisible();
+    await page.getByRole('searchbox', { name: es.Desk.search }).fill('');
+
+    // To the trash from the list, and back
+    await page.getByRole('button', { name: es.Desk.trashLabel.replace('{title}', mine) }).click();
+    await expect(deskRow(page, mine)).toHaveCount(0);
+    expect((await postOf(mine)).deleted_at).not.toBeNull();
+    await page.getByRole('status').getByRole('button', { name: es.Desk.undo }).click();
+    await expect(deskRow(page, mine)).toBeVisible();
+    // From the post's own screen: the desk offers the same
+    await page.goto(`/es/blog/escritorio/${id}`);
+    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+    await page.getByRole('button', { name: es.Editor.actions.trash }).click();
+    await page.waitForURL('**/es/blog/escritorio?deshacer=*');
+    await expect(page.getByRole('status').getByRole('button', { name: es.Desk.undo })).toBeVisible();
+    await page.getByRole('button', { name: /^Papelera 1$/ }).click();
+    await expect(page.getByRole('button', { name: es.Desk.restoreLabel.replace('{title}', mine) })).toBeVisible();
+
+    // The scheduled run leaves it alone until its time is over, and then deletes it with its picture
+    const mediaId = randomUUID();
+    const key = `staged/${mediaId}/640.webp`;
+    await withDb(async (db) => {
+      await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) values ($1, $2, $3, 'upload', 'ready', $4, 640, 480)", [mediaId, await userIdOf(email), id, JSON.stringify([{ key, width: 640, height: 480, format: 'webp', bytes: 1 }])]);
+    });
+    mkdirSync(join(standInDir, 'storage', 'staged', mediaId), { recursive: true });
+    writeFileSync(join(standInDir, 'storage', key), 'x');
+    const run = () => request.post('/api/media-cleanup', { headers: { authorization: `Bearer ${cleanupToken}` } });
+    expect((await run()).ok()).toBe(true);
+    expect(await postOf(mine)).toBeTruthy();
+    await withDb((db) => db.query("update posts set deleted_at = now() - interval '31 days' where id = $1", [id]));
+    expect((await run()).ok()).toBe(true);
+    expect(await postOf(mine)).toBeUndefined();
+    expect(existsSync(join(standInDir, 'storage', key))).toBe(false);
+  });
+
+  test('a post is returned with a note, which the writer finds on the sheet', async ({ browser, baseURL, page }, info) => {
+    const writer = address(info, 'author');
+    await makeWriter(writer, 'contributor', 'author');
+    const title = `Devuelta ${info.project.name}`;
+    const id = await addPost(writer, title);
+    await withDb(async (db) => {
+      await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'submitted', title, 'x', body, format, draft_taxonomy from posts where id = $1", [id, randomUUID()]);
+      await db.query("update posts set status = 'in_review' where id = $1", [id]);
+    });
+    await arrive(page, info, 'reviewer', 'editor', '/es/blog/escritorio');
+    await page.getByRole('button', { name: /^En revisión/ }).click();
+    await deskRow(page, title).getByRole('link').click();
+    await page.getByRole('button', { name: es.Editor.review.return }).click();
+    const dialog = page.getByRole('dialog', { name: es.Editor.review.returnTitle });
+    await dialog.getByRole('textbox', { name: es.Editor.review.note }).fill('Falta contar quién habla.');
+    await dialog.getByRole('button', { name: es.Editor.review.send }).click();
+    await page.waitForURL('**/es/blog/escritorio');
+    expect(await postOf(title)).toMatchObject({ status: 'draft' });
+
+    const back = await newVisitor(browser, info, baseURL ?? '');
+    await enterAs(back.page, writer, baseURL ?? '');
+    await back.page.goto(`/es/blog/escritorio/${id}`);
+    await expect(back.page.getByRole('complementary', { name: es.Editor.returned }).getByText('Falta contar quién habla.')).toBeVisible();
+    await back.context.close();
+  });
+});
+
+test.describe('the team', () => {
+  test('an admin changes a role and takes someone off the team; the last admin stays; an invitation can be cancelled', async ({ page, baseURL }, info) => {
+    const boss = `${info.project.name}-team-boss@example.test`;
+    const mate = `${info.project.name}-team-mate@example.test`;
+    await makeWriter(boss, 'admin', `Jefa ${info.project.name}`);
+    await makeWriter(mate, 'contributor', `Colega ${info.project.name}`);
+    await enterAs(page, boss, baseURL ?? '');
+    await page.goto('/es/blog/escritorio/equipo');
+    const roleOf = (email: string) => withDb(async (db) => (await db.query('select role from users where email = $1', [email])).rows[0].role as string);
+
+    await page.getByRole('combobox', { name: es.Team.roleOf.replace('{name}', `Colega ${info.project.name}`) }).click();
+    await page.getByRole('option', { name: es.Team.roles.editor }).click();
+    await expect.poll(() => roleOf(mate)).toBe('editor');
+    await page.getByRole('button', { name: es.Team.removeLabel.replace('{name}', `Colega ${info.project.name}`) }).click();
+    await page.getByRole('dialog').getByRole('button', { name: es.Team.removeConfirm }).click();
+    await expect(page.getByText(`Colega ${info.project.name}`)).toHaveCount(0);
+    expect(await roleOf(mate)).toBe('reader');
+
+    const invited = `${info.project.name}-cancelled@example.test`;
+    await page.getByRole('textbox', { name: es.Team.form.email }).fill(invited);
+    await page.getByRole('button', { name: es.Team.form.submit }).click();
+    await page.getByRole('button', { name: es.Team.list.cancelLabel.replace('{email}', invited) }).click();
+    await expect(page.getByRole('button', { name: es.Team.list.cancelLabel.replace('{email}', invited) })).toHaveCount(0);
+    await withDb(async (db) => expect((await db.query('select revoked_at is not null as closed from invites where email = $1', [invited])).rows).toEqual([{ closed: true }]));
+  });
+});
+
+test.describe('without a mouse, and for everyone', () => {
+  test('write, format, link and publish with the keyboard alone', async ({ page }, info) => {
+    test.skip(phone(info), 'a keyboard is a desktop matter');
+    const { email } = await arrive(page, info, 'keyboard', 'editor');
+    const title = 'Solo con el teclado';
+    await expect(titleOf(page)).toBeFocused();
+    await page.keyboard.type(title);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/lis');
+    await expect(page.getByRole('option', { name: es.Editor.insert.list })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Primer punto');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Visita ');
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('textbox', { name: es.Editor.link.label })).toBeFocused();
+    await page.keyboard.type('rutaopta.org/es');
+    await page.keyboard.press('Enter');
+    await expect(bodyOf(page).getByRole('link', { name: 'rutaopta.org/es' })).toHaveAttribute('href', 'https://rutaopta.org/es');
+    await expect(bodyOf(page)).toBeFocused();
+    await page.keyboard.type(' y ');
+    await page.keyboard.press('ControlOrMeta+i');
+    await page.keyboard.type('cuéntalo');
+    // A word selected with the keyboard brings the toolbar, one Tab away
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect(page.getByRole('toolbar', { name: es.Editor.toolbar.label })).toBeVisible();
+    await saved(page);
+
+    const reach = async (name: string, key = 'Shift+Tab') => {
+      for (let step = 0; step < 40; step++) {
+        await page.keyboard.press(key);
+        if ((await page.evaluate(() => document.activeElement?.textContent)) === name) return;
+      }
+      throw new Error(`the keyboard never reached ${name}`);
+    };
+    await reach(es.Editor.actions.publish);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: es.Editor.publish.titles.publish });
+    await expect(dialog.getByRole('button', { name: es.Editor.publish.confirm.publish })).toBeFocused();
+    await expect(dialog.getByRole('img', { name: es.Editor.publish.card })).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Enter');
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive, { timeout: 30_000 });
+    await withDb(async (db) => {
+      const row = (await db.query("select r.summary, r.body::text as body, p.slug from posts p join post_revisions r on r.id = p.published_revision_id join users u on u.id = p.created_by_id where u.email = $1", [email])).rows[0];
+      expect(row).toMatchObject({ slug: 'solo-con-el-teclado', summary: 'Visita rutaopta.org/es y cuéntalo' });
+      expect(row.body).toContain('bulletList');
+    });
+  });
+
+  // axe on every screen of the desk, in light and dark, with a picture of each at 1440 (or 390 on the phone project) for a look after the run
+  const screens = async (browser: Browser, info: TestInfo, base: string, colorScheme: 'light' | 'dark') => {
+    const context = await browser.newContext({ ...info.project.use, ...(phone(info) ? {} : { viewport: { width: 1440, height: 900 } }), deviceScaleFactor: 2, colorScheme, baseURL: base });
+    await serveMedia(context, base);
+
+    return context.newPage();
+  };
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`every screen of the desk passes axe and fits the width, ${scheme}`, async ({ browser, baseURL }, info) => {
+      test.slow();
+      const base = baseURL ?? '';
+      const email = `${info.project.name}-axe-${scheme}@example.test`;
+      await makeWriter(email, 'admin', 'Ana Muñoz');
+      const page = await screens(browser, info, base, scheme);
+      await enterAs(page, email, base);
+      const check = async (name: string) => {
+        await page.screenshot({ path: info.outputPath(`${name}.png`), animations: 'disabled' });
+        expect((await wcagViolations(page)).map(({ id, nodes }) => [id, nodes.map((node) => node.target.join(' '))]), name).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} fits`).toBe(true);
+      };
+      const heading = { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'El camino' }] };
+      const draft = await addPost(email, 'Rutas de regreso a la escuela', [paragraph('Cada mañana, un grupo de estudiantes recorre dos kilómetros por la ladera.'), heading as never, paragraph('Lo hacen juntos.')]);
+      const sent = await addPost(email, 'Lo que cuenta el río');
+      await withDb(async (db) => {
+        await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'submitted', title, 'Un resumen.', body, format, draft_taxonomy from posts where id = $1", [sent, randomUUID()]);
+        await db.query("update posts set status = 'in_review' where id = $1", [sent]);
+      });
+
+      await page.goto('/es/blog/escritorio');
+      await expect(page.getByRole('link', { name: 'Lo que cuenta el río' }).first()).toBeVisible();
+      await check('desk');
+      await page.goto('/es/blog/escritorio/equipo');
+      await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toBeVisible();
+      await check('team');
+      await page.goto(blank);
+      await expect(titleOf(page)).toBeFocused();
+      await check('blank-sheet');
+      await page.goto(`/es/blog/escritorio/${draft}`);
+      await expect(bodyOf(page)).toBeVisible();
+      await dropFile(page.getByRole('button', { name: es.Editor.cover.add }), { name: 'portada.jpg', mimeType: 'image/jpeg', buffer: await photo() });
+      await expect(page.getByRole('textbox', { name: es.Editor.cover.alt })).toBeVisible({ timeout: 30_000 });
+      await saved(page);
+      await check('sheet');
+      await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+      await expect(page.getByRole('combobox', { name: es.Editor.details.labels })).toBeVisible();
+      await check('properties');
+      if (phone(info)) await page.getByRole('dialog').getByRole('button', { name: es.Common.close }).click();
+      await primaryOf(page).click();
+      await expect(page.getByRole('dialog').getByText(es.Editor.publish.missing.coverAlt)).toBeVisible();
+      await check('missing');
+      await page.goto(`/es/blog/escritorio/${draft}/vista-previa`);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await check('preview');
+      await page.goto(`/es/blog/escritorio/${sent}`);
+      await expect(page.getByRole('button', { name: es.Editor.review.return })).toBeVisible();
+      await check('review');
+      await page.context().close();
+    });
+  }
+});

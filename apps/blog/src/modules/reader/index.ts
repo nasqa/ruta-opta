@@ -4,6 +4,7 @@ export { CoverPicture } from './cover-picture';
 export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostFormat, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
 export { rssFeed, sitemapXml } from './feeds';
 export { JsonLd } from './json-ld';
+export { summaryLeads } from './lead';
 export { Pagination } from './pagination';
 export { PostList } from './post-list';
 export { PostMeta } from './post-meta';
