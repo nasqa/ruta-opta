@@ -58,8 +58,10 @@
   color: var(--post-title-fg);
 }
 
-.sheet textarea.title:focus-visible,
+.sheet textarea.title:focus,
 .sheet .prose:focus-visible {
+  border-color: transparent;
+  background: transparent;
   outline: none;
 }
 

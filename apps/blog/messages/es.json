@@ -545,7 +545,7 @@
       "trash": "Mover a la papelera"
     },
     "publish": {
-      "missingTitle": "Antes de enviarla",
+      "missingTitle": "Antes de seguir",
       "titles": {
         "submit": "Enviar a revisión",
         "publish": "Publicar entrada",
@@ -590,7 +590,7 @@
       "title": "Como se publicará",
       "back": "Volver a editar",
       "untitled": "Sin título",
-      "meta": "Por {names}"
+      "meta": "Por {names} · {date}"
     },
     "card": {
       "by": "Por {names}"

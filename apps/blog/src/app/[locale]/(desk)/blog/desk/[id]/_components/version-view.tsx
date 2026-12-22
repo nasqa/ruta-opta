@@ -20,10 +20,11 @@ export const VersionView = async ({ version }: { version: PostVersion }) => {
           <p className={`${styles.quiet} t-overline`}>{tPost(`formats.${version.format}`)}</p>
           <h1 className="t-display-lg">{version.title || t('untitled')}</h1>
           {summaryLeads(version.summary, version.body) && <p className="t-body-lg">{version.summary}</p>}
+          {/* Not public yet: today's date, which is the one it would get, and a byline with no link, because its page may not exist either */}
           {version.publishedAt ? (
             <PostMeta authors={version.authors} publishedAt={new Date(version.publishedAt)} labelled />
           ) : (
-            <p className={`${styles.quiet} t-body-sm`}>{t('meta', { names: format.list(version.authors.map((author) => author.displayName)) })}</p>
+            <p className={`${styles.quiet} t-body-sm`}>{t('meta', { names: format.list(version.authors.map((author) => author.displayName)), date: format.dateTime(new Date(), { dateStyle: 'long' }) })}</p>
           )}
           <TermChips terms={version.terms.map((term) => ({ ...term, live: false }))} />
         </header>

@@ -54,6 +54,16 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - Lock order: the posts first (by id), then the assets. `promote` takes the assets FOR SHARE and `eraseIn` FOR UPDATE.
 - A new deletion path calls `retireIn` or `eraseIn` inside its own transaction and `process` after it. The retry is `POST /api/media-cleanup` (bearer `MEDIA_CLEANUP_TOKEN`), called by `netlify/functions/media-cleanup.mjs`. See `docs/runbooks/blog-infra.md`.
 
+## The desk and the editor
+
+- The desk is `src/app/[locale]/(desk)/blog/desk`: its own route group, with no public header or footer. `_components/desk-access.tsx` is the door of each page; what a page shows is still decided in the data layer.
+- The rules of a post are plain functions that take the actor (`modules/editor/drafts.ts`, `publish.ts`, `history.ts`, `trash.ts`, `labels.ts`) and import `can` from `shared/auth/policy`, so `tests/blog-writer.test.mjs` runs them on real SQL. A new action needs its refusals there.
+- `posts.updated_at` is the version a writer's open tab holds. An update that is not an edit must set `keepVersion` (Drizzle's `$onUpdate` moves it otherwise), or the writer's next keystroke is a conflict.
+- Saving never refuses text over labels, authors or pictures: correct and say so. A refusal keeps the text in a `conflict` revision first.
+- `getSession` in a Server Action must not write cookies for an ended session: Next would answer the autosave with the sign-in page.
+- A post's needs are `modules/editor/readiness.ts`, used by the screen and the server. Never ask who appears in a photo.
+- An editor-only extension may not change the schema: the picture's node view is in `editor-extensions.ts`, the node itself in `shared/rich-text`.
+
 ## Light and dark, no cookie
 
 - The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
