@@ -5,13 +5,14 @@ import es from '../messages/es.json';
 const noindexPaths = ['/confirm', '/confirmed', '/unsubscribed', '/confirmar', '/confirmado', '/baja'];
 const locs = ['/es', '/en', '/es/privacidad', '/en/privacy'];
 
-test('robots.txt allows everything and names the sitemap', async ({ request }) => {
+test('robots.txt allows everything and names both sitemaps, its own and the blog\'s', async ({ request }) => {
   const response = await request.get('/robots.txt');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('text/plain');
   const body = await response.text();
   expect(body).toMatch(/^User-Agent: \*\nAllow: \/$/m);
   expect(body).toMatch(/^Sitemap: https?:\/\/[^/\s]+\/sitemap\.xml$/m);
+  expect(body).toMatch(/^Sitemap: https?:\/\/[^/\s]+\/es\/blog\/sitemap\.xml$/m);
   expect(body).not.toContain('Disallow');
 });
 

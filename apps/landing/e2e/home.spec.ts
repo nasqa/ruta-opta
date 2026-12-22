@@ -368,10 +368,10 @@ for (const locale of locales) {
       // Ruta Opta is the foundation's initiative: the legal name is the parent's
       expect(organization.legalName).toBeUndefined();
       expect(organization.parentOrganization).toMatchObject({ '@type': 'Organization', name: Prelaunch.who.legalName });
-      // Both point at the site root in every language; the @id stays per language
+      // Both point at the site root in every language: one Organization, and a WebSite @id per language
       expect(organization.url).toBe(`${site.origin}/`);
       expect(website.url).toBe(`${site.origin}/`);
-      expect(organization['@id']).toBe(`${site.origin}/${locale}#organization`);
+      expect(organization['@id']).toBe(`${site.origin}/#organization`);
       expect(website['@id']).toBe(`${site.origin}/${locale}#website`);
       expect(website.alternateName).toEqual(['rutaopta.org']);
       expect(website.inLanguage).toBe(locale);

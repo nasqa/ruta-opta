@@ -1,5 +1,5 @@
 type OrgInput = {
-  // This locale's home: the base of each node's @id, one graph per language
+  // This locale's home: the base of the WebSite's @id. The Organization is one entity in every language, so its @id hangs from the site root
   page: string;
   // The site root, the same for every language: Google reads WebSite.url as the domain's home
   site: string;
@@ -33,7 +33,7 @@ export const homeJsonLd = ({ page, site, logo, name, description, locality, regi
     '@graph': [
       {
         '@type': 'Organization',
-        '@id': `${page}#organization`,
+        '@id': `${site}#organization`,
         name,
         url: site,
         logo,
