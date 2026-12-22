@@ -11,7 +11,7 @@ import { canonicalVariant } from '@/shared/media-variants';
 import { mediaIdsOf } from './body-images';
 import { storeCard } from './card-store';
 import type { MediaPort } from './media-port';
-import { audit, coverAltOf, failure, keepVersion, latestSubmitted, loadPost, missingFrom, ownerOf, sameVersion, storedBody, taxonomyFacts, versionMatches } from './drafts';
+import { audit, coverAltOf, failure, keepVersion, latestSubmitted, loadPost, missingFrom, ownerOf, sameVersion, storedBody, taxonomyFacts, usableCover, versionMatches } from './drafts';
 import { revisionColumns } from './revision-columns';
 import { summaryOf } from './summary';
 import type { PreviewResult, StepResult } from './dto';
@@ -98,7 +98,7 @@ export type PublishInput = { id: string } & ({ version: string } | { revisionId:
 // version checked, so a stale tab never makes anything public, and a picture an editor withdrew meanwhile stops the publish (conflict). Before the
 // transaction a guard row is committed for the copies it is about to make; the transaction deletes it. A publish that fails, or a server that dies,
 // after the copy leaves the row for the cleanup to find, and the cleanup removes those copies unless a published revision shows them by then
-export const publish = async (actor: Actor, input: PublishInput, text: CardText, gate: (postId: string) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
+export const publish = async (actor: Actor, input: PublishInput, text: CardText, gate: (postId: string, coverMediaId: string | null) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
   if (!can(actor, 'post:publish')) return failure('forbidden');
   const row = await loadPost(input.id);
   if (!row) return failure('notFound');
@@ -110,10 +110,10 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   const body = await storedBody(actor, row.id, source.body);
   if (!body.ok) return failure(body.error);
   const taxonomy = keepValid(source.taxonomy, await taxonomyFacts(), actor);
-  const { coverAlt, coverMediaId } = source;
+  const { coverAlt, coverMediaId } = await usableCover(source);
   const missing = await missingFrom({ title: source.title, body: body.body, taxonomy, coverMediaId, coverAlt });
   if (missing.length > 0) return failure('incomplete', missing);
-  if (!(await gate(row.id))) return failure('illustrations');
+  if (!(await gate(row.id, coverMediaId))) return failure('illustrations');
   const before = await oldSets(row.id);
   const shown = [...new Set([...body.mediaIds, ...(coverMediaId ? [coverMediaId] : [])])];
   const going = { title: source.title, summary: summaryOf({ summary: source.summary, body: body.body }), format: source.format, body: body.body, coverMediaId };
@@ -194,9 +194,9 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   }
   const { settled } = await media.process(retired);
   invalidate(row.id, [...before.authorIds, ...taxonomy.authorIds], [...before.termIds, ...taxonomy.termIds]);
-  const [current] = await db().select({ updatedAt: posts.updatedAt }).from(posts).where(eq(posts.id, row.id)).limit(1);
 
-  return { status: 'ok', version: (current?.updatedAt ?? now).toISOString(), postStatus: 'published', slug, ...(settled ? {} : { warning: 'cleanup' as const }) };
+  // The version this publish wrote, not the one there is by now: someone may have saved while the card was drawn, and that must be a conflict
+  return { status: 'ok', version: (reviewing ? row.updatedAt : now).toISOString(), postStatus: 'published', slug, ...(settled ? {} : { warning: 'cleanup' as const }) };
 };
 
 // Takes a post off the public site: readers get a 404 on its address, its author and term pages and the feed stop listing it, its share card and

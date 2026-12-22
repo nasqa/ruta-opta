@@ -49,7 +49,7 @@ export type DeskPost = {
   missing: Missing[];
 };
 
-export type EditorError = 'signIn' | 'forbidden' | 'notFound' | 'invalid' | 'conflict' | 'incomplete' | 'illustrations' | 'unavailable' | 'state' | 'limit';
+export type EditorError = 'signIn' | 'forbidden' | 'notFound' | 'invalid' | 'conflict' | 'incomplete' | 'illustrations' | 'unavailable' | 'state' | 'limit' | 'trashed';
 type Failed = { status: 'error'; error: EditorError };
 
 // One side of a comparison: a version of the text as plain lines, and who wrote it when

@@ -6,7 +6,7 @@ import type { JSONContent } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { addLabel, savePost, submitPost, withdrawPost } from './actions';
+import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
 import { plainBody } from './body-images';
 import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
@@ -72,20 +72,24 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   // The post as it was when the screen opened. A Server Action may render the route again, and a blank sheet would then come with another id
   const [post] = useState(initial);
   const [photos] = useState(() => createPhotoStore({ upload: uploadPhoto }));
+  const [details, setDetails] = useState(() => toDetails(post, options));
+  const fields = useRef<Fields>({ ...details, title: post.title, summary: post.summary });
   const autosave = useAutosave<Draft>(saveDraft, {
     initialVersion: post.version,
     // The blank sheet is a post now: a reload must find it
     onFirstSave: () => window.history.replaceState(null, '', links.self),
+    // A cover goes once, with the save that takes it: sent with every later one, it would undo an illustration chosen in the panel meanwhile
+    onSaved: ({ cover: sent }) => {
+      if (sent !== undefined && fields.current.cover === sent) delete fields.current.cover;
+    },
     alsoBusy: photos.uploading,
   });
   const [title, setTitle] = useState(post.title);
   const [summary, setSummary] = useState(post.summary);
-  const [details, setDetails] = useState(() => toDetails(post, options));
   const [labels, setLabels] = useState(options.labels);
   const [labelProblem, setLabelProblem] = useState<string | null>(null);
   const [cover, setCoverState] = useState<EditorCover | null>(post.cover);
   const [pendingCover, setPendingCover] = useState<string | null>(null);
-  const fields = useRef<Fields>({ ...details, title: post.title, summary: post.summary });
   const coverAlt = useRef(post.cover?.alt ?? null);
   const [status, setStatus] = useState(post.status);
   const [slug, setSlug] = useState(post.slug);
@@ -305,13 +309,21 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     setBusy(false);
     setProblem(result.error);
   };
+  const recover = async () => {
+    setBusy(true);
+    setProblem(null);
+    const result = await undoTrash({ id: post.id }).catch((): TrashResult => ({ status: 'error', error: 'unavailable' }));
+    if (result.status === 'ok') await autosave.resume();
+    else setProblem(result.error);
+    setBusy(false);
+  };
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
     void autosave.flush().then((saved) => saved && window.location.assign(href));
   };
 
   const live = status === 'published';
-  const frozen = !post.can.edit || autosave.state === 'conflict';
+  const frozen = !post.can.edit || autosave.state === 'conflict' || autosave.state === 'trashed';
   const liveLink = live && slug ? links.live.replace('slug-placeholder', slug) : null;
   // The one thing to do next: nothing but reading it when what is live is what is here
   const primary = live && (!changed || !post.can.publish) ? 'view' : post.can.publish ? 'publish' : 'submit';
@@ -431,6 +443,16 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
               </Button>
               <Button type="button" size="sm" variant="default" onClick={() => void autosave.resume()}>
                 {t('signedOut.retry')}
+              </Button>
+            </span>
+          </div>
+        )}
+        {autosave.state === 'trashed' && (
+          <div role="alert" className={`${styles.alert} t-body-md`}>
+            <p>{t('trashed.text')}</p>
+            <span className={styles.row}>
+              <Button type="button" size="sm" loading={busy} onClick={() => void recover()}>
+                {t('trashed.recover')}
               </Button>
             </span>
           </div>

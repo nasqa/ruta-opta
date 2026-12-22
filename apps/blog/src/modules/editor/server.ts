@@ -240,7 +240,7 @@ export const getVersion = async (id: string, which: 'draft' | 'submitted'): Prom
 
 // Publishing, for the route's action: the route adds the gate (see publish.ts) and the media module's part, so there is no publish action of this
 // module's own that skips either
-export const publishPost = async (input: unknown, gate: (postId: string) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
+export const publishPost = async (input: unknown, gate: (postId: string, coverMediaId: string | null) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
   const parsed = publishInput.safeParse(input);
   if (!parsed.success) return failure('invalid');
   const text = await cardText();

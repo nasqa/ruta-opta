@@ -7,15 +7,16 @@ import type { Conflict, EditorError, SaveResult } from './dto';
 
 const retryAfterMs = 5000;
 
-type Options = {
+type Options<Draft> = {
   initialVersion: string | null;
   onFirstSave: () => void;
+  onSaved: (draft: Draft) => void;
   // Something else that would be lost by leaving: a photo that is still going up
   alsoBusy: () => boolean;
 };
 
 // `save` and the options are read once, when the hook mounts: pass functions that do not close over state (the draft carries the post's id)
-export const useAutosave = <Draft,>(save: (draft: Draft, version: string | null, options: { overOther: boolean }) => Promise<SaveResult>, { initialVersion, onFirstSave, alsoBusy }: Options) => {
+export const useAutosave = <Draft,>(save: (draft: Draft, version: string | null, options: { overOther: boolean }) => Promise<SaveResult>, { initialVersion, onFirstSave, onSaved, alsoBusy }: Options<Draft>) => {
   const [state, setState] = useState<SaveState>('saved');
   const [error, setError] = useState<EditorError | null>(null);
   const [conflict, setConflict] = useState<(Conflict & { seenAt: string }) | null>(null);
@@ -28,6 +29,7 @@ export const useAutosave = <Draft,>(save: (draft: Draft, version: string | null,
       delay: autosaveDelayMs,
       retryDelay: retryAfterMs,
       onFirstSave,
+      onSaved,
       report: (change: Report) => {
         if (change.state) setState(change.state);
         if (change.error !== undefined) setError(change.error);

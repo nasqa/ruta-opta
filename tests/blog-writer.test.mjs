@@ -25,7 +25,7 @@ const { client, db } = await openDatabase();
 globalThis.blogDb = db;
 const { schema } = world;
 const at = (path) => import(join(blog, 'src/modules', path));
-const { latestSubmitted, loadPost, moveStatus, returnToWriter, saveDraft } = await at('editor/drafts.ts');
+const { latestSubmitted, loadPost, moveStatus, returnToWriter, saveDraft, usableCover } = await at('editor/drafts.ts');
 const { listRevisions, readRevision, restoreRevision } = await at('editor/history.ts');
 const { createLabel } = await at('editor/labels.ts');
 const { publish, unpublish } = await at('editor/publish.ts');
@@ -123,6 +123,32 @@ test('a stale save is refused with both texts kept, and choosing one keeps the o
   assert.deepEqual((await revisions(id, 'conflict')).map((row) => row.body.content[0].content[0].text).sort(), ['Lo de edición.', 'Lo mío.']);
 });
 
+test('a text emptied or replaced can be brought back, whatever the hour', async () => {
+  const long = 'Una historia contada con calma, desde el territorio y con las voces de quienes la viven.';
+  const { id, version } = await start(writer, { body: doc(long) });
+  const wiped = await saveDraft(writer, draft(id, version, { body: doc('x') }));
+  assert.deepEqual((await revisions(id, 'snapshot')).map((row) => row.body), [doc(long)], 'most of it went at once');
+  // A small change in a later sitting keeps what was there as well
+  await db.update(schema.posts).set({ createdAt: new Date(Date.now() - 86_400_000), updatedAt: new Date(wiped.version) }).where(eq(schema.posts.id, id));
+  await db.update(schema.postRevisions).set({ createdAt: new Date(Date.now() - 3_600_000) }).where(eq(schema.postRevisions.postId, id));
+  await saveDraft(writer, draft(id, wiped.version, { body: doc('xy') }));
+  assert.deepEqual((await revisions(id, 'snapshot')).map((row) => row.body.content[0].content[0].text).sort(), [long, 'x'].sort());
+});
+
+test('a cover withdrawn since does not come back with an old version, and an illustration goes out with the description approved last', async () => {
+  const upload = await makeUpload(db, storage, { owner: writer });
+  const { id, version } = await start(writer, { cover: { mediaId: upload.id, alt: 'Una ladera' } });
+  const sent = await moveStatus(writer, { id, version }, 'in_review');
+  const { id: revisionId } = await latestSubmitted(id);
+  await db.update(schema.mediaAssets).set({ deletedAt: new Date() }).where(eq(schema.mediaAssets.id, upload.id));
+  await restoreRevision(writer, { id, version: sent.version, revisionId });
+  const row = await loadPost(id);
+  assert.deepEqual([row.coverMediaId, row.coverAlt], [null, null]);
+  const drawn = await makeUpload(db, storage, { owner: writer, alt: 'Aprobada' });
+  await db.update(schema.mediaAssets).set({ kind: 'illustration' }).where(eq(schema.mediaAssets.id, drawn.id));
+  assert.deepEqual(await usableCover({ coverMediaId: drawn.id, coverAlt: '' }), { coverMediaId: drawn.id, coverAlt: 'Aprobada' });
+});
+
 test('a restore keeps what was there, drops a picture withdrawn since and goes on deriving the summary', async () => {
   const upload = await makeUpload(db, storage, { owner: writer });
   const { id } = await start(writer, { body: bodyWith(upload.id) });
@@ -167,7 +193,9 @@ test('the trash: out of sight, back by undo, and gone after 30 days with the pic
   const version = (await loadPost(id)).updatedAt.toISOString();
   assert.equal((await trashPost(writer, id, media)).status, 'ok');
   assert.equal(await loadPost(id), null);
-  assert.equal((await saveDraft(writer, draft(id, version))).error, 'notFound');
+  assert.equal((await saveDraft(writer, draft(id, version, { body: doc('Escrito sin saberlo.') }))).error, 'trashed');
+  assert.equal((await revisions(id, 'conflict')).some((row) => JSON.stringify(row.body).includes('Escrito sin saberlo.')), true, 'and the text is kept');
+  assert.equal((await saveDraft(stranger, draft(id, version))).error, 'notFound');
   assert.equal((await restorePost(stranger, id)).error, 'notFound');
   assert.equal((await restorePost(writer, id)).status, 'ok');
   assert.equal((await loadPost(id)).updatedAt.toISOString(), version);

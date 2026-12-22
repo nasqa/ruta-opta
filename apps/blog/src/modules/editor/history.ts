@@ -3,7 +3,7 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { type Actor, can } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
 import { authors, postRevisions, posts, users } from '@/shared/db/schema';
-import { bylineOf, coverAltOf, currentText, failure, loadPost, ownerOf, sameVersion, storedBody, taxonomyFacts, versionMatches } from './drafts';
+import { bylineOf, coverAltOf, currentText, failure, loadPost, ownerOf, sameVersion, storedBody, taxonomyFacts, usableCover, versionMatches } from './drafts';
 import type { HistoryResult, StepResult, VersionResult } from './dto';
 import { revisionColumns } from './revision-columns';
 import { deriveSummary } from './summary';
@@ -59,12 +59,12 @@ export const restoreRevision = async (actor: Actor, input: { id: string; version
   const taxonomy = keepValid(revision.taxonomy, await taxonomyFacts(), actor);
   // A submitted or published revision holds the summary it went out with: when that is the one the text gives, the draft goes on deriving it
   const summary = revision.summary === deriveSummary(revision.body) ? '' : revision.summary;
-  const coverAlt = await coverAltOf(row);
+  const [coverAlt, cover] = await Promise.all([coverAltOf(row), usableCover(revision)]);
   const now = new Date();
   const done = await db().transaction(async (tx) => {
     const [updated] = await tx
       .update(posts)
-      .set({ title: revision.title, summary, format: revision.format, body: body.body, coverMediaId: revision.coverMediaId, coverAlt: revision.coverAlt, draftTaxonomy: taxonomy, updatedAt: now })
+      .set({ title: revision.title, summary, format: revision.format, body: body.body, ...cover, draftTaxonomy: taxonomy, updatedAt: now })
       .where(and(eq(posts.id, row.id), versionMatches(input.version), isNull(posts.deletedAt)))
       .returning({ id: posts.id });
     if (!updated) return false;

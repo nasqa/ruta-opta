@@ -11,7 +11,7 @@ import { mediaLifecycle } from '@/modules/media/server';
 //   unpublish  the media module's part again: the public copies of the pictures go, and the CDN is told
 //   withdraw   an image removed for good: every copy of its bytes, and its reference in every draft
 //   trash      out of the desk for 30 days; a published post is unpublished on its way
-export const publishReviewedPost = async (input: unknown) => publishPost(input, async (postId) => (await checkIllustrationReview(postId)).ok, mediaLifecycle());
+export const publishReviewedPost = async (input: unknown) => publishPost(input, async (postId, coverMediaId) => (await checkIllustrationReview(postId, coverMediaId)).ok, mediaLifecycle());
 
 export const unpublishPost = async (input: unknown) => unpublishPostAction(input, mediaLifecycle());
 

@@ -219,7 +219,7 @@ export const markChosen = (db: Db, input: { actor: Actor; generationId: string; 
         .where(and(eq(generations.postId, row.postId), eq(generations.purpose, 'cover'), ne(generations.id, row.id)));
       // updated_at is the version the editor's autosave holds: a cover is chosen on the same screen, and moving the version would tell the writer, on
       // their next keystroke, that the post changed under them. The editor's publish checks the cover itself under its lock, so a swap cannot slip past it
-      await tx.update(posts).set({ coverMediaId: row.mediaId, updatedAt: sql`${posts.updatedAt}` }).where(eq(posts.id, row.postId));
+      await tx.update(posts).set({ coverMediaId: row.mediaId, coverAlt: null, updatedAt: sql`${posts.updatedAt}` }).where(eq(posts.id, row.postId));
     }
     await tx
       .update(generations)
@@ -242,9 +242,10 @@ export const markReviewed = (db: Db, input: { actor: Actor; generationId: string
   });
 
 // What the publish flow checks: the ids of the generations that would go out with the post and that no editor has reviewed. That is every chosen
-// generation, and the generation behind the post's cover even when it is not the chosen one, in case something else set cover_media_id
-export const unreviewed = async (db: Db, postId: string) => {
-  const [post] = await db.select({ cover: posts.coverMediaId }).from(posts).where(eq(posts.id, postId));
+// generation, and the generation behind the cover even when it is not the chosen one, in case something else set it. `cover` is the one that goes out when
+// that is not the draft's: a submitted revision keeps its own, whatever the draft chose since
+export const unreviewed = async (db: Db, postId: string, cover?: string | null) => {
+  const [post] = cover === undefined ? await db.select({ cover: posts.coverMediaId }).from(posts).where(eq(posts.id, postId)) : [{ cover }];
   const all = await db
     .select({ id: generations.id, chosen: generations.chosen, reviewedAt: generations.reviewedAt, mediaId: generations.mediaAssetId })
     .from(generations)

@@ -1,6 +1,6 @@
 import type { Conflict, EditorError, SaveResult } from './dto';
 
-export type SaveState = 'saved' | 'saving' | 'unsaved' | 'failed' | 'conflict' | 'signedOut';
+export type SaveState = 'saved' | 'saving' | 'unsaved' | 'failed' | 'conflict' | 'signedOut' | 'trashed';
 export type Report = { state?: SaveState; error?: EditorError | null; conflict?: Conflict | null; droppedImages?: number };
 type Save<Draft> = (draft: Draft, version: string | null, options: { overOther: boolean }) => Promise<SaveResult>;
 
@@ -8,7 +8,7 @@ type Save<Draft> = (draft: Draft, version: string | null, options: { overOther: 
 // version the last save returned, and what was typed meanwhile goes in the next round. A refused save keeps the draft dirty and tries again after
 // a pause, except when trying again cannot help: someone else changed the post, the session ended, or the person lost access. Then it stops, still holding
 // the newest text, and resume() goes on from there. Plain closures, no React: the hook only turns reports into state.
-const stopping: Partial<Record<EditorError, SaveState>> = { conflict: 'conflict', signIn: 'signedOut', forbidden: 'failed', notFound: 'failed' };
+const stopping: Partial<Record<EditorError, SaveState>> = { conflict: 'conflict', signIn: 'signedOut', trashed: 'trashed', forbidden: 'failed', notFound: 'failed' };
 
 export const createAutosave = <Draft>({
   save,
@@ -17,6 +17,7 @@ export const createAutosave = <Draft>({
   retryDelay,
   report,
   onFirstSave,
+  onSaved,
 }: {
   save: Save<Draft>;
   // Null for a post that does not exist yet
@@ -25,6 +26,7 @@ export const createAutosave = <Draft>({
   retryDelay: number;
   report: (change: Report) => void;
   onFirstSave?: () => void;
+  onSaved?: (draft: Draft) => void;
 }) => {
   let version = initialVersion;
   let latest: Draft | null = null;
@@ -50,6 +52,7 @@ export const createAutosave = <Draft>({
         version = result.version;
         overOther = false;
         report({ error: null, conflict: null, ...(result.droppedImages > 0 ? { droppedImages: result.droppedImages } : {}), ...(dirty ? {} : { state: 'saved' as const }) });
+        onSaved?.(draft);
         if (first) onFirstSave?.();
         continue;
       }

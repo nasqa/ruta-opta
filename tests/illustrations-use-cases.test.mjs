@@ -201,6 +201,8 @@ test('only an editor or an admin reviews, only a chosen image with a description
 
   await service.choose(contributor, { postId: post.id, generationId: second.id });
   assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [second.id] });
+  // What goes out may be a revision with another cover than the draft's: that one is asked about
+  assert.equal((await checkReview(db(), post.id, null)).ok, false, 'a chosen one still waits');
   // Going back to an image an editor already reviewed is a new choice by a contributor: it needs a new review
   await service.choose(contributor, { postId: post.id, generationId: first.id });
   assert.deepEqual(await checkReview(db(), post.id), { ok: false, unreviewed: [first.id] });

@@ -401,7 +401,8 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await page.getByRole('button', { name: es.Editor.withdraw.openLabel.replace('{alt}', alt) }).click();
     const drawer = page.getByRole('dialog', { name: es.Editor.withdraw.dialogTitle });
     await drawer.getByRole('radio', { name: es.Editor.withdraw.reason.other }).check();
-    await look(page, info, '10-withdraw-dialog');
+    // The viewport only: a full-page picture resizes the window for a moment, and the properties, which change place with the width, start over
+    await look(page, info, '10-withdraw-dialog', false);
     await drawer.getByRole('button', { name: es.Editor.withdraw.confirm }).click();
     await expect(primaryOf(page)).toHaveText(es.Editor.actions.republish, { timeout: 30_000 });
     await expect(body(page).locator('img[data-media-id]')).toHaveCount(0);

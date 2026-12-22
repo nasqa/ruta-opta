@@ -160,6 +160,25 @@ test.describe('nothing a person writes is lost', () => {
     expect(JSON.stringify((await postOf(title)).body)).toContain('sin sesión. Y esto también.');
   });
 
+  test('a post trashed by an editor while its writer goes on: the text stays, and one press brings the post back with it', async ({ page, baseURL }, info) => {
+    const email = `${info.project.name}-trashed@example.test`;
+    await makeWriter(email, 'contributor', 'Persona');
+    const title = `Borrada a medias ${info.project.name}`;
+    const id = await addPost(email, title);
+    await enterAs(page, email, baseURL ?? '');
+    await page.goto(`/es/blog/escritorio/${id}`);
+    await expect(bodyOf(page)).toContainText('Un texto de prueba.');
+    await withDb((db) => db.query('update posts set deleted_at = now() where id = $1', [id]));
+    await bodyOf(page).getByText('Un texto de prueba.').click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' Sigo escribiendo.');
+    await page.getByRole('button', { name: es.Editor.trashed.recover }).click({ timeout: 15_000 });
+    await saved(page);
+    const post = await postOf(title);
+    expect(post.deleted_at).toBeNull();
+    expect(JSON.stringify(post.body)).toContain('Sigo escribiendo.');
+  });
+
   test('a label retired and an author gone while someone writes do not cost them the text, and labels are made once by typing', async ({ page }, info) => {
     await arrive(page, info, 'tidier', 'contributor');
     const title = `Etiquetas ${info.project.name}`;

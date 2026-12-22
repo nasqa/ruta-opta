@@ -360,3 +360,15 @@ test('the body that leaves the editor is plain data, because ProseMirror attribu
   assert.deepEqual(sent.content[0].attrs, { level: 2 });
   assert.equal(sent.content[0].content[0].text, 'Hola');
 });
+
+test('each save says which draft arrived, so what goes only once is not sent again', async () => {
+  const arrived = [];
+  let answer = { status: 'error', error: 'unavailable' };
+  const { saver } = make(async () => answer, { onSaved: (each) => arrived.push(each) });
+  saver.schedule('with a cover');
+  await wait(20);
+  assert.deepEqual(arrived, []);
+  answer = { status: 'ok', version: 'v1', missing: [], droppedImages: 0 };
+  assert.equal(await saver.flush(), true);
+  assert.deepEqual(arrived, ['with a cover']);
+});

@@ -523,7 +523,8 @@
       "unsaved": "Guardando…",
       "failed": "Sin guardar. Reintentando…",
       "conflict": "Sin guardar",
-      "signedOut": "Sin guardar"
+      "signedOut": "Sin guardar",
+      "trashed": "Sin guardar"
     },
     "status": {
       "draft": "Borrador",
@@ -605,7 +606,8 @@
       "illustrations": "Hay ilustraciones que edición todavía no ha revisado. Hace falta revisarlas antes de publicar.",
       "unavailable": "No pudimos completar la acción ahora. Inténtalo de nuevo en un momento.",
       "state": "La entrada ya cambió de estado. Recarga la página.",
-      "limit": "Vas muy rápido. Espera un momento."
+      "limit": "Vas muy rápido. Espera un momento.",
+      "trashed": "La entrada está en la papelera."
     },
     "withdraw": {
       "title": "Retirar fotos",
@@ -623,6 +625,10 @@
     },
     "warnings": {
       "cleanup": "Hecho, pero la limpieza de las imágenes o de la caché no terminó del todo. Avisa a quien administra el sitio."
+    },
+    "trashed": {
+      "text": "Alguien movió esta entrada a la papelera. Tu texto sigue aquí.",
+      "recover": "Recuperarla y guardar"
     }
   },
   "Byline": {

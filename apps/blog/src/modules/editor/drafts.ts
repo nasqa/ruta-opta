@@ -5,7 +5,7 @@ import { db } from '@/shared/db/client';
 import type { Transaction } from '@/shared/db/client';
 import { auditEvents, authors, mediaAssets, postAuthors, postRevisions, posts, terms, users } from '@/shared/db/schema';
 import { parseRichText } from '@/shared/rich-text/validate';
-import { type AssetFacts, mediaIdsOf, normalizeImages } from './body-images';
+import { type AssetFacts, mediaIdsOf, normalizeImages, textOf } from './body-images';
 import { type Format, limits, snapshotEveryMs } from './constants';
 import type { Conflict, EditorError, PostStatus, SaveResult, StepResult, VersionText } from './dto';
 import { type Missing, missingFor } from './readiness';
@@ -142,6 +142,15 @@ export const coverAltOf = async ({ coverMediaId, coverAlt }: { coverMediaId: str
   return asset?.alt ?? null;
 };
 
+// The cover as it may go out now: none when its picture was withdrawn meanwhile, and an illustration with the description an editor approved, which may
+// have come after the revision that shows it was made
+export const usableCover = async (cover: { coverMediaId: string | null; coverAlt: string | null }) => {
+  const [asset] = cover.coverMediaId ? await db().select({ kind: mediaAssets.kind, alt: mediaAssets.alt }).from(mediaAssets).where(and(eq(mediaAssets.id, cover.coverMediaId), isNull(mediaAssets.deletedAt))).limit(1) : [];
+  if (!asset) return { coverMediaId: null, coverAlt: null };
+
+  return { coverMediaId: cover.coverMediaId, coverAlt: asset.kind === 'illustration' ? asset.alt : cover.coverAlt };
+};
+
 // What is missing from a draft. An illustration's description is not asked for here: its own review does (the publish gate)
 export const missingFrom = async (draft: { title: string; body: JSONContent; taxonomy: DraftTaxonomy; coverMediaId: string | null; coverAlt: string | null }) => {
   const [cover] = draft.coverMediaId ? await db().select({ kind: mediaAssets.kind, alt: mediaAssets.alt }).from(mediaAssets).where(eq(mediaAssets.id, draft.coverMediaId)).limit(1) : [];
@@ -182,8 +191,20 @@ export type SaveInput = {
   overOther?: boolean;
 };
 
+const wordsOf = (draft: { body: JSONContent }) => textOf(draft.body).trim().length;
+const hasWords = (draft: { title: string; body: JSONContent }) => Boolean(draft.title) || wordsOf(draft) > 0 || mediaIdsOf(draft.body).length > 0;
+const losesMost = (before: { body: JSONContent }, after: { body: JSONContent }) => wordsOf(before) >= 40 && wordsOf(after) < wordsOf(before) / 2;
+const snapshotDue = async (row: LoadedPost, now: Date) => {
+  const [last] = await db().select({ at: postRevisions.createdAt }).from(postRevisions).where(and(eq(postRevisions.postId, row.id), eq(postRevisions.kind, 'snapshot'))).orderBy(desc(postRevisions.createdAt)).limit(1);
+
+  return now.getTime() - (last?.at ?? row.createdAt).getTime() >= snapshotEveryMs;
+};
+
 export const saveDraft = async (actor: Actor, input: SaveInput): Promise<SaveResult> => {
-  const row = await loadPost(input.id);
+  const live = await loadPost(input.id);
+  // Someone put it in the trash while this person was writing: the text goes to the history, and the screen says what happened
+  const trashed = live ? null : await loadPost(input.id, { trashed: true });
+  const row = live ?? trashed;
   if (!row && input.version !== null) return failure('notFound');
   if (row && !can(actor, 'post:edit', ownerOf(row))) return failure('notFound');
   // The answer to the first save was lost and it is sent again: the post is there, and it is this person's own
@@ -228,9 +249,16 @@ export const saveDraft = async (actor: Actor, input: SaveInput): Promise<SaveRes
 
     return latest ? { ...failure('conflict'), conflict: await conflictWith(latest) } : failure('notFound');
   };
+  if (trashed) {
+    await kept(draft, taxonomy, 'conflict', actor.userId);
+    return failure('trashed');
+  }
   const version = input.version ?? row.updatedAt.toISOString();
   if (!sameVersion(row.updatedAt, version)) return refuse();
   if (input.overOther) await kept(row, row.draftTaxonomy, 'conflict', null);
+  // The history holds what a save is about to replace, never what it brings (that is the draft): every so often, and whenever most of a text goes at once,
+  // so a post emptied in a later sitting can be brought back
+  else if (hasWords(row) && (losesMost(row, draft) || (await snapshotDue(row, now)))) await kept(row, row.draftTaxonomy, 'snapshot', null);
 
   const [updated] = await db()
     .update(posts)
@@ -238,9 +266,6 @@ export const saveDraft = async (actor: Actor, input: SaveInput): Promise<SaveRes
     .where(and(eq(posts.id, row.id), versionMatches(version), isNull(posts.deletedAt)))
     .returning({ id: posts.id });
   if (!updated) return refuse();
-
-  const [last] = await db().select({ at: postRevisions.createdAt }).from(postRevisions).where(and(eq(postRevisions.postId, row.id), eq(postRevisions.kind, 'snapshot'))).orderBy(desc(postRevisions.createdAt)).limit(1);
-  if (now.getTime() - (last?.at ?? row.createdAt).getTime() >= snapshotEveryMs) await kept(draft, taxonomy, 'snapshot', actor.userId);
 
   return saved();
 };
