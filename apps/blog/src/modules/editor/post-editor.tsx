@@ -89,7 +89,9 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [labels, setLabels] = useState(options.labels);
   const [labelProblem, setLabelProblem] = useState<string | null>(null);
   const [cover, setCoverState] = useState<EditorCover | null>(post.cover);
-  const [pendingCover, setPendingCover] = useState<string | null>(null);
+  const [pendingCover, setPendingCoverState] = useState<string | null>(null);
+  // The same name, for an upload that ends later: it is the cover only if nobody removed or replaced it meanwhile
+  const awaited = useRef<string | null>(null);
   const coverAlt = useRef(post.cover?.alt ?? null);
   const [status, setStatus] = useState(post.status);
   const [slug, setSlug] = useState(post.slug);
@@ -211,6 +213,10 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       void done.then((image) => image && !editor.isDestroyed && touch(editor.getJSON()));
     }
   }
+  const setPendingCover = (name: string | null) => {
+    awaited.current = name;
+    setPendingCoverState(name);
+  };
   const setCover = (next: EditorCover | null) => {
     setCoverState(next);
     setPendingCover(null);
@@ -220,7 +226,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const uploadCover = (file: File) => {
     const { name, done } = photos.add(file);
     setPendingCover(name);
-    void done.then((image) => image && setCover({ mediaId: image.mediaId, src: name, alt: '' }));
+    void done.then((image) => image && awaited.current === name && setCover({ mediaId: image.mediaId, src: name, alt: '' }));
   };
   const pick = (what: 'cover' | 'body') => {
     picking.current = what;

@@ -42,7 +42,7 @@ export const editorProjects = ['editor-desktop', 'editor-phone'] as const;
 export const editorPeople = [
   'chief', 'writer', 'bystander', 'illustrator', 'passerby',
   // writer.spec.ts: one person per test, because tests run side by side and a new sign-in code replaces the one before it
-  'founder', 'drafter', 'rival', 'leaver', 'paster', 'keyboard', 'tidier', 'looker', 'boss', 'mate', 'reviewer', 'author',
+  'founder', 'drafter', 'rival', 'leaver', 'paster', 'keyboard', 'tidier', 'looker', 'boss', 'mate', 'reviewer', 'author', 'switcher',
 ] as const;
 export const allowlist = [
   ...lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`)),
