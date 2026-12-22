@@ -11,6 +11,7 @@ import { paths } from '@/shared/paths';
 import { canonicalVariant, declaredTypeOf, previewFile, uploadKey } from '@/shared/media-variants';
 import { acceptedTypes, maxAltLength, maxAuthorizationRefLength, maxUploadBytes, minAltLength, peoplePresences } from './constants';
 import type { FinishUploadResult, RequestUploadResult, UploadError } from './dto';
+import { failureCode } from './failure-code';
 import { ImageRejected, processImage } from './process-image';
 import { mediaLifecycle } from './server';
 import { stageVariants } from './stage-upload';
@@ -40,7 +41,7 @@ export const requestUpload = async (input: unknown): Promise<RequestUploadResult
 
     return { status: 'ok', assetId, ...upload };
   } catch (error) {
-    console.error(`media: no upload URL (${error instanceof Error ? error.name : 'unknown'})`);
+    console.error(`media: no upload URL (${failureCode(error)})`);
     return failed('unavailable');
   }
 };
@@ -73,6 +74,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
   if (!claimed?.originalKey) return failed('invalid');
   const original = claimed.originalKey;
   const store = storage();
+  let step = 'read';
 
   try {
     const bytes = await store.get(original, maxUploadBytes);
@@ -80,6 +82,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
       await releaseUpload(assetId);
       return failed('missing');
     }
+    step = 'encode';
     const processed = await processImage(bytes, declaredTypeOf(original));
     const lifecycle = mediaLifecycle();
     const variants = await stageVariants(
@@ -101,6 +104,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
             { guardId },
           ),
         cacheControl: staged,
+        onStep: (next) => (step = next),
       },
       assetId,
       processed.variants,
@@ -110,7 +114,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
     const widest = canonicalVariant(variants);
     if (!widest) throw new Error('no webp variant');
     // The original goes only after the row says it is ready: if this fails the object waits for the bucket's lifecycle rule on uploads/
-    await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${error instanceof Error ? error.name : 'unknown'})`));
+    await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${failureCode(error)})`));
 
     return { status: 'ok', image: { mediaId: assetId, src: paths.deskMedia(routing.defaultLocale, postId, previewFile(assetId, widest)), width: processed.width, height: processed.height, alt, people: peoplePresence === 'authorized' } };
   } catch (error) {
@@ -121,7 +125,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
       return failed(error instanceof ImageRejected ? error.reason : 'tooLarge');
     }
     // Storage or the database failed: nothing is wrong with the file, so it stays pending and the person can tap again
-    console.error(`media: processing failed (${error instanceof Error ? error.name : 'unknown'})`);
+    console.error(`media: processing failed at ${step} (${failureCode(error)})`);
     await releaseUpload(assetId).catch(() => undefined);
 
     return failed('unavailable');

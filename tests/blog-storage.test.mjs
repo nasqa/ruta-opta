@@ -75,7 +75,7 @@ test('R2 presigns only for the private prefix', async () => {
 test('R2 reads, writes and deletes with signed header requests, and treats 404 as missing', async () => {
   const calls = [];
   let answer = () => new Response(bytesOf('hello'), { status: 200 });
-  const storage = createR2Storage({ ...r2, fetch: async (request) => (calls.push(request), answer()) });
+  const storage = createR2Storage({ ...r2, retryMs: 1, fetch: async (url, init) => (calls.push({ url, ...init }), answer()) });
 
   assert.deepEqual([...(await storage.get('uploads/a'))], [...bytesOf('hello')]);
   assert.equal(calls[0].method, 'GET');
@@ -95,7 +95,8 @@ test('R2 reads, writes and deletes with signed header requests, and treats 404 a
   assert.equal(put.method, 'PUT');
   assert.equal(put.headers.get('content-type'), 'image/webp');
   assert.equal(put.headers.get('cache-control'), 'public, max-age=31536000, immutable');
-  assert.equal(await put.text(), 'abc');
+  assert.deepEqual(put.body, bytesOf('abc'), 'the bytes themselves, not a stream');
+  assert.match(put.headers.get('authorization'), /SignedHeaders=cache-control;host;/);
   answer = () => new Response(null, { status: 403 });
   await assert.rejects(storage.put('media/a/640.webp', bytesOf('abc'), 'image/webp', 'x'), /answered 403 to a write/);
 
@@ -109,9 +110,19 @@ test('R2 reads, writes and deletes with signed header requests, and treats 404 a
   await assert.rejects(storage.get('../etc/passwd'), /not a valid object key/);
 });
 
+test('R2 is asked again after a 5xx or a 429, a few times, and a refusal says its status', async () => {
+  const answers = [503, 429, 200];
+  const stamps = [];
+  const storage = createR2Storage({ ...r2, retryMs: 1, fetch: async (_url, init) => (stamps.push(init.headers.get('authorization')), new Response(null, { status: answers.shift() ?? 500 })) });
+  await storage.put('media/a/640.webp', bytesOf('abc'), 'image/webp', 'x');
+  assert.equal(stamps.length, 3);
+  await assert.rejects(storage.put('media/a/640.webp', bytesOf('abc'), 'image/webp', 'x'), { name: 'StorageError', status: 500 });
+  assert.equal(stamps.length, 8, 'one request and four more');
+});
+
 test('R2 keeps uploads/ and staged/ in the private bucket and only media/ and og/ in the one the public domain serves', async () => {
   const urls = [];
-  const storage = createR2Storage({ ...r2, fetch: async (request) => (urls.push(request.url), new Response(null, { status: 200 })) });
+  const storage = createR2Storage({ ...r2, fetch: async (url) => (urls.push(url), new Response(null, { status: 200 })) });
   const body = bytesOf('x');
   await storage.put('uploads/a', body, 'image/png', 'x');
   await storage.put('staged/a/640.webp', body, 'image/webp', 'x');

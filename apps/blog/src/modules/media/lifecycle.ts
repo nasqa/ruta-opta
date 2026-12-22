@@ -5,6 +5,7 @@ import { isPublicKey, isStorageKey } from '@/shared/adapters/storage-keys';
 import { bodyHasImage } from '@/shared/db/media-refs';
 import { mediaAssets, mediaCleanup, postRevisions, posts } from '@/shared/db/schema';
 import type * as schema from '@/shared/db/schema';
+import { failureCode } from './failure-code';
 import { isStagedKey, keysOfVariant, publicKeyOf, type MediaVariant } from '@/shared/media-variants';
 
 // Where an upload's bytes are, and when. The processed variants of an upload are born private (staged/) and stay there. A media/ copy exists for as
@@ -60,13 +61,6 @@ const minute = 60_000;
 // of one that was left behind comes after
 const guardGrace = 15 * minute;
 const backoff = (attempts: number) => Math.min(2 ** attempts * minute, 360 * minute);
-
-// What a log line and last_error may say about a failure: its name and an HTTP status, never its message
-const codeOf = (error: unknown) => {
-  const status = typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number' ? `:${error.status}` : '';
-
-  return `${error instanceof Error ? error.name : 'unknown'}${status}`;
-};
 
 export const createMediaLifecycle = ({ db, storage, purge, now = () => new Date() }: LifecycleDeps) => {
   // Of these ids, the uploads that are not tombstones
@@ -127,7 +121,7 @@ export const createMediaLifecycle = ({ db, storage, purge, now = () => new Date(
             const forgotten = row.purgeKeys.filter((key) => !wanted(key));
             if (forgotten.length > 0) await purge(forgotten);
           } catch (error) {
-            problem = `purge:${codeOf(error)}`;
+            problem = `purge:${failureCode(error)}`;
           }
         }
         if (!problem) {
@@ -142,7 +136,7 @@ export const createMediaLifecycle = ({ db, storage, purge, now = () => new Date(
         return false;
       })
       .catch((error: unknown) => {
-        console.error(`media: cleanup ${rowId} could not run (${codeOf(error)})`);
+        console.error(`media: cleanup ${rowId} could not run (${failureCode(error)})`);
 
         return false;
       });

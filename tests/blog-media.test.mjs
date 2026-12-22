@@ -194,3 +194,13 @@ test('every way out of an upload ends in a named error and stops there', async (
   const lost = steps({ finishUpload: async () => Promise.reject(new Error('reset')) });
   assert.deepEqual(await uploadImage(lost, blob('image/png', 10), meta), { status: 'error', error: 'network' });
 });
+
+test('a failure is logged by its name and its code, never by its message', async () => {
+  const { failureCode } = await import('../apps/blog/src/modules/media/failure-code.ts');
+  const { StorageError } = await import('../apps/blog/src/shared/adapters/ports.ts');
+  assert.equal(failureCode(new StorageError('write', 411)), 'StorageError:411');
+  assert.equal(failureCode(Object.assign(new Error('Failed query: insert into media_cleanup … params: a@b.test'), { cause: Object.assign(new Error('permission denied'), { code: '42501' }) })), 'Error:42501');
+  assert.equal(failureCode(new TypeError('fetch failed', { cause: Object.assign(new Error('https://secret'), { code: 'UND_ERR_SOCKET' }) })), 'TypeError:UND_ERR_SOCKET');
+  assert.equal(failureCode('https://secret'), 'unknown');
+  assert.equal(failureCode(Object.assign(new Error('x'), { code: 'uploads/a.jpg' })), 'Error');
+});
