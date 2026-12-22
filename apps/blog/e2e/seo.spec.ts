@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import es from '../messages/es.json';
 import { expect, fixtures, mediaBase, onceOnly, origin, test } from './support';
 
 const { posts, topics, territories, authors } = fixtures;
@@ -105,6 +106,22 @@ test('the index, a topic and a territory are CollectionPages of the blog; a terr
   expect(territory).toMatchObject({ url: `${origin}/es/blog/territorio/${territories.valle}`, name: 'Valle del Cauca', about: { '@type': 'AdministrativeArea', name: 'Valle del Cauca' } });
   await page.goto('/es/blog/pagina/2');
   expect((await ofType(page, 'CollectionPage'))[0]).toMatchObject({ url: `${origin}/es/blog/pagina/2`, name: 'Blog, página 2' });
+});
+
+// accounts.spec.ts publishes posts with no topic while this runs, so the newest of the blog moves; a topic's own posts do not
+test('a post links on to three others: its primary topic\'s newest first, then the blog\'s newest, never itself', async ({ page }) => {
+  const related = (slug: string) =>
+    page
+      .goto(`/es/blog/${slug}`)
+      .then(() => page.getByRole('region', { name: es.Post.related }).getByRole('heading', { level: 3 }).getByRole('link'));
+  // Its topic holds one other post, which leads; the newest of the blog fill the rest
+  const fromCover = await related(posts.cover);
+  await expect(fromCover).toHaveCount(3);
+  await expect(fromCover.first()).toHaveText('A body the reader refuses');
+  await expect(fromCover.first()).toHaveAttribute('href', `/es/blog/${posts.broken}`);
+  await expect(page.getByRole('region', { name: es.Post.related }).locator(`a[href="/es/blog/${posts.cover}"]`)).toHaveCount(0);
+  // A full topic: three of its own, newest first
+  await expect(await related(posts.first)).toHaveText(['Building a route together', 'Field note 10', 'Field note 9']);
 });
 
 test('a listing with fewer than 3 posts is noindex and follow; one with 3 or more is indexable', async ({ page }) => {

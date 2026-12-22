@@ -1,6 +1,6 @@
 import 'server-only';
 import type { JSONContent } from '@tiptap/core';
-import { and, asc, count, desc, eq, exists, inArray, isNull, max, ne, sql } from 'drizzle-orm';
+import { type SQL, and, asc, count, desc, eq, exists, inArray, isNull, max, ne, notInArray, sql } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 import { tags } from '@/shared/cache-tags';
 import { db } from '@/shared/db/client';
@@ -20,6 +20,7 @@ export const pageSize = 12;
 // A topic or territory page with fewer posts than this is noindex, out of the sitemap, and no chip links to it
 export const minPostsForIndexing = 3;
 const feedSize = 20;
+const relatedSize = 3;
 
 // Readers see the published revision (title, summary, format), never the post row's working draft. A post is public when it is published
 // and not deleted; its bylines are post_authors in position order
@@ -108,6 +109,28 @@ export const listPublishedPosts = async (locale: string, page: number): Promise<
   cacheTag(...authorIds.map(tags.author));
 
   return { posts: summaries, page, pageCount: pageCountOf(total) };
+};
+
+// Up to three other posts for the end of a post: the newest of its primary topic first, then the newest of the blog, so a post on a young topic
+// still links on to something. Any publish or unpublish can change either, and every one invalidates tags.list
+export const listRelatedPosts = async (locale: string, postId: string, primaryTopicId: string | null): Promise<PostSummary[]> => {
+  'use cache';
+  cacheLife('days');
+  cacheTag(tags.list);
+  const newest = (where: SQL | undefined, limit: number) =>
+    db()
+      .select(summaryColumns)
+      .from(posts)
+      .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
+      .where(and(published(locale), ne(posts.id, postId), where))
+      .orderBy(desc(posts.lastPublishedAt), desc(posts.id))
+      .limit(limit);
+  const sameTopic = primaryTopicId ? await newest(eq(posts.primaryTopicId, primaryTopicId), relatedSize) : [];
+  const others = sameTopic.length < relatedSize ? await newest(sameTopic.length > 0 ? notInArray(posts.id, sameTopic.map((row) => row.id)) : undefined, relatedSize - sameTopic.length) : [];
+  const { summaries, authorIds } = await withBylines([...sameTopic, ...others]);
+  cacheTag(...authorIds.map(tags.author));
+
+  return summaries;
 };
 
 // The chips of a post: primary topic, the other topics, then territories. A term is `live` when its own page has enough posts to be indexed

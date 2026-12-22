@@ -7,6 +7,7 @@ import {
   Breadcrumb,
   CoverPicture,
   JsonLd,
+  PostList,
   PostMeta,
   TermChips,
   breadcrumbList,
@@ -15,7 +16,7 @@ import {
   summaryLeads,
   type Crumb,
 } from '@/modules/reader';
-import { PostBody, findCurrentSlug, getPostBySlug } from '@/modules/reader/server';
+import { PostBody, findCurrentSlug, getPostBySlug, listRelatedPosts } from '@/modules/reader/server';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 import { ReactionsSlot } from './reactions-slot';
@@ -45,10 +46,15 @@ const postOrRedirect = async (slug: string, locale: Locale) => {
 
 export const PostView = async ({ slug, locale }: { slug: string; locale: Locale }) => {
   const post = await postOrRedirect(slug, locale);
-  const [t, tIndex, tSite] = await Promise.all([getTranslations('Post'), getTranslations('BlogIndex'), getTranslations('Site')]);
+  const primary = post.terms.find((term) => term.primary);
+  const [t, tIndex, tSite, related] = await Promise.all([
+    getTranslations('Post'),
+    getTranslations('BlogIndex'),
+    getTranslations('Site'),
+    listRelatedPosts(locale, post.id, primary?.id ?? null),
+  ]);
   const path = paths.post(locale, post.slug);
   const blog = { name: tSite('name'), url: absolute(paths.index(locale)) };
-  const primary = post.terms.find((term) => term.primary);
   // The trail names the primary topic only when its page exists to be linked to (three posts or more)
   const crumbs: Crumb[] = [
     { name: tIndex('title'), href: paths.index(locale) },
@@ -72,6 +78,15 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
       {post.body ? <PostBody doc={post.body} images={post.images} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
       <ReactionsSlot postId={post.id} path={path} />
       <ShareLinks title={post.title} url={absolute(path)} />
+      {/* Plain links to other posts, so every post leads on even while its topic is too thin to have a page */}
+      {related.length > 0 && (
+        <section aria-labelledby="related-heading" className={styles.related}>
+          <h2 id="related-heading" className="t-heading-md">
+            {t('related')}
+          </h2>
+          <PostList posts={related} headingLevel={3} />
+        </section>
+      )}
       <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>
     </article>
   );
