@@ -7,8 +7,7 @@
   "Common": {
     "close": "Cerrar",
     "brand": "Ruta Opta",
-    "blog": "Blog",
-    "blogHome": "Ruta Opta, blog"
+    "blog": "Blog"
   },
   "BlogIndex": {
     "title": "Blog",
@@ -335,6 +334,7 @@
     "label": "Ruta de navegación"
   },
   "SiteShell": {
+    "home": "Ruta Opta, inicio",
     "footer": {
       "initiative": "Ruta Opta es una iniciativa de la Fundación Embajadores de la Paz.",
       "privacy": "Política de tratamiento de datos",

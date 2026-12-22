@@ -13,6 +13,18 @@ test('the footer links to the landing by literal paths', async ({ page }) => {
   await expect(footer).toBeInViewport();
 });
 
+// A plain anchor, not next-intl's Link: /es is the landing's page, and the blog's Link would build a blog URL for it. The "Blog" label beside it
+// keeps the way to the list. Runs in light and dark: the logo is the same link in both, and only its file changes (next test)
+test('the header logo links to the landing home and the Blog label to the blog list', async ({ page }) => {
+  await page.goto('/es/blog');
+  const header = page.getByRole('banner');
+  const logo = header.getByRole('link', { name: es.SiteShell.home, exact: true });
+  await expect(logo).toHaveAttribute('href', '/es');
+  await expect(logo.locator('picture img')).toBeVisible();
+  await expect(header.getByRole('link', { name: es.Common.blog, exact: true })).toHaveAttribute('href', '/es/blog');
+  await expect(header.getByRole('link')).toHaveCount(2);
+});
+
 test('the paper horizon is shown in light and hidden in dark, where it would be a pale band', async ({ page }, testInfo) => {
   await page.goto('/es/blog');
   const horizon = page.locator('footer img').first();
