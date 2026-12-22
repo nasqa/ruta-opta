@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { type Actor, type Role, can, roles } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
 import type { Transaction } from '@/shared/db/client';
@@ -20,13 +20,22 @@ const status = sql<InviteStatus>`case
   when ${invites.expiresAt} <= now() then 'expired'
   else 'open' end`;
 
-export type CreatedInvite = { ok: true; id: string; token: string } | { ok: false; error: 'alreadyInvited' };
+export type CreatedInvite = { ok: true; id: string; token: string } | { ok: false; error: 'alreadyInvited' | 'role' };
+
+// The actor with the role they have now, held for the transaction: a role taken away at this very moment (changeRole locks the same row) either comes first and
+// refuses the link, or comes after and cancels it. People are locked before invitations everywhere
+const currentActor = async (tx: Transaction, actor: Actor): Promise<Actor | null> => {
+  const [user] = await tx.select({ role: users.role }).from(users).where(eq(users.id, actor.userId)).for('update').limit(1);
+
+  return user ? { ...actor, role: user.role } : null;
+};
 
 // The row, its hash and the audit event in one transaction. The audit event holds ids and the role, never the address
 export const createInviteRecord = async (actor: Actor, input: InviteInput): Promise<CreatedInvite> => {
   const token = newInviteToken();
   try {
     return await db().transaction(async (tx) => {
+      if (!can(await currentActor(tx, actor), 'invite:create', { role: input.role })) return { ok: false, error: 'role' } as const;
       // An expired invitation that was never revoked still holds the address's slot in the open-invite index: close it before a new one
       await tx
         .update(invites)
@@ -78,8 +87,9 @@ export const revokeInviteRecord = async (actor: Actor, id: string): Promise<'rev
 // another week, and the old one stops working. Whoever copied the link last is who answers for it (revokeInvitesBeyond)
 export const renewInviteRecord = async (actor: Actor, id: string): Promise<{ token: string } | null> =>
   db().transaction(async (tx) => {
+    const current = await currentActor(tx, actor);
     const [invite] = await tx.select({ role: invites.role }).from(invites).where(and(eq(invites.id, id), isNull(invites.acceptedAt), isNull(invites.revokedAt))).for('update').limit(1);
-    if (!invite || !can(actor, 'invite:create', { role: invite.role })) return null;
+    if (!invite || !can(current, 'invite:create', { role: invite.role })) return null;
     const token = newInviteToken();
     await tx.update(invites).set({ tokenHash: hashInviteToken(token), invitedById: actor.userId, expiresAt: sql`now() + ${lifetime}` }).where(eq(invites.id, id));
     await tx.insert(auditEvents).values({ actorUserId: actor.userId, action: 'invite.renewed', entityType: 'invite', entityId: id, data: { role: invite.role } });
@@ -87,11 +97,11 @@ export const renewInviteRecord = async (actor: Actor, id: string): Promise<{ tok
     return { token };
   });
 
-// A link works for whoever holds it, so a person who loses a role, or their account, may not keep one that would give it back: their open invitations that
-// the role they are left with could not send are cancelled, in the transaction that changes it
-export const revokeInvitesBeyond = async (tx: Transaction, userId: string, role: Role) => {
+// A link works for whoever holds it, so a person who loses a role, or their account, may not keep one that would give it back: the open
+// invitations they sent that their new role could not send, and the ones sent to their address for a higher role, are cancelled in the same transaction
+export const revokeInvitesBeyond = async (tx: Transaction, { id: userId, email }: { id: string; email: string }, role: Role) => {
   const beyond = roles.filter((invited) => !can({ userId, role, authorId: null }, 'invite:create', { role: invited }));
-  await tx.update(invites).set({ revokedAt: sql`now()` }).where(and(eq(invites.invitedById, userId), inArray(invites.role, beyond), isNull(invites.acceptedAt), isNull(invites.revokedAt)));
+  await tx.update(invites).set({ revokedAt: sql`now()` }).where(and(or(and(eq(invites.invitedById, userId), inArray(invites.role, beyond)), and(eq(invites.email, email.toLowerCase()), inArray(invites.role, roles.slice(roles.indexOf(role) + 1)))), isNull(invites.acceptedAt), isNull(invites.revokedAt)));
 };
 
 export type Accepted = { ok: true; handle: string } | { ok: false; error: 'unavailable' } | { ok: false; error: 'handleTaken'; handle: string };
@@ -102,8 +112,8 @@ export type Accepted = { ok: true; handle: string } | { ok: false; error: 'unava
 export const acceptInviteRecord = async (userId: string, byline: BylineInput, token: string): Promise<Accepted> => {
   const attempt = () =>
     db().transaction(async (tx): Promise<Accepted> => {
+      const [user] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId)).for('update').limit(1);
       const [invite] = await tx.select().from(invites).where(and(eq(invites.tokenHash, hashInviteToken(token)), stillOpen)).for('update').limit(1);
-      const [user] = invite ? await tx.select({ role: users.role }).from(users).where(eq(users.id, userId)).for('update').limit(1) : [];
       if (!invite || !user) return { ok: false, error: 'unavailable' };
       const signed: Signed = await signAs(tx, userId, byline);
       if (!signed.ok) return { ok: false, error: 'handleTaken', handle: signed.handle };

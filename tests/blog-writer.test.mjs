@@ -266,6 +266,16 @@ test('whoever loses a role, or their account, keeps no link that gives it back',
   assert.equal(await changeRole(boss, leaving.userId, 'reader'), 'done');
   assert.equal(await isOpen(asContributor.token), false);
 
+  assert.deepEqual(await createInviteRecord(leaving, { email: 'late@example.test', role: 'contributor' }), { ok: false, error: 'role' }, 'the role is read again, not taken from the caller');
+  assert.equal(await renewInviteRecord(leaving, untouched.id), null);
+
+  const promised = await person('contributor');
+  const [{ email }] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, promised.userId));
+  const received = await createInviteRecord(boss, { email: email.toLowerCase(), role: 'admin' });
+  assert.equal(received.ok, true);
+  assert.equal(await changeRole(boss, promised.userId, 'reader'), 'done');
+  assert.equal(await isOpen(received.token), false, 'nor the one another admin sent them');
+
   const deleted = await person('admin');
   const last = await invite(deleted, 'admin');
   assert.equal(await deleteAccountRecord(deleted.userId), true);

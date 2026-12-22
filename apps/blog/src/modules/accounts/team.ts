@@ -29,12 +29,12 @@ export const changeRole = async (actor: Actor, userId: string, role: Role): Prom
   return db().transaction(async (tx) => {
     const admins = await tx.select({ id: users.id }).from(users).where(eq(users.role, 'admin')).orderBy(asc(users.id)).for('update');
     if (!admins.some((admin) => admin.id === actor.userId)) return 'forbidden';
-    const [member] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId)).for('update').limit(1);
+    const [member] = await tx.select({ role: users.role, email: users.email }).from(users).where(eq(users.id, userId)).for('update').limit(1);
     if (!member || member.role === 'reader') return 'missing';
     if (member.role === role) return 'done';
     if (member.role === 'admin' && admins.length === 1) return 'lastAdmin';
     await tx.update(users).set({ role }).where(eq(users.id, userId));
-    await revokeInvitesBeyond(tx, userId, role);
+    await revokeInvitesBeyond(tx, { id: userId, email: member.email }, role);
     await tx.insert(auditEvents).values({ actorUserId: actor.userId, action: role === 'reader' ? 'member.removed' : 'role.changed', entityType: 'user', entityId: userId, data: { from: member.role, to: role } });
 
     return 'done';

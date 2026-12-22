@@ -29,7 +29,7 @@ export const deleteAccountRecord = async (userId: string): Promise<boolean> =>
       })
       .where(or(eq(invites.email, user.email), eq(invites.acceptedUserId, userId)));
 
-    await revokeInvitesBeyond(tx, userId, 'reader');
+    await revokeInvitesBeyond(tx, { id: userId, email: user.email }, 'reader');
 
     if (author) {
       const [onByline] = await tx
