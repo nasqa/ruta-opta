@@ -45,8 +45,9 @@ const postOrRedirect = async (slug: string, locale: Locale) => {
 
 export const PostView = async ({ slug, locale }: { slug: string; locale: Locale }) => {
   const post = await postOrRedirect(slug, locale);
-  const [t, tIndex] = await Promise.all([getTranslations('Post'), getTranslations('BlogIndex')]);
+  const [t, tIndex, tSite] = await Promise.all([getTranslations('Post'), getTranslations('BlogIndex'), getTranslations('Site')]);
   const path = paths.post(locale, post.slug);
+  const blog = { name: tSite('name'), url: absolute(paths.index(locale)) };
   const primary = post.terms.find((term) => term.primary);
   // The trail names the primary topic only when its page exists to be linked to (three posts or more)
   const crumbs: Crumb[] = [
@@ -57,7 +58,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
 
   return (
     <article className={styles.view}>
-      <JsonLd data={postStructuredData(post, { locale, absolute, authorPath: (handle) => paths.author(locale, handle), path, publisher: { name: t('publisher'), url: absolute('/') } })} />
+      <JsonLd data={postStructuredData(post, { locale, absolute, authorPath: (handle) => paths.author(locale, handle), path, publisher: { name: t('publisher'), url: absolute('/') }, blog })} />
       <JsonLd data={breadcrumbList(crumbs, absolute)} />
       <Breadcrumb crumbs={crumbs} />
       <header className={styles.head}>

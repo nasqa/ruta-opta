@@ -6,6 +6,10 @@ const { posts, topics, territories, authors } = fixtures;
 onceOnly();
 
 const meta = (page: Page, selector: string) => page.locator(`head ${selector}`);
+// Every JSON-LD block of the page, parsed, and the one of a type
+const structuredData = async (page: Page) => (await page.locator('script[type="application/ld+json"]').allTextContents()).map((json) => JSON.parse(json) as Record<string, unknown>);
+const ofType = async (page: Page, type: string) => (await structuredData(page)).filter((entry) => entry['@type'] === type);
+const blogNode = { '@type': 'Blog', '@id': `${origin}/es/blog#blog`, name: 'Blog de Ruta Opta', url: `${origin}/es/blog` };
 
 test('a post has a canonical, its single hreflang, the feed link and an article card pointing at the OG image', async ({ page }) => {
   await page.goto(`/es/blog/${posts.cover}`);
@@ -45,6 +49,62 @@ test('a post carries BlogPosting JSON-LD with every author, and nothing in it ca
     keywords: ['Learning paths', 'Local tourism'],
   });
   expect(raw.every((json) => !json.includes('<'))).toBe(true);
+});
+
+test('a post\'s markup shows the cover as its image, with its size, while the share card stays the preview image', async ({ page }) => {
+  await page.goto(`/es/blog/${posts.cover}`);
+  const [posting] = await ofType(page, 'BlogPosting');
+  expect(posting).toMatchObject({
+    url: `${origin}/es/blog/${posts.cover}`,
+    image: [{ '@type': 'ImageObject', url: `${mediaBase}covers/river-960.jpg`, width: 960, height: 540 }],
+    author: [{ '@type': 'Person', '@id': `${origin}/es/blog/@${authors.lena}#person`, name: 'Lena Brook', url: `${origin}/es/blog/@${authors.lena}` }],
+    isPartOf: blogNode,
+  });
+  await expect(meta(page, 'meta[property="og:image"]')).toHaveAttribute('content', `${mediaBase}og/stories-from-the-river.jpg`);
+  // A post with neither a cover nor a card names no image
+  await page.goto(`/es/blog/${posts.two}`);
+  expect((await ofType(page, 'BlogPosting'))[0]).not.toHaveProperty('image');
+});
+
+test('an author\'s page is a ProfilePage of the Person the posts name as their author, with only what the page shows', async ({ page }) => {
+  const url = `${origin}/es/blog/@${authors.lena}`;
+  await page.goto(`/es/blog/@${authors.lena}`);
+  const profiles = await ofType(page, 'ProfilePage');
+  expect(profiles).toEqual([
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ProfilePage',
+      '@id': url,
+      url,
+      inLanguage: 'es',
+      mainEntity: { '@type': 'Person', '@id': `${url}#person`, name: 'Lena Brook', url, description: 'Writes about learning paths and the people who walk them. A fictional author for the sample data.' },
+    },
+  ]);
+  // The same Person a post names as its author
+  await page.goto(`/es/blog/${posts.cover}`);
+  expect((await ofType(page, 'BlogPosting'))[0].author).toEqual([expect.objectContaining({ '@id': `${url}#person` })]);
+  // A later page lists the posts; the profile is the author's own address
+  await page.goto(`/es/blog/@${authors.lena}/pagina/2`);
+  expect(await ofType(page, 'ProfilePage')).toEqual([]);
+  expect(await ofType(page, 'BreadcrumbList')).toHaveLength(1);
+});
+
+test('the index, a topic and a territory are CollectionPages of the blog; a territory\'s is about the place', async ({ page }) => {
+  await page.goto('/es/blog');
+  expect(await ofType(page, 'CollectionPage')).toEqual([
+    expect.objectContaining({ '@id': `${origin}/es/blog`, url: `${origin}/es/blog`, name: 'Blog de Ruta Opta', inLanguage: 'es', isPartOf: blogNode }),
+  ]);
+  await page.goto(`/es/blog/tema/${topics.learning}`);
+  const [topic] = await ofType(page, 'CollectionPage');
+  expect(topic).toMatchObject({ url: `${origin}/es/blog/tema/${topics.learning}`, name: 'Learning paths', description: 'How people find their way from curiosity to a trade.', isPartOf: blogNode });
+  expect(topic).not.toHaveProperty('about');
+  await page.goto(`/es/blog/territorio/${territories.valle}`);
+  const [territory] = await ofType(page, 'CollectionPage');
+  // The territory has no description of its own: the markup says what the meta description says
+  await expect(meta(page, 'meta[name="description"]')).toHaveAttribute('content', String(territory.description));
+  expect(territory).toMatchObject({ url: `${origin}/es/blog/territorio/${territories.valle}`, name: 'Valle del Cauca', about: { '@type': 'AdministrativeArea', name: 'Valle del Cauca' } });
+  await page.goto('/es/blog/pagina/2');
+  expect((await ofType(page, 'CollectionPage'))[0]).toMatchObject({ url: `${origin}/es/blog/pagina/2`, name: 'Blog, página 2' });
 });
 
 test('a listing with fewer than 3 posts is noindex and follow; one with 3 or more is indexable', async ({ page }) => {

@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import type { Locale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { Pagination, PostList, listingMetadata } from '@/modules/reader';
+import { JsonLd, Pagination, PostList, collectionPage, listingMetadata } from '@/modules/reader';
 import { listPublishedPosts } from '@/modules/reader/server';
+import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 import styles from '../page.module.css';
 
@@ -22,13 +23,23 @@ export const indexMetadata = async (locale: Locale, page: number): Promise<Metad
   return page === 1 ? { ...metadata, title: { absolute: tSite('name') } } : metadata;
 };
 
+const absolute = (path: string) => new URL(path, siteUrl()).href;
+
 export const IndexView = async ({ locale, page }: { locale: Locale; page: number }) => {
-  const t = await getTranslations('BlogIndex');
+  const [t, tSite, tPagination] = await Promise.all([getTranslations('BlogIndex'), getTranslations('Site'), getTranslations('Pagination')]);
   const { posts, pageCount } = await listPublishedPosts(locale, page);
   if (page > pageCount) notFound();
+  const collection = collectionPage({
+    name: page === 1 ? tSite('name') : tPagination('titled', { title: t('title'), page }),
+    description: t('intro'),
+    url: absolute(paths.indexPage(locale, page)),
+    locale,
+    blog: { name: tSite('name'), url: absolute(paths.index(locale)) },
+  });
 
   return (
     <>
+      <JsonLd data={collection} />
       <header className={styles.head}>
         <h1 className="t-display-lg">{t('title')}</h1>
         <p className="t-body-lg">{t('intro')}</p>
