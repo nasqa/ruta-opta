@@ -1,0 +1,12 @@
+import type { JSONContent } from '@tiptap/core';
+import { textOf } from './body-images';
+
+const blocks = new Set(['paragraph', 'heading']);
+
+// A version as lines to read side by side: a line per paragraph or heading, and one for each picture (its description, or nothing but the mark)
+export const linesOf = (doc: JSONContent): string[] => {
+  if (doc.type === 'image') return [`▣ ${String(doc.attrs?.alt ?? '')}`.trim()];
+  if (blocks.has(doc.type ?? '')) return [textOf(doc).replace(/\s+/g, ' ').trim()].filter(Boolean);
+
+  return (doc.content ?? []).flatMap(linesOf);
+};

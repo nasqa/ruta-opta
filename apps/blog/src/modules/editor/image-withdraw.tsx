@@ -1,11 +1,12 @@
 'use client';
 
-import { Badge, Button, Drawer, Image, Radio } from '@mantine/core';
+import { Button, Image, Modal, Radio } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { type WithdrawReason, withdrawReasons } from './constants';
 import type { WithdrawResult, WithdrawableImage } from './dto';
-import styles from './post-editor.module.css';
+import dialog from './dialog.module.css';
+import styles from './properties-panel.module.css';
 
 type Props = {
   images: WithdrawableImage[];
@@ -17,7 +18,7 @@ type Props = {
   onWithdrawn: (result: Extract<WithdrawResult, { status: 'ok' }>) => void;
 };
 
-// For editors: takes one picture out for good (a family withdrew its consent, or the people in it are not who the form said). It lists what the
+// For editors: takes one picture out for good (someone who appears in it asked, or any other reason). It lists what the
 // post's draft and live revision show, asks why (a code, never free text: it is kept in the audit trail) and says plainly that it cannot be undone
 export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: Props) => {
   const t = useTranslations('Editor.withdraw');
@@ -45,42 +46,40 @@ export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: P
   };
 
   return (
-    <section className={styles.details} aria-labelledby="withdraw-title">
-      <h2 id="withdraw-title" className="t-heading-sm">
+    <section className={styles.section} aria-labelledby="withdraw-title">
+      <h2 id="withdraw-title" className="t-title">
         {t('title')}
       </h2>
-      <p className="t-body-md">{t('description')}</p>
-      <ul className={styles.authorList}>
+      <ul className={styles.list}>
         {images.map((image) => (
-          <li key={image.mediaId} className={styles.authorRow}>
+          <li key={image.mediaId} className={styles.author}>
             <span className={styles.row}>
               {/* The picture is shown at the desk's private address, so a thumbnail never reaches the public site's cache */}
               <Image className={styles.thumb} src={image.src} alt="" loading="lazy" />
-              <span className="t-body-md">{image.alt}</span>
-              {image.people && <Badge variant="light">{t('people')}</Badge>}
+              <span className="t-body-sm">{image.alt}</span>
             </span>
-            <Button type="button" variant="default" onClick={() => setChosen(image)} aria-label={t('openLabel', { alt: image.alt })}>
+            <Button type="button" size="compact-sm" variant="default" onClick={() => setChosen(image)} aria-label={t('openLabel', { alt: image.alt })}>
               {t('open')}
             </Button>
           </li>
         ))}
       </ul>
-      <Drawer opened={chosen !== null} onClose={close} position="bottom" size="auto" radius="lg" title={t('dialogTitle')}>
-        <div className={styles.dialog}>
+      <Modal opened={chosen !== null} onClose={close} centered title={t('dialogTitle')}>
+        <div className={dialog.body}>
           <p className="t-body-md">{t('dialogText')}</p>
           <Radio.Group label={t('reason.label')} value={reason} onChange={(value) => setReason(withdrawReasons.find((each) => each === value) ?? 'other')}>
-            <div className={styles.dialog}>
+            <div className={dialog.body}>
               {withdrawReasons.map((each) => (
                 <Radio key={each} value={each} label={t(`reason.${each}`)} />
               ))}
             </div>
           </Radio.Group>
           {problem && (
-            <p role="alert" className={`${styles.alert} t-body-md`}>
+            <p role="alert" className={`${dialog.alert} t-body-md`}>
               {problem}
             </p>
           )}
-          <div className={styles.row}>
+          <div className={dialog.row}>
             <Button type="button" loading={busy} onClick={() => void confirm()}>
               {t('confirm')}
             </Button>
@@ -89,7 +88,7 @@ export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: P
             </Button>
           </div>
         </div>
-      </Drawer>
+      </Modal>
     </section>
   );
 };

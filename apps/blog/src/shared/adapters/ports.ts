@@ -25,6 +25,17 @@ export class ObjectTooLargeError extends Error {
   }
 }
 
+// The store answered, and not with a yes: the status is for the log, which never says the key or the address
+export class StorageError extends Error {
+  status: number;
+
+  constructor(operation: 'read' | 'write' | 'delete', status: number) {
+    super(`storage: R2 answered ${status} to a ${operation}`);
+    this.name = 'StorageError';
+    this.status = status;
+  }
+}
+
 export interface StoragePort {
   // A short-lived URL the browser PUTs one file to, under the private uploads/ prefix. The URL signs the Content-Type and the exact
   // Content-Length: it is good for one body of exactly `bytes` bytes (the size the client declared, which the caller has already checked

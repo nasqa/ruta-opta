@@ -1,0 +1,87 @@
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.body > * {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-hairline) solid var(--alert-danger-border);
+  border-radius: var(--shape-item);
+  background: var(--alert-danger-bg);
+  color: var(--alert-danger-fg);
+}
+
+.missing {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missing li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+}
+
+.address {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.side > * {
+  margin: 0;
+}
+
+.side > button {
+  justify-self: start;
+}
+
+.meta {
+  color: var(--color-text-secondary);
+}
+
+/* A line the other version does not have */
+.changed {
+  background: var(--color-warning-bg-subtle);
+}
+
+@media (max-width: 48em) {
+  .sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

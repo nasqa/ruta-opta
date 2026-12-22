@@ -37,7 +37,7 @@ Netlify, blog site, **Production context only** (see "Netlify" for why previews 
 | `AUTH_ALLOWLIST` | no | required while `AUTH_OPEN_SIGNUP` is off: the only addresses that may create an account. With `on` it is ignored entirely (not read, not merged): leave it unset |
 | `AUTH_OPEN_SIGNUP` | no | `on` lets anyone create a **reader** account (the public launch); publishers still come only from an invitation or `grant-role.mjs`. Only with the owner's yes and the policy published |
 | `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | secret | both or neither; **required** when `MAIL_ADAPTER=off` (the app does not boot without them, in any context: with neither there is no way in) |
-| `MAIL_ADAPTER` | no | `zeptomail`, or `off` until ZeptoMail's domain verifies. `off`: the e-mailed code does not exist (its plugin is not registered, its routes answer 404, the sheet shows Google only) and an invitation's link is shown once to the inviter instead of mailed. Switching to `zeptomail` later is these three variables and a redeploy, plus the policy's mail paragraph |
+| `MAIL_ADAPTER` | no | `zeptomail`, or `off` until ZeptoMail's domain verifies. `off`: the e-mailed code does not exist (its plugin is not registered, its routes answer 404, the sheet shows Google only) and an invitation's link is shown to the inviter instead of mailed. Switching to `zeptomail` later is these three variables and a redeploy, plus the policy's mail paragraph |
 | `ZEPTOMAIL_TOKEN` | yes | ZeptoMail send-mail token (only with `zeptomail`) |
 | `MAIL_FROM_ADDRESS` | no | an address on the verified domain (only with `zeptomail`) |
 | `CAPTCHA_ADAPTER` | no | `turnstile` |
@@ -230,7 +230,7 @@ An image has three kinds of copy: the private upload (`uploads/`, deleted when i
 
 ## Zoho ZeptoMail
 
-Optional at launch. With `MAIL_ADAPTER=off` there is no e-mailed code (Google is the only way in and is then required) and an invitation's link is shown once to the inviter instead of mailed. Switch to `zeptomail` once the domain is verified and the policy names the provider: set `ZEPTOMAIL_TOKEN` and `MAIL_FROM_ADDRESS`, then deploy.
+Optional at launch. With `MAIL_ADAPTER=off` there is no e-mailed code (Google is the only way in and is then required) and an invitation's link is shown to the inviter instead of mailed. Switch to `zeptomail` once the domain is verified and the policy names the provider: set `ZEPTOMAIL_TOKEN` and `MAIL_FROM_ADDRESS`, then deploy.
 
 - [ ] Sign up (mobile verification), add the domain `rutaopta.org`, create a mail agent and a send-mail token.
 - [ ] DNS in Cloudflare, **DNS only (proxy off)**: the DKIM TXT at the selector ZeptoMail shows and the bounce CNAME it gives. Use a host for the bounce CNAME that no Zoho Campaigns return path uses. **Add no second SPF record**: the apex already has one (`v=spf1 include:zohomail.com include:zcsend.net ~all`); if ZeptoMail ever asks for an include, merge it into that record. DMARC stays at `p=none`.

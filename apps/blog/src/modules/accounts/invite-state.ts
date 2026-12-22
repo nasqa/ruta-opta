@@ -1,7 +1,7 @@
-export type InviteError = 'invalid' | 'forbidden' | 'role' | 'handleTaken' | 'alreadyInvited' | 'mail' | 'generic';
+export type InviteError = 'invalid' | 'forbidden' | 'role' | 'alreadyInvited' | 'mail' | 'generic';
 
 // The create-invite form's result. The address comes back so the confirmation can name it. With mail off the link comes back instead of being
-// mailed: shown once to the inviter (only its hash is stored, so nobody can show it again), to pass on by hand
+// mailed, to pass on by hand; a pending invitation's "copy link" makes a new one later
 export type InviteFormState =
   | { status: 'idle' }
   | { status: 'sent'; email: string }
@@ -9,8 +9,10 @@ export type InviteFormState =
   | { status: 'error'; error: InviteError };
 export const initialInviteState: InviteFormState = { status: 'idle' };
 
-export type AcceptError = 'unavailable' | 'signIn' | 'wrongAccount' | 'handleTaken' | 'generic';
-export type AcceptState = { status: 'idle' } | { status: 'accepted'; handle: string } | { status: 'error'; error: AcceptError };
-export const initialAcceptState: AcceptState = { status: 'idle' };
+// Signing, on its own or while accepting an invitation. handleTaken brings the next free @, shown before the person confirms again
+export type BylineError = 'invalid' | 'unavailable' | 'signIn' | 'forbidden' | 'generic';
+export type BylineState = { status: 'idle' } | { status: 'handleTaken'; handle: string } | { status: 'error'; error: BylineError };
+export const initialBylineState: BylineState = { status: 'idle' };
 
+export type TeamResult = { status: 'ok'; link?: string } | { status: 'error'; error: 'forbidden' | 'missing' | 'lastAdmin' | 'generic' };
 export type DeleteAccountResult = { status: 'deleted' } | { status: 'error' };

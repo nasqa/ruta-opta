@@ -20,3 +20,6 @@ test-results
 apps/landing/public/media-dev/
 # The copy of .next/static that the blog's Netlify build publishes under its assetPrefix (apps/blog/scripts/netlify-asset-prefix.mjs)
 apps/blog/public/blog-static/
+
+# The Next app tests/blog-storage-next.test.mjs builds and removes
+.storage-probe-*/

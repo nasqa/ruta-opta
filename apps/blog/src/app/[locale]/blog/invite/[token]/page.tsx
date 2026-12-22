@@ -3,10 +3,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Skeleton } from '@mantine/core';
-import { SignInPanel, SignOutButton } from '@/modules/accounts';
+import { BylineForm, SignInPanel, type SignInErrorKey, SignOutButton } from '@/modules/accounts';
+import { acceptInvite } from '@/modules/accounts/actions';
 import { getInviteForToken, getSignInOptions } from '@/modules/accounts/server';
 import { paths } from '@/shared/paths';
-import { AcceptInvite } from './_components/accept-invite';
 import styles from './page.module.css';
 
 export const generateMetadata = async (): Promise<Metadata> => {
@@ -19,8 +19,11 @@ export const generateMetadata = async (): Promise<Metadata> => {
 // A copy of a namespace without its e-mail copy, for the browser
 const withoutMail = (namespace: object) => Object.fromEntries(Object.entries(namespace).filter(([key]) => key !== 'mail'));
 
-const InviteContent = async ({ params }: { params: PageProps<'/[locale]/blog/invite/[token]'>['params'] }) => {
-  const [{ token }, locale, t] = await Promise.all([params, getLocale(), getTranslations('Invite')]);
+// What Better Auth puts in ?error= when it refuses the account Google came back with
+const errorKeys: Record<string, SignInErrorKey> = { not_allowed: 'notAllowed', email_not_verified: 'emailNotVerified' };
+
+const InviteContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/invite/[token]'>) => {
+  const [{ token }, { error }, locale, t] = await Promise.all([params, searchParams, getLocale(), getTranslations('Invite')]);
   const lookup = await getInviteForToken(token);
 
   if (lookup.status === 'unavailable') {
@@ -32,37 +35,29 @@ const InviteContent = async ({ params }: { params: PageProps<'/[locale]/blog/inv
     );
   }
 
-  const { invite, viewer } = lookup;
+  const { role, account } = lookup;
   const messages = await getMessages();
 
   return (
     <>
       <h1 className="t-display-md">{t('title')}</h1>
-      <p className="t-body-lg">{t('intro', { role: t(`roles.${invite.role}`), name: invite.displayName, handle: invite.handle })}</p>
-      <p className="t-body-md">{t('forAddress', { email: invite.maskedEmail })}</p>
-      {viewer === 'invited' && (
-        <NextIntlClientProvider messages={{ Invite: withoutMail(messages.Invite) }}>
-          <AcceptInvite token={token} />
-        </NextIntlClientProvider>
-      )}
-      {viewer === 'other' && (
+      <p className="t-body-lg">{t('intro', { role: t(`roles.${role}`) })}</p>
+      {account ? (
         <>
-          <p role="alert" className={`${styles.alert} t-body-md`}>
-            {t('wrongAccount')}
-          </p>
-          <div>
-            <SignOutButton label={t('signOut')} to={paths.invite(locale, token)} />
+          {/* Any account may accept, so the person sees which one is about to, and can change it */}
+          <div className={styles.account}>
+            <p className="t-body-md">{t.rich('as', { email: account.email, strong: (chunks) => <strong>{chunks}</strong> })}</p>
+            <SignOutButton label={t('changeAccount')} to={paths.invite(locale, token)} />
           </div>
-        </>
-      )}
-      {viewer === 'anonymous' && (
-        <>
-          <p className="t-body-md">{t('signInFirst')}</p>
-          {/* Signing in here, not through /entrar?next=: the token never travels in another URL, and no request from this page carries it as a Referer */}
-          <NextIntlClientProvider messages={{ SignIn: withoutMail(messages.SignIn) }}>
-            <SignInPanel next={paths.invite(locale, token)} options={getSignInOptions()} />
+          <NextIntlClientProvider messages={{ Byline: messages.Byline }}>
+            <BylineForm action={acceptInvite} token={token} suggestedName={account.suggestedName} signsAs={account.handle} submitLabel={t('accept')} />
           </NextIntlClientProvider>
         </>
+      ) : (
+        // Signing in here, not through /entrar?next=: the token never travels in another URL, and no request from this page carries it as a Referer
+        <NextIntlClientProvider messages={{ SignIn: withoutMail(messages.SignIn) }}>
+          <SignInPanel next={paths.invite(locale, token)} invite={token} options={getSignInOptions()} error={typeof error === 'string' ? (errorKeys[error] ?? 'generic') : undefined} />
+        </NextIntlClientProvider>
       )}
     </>
   );
@@ -77,10 +72,10 @@ const InviteSkeleton = () => (
 );
 
 // Reads the session and the token's row, so it renders per request behind a Suspense boundary
-const InvitePage = ({ params }: PageProps<'/[locale]/blog/invite/[token]'>) => (
+const InvitePage = (props: PageProps<'/[locale]/blog/invite/[token]'>) => (
   <article className={styles.page}>
     <Suspense fallback={<InviteSkeleton />}>
-      <InviteContent params={params} />
+      <InviteContent {...props} />
     </Suspense>
   </article>
 );

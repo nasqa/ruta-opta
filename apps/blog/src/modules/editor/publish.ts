@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import { and, eq, inArray, isNull, like } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
 import { storage } from '@/shared/adapters/storage';
-import { type Actor, can } from '@/shared/auth/actor';
+import { type Actor, can } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
 import type { Transaction } from '@/shared/db/client';
 import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slugHistory } from '@/shared/db/schema';
@@ -11,14 +11,13 @@ import { canonicalVariant } from '@/shared/media-variants';
 import { mediaIdsOf } from './body-images';
 import { storeCard } from './card-store';
 import type { MediaPort } from './media-port';
-import { audit, coverAltOf, failure, loadPost, ownerOf, sameVersion, storedBody, taxonomyFacts, versionMatches } from './drafts';
-import type { PostRow } from './drafts';
+import { audit, coverAltOf, failure, keepVersion, latestSubmitted, loadPost, missingFrom, ownerOf, sameVersion, storedBody, taxonomyFacts, usableCover, versionMatches } from './drafts';
 import { revisionColumns } from './revision-columns';
+import { summaryOf } from './summary';
 import type { PreviewResult, StepResult } from './dto';
 import { type OgInput, previewDataUrl, renderOgCard } from './og-card';
-import { missingFor } from './readiness';
 import { chooseSlug, slugBase } from './slug-choice';
-import { checkTaxonomy } from './taxonomy';
+import { keepValid } from './taxonomy';
 
 // Publishing is one transaction (the public tables, the revision readers draw from, the address, the audit line) followed by two best-effort steps
 // that never undo it: the share card, and the cache invalidation, which runs last so a reader that misses the cache sees the finished post.
@@ -62,21 +61,14 @@ const coverArt = async (coverMediaId: string | null) => {
   return widest ? storage().get(widest.key, 8 * 1024 * 1024).catch(() => null) : null;
 };
 
-const cardInput = async (row: Pick<PostRow, 'id' | 'title' | 'coverMediaId'>, authorIds: string[], text: CardText): Promise<OgInput> => {
+const cardInput = async (row: { id: string; title: string; coverMediaId: string | null }, authorIds: string[], text: CardText): Promise<OgInput> => {
   const rows = authorIds.length === 0 ? [] : await db().select({ id: authors.id, name: authors.displayName }).from(authors).where(inArray(authors.id, authorIds));
   const names = authorIds.flatMap((id) => rows.find((row) => row.id === id)?.name ?? []);
 
   return { postId: row.id, title: row.title, byline: text.byline(names), brand: text.brand, art: await coverArt(row.coverMediaId) };
 };
 
-export const previewCard = async (actor: Actor, id: string, text: CardText): Promise<PreviewResult> => {
-  const row = await loadPost(id);
-  if (!row || !can(actor, 'post:edit', ownerOf(row))) return failure('notFound');
-
-  return { status: 'ok', dataUrl: await previewDataUrl(await renderOgCard(await cardInput(row, row.draftTaxonomy.authorIds, text))) };
-};
-
-const takenSlugs = async (tx: Transaction, locale: string, base: string) => {
+const takenSlugs = async (tx: Pick<Transaction, 'select'>, locale: string, base: string) => {
   const [inPosts, inHistory] = await Promise.all([
     tx.select({ slug: posts.slug }).from(posts).where(and(eq(posts.locale, locale), like(posts.slug, `${base}%`))),
     tx.select({ slug: slugHistory.slug }).from(slugHistory).where(and(eq(slugHistory.locale, locale), like(slugHistory.slug, `${base}%`))),
@@ -85,7 +77,20 @@ const takenSlugs = async (tx: Transaction, locale: string, base: string) => {
   return new Set([...inPosts.flatMap((row) => row.slug ?? []), ...inHistory.map((row) => row.slug)]);
 };
 
-export type PublishInput = { id: string; version: string; peopleConfirmed: boolean };
+// The card people will see when the post is shared and the address it will have, for the publish dialog. With a revision, the ones of what was submitted
+export const previewCard = async (actor: Actor, { id, revisionId }: { id: string; revisionId?: string }, text: CardText, addressOf: (slug: string) => string): Promise<PreviewResult> => {
+  const row = await loadPost(id);
+  if (!row || !can(actor, 'post:edit', ownerOf(row))) return failure('notFound');
+  const submitted = revisionId ? await latestSubmitted(id) : null;
+  if (revisionId && submitted?.id !== revisionId) return failure('conflict');
+  const shown = submitted ?? { ...row, taxonomy: row.draftTaxonomy };
+  const slug = row.slug ?? chooseSlug(shown.title, id, await takenSlugs(db(), row.locale, slugBase(shown.title)));
+
+  return { status: 'ok', dataUrl: await previewDataUrl(await renderOgCard(await cardInput({ ...shown, id }, shown.taxonomy.authorIds, text))), address: addressOf(slug) };
+};
+
+// What goes out: the working draft as this version of it, or the revision that was submitted, whatever the draft has become since
+export type PublishInput = { id: string } & ({ version: string } | { revisionId: string });
 
 // gate is what the route adds to publishing: another module's check that nothing unreviewed would go out with the post. It runs after the role and the
 // version, and the post's cover is checked again under the lock, so a cover swapped after the gate answered stops the publish instead of going out.
@@ -93,27 +98,27 @@ export type PublishInput = { id: string; version: string; peopleConfirmed: boole
 // version checked, so a stale tab never makes anything public, and a picture an editor withdrew meanwhile stops the publish (conflict). Before the
 // transaction a guard row is committed for the copies it is about to make; the transaction deletes it. A publish that fails, or a server that dies,
 // after the copy leaves the row for the cleanup to find, and the cleanup removes those copies unless a published revision shows them by then
-export const publish = async (actor: Actor, input: PublishInput, text: CardText, gate: (postId: string) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
+export const publish = async (actor: Actor, input: PublishInput, text: CardText, gate: (postId: string, coverMediaId: string | null) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
   if (!can(actor, 'post:publish')) return failure('forbidden');
   const row = await loadPost(input.id);
   if (!row) return failure('notFound');
-  if (!sameVersion(row.updatedAt, input.version)) return failure('conflict');
-  const missing = missingFor({ title: row.title, summary: row.summary, body: row.body, taxonomy: row.draftTaxonomy });
-  if (missing.length > 0) return failure('incomplete', missing);
-  const body = await storedBody(actor, row.id, row.body);
+  const reviewing = 'revisionId' in input;
+  if (reviewing && row.status !== 'in_review') return failure('state');
+  const submitted = reviewing ? await latestSubmitted(row.id) : null;
+  if (reviewing ? submitted?.id !== input.revisionId : !sameVersion(row.updatedAt, input.version)) return failure('conflict');
+  const source = submitted ?? { ...row, taxonomy: row.draftTaxonomy, coverAlt: await coverAltOf(row) };
+  const body = await storedBody(actor, row.id, source.body);
   if (!body.ok) return failure(body.error);
-  const checked = checkTaxonomy(row.draftTaxonomy, await taxonomyFacts(), actor);
-  if (!checked.ok) return failure('taxonomy');
-  if (!(await gate(row.id))) return failure('illustrations');
-  const people = await db()
-    .select({ id: mediaAssets.id })
-    .from(mediaAssets)
-    .where(and(inArray(mediaAssets.id, body.assets.map((asset) => asset.id)), eq(mediaAssets.peoplePresence, 'authorized')));
-  if (people.length > 0 && !input.peopleConfirmed) return failure('people');
+  const taxonomy = keepValid(source.taxonomy, await taxonomyFacts(), actor);
+  const { coverAlt, coverMediaId } = await usableCover(source);
+  const missing = await missingFrom({ title: source.title, body: body.body, taxonomy, coverMediaId, coverAlt });
+  if (missing.length > 0) return failure('incomplete', missing);
+  if (!(await gate(row.id, coverMediaId))) return failure('illustrations');
   const before = await oldSets(row.id);
-  const coverAlt = await coverAltOf(row.coverMediaId);
-  const { taxonomy } = checked;
-  const shown = [...new Set([...body.assets.map((asset) => asset.id), ...(row.coverMediaId ? [row.coverMediaId] : [])])];
+  const shown = [...new Set([...body.mediaIds, ...(coverMediaId ? [coverMediaId] : [])])];
+  const going = { title: source.title, summary: summaryOf({ summary: source.summary, body: body.body }), format: source.format, body: body.body, coverMediaId };
+  // Under the lock: the same version of the draft, with the cover the gate saw; or the same submission, still the newest one and still in review
+  const still = reviewing ? eq(posts.status, 'in_review') : versionMatches(input.version);
 
   const now = new Date();
   const guardId = await media.guard(shown);
@@ -122,14 +127,14 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   let slug = row.slug;
   try {
     slug = await db().transaction(async (tx) => {
-      const [locked] = await tx.select({ slug: posts.slug, firstPublishedAt: posts.firstPublishedAt, coverMediaId: posts.coverMediaId }).from(posts).where(and(eq(posts.id, row.id), versionMatches(input.version), isNull(posts.deletedAt))).for('update');
-      if (!locked || locked.coverMediaId !== row.coverMediaId) throw new Error('stale');
+      const [locked] = await tx.select({ slug: posts.slug, firstPublishedAt: posts.firstPublishedAt, coverMediaId: posts.coverMediaId }).from(posts).where(and(eq(posts.id, row.id), still, isNull(posts.deletedAt))).for('update');
+      if (!locked || (reviewing ? (await latestSubmitted(row.id, tx))?.id !== input.revisionId : locked.coverMediaId !== row.coverMediaId)) throw new Error('stale');
       const shownBefore = await publishedMediaOf(row.id, tx);
       await media.promote(tx, shown, guardId);
-      const finalSlug = locked.slug ?? chooseSlug(row.title, row.id, await takenSlugs(tx, row.locale, slugBase(row.title)));
+      const finalSlug = locked.slug ?? chooseSlug(going.title, row.id, await takenSlugs(tx, row.locale, slugBase(going.title)));
       const [revision] = await tx
         .insert(postRevisions)
-        .values({ postId: row.id, kind: 'published', createdById: actor.userId, ...revisionColumns({ ...row, body: body.body }, taxonomy, coverAlt) })
+        .values({ postId: row.id, kind: 'published', createdById: actor.userId, ...revisionColumns(going, taxonomy, coverAlt) })
         .returning({ id: postRevisions.id });
       if (!revision) throw new Error('no revision');
       revisionId = revision.id;
@@ -143,7 +148,7 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
           primaryTopicId: taxonomy.primaryTopicId,
           firstPublishedAt: locked.firstPublishedAt ?? now,
           lastPublishedAt: now,
-          updatedAt: now,
+          ...(reviewing ? keepVersion : { updatedAt: now }),
         })
         .where(eq(posts.id, row.id));
       await tx.delete(postAuthors).where(eq(postAuthors.postId, row.id));
@@ -153,8 +158,7 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
       await audit(tx, actor.userId, locked.firstPublishedAt ? 'post.republish' : 'post.publish', row.id, {
         revisionId: revision.id,
         slug: finalSlug,
-        imageIds: body.assets.map((asset) => asset.id),
-        peopleConfirmed: people.length > 0,
+        imageIds: body.mediaIds,
       });
       // A picture the last revision showed and this one does not has no reason to stay public: queued here, next to the change that made it so
       retired = await media.retireIn(tx, shownBefore.filter((id) => !shown.includes(id)));
@@ -175,11 +179,11 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   // post this publish made: published, with the revision this publish wrote, the same cover, and that cover not withdrawn. Otherwise the card is
   // queued for deletion instead, and so is the one it would have replaced when it does take its place
   try {
-    const card = await renderOgCard(await cardInput(row, taxonomy.authorIds, text));
+    const card = await renderOgCard(await cardInput({ id: row.id, title: going.title, coverMediaId }, taxonomy.authorIds, text));
     const cardGuard = await media.guard([], [card.key]);
     try {
       await storage().put(card.key, card.jpeg, 'image/jpeg', card.cacheControl);
-      const queuedCard = await db().transaction((tx) => storeCard(tx, media, { postId: row.id, revisionId, coverMediaId: row.coverMediaId, cardKey: card.key, guardId: cardGuard }));
+      const queuedCard = await db().transaction((tx) => storeCard(tx, media, { postId: row.id, revisionId, coverMediaId, cardKey: card.key, guardId: cardGuard }));
       retired = [...retired, ...queuedCard];
     } catch (error) {
       if (cardGuard) await media.process([cardGuard]);
@@ -190,9 +194,9 @@ export const publish = async (actor: Actor, input: PublishInput, text: CardText,
   }
   const { settled } = await media.process(retired);
   invalidate(row.id, [...before.authorIds, ...taxonomy.authorIds], [...before.termIds, ...taxonomy.termIds]);
-  const [current] = await db().select({ updatedAt: posts.updatedAt }).from(posts).where(eq(posts.id, row.id)).limit(1);
 
-  return { status: 'ok', version: (current?.updatedAt ?? now).toISOString(), postStatus: 'published', slug, ...(settled ? {} : { warning: 'cleanup' as const }) };
+  // The version this publish wrote, not the one there is by now: someone may have saved while the card was drawn, and that must be a conflict
+  return { status: 'ok', version: (reviewing ? row.updatedAt : now).toISOString(), postStatus: 'published', slug, ...(settled ? {} : { warning: 'cleanup' as const }) };
 };
 
 // Takes a post off the public site: readers get a 404 on its address, its author and term pages and the feed stop listing it, its share card and
@@ -210,7 +214,7 @@ export const unpublish = async (actor: Actor, input: { id: string; version: stri
 
   const now = new Date();
   const queued = await db().transaction(async (tx) => {
-    const [locked] = await tx.select({ card: posts.ogImageKey }).from(posts).where(and(eq(posts.id, row.id), versionMatches(input.version))).for('update');
+    const [locked] = await tx.select({ card: posts.ogImageKey }).from(posts).where(and(eq(posts.id, row.id), eq(posts.status, 'published'), versionMatches(input.version))).for('update');
     if (!locked) return null;
     const shown = await publishedMediaOf(row.id, tx);
     await tx.update(posts).set({ status: 'unpublished', publishedRevisionId: null, primaryTopicId: null, ogImageKey: null, updatedAt: now }).where(eq(posts.id, row.id));

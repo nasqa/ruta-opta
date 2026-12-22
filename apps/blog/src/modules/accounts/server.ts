@@ -9,9 +9,10 @@ import { auth } from '@/shared/auth/server';
 import { db } from '@/shared/db/client';
 import { authors } from '@/shared/db/schema';
 import { env } from '@/shared/env';
-import type { AccountView, InviteLookup, InviteSummary } from './dto';
+import type { AccountView, InviteLookup, InviteSummary, MemberSummary } from './dto';
 import { findInvite, selectInviteSummaries } from './invites';
-import { isInviteToken, maskEmail } from './invite-token';
+import { isInviteToken } from './invite-token';
+import { selectMembers } from './team';
 import { type SignInOptions, signInOptionsFrom } from './sign-in-options';
 
 // The browser asks for these at request time: the Turnstile site key is public, and the stand-in's token is only ever served to dev and e2e
@@ -25,28 +26,31 @@ export const getMyAccount = cache(async (): Promise<AccountView | null> => {
   if (!session) return null;
   const [author] = await db().select({ handle: authors.handle, displayName: authors.displayName }).from(authors).where(eq(authors.userId, session.user.id)).limit(1);
 
-  return { email: session.user.email, role: narrow(session.user.role), handle: author?.handle ?? null, displayName: author?.displayName ?? null };
+  return { email: session.user.email, role: narrow(session.user.role), handle: author?.handle ?? null, displayName: author?.displayName ?? null, name: session.user.name };
 });
 
 // How an invitation reaches the person: by mail, or (MAIL_ADAPTER=off) as a link the inviter copies once and passes on by hand
 export const inviteDelivery = (): 'mail' | 'link' => (mailIsOff() ? 'link' : 'mail');
 
-// The team page's list; null for anyone who may not see it, so the route answers 404 and the page does not exist for them
-export const listInvites = async (): Promise<InviteSummary[] | null> => {
+// The team page: who is on the team and which invitations nobody has accepted; null for anyone who may not see it, so the route answers 404
+export const getTeam = async (): Promise<{ members: MemberSummary[]; invites: InviteSummary[] } | null> => {
   const actor = await getActor();
+  if (!actor || !can(actor, 'team:view')) return null;
+  const [members, invites] = await Promise.all([selectMembers(actor), selectInviteSummaries(actor)]);
 
-  return actor && can(actor, 'team:view') ? selectInviteSummaries(actor) : null;
+  return { members, invites };
 };
 
 // What the invitation page shows. An unknown, used, revoked or expired token all read the same: "unavailable"
 export const getInviteForToken = async (token: string): Promise<InviteLookup> => {
   if (!isInviteToken(token)) return { status: 'unavailable' };
   const [invite, account] = await Promise.all([findInvite(token), getMyAccount()]);
-  if (!invite?.handle || !invite.displayName) return { status: 'unavailable' };
+  if (!invite) return { status: 'unavailable' };
 
   return {
     status: 'open',
-    invite: { maskedEmail: maskEmail(invite.email), role: invite.role, handle: invite.handle, displayName: invite.displayName },
-    viewer: !account ? 'anonymous' : account.email.toLowerCase() === invite.email ? 'invited' : 'other',
+    role: invite.role,
+    // An invitation from before the redesign brings the name the inviter chose
+    account: account && { email: account.email, handle: account.handle, suggestedName: account.displayName ?? (account.name || invite.displayName || '') },
   };
 };

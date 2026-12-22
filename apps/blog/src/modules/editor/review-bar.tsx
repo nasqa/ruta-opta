@@ -1,0 +1,100 @@
+'use client';
+
+import { Button, Modal, Textarea } from '@mantine/core';
+import { useTranslations } from 'next-intl';
+import { type FormEvent, useState } from 'react';
+import { returnPost } from './actions';
+import { limits } from './constants';
+import dialog from './dialog.module.css';
+import type { StepResult } from './dto';
+import styles from './editor-bar.module.css';
+import { PublishDialog } from './publish-dialog';
+import type { Missing } from './readiness';
+
+type Props = {
+  postId: string;
+  revisionId: string;
+  everPublished: boolean;
+  publishAction: (input: unknown) => Promise<StepResult>;
+  // `live` has `slug-placeholder` where the post's slug goes, known only once it is published
+  links: { desk: string; edit: string; live: string };
+};
+
+const ready = () => Promise.resolve(true);
+
+// The bar over a submitted text: publish exactly what is on the screen, or send it back with a note
+export const ReviewBar = ({ postId, revisionId, everPublished, publishAction, links }: Props) => {
+  const t = useTranslations('Editor');
+  const [open, setOpen] = useState<'publish' | 'return' | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [missing, setMissing] = useState<Missing[]>([]);
+  const close = () => {
+    setOpen(null);
+    setProblem(null);
+  };
+
+  const run = async (step: Promise<StepResult>, done: (result: Extract<StepResult, { status: 'ok' }>) => void) => {
+    setBusy(true);
+    setProblem(null);
+    const result = await step.catch((): StepResult => ({ status: 'error', error: 'unavailable' }));
+    if (result.status === 'ok') return done(result);
+    setBusy(false);
+    setMissing(result.missing ?? []);
+    setProblem(t(result.error === 'conflict' ? 'review.newer' : `errors.${result.error}`));
+  };
+  const sendBack = (event: FormEvent) => {
+    event.preventDefault();
+    if (note.trim()) void run(returnPost({ id: postId, revisionId, note }), () => window.location.assign(links.desk));
+  };
+
+  return (
+    <header className={styles.bar}>
+      <a className={`${styles.back} t-label`} href={links.desk}>
+        {t('actions.back')}
+      </a>
+      <span className={`${styles.status} t-body-sm`} data-status="in_review">
+        {t('status.in_review')}
+      </span>
+      <span className={styles.end}>
+        <Button component="a" href={links.edit} variant="subtle">
+          {t('review.edit')}
+        </Button>
+        <Button type="button" variant="default" onClick={() => setOpen('return')}>
+          {t('review.return')}
+        </Button>
+        <Button type="button" onClick={() => setOpen('publish')}>
+          {t('actions.publish')}
+        </Button>
+      </span>
+      <Modal opened={open === 'return'} onClose={close} title={t('review.returnTitle')} centered>
+        <form className={dialog.body} onSubmit={sendBack}>
+          <Textarea label={t('review.note')} autosize minRows={3} maxLength={limits.note} value={note} onChange={(event) => setNote(event.currentTarget.value)} data-autofocus required withAsterisk={false} />
+          {problem && (
+            <p role="alert" className={`${dialog.alert} t-body-md`}>
+              {problem}
+            </p>
+          )}
+          <div className={dialog.row}>
+            <Button type="submit" loading={busy} disabled={!note.trim()}>
+              {t('review.send')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+      <PublishDialog
+        opened={open === 'publish'}
+        onClose={close}
+        postId={postId}
+        revisionId={revisionId}
+        mode={everPublished ? 'republish' : 'publish'}
+        missing={missing}
+        busy={busy}
+        error={problem}
+        settled={ready}
+        onConfirm={() => void run(publishAction({ id: postId, revisionId }), ({ slug }) => window.location.assign(slug ? links.live.replace('slug-placeholder', slug) : links.desk))}
+      />
+    </header>
+  );
+};

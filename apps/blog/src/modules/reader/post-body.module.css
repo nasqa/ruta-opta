@@ -69,3 +69,13 @@
   height: auto;
   border-radius: var(--shape-item);
 }
+
+.figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.figure figcaption {
+  color: var(--color-text-secondary);
+}

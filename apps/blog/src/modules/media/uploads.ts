@@ -40,15 +40,7 @@ export const releaseUpload = (id: string) => db().update(mediaAssets).set({ stat
 // Refused for good: the original is deleted by the caller, and the row keeps no key to it
 export const rejectUpload = (id: string) => db().update(mediaAssets).set({ status: 'rejected', originalKey: null }).where(eq(mediaAssets.id, id));
 
-type Ready = {
-  variants: MediaVariant[];
-  width: number;
-  height: number;
-  contentHash: string;
-  alt: string;
-  peoplePresence: 'none' | 'authorized';
-  authorizationRef: string | null;
-};
+type Ready = { variants: MediaVariant[]; width: number; height: number; contentHash: string };
 
 // Makes the upload ready, and deletes its guard row (the queue's note of the objects the upload wrote) in the same transaction: either both happen or the
 // guard stays and the cleanup removes the objects. Says whether the row took it: an upload erased while it was being processed stays a tombstone

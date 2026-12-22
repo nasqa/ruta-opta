@@ -65,6 +65,9 @@ const actionPins = {
   'media-ai-processors': null,
   'media-authorizations-record': null,
   'media-removal-on-request': null,
+  'blog-trash-retention': null,
+  'blog-invitation-any-account': null,
+  'blog-photos-people-not-asked': null,
 };
 
 const sortKeys = (value) =>

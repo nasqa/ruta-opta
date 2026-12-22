@@ -103,3 +103,17 @@ test('a provider that says the address is unverified is refused; one that says n
   assert.equal(providerEmailVerified({ email_verified: true }), true);
   assert.equal(providerEmailVerified(undefined), true);
 });
+
+test('the trash: whoever started a post, or an editor; a published one only by an editor', () => {
+  const mine = { createdById: contributor.userId, authorIds: [], published: false };
+  assert.equal(can(contributor, 'post:trash', mine), true);
+  assert.equal(can(contributor, 'post:trash', { ...mine, published: true }), false);
+  assert.equal(can(contributor, 'post:trash', { createdById: 'user-other', authorIds: [contributor.authorId], published: false }), false, 'a co-author does not throw away what someone else started');
+  for (const who of [editor, admin]) assert.equal(can(who, 'post:trash', { ...mine, createdById: 'user-other', published: true }), true, who.role);
+  assert.equal(can(reader, 'post:trash', { ...mine, createdById: reader.userId }), false);
+});
+
+test('whoever writes makes labels; only an admin manages members', () => {
+  for (const [who, allowed] of [[reader, false], [contributor, true], [editor, true], [admin, true]]) assert.equal(can(who, 'label:create'), allowed, who.role);
+  for (const [who, allowed] of [[reader, false], [contributor, false], [editor, false], [admin, true]]) assert.equal(can(who, 'member:manage'), allowed, who.role);
+});

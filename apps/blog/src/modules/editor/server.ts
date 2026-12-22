@@ -1,78 +1,82 @@
 import 'server-only';
 import type { JSONContent } from '@tiptap/core';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
 import { z } from 'zod';
 import { routing } from '@/i18n/routing';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
-import { authors, mediaAssets, postAuthors, postRevisions, posts, termTranslations, terms } from '@/shared/db/schema';
+import { newId } from '@/shared/db/ids';
+import { authors, mediaAssets, postRevisions, posts, termTranslations, terms } from '@/shared/db/schema';
 import { canonicalVariant, previewFile } from '@/shared/media-variants';
 import { paths } from '@/shared/paths';
-import { mediaIdsOf } from './body-images';
-import { type Format, withdrawReasons } from './constants';
-import type { DeskItem, DeskLists, DeskPost, PostStatus, TaxonomyOptions, WithdrawableImage } from './dto';
-import { missingFor } from './readiness';
+import { imageNodes, mediaIdsOf } from './body-images';
+import { withdrawReasons } from './constants';
+import { coverAltOf, failure, isEditorial, latestSubmitted, loadPost, missingFrom, ownerOf } from './drafts';
+import type { DeskItem, DeskPost, PostStatus, PostVersion, StepResult, TaxonomyOptions, TrashItem, TrashResult, WithdrawResult } from './dto';
 import type { MediaPort } from './media-port';
 import { publish, unpublish } from './publish';
+import { missingFor } from './readiness';
+import { differs } from './revision-columns';
 import { cardText, publishInput, step, withActor } from './steps';
-import { failure } from './drafts';
-import type { StepResult, WithdrawResult } from './dto';
+import { summaryOf } from './summary';
+import { purgeTrash, trashPost } from './trash';
 import { discardAccountUploads as discardUploads, withdrawImage } from './withdraw';
 
 export type { MediaPort } from './media-port';
 
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
 const locale = 'es';
-const listLimit = 60;
+// More than the blog will hold for years; the list is filtered in the browser
+const listLimit = 500;
 
-const ownership = (row: { createdById: string | null; draftTaxonomy: { authorIds: string[] } }, authorIdsPublished: string[] = []) => ({
-  createdById: row.createdById,
-  authorIds: [...new Set([...row.draftTaxonomy.authorIds, ...authorIdsPublished])],
-});
+const mine = (actor: Actor) =>
+  actor.authorId
+    ? sql`(${posts.createdById} = ${actor.userId} or ${posts.draftTaxonomy}->'authorIds' @> ${JSON.stringify([actor.authorId])}::jsonb)`
+    : eq(posts.createdById, actor.userId);
 
-const namesOf = async (ids: string[]) => {
-  if (ids.length === 0) return new Map<string, string>();
-  const rows = await db().select({ id: authors.id, name: authors.displayName }).from(authors).where(inArray(authors.id, ids));
+// The posts this person works with, newest change first: every one for editors and admins, their own for a contributor
+export const listDesk = async (): Promise<DeskItem[] | null> => {
+  const actor = await getActor();
+  if (!actor || !can(actor, 'post:create')) return null;
+  const rows = await db()
+    .select({ id: posts.id, title: posts.title, status: posts.status, updatedAt: posts.updatedAt, createdById: posts.createdById, taxonomy: posts.draftTaxonomy })
+    .from(posts)
+    .where(and(isNull(posts.deletedAt), isEditorial(actor) ? undefined : mine(actor)))
+    .orderBy(desc(posts.updatedAt))
+    .limit(listLimit);
+  const authorIds = [...new Set(rows.flatMap((row) => row.taxonomy.authorIds))];
+  const labelIds = [...new Set(rows.flatMap((row) => row.taxonomy.primaryTopicId ?? []))];
+  const [names, labels] = await Promise.all([
+    authorIds.length === 0 ? [] : db().select({ id: authors.id, name: authors.displayName }).from(authors).where(inArray(authors.id, authorIds)),
+    labelIds.length === 0 ? [] : db().select({ id: termTranslations.termId, name: termTranslations.name }).from(termTranslations).where(and(inArray(termTranslations.termId, labelIds), eq(termTranslations.locale, locale))),
+  ]);
+  const nameOf = new Map([...names, ...labels].map((row) => [row.id, row.name]));
 
-  return new Map(rows.map((row) => [row.id, row.name]));
-};
-
-const toItems = async (rows: { id: string; title: string; status: PostStatus; updatedAt: Date; slug: string | null; draftTaxonomy: { authorIds: string[] } }[]): Promise<DeskItem[]> => {
-  const names = await namesOf([...new Set(rows.flatMap((row) => row.draftTaxonomy.authorIds))]);
-
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    status: row.status,
-    updatedAt: row.updatedAt.toISOString(),
-    slug: row.slug,
-    bylines: row.draftTaxonomy.authorIds.flatMap((id) => names.get(id) ?? []),
+  return rows.map(({ taxonomy, createdById, updatedAt, ...row }) => ({
+    ...row,
+    updatedAt: updatedAt.toISOString(),
+    label: nameOf.get(taxonomy.primaryTopicId ?? '') ?? null,
+    bylines: taxonomy.authorIds.flatMap((id) => nameOf.get(id) ?? []),
+    canTrash: can(actor, 'post:trash', { createdById, authorIds: taxonomy.authorIds, published: row.status === 'published' }),
   }));
 };
 
-const columns = { id: posts.id, title: posts.title, status: posts.status, updatedAt: posts.updatedAt, slug: posts.slug, draftTaxonomy: posts.draftTaxonomy };
-
-// The signed-in person's own posts, newest change first; editors and admins also get the queue waiting for review, oldest first
-export const listDesk = async (): Promise<DeskLists | null> => {
+// What this person may still bring back
+export const listTrash = async (): Promise<TrashItem[]> => {
   const actor = await getActor();
-  if (!actor || !can(actor, 'post:create')) return null;
-  const mine = and(
-    isNull(posts.deletedAt),
-    actor.authorId
-      ? sql`(${posts.createdById} = ${actor.userId} or ${posts.draftTaxonomy}->'authorIds' @> ${JSON.stringify([actor.authorId])}::jsonb)`
-      : eq(posts.createdById, actor.userId),
-  );
-  const reviewer = can(actor, 'post:publish');
-  const [own, waiting] = await Promise.all([
-    db().select(columns).from(posts).where(mine).orderBy(desc(posts.updatedAt)).limit(listLimit),
-    reviewer ? db().select(columns).from(posts).where(and(isNull(posts.deletedAt), eq(posts.status, 'in_review'))).orderBy(asc(posts.updatedAt)).limit(listLimit) : Promise.resolve(null),
-  ]);
+  if (!actor || !can(actor, 'post:create')) return [];
+  const rows = await db()
+    .select({ id: posts.id, title: posts.title, deletedAt: posts.deletedAt })
+    .from(posts)
+    .where(and(isNotNull(posts.deletedAt), isEditorial(actor) ? undefined : eq(posts.createdById, actor.userId)))
+    .orderBy(desc(posts.deletedAt))
+    .limit(listLimit);
 
-  return { mine: await toItems(own), queue: waiting ? await toItems(waiting) : null };
+  return rows.flatMap(({ deletedAt, ...row }) => (deletedAt ? [{ ...row, deletedAt: deletedAt.toISOString() }] : []));
 };
 
-// Active topics and territories in the post's language, and the authors a byline can name
+// Active labels and territories in the post's language, and the authors a byline can name
 export const getTaxonomyOptions = async (): Promise<TaxonomyOptions> => {
   const [termRows, authorRows] = await Promise.all([
     db()
@@ -85,7 +89,7 @@ export const getTaxonomyOptions = async (): Promise<TaxonomyOptions> => {
   ]);
 
   return {
-    topics: termRows.filter((row) => row.kind === 'topic').map(({ id, name }) => ({ id, name })),
+    labels: termRows.filter((row) => row.kind === 'topic').map(({ id, name }) => ({ id, name })),
     territories: termRows.filter((row) => row.kind === 'territory').map(({ id, name }) => ({ id, name })),
     authors: authorRows,
   };
@@ -96,103 +100,152 @@ export const getTaxonomyOptions = async (): Promise<TaxonomyOptions> => {
 const imagesFor = async (postId: string, mediaIds: string[]) => {
   if (mediaIds.length === 0) return [];
   const rows = await db()
-    .select({ id: mediaAssets.id, alt: mediaAssets.alt, variants: mediaAssets.variants, people: mediaAssets.peoplePresence, kind: mediaAssets.kind })
+    .select({ id: mediaAssets.id, alt: mediaAssets.alt, variants: mediaAssets.variants, kind: mediaAssets.kind })
     .from(mediaAssets)
     .where(and(inArray(mediaAssets.id, mediaIds), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)));
 
   return rows.flatMap((row) => {
     const widest = canonicalVariant(row.variants);
-    return widest ? [{ id: row.id, alt: row.alt, people: row.people === 'authorized', upload: row.kind === 'upload', src: paths.deskMedia(routing.defaultLocale, postId, previewFile(row.id, widest)) }] : [];
+    return widest ? [{ id: row.id, alt: row.alt, upload: row.kind === 'upload', src: paths.deskMedia(routing.defaultLocale, postId, previewFile(row.id, widest)) }] : [];
   });
 };
 
-export const imagesOf = async (postId: string, body: JSONContent) => {
-  const rows = await imagesFor(postId, mediaIdsOf(body));
+// The description a picture has in this post, wherever the post shows it
+const altsIn = (versions: { body: JSONContent; coverMediaId: string | null; coverAlt: string | null }[]) =>
+  new Map(versions.toReversed().flatMap(({ body, coverMediaId, coverAlt }) => [...imageNodes(body).map((node) => [String(node.attrs?.mediaId), String(node.attrs?.alt ?? '')] as const), ...(coverMediaId && coverAlt ? [[coverMediaId, coverAlt] as const] : [])]));
 
-  return { images: Object.fromEntries(rows.map((row) => [row.id, { src: row.src, alt: row.alt }])), peopleImages: rows.filter((row) => row.people).length };
-};
+export const permissionsOf = (actor: Actor, status: PostStatus, owner: { createdById: string | null; authorIds: string[] }): DeskPost['can'] => ({
+  edit: can(actor, 'post:edit', owner),
+  submit: can(actor, 'post:submit', owner) && status !== 'published',
+  publish: can(actor, 'post:publish'),
+  unpublish: can(actor, 'post:unpublish') && status === 'published',
+  withdrawImage: can(actor, 'post:unpublish'),
+  trash: can(actor, 'post:trash', { ...owner, published: status === 'published' }),
+});
 
-// What an editor may withdraw from this post: every upload its draft or its live revision shows (a body picture or the cover)
-const withdrawableOf = async (postId: string, body: JSONContent, coverMediaId: string | null, publishedRevisionId: string | null): Promise<WithdrawableImage[]> => {
-  const [revision] = publishedRevisionId ? await db().select({ body: postRevisions.body, coverMediaId: postRevisions.coverMediaId }).from(postRevisions).where(eq(postRevisions.id, publishedRevisionId)).limit(1) : [];
-  const ids = [...new Set([...mediaIdsOf(body), ...(coverMediaId ? [coverMediaId] : []), ...(revision ? [...mediaIdsOf(revision.body as JSONContent), ...(revision.coverMediaId ? [revision.coverMediaId] : [])] : [])])];
+const viewerOf = (actor: Actor) => ({ authorId: actor.authorId, editorial: isEditorial(actor) });
 
-  return (await imagesFor(postId, ids)).filter((row) => row.upload).map((row) => ({ mediaId: row.id, src: row.src, alt: row.alt, people: row.people }));
-};
+// A blank sheet: nothing is stored until the first keystroke is saved. The id is made here so that a picture dropped before any word has a post to go to
+export const blankPost = async (): Promise<DeskPost | null> => {
+  const actor = await getActor();
+  if (!actor || !can(actor, 'post:create')) return null;
+  const taxonomy = { authorIds: actor.authorId ? [actor.authorId] : [], termIds: [], primaryTopicId: null };
+  const body: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 
-export const permissionsOf = (actor: Actor, status: PostStatus, owner: { createdById: string | null; authorIds: string[] }): DeskPost['can'] => {
-  const mayEdit = can(actor, 'post:edit', owner);
   return {
-    edit: mayEdit,
-    submit: can(actor, 'post:submit', owner) && (status === 'draft' || status === 'unpublished'),
-    withdraw: can(actor, 'post:submit', owner) && status === 'in_review',
-    publish: can(actor, 'post:publish'),
-    unpublish: can(actor, 'post:unpublish') && status === 'published',
-    withdrawImage: can(actor, 'post:unpublish'),
+    id: newId(),
+    status: 'draft',
+    title: '',
+    summary: '',
+    format: 'story',
+    body,
+    taxonomy,
+    cover: null,
+    version: null,
+    slug: null,
+    everPublished: false,
+    images: {},
+    viewer: viewerOf(actor),
+    unpublishedChanges: false,
+    changedSinceSubmit: false,
+    note: null,
+    withdrawable: [],
+    can: permissionsOf(actor, 'draft', { createdById: actor.userId, authorIds: taxonomy.authorIds }),
+    missing: missingFor({ title: '', body, taxonomy, coverAlt: null }),
   };
+};
+
+const publishedVersion = async (postId: string) => {
+  const [row] = await db()
+    .select({ title: postRevisions.title, summary: postRevisions.summary, format: postRevisions.format, body: postRevisions.body, taxonomy: postRevisions.taxonomy, coverMediaId: postRevisions.coverMediaId, coverAlt: postRevisions.coverAlt })
+    .from(posts)
+    .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
+    .where(eq(posts.id, postId))
+    .limit(1);
+
+  return row ? { ...row, body: row.body as JSONContent } : null;
 };
 
 // A post to edit, or null when it does not exist or the person may not edit it: the page answers both with the same 404
 export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
   const actor = await getActor();
   if (!actor || !can(actor, 'post:create')) return null;
-  const [row] = await db()
-    .select({
-      id: posts.id,
-      status: posts.status,
-      title: posts.title,
-      summary: posts.summary,
-      format: posts.format,
-      body: posts.body,
-      draftTaxonomy: posts.draftTaxonomy,
-      updatedAt: posts.updatedAt,
-      slug: posts.slug,
-      firstPublishedAt: posts.firstPublishedAt,
-      lastPublishedAt: posts.lastPublishedAt,
-      coverMediaId: posts.coverMediaId,
-      publishedRevisionId: posts.publishedRevisionId,
-      createdById: posts.createdById,
-    })
-    .from(posts)
-    .where(and(eq(posts.id, id), isNull(posts.deletedAt)))
-    .limit(1);
-  if (!row) return null;
-  const published = await db().select({ authorId: postAuthors.authorId }).from(postAuthors).where(eq(postAuthors.postId, id));
-  const owner = ownership(row, published.map((author) => author.authorId));
-  if (!can(actor, 'post:edit', owner)) return null;
-  const body = row.body as JSONContent;
-  const { images, peopleImages } = await imagesOf(row.id, body);
-  const can_ = permissionsOf(actor, row.status, owner);
+  const row = await loadPost(id);
+  if (!row || !can(actor, 'post:edit', ownerOf(row))) return null;
+  const [live, submitted, coverAlt] = await Promise.all([publishedVersion(id), latestSubmitted(id), coverAltOf(row)]);
+  const permissions = permissionsOf(actor, row.status, ownerOf(row));
+  const draft = { ...row, taxonomy: row.draftTaxonomy, coverAlt };
+  const versions = [draft, ...(live ? [live] : [])];
+  const alts = altsIn(versions);
+  const pictures = await imagesFor(id, [...new Set(versions.flatMap((version) => [...mediaIdsOf(version.body), ...(version.coverMediaId ? [version.coverMediaId] : [])]))]);
+  const cover = pictures.find((picture) => picture.id === row.coverMediaId);
 
   return {
     id: row.id,
     status: row.status,
     title: row.title,
     summary: row.summary,
-    format: row.format as Format,
-    body,
+    format: row.format,
+    body: row.body,
     taxonomy: row.draftTaxonomy,
+    cover: cover ? { mediaId: cover.id, src: cover.src, alt: coverAlt ?? '' } : null,
     version: row.updatedAt.toISOString(),
     slug: row.slug,
     everPublished: row.firstPublishedAt !== null,
-    unpublishedChanges: row.lastPublishedAt !== null && row.updatedAt.getTime() > row.lastPublishedAt.getTime(),
-    images,
-    peopleImages,
-    withdrawable: can_.withdrawImage ? await withdrawableOf(row.id, body, row.coverMediaId, row.publishedRevisionId) : [],
-    viewer: { authorId: actor.authorId, editorial: actor.role === 'editor' || actor.role === 'admin' },
-    can: can_,
-    missing: missingFor({ title: row.title, summary: row.summary, body, taxonomy: row.draftTaxonomy }),
+    unpublishedChanges: live !== null && differs(draft, live),
+    changedSinceSubmit: row.status === 'in_review' && submitted !== null && differs(draft, submitted),
+    note: row.status === 'draft' ? (submitted?.note ?? null) : null,
+    images: Object.fromEntries(pictures.map((picture) => [picture.id, { src: picture.src, alt: picture.alt }])),
+    withdrawable: permissions.withdrawImage ? pictures.filter((picture) => picture.upload).map((picture) => ({ mediaId: picture.id, src: picture.src, alt: alts.get(picture.id) || picture.alt })) : [],
+    viewer: viewerOf(actor),
+    can: permissions,
+    missing: await missingFrom(draft),
+  };
+};
+
+// A version of a post with everything its public page shows, for the person who may edit it: the draft as it is saved, or what was submitted
+export const getVersion = async (id: string, which: 'draft' | 'submitted'): Promise<PostVersion | null> => {
+  const actor = await getActor();
+  const row = actor && can(actor, 'post:create') ? await loadPost(id) : null;
+  if (!actor || !row || !can(actor, 'post:edit', ownerOf(row))) return null;
+  const submitted = which === 'submitted' ? await latestSubmitted(id) : null;
+  if (which === 'submitted' && (!submitted || row.status !== 'in_review')) return null;
+  const version = submitted ?? { ...row, id: null, taxonomy: row.draftTaxonomy, coverAlt: await coverAltOf(row) };
+  const { authorIds, termIds, primaryTopicId } = version.taxonomy;
+  const [authorRows, termRows] = await Promise.all([
+    authorIds.length === 0 ? [] : db().select({ id: authors.id, handle: authors.handle, displayName: authors.displayName }).from(authors).where(inArray(authors.id, authorIds)),
+    termIds.length === 0
+      ? []
+      : db()
+          .select({ id: terms.id, kind: terms.kind, name: termTranslations.name, slug: termTranslations.slug })
+          .from(terms)
+          .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
+          .where(and(inArray(terms.id, termIds), eq(terms.status, 'active')))
+          .orderBy(asc(terms.kind), asc(terms.sortOrder), asc(termTranslations.name)),
+  ]);
+
+  return {
+    id: row.id,
+    revisionId: submitted?.id ?? null,
+    title: version.title,
+    summary: summaryOf(version),
+    format: version.format,
+    body: version.body,
+    cover: version.coverMediaId ? { mediaId: version.coverMediaId, alt: version.coverAlt ?? '' } : null,
+    authors: authorIds.flatMap((authorId) => authorRows.find((author) => author.id === authorId) ?? []),
+    terms: termRows.map((term) => ({ ...term, primary: term.id === primaryTopicId })).sort((a, b) => Number(b.primary) - Number(a.primary)),
+    publishedAt: row.firstPublishedAt?.toISOString() ?? null,
   };
 };
 
 // Publishing, for the route's action: the route adds the gate (see publish.ts) and the media module's part, so there is no publish action of this
 // module's own that skips either
-export const publishPost = async (input: unknown, gate: (postId: string) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
+export const publishPost = async (input: unknown, gate: (postId: string, coverMediaId: string | null) => Promise<boolean>, media: MediaPort): Promise<StepResult> => {
   const parsed = publishInput.safeParse(input);
   if (!parsed.success) return failure('invalid');
   const text = await cardText();
 
-  return withActor((actor) => publish(actor, parsed.data, text, gate, media));
+  return withActor<StepResult>((actor) => publish(actor, parsed.data, text, gate, media));
 };
 
 // The same for taking a post down: its pictures' public copies go with it, which only the media module knows how to do
@@ -200,7 +253,21 @@ export const unpublishPost = async (input: unknown, media: Pick<MediaPort, 'reti
   const parsed = step.safeParse(input);
   if (!parsed.success) return failure('invalid');
 
-  return withActor((actor) => unpublish(actor, parsed.data, media));
+  return withActor<StepResult>((actor) => unpublish(actor, parsed.data, media));
+};
+
+// The trash, for the route's action: a published post is unpublished on its way there, which needs the media module
+export const movePostToTrash = async (input: unknown, media: Pick<MediaPort, 'retireIn' | 'process'>): Promise<TrashResult> => {
+  const parsed = z.object({ id: z.uuid() }).safeParse(input);
+  if (!parsed.success) return failure('invalid');
+
+  return withActor<TrashResult>((actor) => trashPost(actor, parsed.data.id, media));
+};
+
+// For the scheduled route: what has been in the trash for its whole time is deleted, and then the objects of its pictures
+export const emptyTrash = async (media: Pick<MediaPort, 'eraseIn' | 'process'>) => {
+  const { queued } = await purgeTrash(db(), media);
+  await media.process(queued);
 };
 
 const withdrawInput = z.object({ postId: z.uuid(), mediaId: z.uuid(), reason: z.enum(withdrawReasons) });

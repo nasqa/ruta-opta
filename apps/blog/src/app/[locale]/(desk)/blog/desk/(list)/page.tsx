@@ -1,0 +1,58 @@
+import type { Metadata } from 'next';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
+import { Skeleton } from '@mantine/core';
+import { z } from 'zod';
+import { listDesk, listTrash } from '@/modules/editor/server';
+import { paths } from '@/shared/paths';
+import { AskByline, deskActor } from '../_components/desk-access';
+import { PostTable } from './_components/post-table';
+import styles from './page.module.css';
+
+export const generateMetadata = async (): Promise<Metadata> => {
+  const t = await getTranslations('Desk');
+
+  return { title: t('posts'), robots: { index: false, follow: false } };
+};
+
+const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale]/blog/desk'>['searchParams'] }) => {
+  const locale = await getLocale();
+  const actor = await deskActor(paths.desk(locale));
+  if (!actor.authorId) return <AskByline />;
+  const [t, { Desk }, { deshacer }, items, trash] = await Promise.all([getTranslations('Desk'), getMessages(), searchParams, listDesk(), listTrash()]);
+  const undo = z.uuid().safeParse(deshacer);
+
+  return (
+    <>
+      <h1 className="t-display-md">{t('posts')}</h1>
+      <NextIntlClientProvider messages={{ Desk }}>
+        <PostTable
+          items={items ?? []}
+          trash={trash}
+          links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder') }}
+          justTrashed={undo.success && trash.some((item) => item.id === undo.data) ? undo.data : null}
+        />
+      </NextIntlClientProvider>
+    </>
+  );
+};
+
+const DeskSkeleton = () => (
+  <div className={styles.page} aria-hidden="true">
+    <Skeleton height="var(--space-7)" />
+    <Skeleton height="var(--control-height-md)" />
+    <Skeleton height="var(--space-9)" />
+  </div>
+);
+
+// Reads the session, so it renders per request behind a Suspense boundary. What the list holds is decided in the data layer, by who is asking
+const DeskPage = ({ searchParams }: PageProps<'/[locale]/blog/desk'>) => (
+  <div className={styles.page}>
+    <Suspense fallback={<DeskSkeleton />}>
+      <DeskContent searchParams={searchParams} />
+    </Suspense>
+  </div>
+);
+
+export default DeskPage;

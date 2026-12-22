@@ -10,11 +10,27 @@ import { isAllowedLinkHref } from './uri';
 //
 // StarterKit v3 already registers Link and Underline, so Link is configured through it: a second Link would be a duplicate extension.
 // The editor may add its own editor-only extensions (placeholder, bubble menu) on top of this list; they must not change the schema.
-// An image in a stored body is a reference: {mediaId, alt, width, height} and no address. The media module owns the picture (its processed variants,
-// its alt text); the reader looks the id up and draws a <picture> from the media origin, so nothing in a body can point a reader's browser at
+// An image in a stored body is a reference: {mediaId, alt, caption, width, height} and no address. The media module owns the picture (its processed
+// variants); the reader looks the id up and draws a <picture> from the media origin, so nothing in a body can point a reader's browser at
 // another host. `src` stays declared, because the editor needs an address to show the picture while it is being written; the server drops it
 // before a body is stored, and validate.ts refuses a stored image that carries one next to a mediaId.
 export const headingLevels: (2 | 3)[] = [2, 3];
+
+// On its own as well, because the editor draws it with a view of its own
+export const imageExtension = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      mediaId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-media-id'),
+        renderHTML: (attributes) => (attributes.mediaId ? { 'data-media-id': attributes.mediaId } : {}),
+      },
+      // An optional line under the picture. Only a picture with one carries the attribute, so a body written before it reads the same
+      caption: { default: null, parseHTML: (element) => element.getAttribute('data-caption'), renderHTML: (attributes) => (attributes.caption ? { 'data-caption': attributes.caption } : {}) },
+    };
+  },
+}).configure({ inline: false, allowBase64: false });
 
 export const richTextExtensions = [
   StarterKit.configure({
@@ -31,16 +47,5 @@ export const richTextExtensions = [
       HTMLAttributes: { rel: 'noopener noreferrer', target: null },
     },
   }),
-  Image.extend({
-    addAttributes() {
-      return {
-        ...this.parent?.(),
-        mediaId: {
-          default: null,
-          parseHTML: (element) => element.getAttribute('data-media-id'),
-          renderHTML: (attributes) => (attributes.mediaId ? { 'data-media-id': attributes.mediaId } : {}),
-        },
-      };
-    },
-  }).configure({ inline: false, allowBase64: false }),
+  imageExtension,
 ];

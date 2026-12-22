@@ -1,7 +1,7 @@
 import 'server-only';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware, getIP } from 'better-auth/api';
+import { APIError, addOAuthServerContext, createAuthMiddleware, getIP, getOAuthState } from 'better-auth/api';
 import { nextCookies } from 'better-auth/next-js';
 import { emailOTP } from 'better-auth/plugins';
 import { captcha } from '../adapters/captcha';
@@ -11,6 +11,7 @@ import { accounts, authRateLimits, sessions, users, verifications } from '../db/
 import { env, siteUrl } from '../env';
 import { paths } from '../paths';
 import { mayCreateAccount, providerEmailVerified } from './allowlist';
+import { inviteHeader, inviteIsOpen, openInviteOf } from './invite-gate';
 import { buildSignInMail } from './otp-mail';
 import { roles } from './policy';
 import { routing } from '@/i18n/routing';
@@ -32,7 +33,15 @@ const requireCaptcha = createAuthMiddleware(async (ctx) => {
   // A call from our own server code has no browser to challenge; every HTTP request has a request
   if (!ctx.request || !captchaPaths.has(ctx.path)) return;
   if (!(await captcha().verify(ctx.headers?.get('x-captcha-response')))) throw new APIError('FORBIDDEN', { message: 'Captcha verification failed', code: 'CAPTCHA_FAILED' });
+  // Someone signing in from an invitation: the state Google brings back says which one, and only the server can write there (additionalData, which
+  // the browser sends, is never read)
+  const inviteId = ctx.path === '/sign-in/social' ? await openInviteOf(ctx.headers?.get(inviteHeader)) : null;
+  if (inviteId) await addOAuthServerContext({ inviteId });
 });
+
+// Who may create an account: an allowlisted address (or anyone, with open sign-up), or whoever holds the link of an invitation that is still open
+const invited = async (headers: Headers | undefined, method: string) =>
+  method === 'oauth' ? inviteIsOpen((await getOAuthState())?.serverContext?.inviteId) : (await openInviteOf(headers?.get(inviteHeader))) !== null;
 
 // The client address as Netlify's edge reports it (its own x-nf-client-connection-ip: the connecting IP, one value). A client cannot choose it;
 // X-Forwarded-For can be forged and is not read. Behind the landing's 200 rewrite the blog may see the landing's edge instead, or nothing: the
@@ -128,10 +137,19 @@ const emailCode = emailOTP({
     if (type !== 'sign-in') return;
     const floor = pause(codeRequestMs);
     const known = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-    if (known || mayCreateAccount(email, signUpPolicy)) void deliverCode(email, otp);
+    if (known || mayCreateAccount(email, signUpPolicy) || (await invited(ctx?.headers, type))) void deliverCode(email, otp);
     await floor;
   },
 });
+
+// Better Auth's bridge to Next's cookies, minus one thing: reading a session that is over must not delete its cookie. A cookie written in a Server Action
+// makes Next render the page again with the answer, and the page of someone with no session is a redirect to the sign-in page: a writer whose session
+// ended would lose the screen, and the text on it, on the next autosave. A cookie that opens nothing can wait for the next sign-in
+const actionCookies = () => {
+  const bridge = nextCookies();
+
+  return { ...bridge, hooks: { ...bridge.hooks, after: bridge.hooks.after.map((hook) => ({ ...hook, matcher: (ctx: Parameters<typeof hook.matcher>[0]) => !(ctx.path === '/get-session' && !ctx.context.returned) && hook.matcher(ctx) })) } };
+};
 
 export const auth = betterAuth({
   // The public address. Its origin is also Better Auth's one trusted origin (checked on every cookie-bearing POST), the Google redirect URI's host,
@@ -148,11 +166,11 @@ export const auth = betterAuth({
   user: {
     // role is set by the server only: input: false keeps it out of anything a client sends (sign-up body, update-user)
     additionalFields: { role: { type: [...roles], required: false, defaultValue: 'reader', input: false } },
-    // Gates every way an identity can arrive. Creating an account needs an allowlisted address (or open sign-up); a provider that does not vouch
-    // for the address is refused. Existing accounts keep signing in whatever the allowlist says
-    validateUserInfo: ({ user, source }) => {
+    // Gates every way an identity can arrive. Creating an account needs an allowlisted address (or open sign-up) or an open invitation; a provider that
+    // does not vouch for the address is refused. Existing accounts keep signing in whatever the allowlist says
+    validateUserInfo: async ({ user, source }, ctx) => {
       if (source.oauth && !providerEmailVerified(source.oauth.profile)) return { error: 'email_not_verified' };
-      if (source.action === 'create-user' && !mayCreateAccount(user.email ?? '', signUpPolicy)) return { error: 'not_allowed' };
+      if (source.action === 'create-user' && !mayCreateAccount(user.email ?? '', signUpPolicy) && !(await invited(ctx.headers, source.method))) return { error: 'not_allowed' };
     },
   },
   socialProviders: googleEnabled && AUTH_GOOGLE_CLIENT_ID && AUTH_GOOGLE_CLIENT_SECRET
@@ -198,6 +216,6 @@ export const auth = betterAuth({
   plugins: [
     ...(emailCodeEnabled ? [emailCode] : []),
     // Must be last: it lets Server Actions set the session cookie
-    nextCookies(),
+    actionCookies(),
   ],
 });

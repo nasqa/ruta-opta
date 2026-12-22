@@ -9,8 +9,9 @@ import { newId } from '@/shared/db/ids';
 import { routing } from '@/i18n/routing';
 import { paths } from '@/shared/paths';
 import { canonicalVariant, declaredTypeOf, previewFile, uploadKey } from '@/shared/media-variants';
-import { acceptedTypes, maxAltLength, maxAuthorizationRefLength, maxUploadBytes, minAltLength, peoplePresences } from './constants';
+import { acceptedTypes, maxUploadBytes } from './constants';
 import type { FinishUploadResult, RequestUploadResult, UploadError } from './dto';
+import { failureCode } from './failure-code';
 import { ImageRejected, processImage } from './process-image';
 import { mediaLifecycle } from './server';
 import { stageVariants } from './stage-upload';
@@ -40,39 +41,31 @@ export const requestUpload = async (input: unknown): Promise<RequestUploadResult
 
     return { status: 'ok', assetId, ...upload };
   } catch (error) {
-    console.error(`media: no upload URL (${error instanceof Error ? error.name : 'unknown'})`);
+    console.error(`media: no upload URL (${failureCode(error)})`);
     return failed('unavailable');
   }
 };
 
-const finishInput = z
-  .object({
-    assetId: z.uuid(),
-    // Only to name the desk's preview address of the picture; whether a person may see it is decided by that route, on every request
-    postId: z.uuid(),
-    alt: z.string().trim().min(minAltLength).max(maxAltLength),
-    peoplePresence: z.enum(peoplePresences),
-    authorizationRef: z.string().trim().max(maxAuthorizationRefLength).optional(),
-  })
-  // People in the picture need the reference to the written authorization (a pointer kept outside this app, never the document). The editor
-  // who publishes confirms it exists; the database refuses an authorized picture without one too
-  .refine((value) => value.peoplePresence === 'none' || (value.authorizationRef?.length ?? 0) >= 3, { path: ['authorizationRef'] });
+// postId only names the desk's preview address of the picture; whether a person may see it is decided by that route, on every request
+const finishInput = z.object({ assetId: z.uuid(), postId: z.uuid() });
 
 // Step 2: the file is in the private prefix. Read it back (never more than the limit), check what it really is, re-encode it without a byte of
 // its metadata, store the processed variants under staged/ (private: they get a public copy when a post that uses them is published), delete the
-// original and record the asset. Alt text is required here, once, so no image exists without it
+// original and record the asset. Its description is written beside the picture, in the post, and required there before the post goes out; whether people
+// appear in it is not asked, and the row says exactly that (people_presence stays null)
 export const finishUpload = async (input: unknown): Promise<FinishUploadResult> => {
   const actor = await getActor();
   if (!actor) return failed('signIn');
   if (!can(actor, 'post:create')) return failed('forbidden');
   const parsed = finishInput.safeParse(input);
   if (!parsed.success) return failed('invalid');
-  const { assetId, postId, alt, peoplePresence, authorizationRef } = parsed.data;
+  const { assetId, postId } = parsed.data;
 
   const claimed = await claimPendingUpload(assetId, actor.userId);
   if (!claimed?.originalKey) return failed('invalid');
   const original = claimed.originalKey;
   const store = storage();
+  let step = 'read';
 
   try {
     const bytes = await store.get(original, maxUploadBytes);
@@ -80,6 +73,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
       await releaseUpload(assetId);
       return failed('missing');
     }
+    step = 'encode';
     const processed = await processImage(bytes, declaredTypeOf(original));
     const lifecycle = mediaLifecycle();
     const variants = await stageVariants(
@@ -87,20 +81,9 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
         storage: store,
         media: { guard: lifecycle.guard, process: lifecycle.process },
         complete: (written, guardId) =>
-          completeUpload(
-            assetId,
-            {
-              variants: written,
-              width: processed.width,
-              height: processed.height,
-              contentHash: processed.contentHash,
-              alt,
-              peoplePresence,
-              authorizationRef: peoplePresence === 'authorized' ? (authorizationRef ?? null) : null,
-            },
-            { guardId },
-          ),
+          completeUpload(assetId, { variants: written, width: processed.width, height: processed.height, contentHash: processed.contentHash }, { guardId }),
         cacheControl: staged,
+        onStep: (next) => (step = next),
       },
       assetId,
       processed.variants,
@@ -110,9 +93,9 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
     const widest = canonicalVariant(variants);
     if (!widest) throw new Error('no webp variant');
     // The original goes only after the row says it is ready: if this fails the object waits for the bucket's lifecycle rule on uploads/
-    await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${error instanceof Error ? error.name : 'unknown'})`));
+    await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${failureCode(error)})`));
 
-    return { status: 'ok', image: { mediaId: assetId, src: paths.deskMedia(routing.defaultLocale, postId, previewFile(assetId, widest)), width: processed.width, height: processed.height, alt, people: peoplePresence === 'authorized' } };
+    return { status: 'ok', image: { mediaId: assetId, src: paths.deskMedia(routing.defaultLocale, postId, previewFile(assetId, widest)), width: processed.width, height: processed.height } };
   } catch (error) {
     if (error instanceof ImageRejected || error instanceof ObjectTooLargeError) {
       await rejectUpload(assetId);
@@ -121,7 +104,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
       return failed(error instanceof ImageRejected ? error.reason : 'tooLarge');
     }
     // Storage or the database failed: nothing is wrong with the file, so it stays pending and the person can tap again
-    console.error(`media: processing failed (${error instanceof Error ? error.name : 'unknown'})`);
+    console.error(`media: processing failed at ${step} (${failureCode(error)})`);
     await releaseUpload(assetId).catch(() => undefined);
 
     return failed('unavailable');

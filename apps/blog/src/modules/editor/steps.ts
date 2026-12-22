@@ -9,7 +9,15 @@ export const locale = routing.defaultLocale;
 
 // Nothing is trusted from the browser but the post's id and the version it last saw; the role comes from the database through getActor()
 export const step = z.object({ id: z.uuid(), version: z.string().max(40) });
-export const publishInput = step.extend({ peopleConfirmed: z.boolean() });
+export const reviewStep = z.object({ id: z.uuid(), revisionId: z.uuid() });
+export const publishInput = z.union([step, reviewStep]);
+
+// The SQLSTATE of a query that failed, where Drizzle keeps it: enough to tell a permission from a constraint, and never the query or its values
+const sqlState = (error: unknown) => {
+  const cause = error instanceof Error ? error.cause : null;
+
+  return typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string' && /^[0-9A-Z]{5}$/.test(cause.code) ? ` ${cause.code}` : '';
+};
 
 export const withActor = async <T extends { status: string }>(work: (actor: Actor) => Promise<T>) => {
   const actor = await getActor();
@@ -18,7 +26,7 @@ export const withActor = async <T extends { status: string }>(work: (actor: Acto
   try {
     return await work(actor);
   } catch (error) {
-    console.error(`editor: an action failed (${error instanceof Error ? error.name : 'unknown'})`);
+    console.error(`editor: an action failed (${error instanceof Error ? error.name : 'unknown'}${sqlState(error)})`);
     return failure('unavailable');
   }
 };

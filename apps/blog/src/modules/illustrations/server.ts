@@ -45,7 +45,7 @@ export const illustrations = () =>
   });
 
 // For the editor's publish flow: ok is false while a chosen illustration, or the post's cover, has not been reviewed by an editor
-export const checkIllustrationReview = (postId: string): Promise<ReviewCheck> => checkReview(db(), postId);
+export const checkIllustrationReview = (postId: string, cover?: string | null): Promise<ReviewCheck> => checkReview(db(), postId, cover);
 
 // What a failure looks like to the person: a code the panel has copy for, never the error's own message
 export const panelError = (error: unknown): PanelError => {

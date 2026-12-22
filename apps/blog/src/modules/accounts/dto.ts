@@ -1,26 +1,17 @@
 import type { Role } from '@/shared/auth/policy';
 
 // What the account page and the sign-in page show about the person signed in
-export type AccountView = { email: string; role: Role; handle: string | null; displayName: string | null };
+export type AccountView = { email: string; role: Role; handle: string | null; displayName: string | null; name: string };
 
 export type InviteStatus = 'open' | 'accepted' | 'expired' | 'revoked';
 
-// A row of the team page. The token is never here: only its hash is stored, and the person gets it by mail
-export type InviteSummary = {
-  id: string;
-  email: string;
-  role: Role;
-  handle: string | null;
-  displayName: string | null;
-  status: InviteStatus;
-  expiresAt: string;
-  canRevoke: boolean;
-};
+// A pending invitation on the team page. The token is never here: only its hash is stored
+export type InviteSummary = { id: string; email: string; role: Role; status: InviteStatus; expiresAt: string; canManage: boolean };
 
-// What the invited person sees before accepting. The address is masked: the link alone must not reveal it
-export type InvitePreview = { maskedEmail: string; role: Role; handle: string; displayName: string };
+// A person on the team. email is null for someone who may not manage it, unless there is no other name to show
+export type MemberSummary = { id: string; role: Role; handle: string | null; displayName: string | null; email: string | null; self: boolean };
 
-// anonymous: not signed in. invited: signed in with the invited address. other: signed in with another address
+// What the invitation page needs. account is the one that would accept: the person sees which before confirming, and can change it
 export type InviteLookup =
   | { status: 'unavailable' }
-  | { status: 'open'; invite: InvitePreview; viewer: 'anonymous' | 'invited' | 'other' };
+  | { status: 'open'; role: Role; account: { email: string; handle: string | null; suggestedName: string } | null };

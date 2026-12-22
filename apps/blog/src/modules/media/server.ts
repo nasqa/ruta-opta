@@ -5,6 +5,7 @@ import { getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { env } from '@/shared/env';
+import { failureCode } from './failure-code';
 import { createMediaLifecycle } from './lifecycle';
 import { readPreview } from './preview';
 
@@ -20,11 +21,13 @@ const sameToken = (given: string, expected: string) => timingSafeEqual(digest(gi
 
 // The scheduled retry: runs the rows that are due, a few at a time. No token configured means the route does not exist; a wrong or missing one is a
 // 401. The answer says how many rows ran and whether all finished, never what was in them
-export const runMediaCleanup = async (request: Request): Promise<Response> => {
+// `first` is what the route adds before the queue runs: another module's own scheduled work, behind the same token
+export const runMediaCleanup = async (request: Request, first?: () => Promise<void>): Promise<Response> => {
   const expected = env().MEDIA_CLEANUP_TOKEN;
   if (!expected) return new Response(null, { status: 404 });
   const given = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
   if (!sameToken(given, expected)) return new Response(null, { status: 401 });
+  await first?.().catch((error: unknown) => console.error(`media: the work before the cleanup failed (${failureCode(error)})`));
   const { rows, settled } = await mediaLifecycle().processPending();
 
   return Response.json({ rows, settled }, { headers: { 'Cache-Control': 'no-store' } });

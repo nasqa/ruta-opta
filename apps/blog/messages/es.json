@@ -52,17 +52,21 @@
   },
   "Desk": {
     "title": "Escritorio",
-    "intro": "Aquí escribes, revisas y publicas.",
-    "new": "Nueva entrada",
+    "posts": "Entradas",
     "team": "Equipo",
-    "mine": {
-      "title": "Mis entradas",
-      "empty": "Todavía no has empezado ninguna entrada."
+    "write": "Escribir",
+    "writeHint": "Atajo: N",
+    "filter": "Mostrar",
+    "tab": "{name} {count}",
+    "tabs": {
+      "all": "Todas",
+      "drafts": "Borradores",
+      "review": "En revisión",
+      "published": "Publicadas"
     },
-    "queue": {
-      "title": "Por revisar",
-      "empty": "No hay entradas esperando revisión."
-    },
+    "search": "Buscar entradas",
+    "empty": "Todavía no hay entradas.",
+    "nothing": "Ninguna entrada coincide.",
     "untitled": "Sin título",
     "status": {
       "draft": "Borrador",
@@ -70,9 +74,20 @@
       "published": "Publicada",
       "unpublished": "Despublicada"
     },
-    "meta": "{status} · {date}",
-    "metaBy": "{status} · {date} · por {names}",
-    "edit": "Abrir"
+    "trash": "Borrar",
+    "trashLabel": "Borrar: {title}",
+    "trashed": "Entrada en la papelera",
+    "undo": "Deshacer",
+    "failed": "No pudimos hacerlo. Inténtalo de nuevo.",
+    "bin": "Papelera {count}",
+    "trashedOn": "Borrada el {date}. Se elimina a los 30 días.",
+    "restore": "Recuperar",
+    "restoreLabel": "Recuperar: {title}",
+    "confirm": {
+      "title": "¿Mover a la papelera?",
+      "text": "La entrada deja de verse en el blog. Si la recuperas, vuelve como despublicada.",
+      "yes": "Mover a la papelera"
+    }
   },
   "SignIn": {
     "title": "Entrar",
@@ -165,26 +180,18 @@
       "editor": "Edición",
       "admin": "Administración"
     },
-    "intro": "Te invitaron a escribir en el blog de Ruta Opta con el rol de {role}. Tu perfil de autoría será {name} (@{handle}).",
-    "forAddress": "La invitación es para {email}.",
-    "signInFirst": "Para aceptarla, entra con esa dirección.",
-    "wrongAccount": "Entraste con otra dirección. Cierra sesión y entra con la dirección a la que llegó la invitación.",
-    "signOut": "Cerrar sesión",
-    "accept": "Aceptar la invitación",
-    "accepted": "Listo: ya eres parte del equipo. Tu perfil de autoría es @{handle}.",
-    "toDesk": "Ir al escritorio",
+    "intro": "Te invitaron a escribir en el blog de Ruta Opta con el rol de {role}.",
+    "as": "Vas a aceptar con <strong>{email}</strong>",
+    "changeAccount": "Usar otra cuenta",
+    "accept": "Aceptar y empezar a escribir",
     "unavailable": "Esta invitación no existe, venció o ya se usó. Pide una nueva a quien te invitó.",
-    "errors": {
-      "handleTaken": "Ese nombre de autoría ya lo usa otra persona. Pide una invitación nueva con otro.",
-      "generic": "No pudimos aceptar la invitación. Inténtalo de nuevo."
-    },
     "mail": {
       "sender": "Ruta OPTA",
       "subject": "Te invitaron a escribir en el blog de Ruta Opta",
       "preheader": "Acepta la invitación en los próximos 7 días.",
       "heading": "Te invitaron al blog de Ruta Opta",
       "intro": "Alguien del equipo te invitó a escribir en el blog con el rol de {role}.",
-      "accept": "Acepta la invitación con la misma dirección a la que llegó este correo. El enlace dura 7 días.",
+      "accept": "Ábrela y entra con la cuenta que prefieras. El enlace dura 7 días y sirve una sola vez: no lo compartas.",
       "ignore": "Si no esperabas esta invitación, ignora este mensaje.",
       "action": "Aceptar la invitación",
       "fallback": "¿El botón no funciona? Copia este enlace en tu navegador:",
@@ -274,8 +281,6 @@
   },
   "Team": {
     "title": "Equipo",
-    "intro": "Invita a quienes van a escribir. Cada invitación llega por correo, sirve una sola vez y dura 7 días.",
-    "introLink": "Invita a quienes van a escribir. Cada invitación es un enlace que sirve una sola vez y dura 7 días: lo copias aquí y se lo envías tú a la persona.",
     "roles": {
       "reader": "Lectura",
       "contributor": "Colaboración",
@@ -283,43 +288,44 @@
       "admin": "Administración"
     },
     "form": {
-      "title": "Nueva invitación",
-      "email": "Correo",
+      "email": "Correo de la persona",
       "role": "Rol",
-      "handle": "Nombre de autoría (@)",
-      "handleHint": "De 3 a 30 letras minúsculas, números y guiones. No se puede cambiar después.",
-      "displayName": "Nombre público",
       "submit": "Enviar invitación",
       "submitLink": "Crear invitación"
     },
-    "list": {
-      "title": "Invitaciones",
-      "empty": "Todavía no hay invitaciones.",
-      "status": {
-        "open": "Pendiente",
-        "accepted": "Aceptada",
-        "expired": "Vencida",
-        "revoked": "Revocada"
-      },
-      "meta": "{role} · {status}",
-      "metaOpen": "{role} · {status} · vence el {date}",
-      "profile": "{name} (@{handle})",
-      "revoke": "Revocar"
-    },
     "sent": "Invitación enviada a {email}.",
     "link": {
-      "ready": "Invitación creada para {email}. Copia el enlace y envíaselo tú: solo se muestra ahora. Para aceptarla, esa persona debe entrar con una cuenta de Google de esa misma dirección.",
-      "label": "Enlace de la invitación",
+      "ready": "Enlace para {email}. Sirve una sola vez y lo puede usar quien lo tenga.",
+      "renewed": "Enlace nuevo. El anterior dejó de servir.",
       "copy": "Copiar enlace",
       "copied": "Enlace copiado"
     },
+    "members": "Personas",
+    "you": "{name} (tú)",
+    "handle": "@{handle}",
+    "roleOf": "Rol de {name}",
+    "remove": "Quitar",
+    "removeLabel": "Quitar del equipo a {name}",
+    "removeTitle": "¿Quitar a {name} del equipo?",
+    "removeText": "Deja de tener acceso al escritorio. Lo que publicó sigue en el blog con su firma.",
+    "removeConfirm": "Quitar del equipo",
+    "list": {
+      "title": "Invitaciones pendientes",
+      "open": "{role} · vence el {date}",
+      "expired": "{role} · venció el {date}",
+      "link": "Copiar enlace",
+      "linkLabel": "Copiar enlace para {email}",
+      "cancel": "Cancelar",
+      "cancelLabel": "Cancelar la invitación de {email}"
+    },
     "errors": {
-      "invalid": "Revisa los datos: el correo, el nombre de autoría y el nombre público son obligatorios.",
+      "invalid": "Escribe un correo válido.",
       "role": "No puedes invitar con ese rol.",
-      "handleTaken": "Ese nombre de autoría ya está en uso.",
       "alreadyInvited": "Esa dirección ya tiene una invitación pendiente.",
       "mail": "No pudimos enviar la invitación. No se guardó: inténtalo de nuevo.",
       "forbidden": "No tienes permiso para esto.",
+      "missing": "Eso ya cambió. Recarga la página.",
+      "lastAdmin": "Es la única persona que administra el blog. Da ese rol a alguien más antes de cambiarlo.",
       "generic": "Algo falló. Inténtalo de nuevo."
     }
   },
@@ -360,24 +366,6 @@
     }
   },
   "Media": {
-    "title": "Insertar imagen",
-    "choose": "Elegir imagen",
-    "change": "Cambiar imagen",
-    "hint": "JPG, PNG o WebP de hasta {size} MB. Quitamos la ubicación y los datos de la cámara antes de publicarla.",
-    "alt": {
-      "label": "Texto alternativo",
-      "description": "Describe la imagen para quien no puede verla. Es obligatorio."
-    },
-    "people": {
-      "label": "En la imagen aparecen personas",
-      "description": "Solo si tienes su autorización por escrito. Si hay menores, la autorización es de su madre, padre o tutor."
-    },
-    "authorization": {
-      "label": "Referencia de la autorización",
-      "description": "Dónde se guarda (por ejemplo, el nombre del documento). No escribas aquí datos personales."
-    },
-    "submit": "Subir e insertar",
-    "cancel": "Cancelar",
     "errors": {
       "signIn": "Tu sesión terminó. Inicia sesión de nuevo.",
       "forbidden": "Tu cuenta no puede subir imágenes.",
@@ -397,83 +385,146 @@
     }
   },
   "Editor": {
-    "new": {
-      "title": "Nueva entrada",
-      "intro": "Empieza con un título. Podrás cambiarlo mientras escribes.",
-      "label": "Título",
-      "submit": "Empezar a escribir",
-      "errors": {
-        "title": "Escribe un título de hasta 140 caracteres.",
-        "signIn": "Tu sesión terminó. Inicia sesión de nuevo.",
-        "forbidden": "Tu cuenta no puede escribir entradas.",
-        "unavailable": "No pudimos crear la entrada. Inténtalo de nuevo en un momento."
-      }
-    },
+    "new": "Nueva entrada",
     "title": {
       "label": "Título",
-      "placeholder": "Título de la entrada"
-    },
-    "summary": {
-      "label": "Resumen",
-      "placeholder": "Dos frases que expliquen de qué trata",
-      "description": "Aparece en el listado y al compartir. Hasta 300 caracteres."
+      "placeholder": "Título"
     },
     "body": {
       "label": "Texto de la entrada",
-      "placeholder": "Cuenta tu historia…"
+      "placeholder": "Escribe aquí, o pulsa / para añadir algo"
     },
+    "addLabel": "Añadir etiqueta",
+    "cover": {
+      "add": "Añadir portada, o suéltala aquí",
+      "uploading": "Subiendo la portada",
+      "alt": "Descripción de la portada",
+      "altPlaceholder": "Describe la foto para quien no puede verla",
+      "change": "Cambiar portada",
+      "remove": "Quitar portada"
+    },
+    "photo": {
+      "uploading": "Subiendo la foto",
+      "retry": "Reintentar",
+      "alt": "Descripción de la foto",
+      "altPlaceholder": "Describe la foto para quien no puede verla",
+      "caption": "Pie de foto",
+      "captionPlaceholder": "Pie de foto (opcional)",
+      "useAsCover": "Usar como portada",
+      "isCover": "Es la portada",
+      "remove": "Quitar foto"
+    },
+    "pastedPhotos": "{count, plural, one {La foto que venía con el texto no se pudo traer. Arrástrala o cópiala aparte.} other {Las # fotos que venían con el texto no se pudieron traer. Arrástralas o cópialas aparte.}}",
+    "droppedPhotos": "{count, plural, one {Una foto ya no está disponible y no se guardó.} other {# fotos ya no están disponibles y no se guardaron.}}",
     "toolbar": {
       "label": "Formato del texto",
+      "photo": "Foto",
       "bold": "Negrita",
       "italic": "Cursiva",
-      "h2": "Título",
-      "h3": "Subtítulo",
-      "bullets": "Viñetas",
-      "numbers": "Numerada",
-      "quote": "Cita",
       "link": "Enlace",
-      "image": "Imagen",
+      "h2": "Subtítulo",
+      "h3": "Subtítulo menor",
+      "bullets": "Lista",
+      "numbers": "Lista numerada",
+      "quote": "Cita",
       "undo": "Deshacer",
       "redo": "Rehacer"
+    },
+    "insert": {
+      "label": "Añadir al texto",
+      "open": "Añadir algo",
+      "plus": "+",
+      "photo": "Foto",
+      "heading": "Subtítulo",
+      "list": "Lista",
+      "quote": "Cita",
+      "divider": "Separador"
     },
     "link": {
       "title": "Enlace",
       "label": "Dirección",
-      "description": "Empieza con https://, mailto: o tel:",
-      "invalid": "Solo se permiten enlaces https, correo (mailto:) o teléfono (tel:).",
+      "placeholder": "rutaopta.org",
+      "invalid": "Escribe una dirección web, un correo o un teléfono.",
       "apply": "Aplicar",
-      "remove": "Quitar enlace",
-      "cancel": "Cancelar"
+      "remove": "Quitar enlace"
     },
     "details": {
-      "title": "Detalles",
+      "labels": "Etiquetas",
+      "labelsPlaceholder": "Escribe y pulsa Enter",
+      "labelFailed": "No pudimos crear esa etiqueta. Usa de 2 a 40 letras.",
+      "labelLimit": "Creaste muchas etiquetas seguidas. Espera un rato.",
+      "territories": "Territorio",
       "format": "Formato",
       "formats": {
         "story": "Historia",
         "news": "Noticia",
         "opinion": "Opinión",
-        "report": "Reportaje",
+        "report": "Informe",
         "guide": "Guía"
       },
-      "primary": "Tema principal",
-      "topics": "Otros temas",
-      "territories": "Territorios",
-      "territoriesHint": "Opcional: déjalo vacío si la entrada no es de un lugar.",
-      "none": "Ninguno",
-      "authors": "Autoría",
-      "authorsHint": "El orden es el de la firma.",
-      "addAuthor": "Añadir coautoría",
+      "authors": "Firman",
+      "addAuthor": "Añadir a alguien",
       "moveUp": "Subir",
+      "moveUpLabel": "Subir a {name}",
       "moveDown": "Bajar",
+      "moveDownLabel": "Bajar a {name}",
       "remove": "Quitar",
-      "you": "{name} (tú)"
+      "removeLabel": "Quitar la firma de {name}",
+      "you": "{name} (tú)",
+      "gone": "Firma no disponible",
+      "summary": "Resumen",
+      "summaryPlaceholder": "Sale de las primeras frases"
+    },
+    "history": {
+      "title": "Versiones",
+      "show": "Ver versiones",
+      "empty": "Todavía no hay versiones anteriores.",
+      "entry": "{kind} · {name}",
+      "kinds": {
+        "snapshot": "Guardada",
+        "submitted": "Enviada a revisión",
+        "published": "Publicada",
+        "conflict": "Apartada por un cambio simultáneo"
+      },
+      "compare": "Comparar versiones",
+      "this": "Esa versión",
+      "current": "Lo que hay ahora",
+      "restore": "Restaurar esta versión"
+    },
+    "compare": {
+      "by": "{when} · {name}",
+      "untitled": "Sin título"
+    },
+    "conflict": {
+      "title": "Esta entrada cambió en otro lugar",
+      "mine": "Tu texto",
+      "other": "El que está guardado",
+      "keepMine": "Seguir con mi texto",
+      "keepOther": "Seguir con el guardado"
+    },
+    "signedOut": {
+      "text": "Tu sesión terminó. Tu texto sigue aquí: entra en otra pestaña y vuelve para guardarlo.",
+      "signIn": "Entrar",
+      "retry": "Ya entré, guardar"
+    },
+    "returned": "Te la devolvieron con una nota",
+    "submitted": "Enviada a revisión.",
+    "review": {
+      "edit": "Editar",
+      "return": "Devolver",
+      "returnTitle": "Devolver con una nota",
+      "note": "¿Qué falta o qué cambiarías?",
+      "send": "Devolver",
+      "newer": "Mientras la leías llegó una versión más nueva. Recarga la página para verla."
     },
     "save": {
       "saved": "Guardado",
       "saving": "Guardando…",
-      "unsaved": "Cambios sin guardar",
-      "failed": "No se pudo guardar. Se reintenta al seguir escribiendo.",
-      "conflict": "Esta entrada cambió en otra pestaña o por otra persona. Recarga la página para ver la última versión."
+      "unsaved": "Guardando…",
+      "failed": "Sin guardar. Reintentando…",
+      "conflict": "Sin guardar",
+      "signedOut": "Sin guardar",
+      "trashed": "Sin guardar"
     },
     "status": {
       "draft": "Borrador",
@@ -481,55 +532,66 @@
       "published": "Publicada",
       "unpublished": "Despublicada"
     },
-    "pending": "Hay cambios sin publicar.",
     "actions": {
-      "back": "Escritorio",
-      "preview": "Vista previa",
+      "back": "Entradas",
+      "properties": "Propiedades",
+      "preview": "Ver como se publicará",
       "submit": "Enviar a revisión",
+      "submitAgain": "Enviar cambios",
       "withdraw": "Retirar de revisión",
       "publish": "Publicar",
       "republish": "Publicar cambios",
       "unpublish": "Despublicar",
-      "viewLive": "Ver publicada"
+      "viewLive": "Ver publicada",
+      "trash": "Mover a la papelera"
     },
-    "missing": {
-      "title": "Para enviarla falta:",
-      "items": {
-        "title": "un título de al menos 5 caracteres",
-        "summary": "un resumen de al menos 20 caracteres",
-        "body": "más texto en el cuerpo",
-        "topic": "el tema principal",
-        "authors": "al menos una persona en la autoría"
-      }
-    },
-    "submitted": "Enviada a revisión. Una persona editora la leerá antes de publicarla.",
     "publish": {
-      "title": "Publicar entrada",
-      "republishTitle": "Publicar cambios",
-      "intro": "Revisa cómo quedará antes de hacerla pública.",
+      "missingTitle": "Antes de seguir",
+      "titles": {
+        "submit": "Enviar a revisión",
+        "publish": "Publicar entrada",
+        "republish": "Publicar cambios"
+      },
+      "confirm": {
+        "submit": "Enviar a revisión",
+        "publish": "Publicar ahora",
+        "republish": "Publicar cambios"
+      },
+      "missing": {
+        "title": "Falta el título",
+        "body": "Falta el texto",
+        "authors": "Falta quién firma",
+        "alt": "Hay fotos sin descripción",
+        "coverAlt": "Falta la descripción de la portada",
+        "photos": "Todavía se está subiendo una foto"
+      },
+      "fix": {
+        "title": "Escribir el título",
+        "body": "Escribir el texto",
+        "authors": "Elegir quién firma",
+        "alt": "Describir la foto",
+        "coverAlt": "Describir la portada"
+      },
       "card": "Así se verá al compartirla",
       "cardLoading": "Preparando la vista previa…",
       "cardFailed": "No se pudo preparar la vista previa. Puedes publicar igual.",
-      "byline": "Autoría",
-      "topic": "Tema principal",
-      "address": "Dirección",
-      "addressFirst": "Se crea a partir del título y no cambia después.",
-      "people": "Confirmo que existe y está archivada la autorización escrita de las personas que aparecen en las imágenes.",
-      "confirm": "Publicar ahora",
-      "cancel": "Cancelar"
+      "address": "Dirección permanente: {address}"
     },
     "unpublishDialog": {
-      "title": "Despublicar entrada",
-      "text": "La entrada deja de verse en el blog, en las páginas de autoría y de temas y en el feed. Puedes volver a publicarla en la misma dirección.",
-      "confirm": "Despublicar",
-      "cancel": "Cancelar"
+      "title": "¿Despublicar la entrada?",
+      "text": "Deja de verse en el blog. Puedes volver a publicarla en la misma dirección.",
+      "confirm": "Despublicar"
+    },
+    "trashDialog": {
+      "title": "¿Mover a la papelera?",
+      "text": "La entrada deja de verse en el blog. Si la recuperas, vuelve como despublicada.",
+      "confirm": "Mover a la papelera"
     },
     "preview": {
-      "title": "Vista previa",
-      "note": "Así la verá quien lea, con lo último que guardaste.",
+      "title": "Como se publicará",
       "back": "Volver a editar",
-      "empty": "Esta entrada todavía no tiene texto.",
-      "untitled": "Sin título"
+      "untitled": "Sin título",
+      "meta": "Por {names} · {date}"
     },
     "card": {
       "by": "Por {names}"
@@ -540,33 +602,47 @@
       "notFound": "No encontramos la entrada.",
       "invalid": "No pudimos leer el contenido. Revisa el texto y vuelve a intentarlo.",
       "conflict": "La entrada cambió mientras tanto. Recarga la página para ver la última versión.",
-      "taxonomy": "Hay un tema, territorio o autor que ya no está disponible. Revisa los detalles.",
-      "images": "Hay una imagen que no se subió con el botón Imagen. Bórrala e insértala de nuevo.",
       "incomplete": "Todavía falta algo para continuar.",
-      "people": "Confirma la autorización de las personas que aparecen en las imágenes.",
       "illustrations": "Hay ilustraciones que edición todavía no ha revisado. Hace falta revisarlas antes de publicar.",
       "unavailable": "No pudimos completar la acción ahora. Inténtalo de nuevo en un momento.",
-      "state": "La entrada ya cambió de estado. Recarga la página."
+      "state": "La entrada ya cambió de estado. Recarga la página.",
+      "limit": "Vas muy rápido. Espera un momento.",
+      "trashed": "La entrada está en la papelera."
     },
     "withdraw": {
-      "title": "Retirar imágenes",
-      "description": "Retira una imagen para siempre: se borran todas sus copias, públicas y privadas, y sale de todos los borradores. Úsalo si una familia retira su autorización o si las personas de la imagen no son las que se declararon.",
-      "people": "Aparecen personas",
+      "title": "Retirar fotos",
       "open": "Retirar",
-      "openLabel": "Retirar la imagen: {alt}",
-      "dialogTitle": "Retirar imagen",
-      "dialogText": "Se borran la imagen y todas sus copias y se quita de todos los borradores. No se puede deshacer. Si la entrada está publicada, hay que volver a publicarla.",
+      "openLabel": "Retirar la foto: {alt}",
+      "dialogTitle": "Retirar foto",
+      "dialogText": "Se borran la foto y todas sus copias, y sale de todas las entradas. No se puede deshacer. Si la entrada está publicada, hay que volver a publicarla.",
       "reason": {
         "label": "Motivo",
-        "consent_withdrawn": "Se retiró la autorización",
-        "people_presence": "Aparecen personas que no se habían declarado",
+        "consent_withdrawn": "Lo pidió alguien que aparece en ella",
         "other": "Otro motivo"
       },
-      "confirm": "Retirar imagen",
+      "confirm": "Retirar foto",
       "cancel": "Cancelar"
     },
     "warnings": {
       "cleanup": "Hecho, pero la limpieza de las imágenes o de la caché no terminó del todo. Avisa a quien administra el sitio."
+    },
+    "trashed": {
+      "text": "Alguien movió esta entrada a la papelera. Tu texto sigue aquí.",
+      "recover": "Recuperarla y guardar"
+    }
+  },
+  "Byline": {
+    "question": "¿Cómo firmas?",
+    "label": "Tu nombre como autor o autora",
+    "handle": "Tu página será @{handle}, y no cambia después.",
+    "submit": "Continuar",
+    "taken": "Esa dirección ya es de otra persona. La tuya será @{handle}: confirma si te sirve o ajusta tu nombre.",
+    "errors": {
+      "invalid": "Escribe un nombre de 2 a 80 letras.",
+      "unavailable": "Esta invitación venció o ya se usó. Pide una nueva a quien te invitó.",
+      "signIn": "Tu sesión terminó. Recarga la página y entra de nuevo.",
+      "forbidden": "Tu cuenta no puede escribir entradas.",
+      "generic": "Algo falló. Inténtalo de nuevo."
     }
   }
 }

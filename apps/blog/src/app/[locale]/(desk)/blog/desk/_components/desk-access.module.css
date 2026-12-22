@@ -1,0 +1,11 @@
+.ask {
+  display: grid;
+  gap: var(--space-5);
+  max-width: var(--mantine-breakpoint-xs);
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-inset-page);
+}
+
+.ask > * {
+  margin: 0;
+}

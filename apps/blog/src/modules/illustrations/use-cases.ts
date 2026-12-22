@@ -201,7 +201,7 @@ export const createIllustrations = ({ db, provider, placeholder, artDirector, st
 export type Illustrations = ReturnType<typeof createIllustrations>;
 
 // What the editor's publish flow asks: may this post go out? Not while a chosen illustration still waits for an editor
-export const checkReview = async (db: Db, postId: string) => {
-  const waiting = await repository.unreviewed(db, postId);
+export const checkReview = async (db: Db, postId: string, cover?: string | null) => {
+  const waiting = await repository.unreviewed(db, postId, cover);
   return { ok: waiting.length === 0, unreviewed: waiting };
 };

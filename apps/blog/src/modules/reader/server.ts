@@ -137,7 +137,8 @@ const termsOf = async (postId: string, primaryTopicId: string | null, locale: st
     .sort((a, b) => Number(b.primary) - Number(a.primary));
 };
 
-const coverOf = async (mediaId: string | null, revisionAlt: string | null) => {
+// The desk's preview and review ask for a draft's cover the same way, with their own address for a picture that is not public yet
+export const resolveCover = async (mediaId: string | null, revisionAlt: string | null, urlOf: (mediaId: string, key: string) => string | null = (_mediaId, key) => mediaUrl(key)) => {
   if (!mediaId) return null;
   // Only a finished, not deleted asset: a pending or rejected upload never reaches a reader. Its alt is not read: the revision has it
   const [asset] = await db()
@@ -146,7 +147,7 @@ const coverOf = async (mediaId: string | null, revisionAlt: string | null) => {
     .where(and(eq(mediaAssets.id, mediaId), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
     .limit(1);
 
-  return asset ? coverPicture(revisionAlt, asset, mediaUrl) : null;
+  return asset ? coverPicture(revisionAlt, asset, (key) => urlOf(mediaId, key)) : null;
 };
 
 // An image with a media id has no address in the body (the media module's variants are drawn from the media origin by construction); any other
@@ -221,7 +222,7 @@ export const getPostBySlug = async (locale: string, slug: string): Promise<PostD
   const [{ summaries, authorIds }, postTermChips, cover, resolved] = await Promise.all([
     withBylines([row]),
     termsOf(row.id, row.primaryTopicId, locale),
-    coverOf(row.coverMediaId, row.coverAlt),
+    resolveCover(row.coverMediaId, row.coverAlt),
     resolveBody(row.id, row.body),
   ]);
   cacheTag(tags.post(row.id), ...authorIds.map(tags.author), ...postTermChips.flatMap((term) => [tags.term(term.id), tags.termPosts(term.id)]));

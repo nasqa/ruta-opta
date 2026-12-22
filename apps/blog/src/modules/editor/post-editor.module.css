@@ -1,193 +1,186 @@
 .page {
-  display: grid;
-  gap: var(--space-4);
-  /* The toolbar is fixed over the bottom of the screen: leave room so the last lines can be scrolled above it */
-  padding-block-end: calc(var(--control-height-lg) * 2);
+  min-height: 100%;
 }
 
-.page > *,
-.dialog > * {
+/* The writing column is the reading column of a published post (one measure for the text), on a sheet with margins of its own */
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  max-width: calc(var(--mantine-breakpoint-xs) + var(--space-7) * 2);
+  margin-inline: auto;
+  padding: var(--space-7) var(--space-7) var(--space-9);
+}
+
+.sheet > * {
   margin: 0;
 }
 
-.bar {
+/* The properties sit beside the sheet, which stays centred in what is left */
+.page[data-properties] .sheet {
+  margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6 + max(0 * var(--space-1), (100% - var(--mantine-breakpoint-xs) * 1.6 - var(--space-7) * 2) / 2));
+}
+
+.properties {
+  position: fixed;
+  inset-block: var(--space-8) 0;
+  inset-inline-end: 0;
+  width: calc(var(--mantine-breakpoint-xs) * 0.6);
+  overflow-y: auto;
+  padding: var(--space-5);
+  border-inline-start: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface-canvas);
+}
+
+.label {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.label:hover {
+  color: var(--color-text-primary);
+}
+
+.label:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* The title is written on the sheet itself, with no box around it: the caret is what shows where the focus is, here and in the text */
+.sheet textarea.title {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--post-title-fg);
+}
+
+.sheet textarea.title:focus,
+.sheet .prose:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  outline: none;
+}
+
+.byline {
+  color: var(--color-text-secondary);
+}
+
+.body {
+  position: relative;
+  margin-block-start: var(--space-3);
+}
+
+.alert,
+.note {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+}
+
+.alert {
+  border-color: var(--alert-danger-border);
+  background: var(--alert-danger-bg);
+  color: var(--alert-danger-fg);
+}
+
+.note {
+  background: var(--color-surface-subtle);
+  white-space: pre-line;
+}
+
+.alert > *,
+.note > * {
+  margin: 0;
+}
+
+.row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
 }
 
-.bar a {
-  color: var(--color-action-text-low);
+/* The text as the public page sets it (modules/reader/post-body.module.css) */
+.prose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-5);
+  min-height: calc(var(--space-9) * 3);
+  color: var(--color-text-primary);
+  overflow-wrap: break-word;
+  outline: none;
+}
+
+.prose > *,
+.prose li > * {
+  margin: 0;
+}
+
+.prose h2,
+.prose h3 {
+  margin-block-start: var(--space-4);
+  color: var(--post-title-fg);
+  text-wrap: balance;
+}
+
+.prose h2 {
+  font: var(--text-heading-lg-font-weight) var(--text-heading-lg-font-size) / var(--text-heading-lg-line-height) var(--text-heading-lg-font-family);
+  letter-spacing: var(--text-heading-lg-letter-spacing);
+}
+
+.prose h3 {
+  font: var(--text-heading-md-font-weight) var(--text-heading-md-font-size) / var(--text-heading-md-line-height) var(--text-heading-md-font-family);
+  letter-spacing: var(--text-heading-md-letter-spacing);
+}
+
+.prose a {
+  color: var(--color-action-text);
   text-decoration-thickness: var(--border-width-hairline);
   text-underline-offset: var(--space-1);
 }
 
-.barEnd {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.titleInput {
-  padding: 0;
-  text-wrap: balance;
-}
-
-.body {
-  min-block-size: calc(var(--space-9) * 2);
-}
-
-/* The editable text reads like the published page: the reader's measure and the same type */
-.prose {
-  min-block-size: calc(var(--space-9) * 2);
-  max-inline-size: var(--mantine-breakpoint-xs);
-  outline: none;
-  overflow-wrap: break-word;
-}
-
-.prose > * + * {
-  margin-block-start: var(--space-4);
-}
-
-.prose :global(p.is-editor-empty:first-child::before) {
-  content: attr(data-placeholder);
-  float: inline-start;
-  block-size: 0;
-  color: var(--color-text-secondary);
-  pointer-events: none;
-}
-
-.prose img {
-  display: block;
-  max-inline-size: 100%;
-  block-size: auto;
-  border-radius: var(--shape-item);
-}
-
-.prose :global(.ProseMirror-selectednode) {
-  outline: var(--focus-width-normal) solid var(--color-focus-ring);
-}
-
 .prose blockquote {
+  display: grid;
+  gap: var(--space-3);
   padding-inline-start: var(--space-4);
-  border-inline-start: var(--border-width-state) solid var(--color-border-subtle);
+  border-inline-start: var(--border-width-state) solid var(--post-rule);
   color: var(--color-text-secondary);
 }
 
 .prose ul,
 .prose ol {
+  display: grid;
+  gap: var(--space-2);
   padding-inline-start: var(--space-5);
 }
 
-.toolbar {
-  position: fixed;
-  inset-inline: 0;
-  /* use-keyboard-inset.ts lifts it by the keyboard's height */
-  inset-block-end: 0;
-  z-index: var(--mantine-z-index-app);
-  display: flex;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  overflow-x: auto;
-  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
-  background: var(--color-surface-raised);
-}
-
-.toolbar > * {
-  flex: none;
-}
-
-.details,
-.authors {
-  display: grid;
-  gap: var(--space-3);
-  padding: 0;
+.prose hr {
+  width: 100%;
+  margin: var(--space-3) 0;
   border: 0;
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
-.authorList {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.prose p:global(.is-editor-empty):first-child::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  height: 0;
+  color: var(--color-text-secondary);
+  pointer-events: none;
 }
 
-.authorRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
+@media (max-width: 48em) {
+  .sheet {
+    padding: var(--space-5) var(--space-4) var(--space-9);
+  }
 
-.rowActions,
-.row,
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.dialog {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.card {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.cardImage {
-  inline-size: 100%;
-  max-inline-size: calc(var(--space-9) * 4);
-  aspect-ratio: 1200 / 630;
-  border-radius: var(--shape-item);
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-}
-
-.facts dd {
-  margin: 0;
-}
-
-.missing {
-  padding: var(--space-inset-container);
-  border: var(--border-width-hairline) solid var(--color-border-subtle);
-  border-radius: var(--shape-item);
-}
-
-.missing ul {
-  margin: var(--space-2) 0 0;
-  padding-inline-start: var(--space-5);
-}
-
-.alert {
-  padding: var(--space-inset-container);
-  border: var(--border-width-hairline) solid var(--alert-danger-border);
-  border-radius: var(--shape-item);
-  background: var(--alert-danger-bg);
-  color: var(--alert-danger-fg);
-}
-
-.notice {
-  padding: var(--space-inset-container);
-  border: var(--border-width-hairline) solid var(--color-border-subtle);
-  border-radius: var(--shape-item);
-  background: var(--color-surface-subtle);
-}
-
-.thumb {
-  inline-size: var(--space-9);
-  block-size: var(--space-9);
-  border-radius: var(--shape-item);
-  object-fit: cover;
+  .preview {
+    display: none;
+  }
 }

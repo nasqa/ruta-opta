@@ -1,0 +1,40 @@
+import type { Metadata } from 'next';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
+import { blankPost, getTaxonomyOptions } from '@/modules/editor/server';
+import { paths } from '@/shared/paths';
+import { AskByline, deskActor } from '../_components/desk-access';
+import { PostEditorIsland } from '../_components/post-editor-island';
+import { SheetSkeleton } from '../_components/sheet-skeleton';
+import { editorLinks } from '../_components/editor-links';
+
+export const generateMetadata = async (): Promise<Metadata> => {
+  const t = await getTranslations('Editor');
+
+  return { title: t('new'), robots: { index: false, follow: false } };
+};
+
+// A blank sheet. Nothing is stored until something is written on it; its address then becomes the post's own
+const NewContent = async () => {
+  const locale = await getLocale();
+  const actor = await deskActor(paths.deskNew(locale));
+  if (!actor.authorId) return <AskByline />;
+  const [post, options, { Editor, Media }] = await Promise.all([blankPost(), getTaxonomyOptions(), getMessages()]);
+  if (!post) notFound();
+
+  return (
+    <NextIntlClientProvider messages={{ Editor, Media }}>
+      <PostEditorIsland post={post} options={options} links={editorLinks(locale, post.id)} />
+    </NextIntlClientProvider>
+  );
+};
+
+const NewPage = () => (
+  <Suspense fallback={<SheetSkeleton />}>
+    <NewContent />
+  </Suspense>
+);
+
+export default NewPage;

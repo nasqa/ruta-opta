@@ -12,6 +12,7 @@ import {
   breadcrumbList,
   postMetadata as buildPostMetadata,
   postStructuredData,
+  summaryLeads,
   type Crumb,
 } from '@/modules/reader';
 import { PostBody, findCurrentSlug, getPostBySlug } from '@/modules/reader/server';
@@ -62,7 +63,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
       <header className={styles.head}>
         <p className={`${styles.meta} t-overline`}>{t(`formats.${post.format}`)}</p>
         <h1 className="t-display-lg">{post.title}</h1>
-        <p className="t-body-lg">{post.summary}</p>
+        {summaryLeads(post.summary, post.body) && <p className="t-body-lg">{post.summary}</p>}
         <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} labelled />
         <TermChips terms={post.terms} />
       </header>

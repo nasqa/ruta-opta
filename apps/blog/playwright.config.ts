@@ -12,21 +12,21 @@ const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1280, height:
 const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 
 // Light and dark, on a desktop and a phone: the page follows prefers-color-scheme. The accounts and smoke specs say nothing about colour, and
-// reactions.spec.ts and illustrations.spec.ts check both schemes themselves, so the dark pair does not run them. editor.spec.ts publishes posts,
-// which every list and feed the other specs read would then show: it runs on its own two projects, once the four above have finished
+// reactions.spec.ts and illustrations.spec.ts check both schemes themselves, so the dark pair does not run them. editor.spec.ts and writer.spec.ts
+// publish posts, which every list and feed the other specs read would then show: they run on their own two projects, once the four above have finished
 const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts', '**/illustrations.spec.ts'];
-const editorSpec = '**/editor.spec.ts';
+const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts'];
 const projects: Project[] = [
   { name: 'desktop-light', use: { ...desktop, colorScheme: 'light' } },
   { name: 'desktop-dark', use: { ...desktop, colorScheme: 'dark' } },
   { name: 'phone-light', use: { ...phone, colorScheme: 'light' } },
   { name: 'phone-dark', use: { ...phone, colorScheme: 'dark' } },
-].map((entry) => ({ ...entry, testIgnore: [editorSpec, ...(lightProjects.some((name) => name === entry.name) ? [] : colourBlind)] }));
+].map((entry) => ({ ...entry, testIgnore: [...editorSpecs, ...(lightProjects.some((name) => name === entry.name) ? [] : colourBlind)] }));
 const afterThose = projects.map((project) => project.name).filter((name): name is string => Boolean(name));
 const editorProjects: Project[] = [
   { name: 'editor-desktop', use: { ...desktop, colorScheme: 'light' } },
   { name: 'editor-phone', use: { ...phone, colorScheme: 'light' } },
-].map((entry) => ({ ...entry, testMatch: editorSpec, dependencies: afterThose }));
+].map((entry) => ({ ...entry, testMatch: editorSpecs, dependencies: afterThose }));
 
 export default defineConfig({
   testDir: './e2e',

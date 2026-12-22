@@ -1,0 +1,43 @@
+.photo {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--shape-item);
+}
+
+.photo[data-selected] .image {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.actions,
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.failed {
+  color: var(--color-danger-text);
+}
+
+.fields input.caption {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
