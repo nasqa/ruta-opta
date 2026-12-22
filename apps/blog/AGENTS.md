@@ -72,7 +72,14 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 
 ## Indexing
 
-Every response says `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`. `next.config.ts` reads it at build (the proxy may import only i18n, and `src/` reads `process.env` only through `shared/env.ts`), so flipping it needs a rebuild. Any value but the exact `on` keeps the header.
+Every response says `X-Robots-Tag: noindex` until `BLOG_INDEXING=on`. `next.config.ts` reads it at build (the proxy may import only i18n, and `src/` reads `process.env` only through `shared/env.ts`), so flipping it needs a rebuild. Any value but the exact `on` keeps the header. Once it is on, `/api/*` keeps it.
+
+Structured data lives in `modules/reader/seo.ts`, as pure functions of the DTOs (`tests/blog-seo.test.mjs`, `e2e/seo.spec.ts`):
+- **Post:** a BlogPosting. Its `image` is the cover. The share card has the title drawn on it, and Google asks for no text in that image, so the card stands in only when there is no cover. Each `author` is the Person `@id` of that author's profile.
+- **Author:** the first page is a ProfilePage whose Person holds only what the page shows (the name, and the bio when there is one). Never add the handle, the avatar or an id the page does not show.
+- **Index, topics and territories:** a CollectionPage, part of one Blog node (`<index URL>#blog`). A territory's page is `about` its AdministrativeArea.
+- **Share image (`og:image`):** the card, then the cover.
+- **Sitemap:** names each post's cover with Google's image extension.
 
 ## Adapters
 
