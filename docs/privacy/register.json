@@ -456,7 +456,7 @@
     },
     {
       "id": "blog-trash-retention",
-      "title": "The blog's desk moves a post to a trash for 30 days and then deletes it for good, with its versions and the pictures no other post shows (scheduled route /api/media-cleanup, inert without MEDIA_CLEANUP_TOKEN). Done looks like: the owner confirms the 30 days and approves the sentence the policy says about it, together with the section on blog accounts, which no published version has yet",
+      "title": "The blog's desk moves a post to a trash for 30 days and then deletes it for good, with its versions and the pictures no other post shows (scheduled route /api/media-cleanup, inert without MEDIA_CLEANUP_TOKEN). Done looks like: the owner confirms the 30 days and approves the sentence the policy says about it, together with the section on blog accounts, which no published version has yet. On 2026-12-22 the owner confirmed the 30 days and approved the exact sentence (pull request #33); the section on blog accounts is still missing",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
@@ -476,7 +476,7 @@
     },
     {
       "id": "blog-photos-people-not-asked",
-      "title": "The blog no longer asks whether people appear in a photo nor for the reference of their authorization, by the owner's decision of 2026-12-22, and the record says that nobody asked. Done looks like: how the written authorization of the people in a photo, and of a parent or representative for a child, is checked and kept outside the app is written down, and counsel says whether that is enough",
+      "title": "The blog no longer asks whether people appear in a photo nor for the reference of their authorization, by the owner's decision of 2026-12-22, and the record says that nobody asked. Done looks like: how the written authorization of the people in a photo, and of a parent or representative for a child, is checked and kept outside the app is written down, and counsel says whether that is enough. On 2026-12-22 the owner approved the exact sentence for the policy (pull request #33); the written procedure and counsel are still missing",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
