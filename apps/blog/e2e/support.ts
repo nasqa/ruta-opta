@@ -96,6 +96,8 @@ export const codeOf = (mail: Mail) => mail.text.match(/\n(\d{6})\n/)?.[1] ?? '';
 // The sign-in form as a person uses it: the address, then the six digits that come to it
 export const requestCode = async (page: Page, to: string) => {
   const mark = outboxMark();
+  // On only once the page has its scripts and the captcha has answered: an address typed before that is cleared when React takes over the field
+  await expect(page.getByRole('button', { name: 'Enviarme un código' })).toBeEnabled({ timeout: 15_000 });
   await page.getByRole('textbox', { name: 'Tu correo' }).fill(to);
   await page.getByRole('textbox', { name: 'Tu correo' }).press('Enter');
   await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
