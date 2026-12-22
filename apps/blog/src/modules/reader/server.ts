@@ -441,13 +441,20 @@ export const listFeedPosts = async (locale: string): Promise<FeedEntry[]> => {
   return summaries.map((post, index) => ({ ...post, updatedAt: rows[index].updatedAt ?? post.publishedAt }));
 };
 
-// Every address that may be indexed: the list, each post, each author with a post, and the topics and territories with enough posts
+// Every address that may be indexed: the list, each post (with its cover), each author with a post, and the topics and territories with enough
+// posts. A cover is the published revision's, and only a finished, not deleted asset: a withdrawal invalidates tags.sitemap with the rest
 export const listSitemapEntries = async (locale: string): Promise<SitemapEntry[]> => {
   'use cache';
   cacheLife('days');
   cacheTag(tags.sitemap);
   const [postRows, authorRows, termRows] = await Promise.all([
-    db().select({ slug: posts.slug, lastModified: posts.lastPublishedAt }).from(posts).where(published(locale)).orderBy(desc(posts.lastPublishedAt)),
+    db()
+      .select({ slug: posts.slug, lastModified: posts.lastPublishedAt, coverVariants: mediaAssets.variants })
+      .from(posts)
+      .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
+      .leftJoin(mediaAssets, and(eq(mediaAssets.id, postRevisions.coverMediaId), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
+      .where(published(locale))
+      .orderBy(desc(posts.lastPublishedAt)),
     db()
       .select({ slug: authors.handle, lastModified: max(posts.lastPublishedAt) })
       .from(postAuthors)
@@ -470,7 +477,10 @@ export const listSitemapEntries = async (locale: string): Promise<SitemapEntry[]
 
   return [
     { kind: 'index', slug: '', lastModified: postRows[0]?.lastModified ?? null },
-    ...postRows.flatMap(({ slug, lastModified }): SitemapEntry[] => (slug ? [{ kind: 'post', slug, lastModified }] : [])),
+    ...postRows.flatMap(({ slug, lastModified, coverVariants }): SitemapEntry[] => {
+      const cover = coverVariants ? coverPicture(null, { variants: coverVariants }, mediaUrl) : null;
+      return slug ? [{ kind: 'post', slug, lastModified, images: cover ? [cover.fallback.src] : [] }] : [];
+    }),
     ...authorRows.map(({ slug, lastModified }): SitemapEntry => ({ kind: 'author', slug, lastModified })),
     ...termRows.map(({ kind, slug, lastModified }): SitemapEntry => ({ kind, slug, lastModified })),
   ];

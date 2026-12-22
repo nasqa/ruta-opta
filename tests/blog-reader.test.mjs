@@ -67,9 +67,31 @@ test('the sitemap lists absolute addresses with their last modification', () => 
 });
 
 test('an empty sitemap is a valid, empty urlset, and an address with & is escaped', () => {
-  assert.equal(sitemapXml({ entries: [], pathOf, absolute }), '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>');
+  assert.equal(
+    sitemapXml({ entries: [], pathOf, absolute }),
+    '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"></urlset>',
+  );
   const xml = sitemapXml({ entries: [{ kind: 'post', slug: 'a&b', lastModified: null }], pathOf, absolute });
   assert.ok(xml.includes('/es/blog/post/a&amp;b</loc>'));
+});
+
+test('a post\'s cover is named in its entry with Google\'s image extension, escaped; an entry without pictures has no image tag', () => {
+  const xml = sitemapXml({
+    entries: [
+      { kind: 'post', slug: 'a-post', lastModified: new Date('2026-11-04T09:30:00Z'), images: ['https://media.example.org/media/c/1600.jpg?v=1&x=2'] },
+      { kind: 'post', slug: 'bare', lastModified: null, images: [] },
+      { kind: 'index', slug: '', lastModified: null },
+    ],
+    pathOf,
+    absolute,
+  });
+  assert.ok(
+    xml.includes(
+      '<url><loc>https://blog.example.org/es/blog/post/a-post</loc><lastmod>2026-11-04T09:30:00.000Z</lastmod><image:image><image:loc>https://media.example.org/media/c/1600.jpg?v=1&amp;x=2</image:loc></image:image></url>',
+    ),
+  );
+  assert.ok(xml.includes('<url><loc>https://blog.example.org/es/blog/post/bare</loc></url>'));
+  assert.equal(xml.match(/<image:image>/g)?.length, 1);
 });
 
 const variant = (key, width, format) => ({ key, width, height: Math.round((width * 9) / 16), format, bytes: 1 });

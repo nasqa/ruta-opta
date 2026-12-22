@@ -53,4 +53,5 @@ export type TermPage = { id: string; kind: 'topic' | 'territory'; name: string; 
 export type PostPage = { posts: PostSummary[]; page: number; pageCount: number };
 
 export type FeedEntry = PostSummary & { updatedAt: Date };
-export type SitemapEntry = { kind: 'index' | 'post' | 'author' | 'topic' | 'territory'; slug: string; lastModified: Date | null };
+// `images` are the public addresses of the pictures the page shows that the sitemap names (a post's cover)
+export type SitemapEntry = { kind: 'index' | 'post' | 'author' | 'topic' | 'territory'; slug: string; lastModified: Date | null; images?: string[] };
