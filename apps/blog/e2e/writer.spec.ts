@@ -285,7 +285,7 @@ test.describe('photos', () => {
 
 test.describe('a cover taken away while it goes up', () => {
   test('it does not come back when the upload ends, and one dropped in its place stays', async ({ page }, info) => {
-    await arrive(page, info, 'switcher', 'contributor');
+    const { email } = await arrive(page, info, 'switcher', 'contributor');
     const title = `Portada quitada ${info.project.name}`;
     await page.keyboard.type(title);
     await saved(page);
@@ -299,7 +299,7 @@ test.describe('a cover taken away while it goes up', () => {
       await route.continue();
     });
     const settled = (mediaCount: number) =>
-      expect.poll(async () => (await withDb((db) => db.query("select count(*)::int as n from media_assets m join posts p on p.id = m.post_id where p.title = $1 and m.status = 'ready'", [title]))).rows[0].n, { timeout: 30_000 }).toBe(mediaCount);
+      expect.poll(async () => (await withDb((db) => db.query("select count(*)::int as n from media_assets m join users u on u.id = m.owner_user_id where u.email = $1 and m.status = 'ready'", [email]))).rows[0].n, { timeout: 30_000 }).toBe(mediaCount);
     const coverOf = async () => (await withDb((db) => db.query('select cover_media_id from posts where title = $1', [title]))).rows[0].cover_media_id as string | null;
     const add = page.getByRole('button', { name: es.Editor.cover.add });
 
