@@ -5,6 +5,12 @@
       "enabled": true,
       "conditions": { "prefix": "backups/" },
       "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 3024000 } }
+    },
+    {
+      "id": "abort-incomplete-multipart-uploads",
+      "enabled": true,
+      "conditions": { "prefix": "" },
+      "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 604800 } }
     }
   ]
 }

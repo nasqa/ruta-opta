@@ -185,7 +185,7 @@ The landing's `rutaopta-media` bucket and `media.rutaopta.org` host stay as they
   ```
 
   - CORS is bucket-wide: it lets `https://www.rutaopta.org` `PUT` with `Content-Type`, which is what a presigned upload from the sign-in-protected editor sends. The `uploads/` limit comes from the presigned key, not from CORS. The public bucket needs no CORS: readers only `GET` through the custom domain. To test from the blog's own `*.netlify.app` host, apply a temporary copy of the file with that origin added, and re-apply the repository's file afterwards: the file is the record.
-  - Uploads expire after one day, backups after 35. A bucket also keeps a default rule that aborts incomplete multipart uploads after 7 days: after the first `set`, check that it survived with `lifecycle list`, and add it to the JSON if it did not.
+  - Uploads expire after one day, backups after 35. `set` also replaces the rule every new bucket comes with, which aborts incomplete multipart uploads after 7 days, so both files carry it: `lifecycle list` shows two rules on each bucket.
   - Optional: lock the backups against deletion by a leaked token for 30 days (lock rules take precedence over the 35-day lifecycle): `npx wrangler@4 r2 bucket lock add <blog-backups> keep-30-days backups/ --retention-days 30 -y`. A locked backup cannot be deleted early, even by you; remove the rule (`lock remove`) before tearing the bucket down.
 - [ ] Billing: R2 has no spending limit. A budget alert at $1, as for the landing's bucket (Billing, Billable Usage).
 
