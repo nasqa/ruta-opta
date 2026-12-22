@@ -117,6 +117,14 @@ test('the build context is inlined for the running function, which does not see 
   assert.equal(await inlined({}), undefined);
 });
 
+test('every response says noindex until BLOG_INDEXING is exactly on; after that the API alone still does', async () => {
+  const robotsRules = (env) => withEnv({ SITE_URL: publicUrl, ...env }, async () => (await (await load()).default.headers()).filter(({ headers }) => headers.some(({ key }) => key === 'X-Robots-Tag')));
+  for (const value of [undefined, 'off', 'ON', 'true']) {
+    assert.deepEqual(await robotsRules({ BLOG_INDEXING: value }), [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }], String(value));
+  }
+  assert.deepEqual(await robotsRules({ BLOG_INDEXING: 'on' }), [{ source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]);
+});
+
 // The landing owns every path the rewrite does not send here (docs/runbooks/blog-infra.md, "Mounting"): a file in public/ is served at the site
 // root, where the landing answers, so it must sit under public/blog-static/ (spike 6, 2026-12-20). The same goes for the root-level metadata
 // file conventions, which Next serves at /favicon.ico, /icon.png, /manifest.webmanifest and so on

@@ -71,7 +71,8 @@ const nextConfig: NextConfig = {
     // origin. Not no-referrer: a browser puts "Origin: null" on a form it submits itself (the button pressed before the page hydrated) when the policy
     // is no-referrer, and Next refuses a Server Action whose origin is not the site's. strict-origin keeps the Origin header and drops the path
     { source: '/:locale/blog/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }] },
-    ...(indexing ? [] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
+    // The API answers JSON (Better Auth, the cleanup retry) and is never a page to list, launched or not
+    ...(indexing ? [{ source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
   ],
   experimental: { agentFeedback: false, serverActions: { allowedOrigins: publicHost ? [publicHost] : [] } },
 };
