@@ -22,6 +22,11 @@ const locales = {
     notices: 'avisos de nuevos contactos',
     newsList: ['confirmas tu correo', 'En esa lista tu teléfono y tu entidad', 'Guardamos la lista de novedades'],
     stopContact: 'dejemos de contactarte por correo, teléfono o WhatsApp',
+    blogLinks: 'hacia el blog que tocas',
+    blogProviders: ['Neon', 'Databricks, Inc.', 'Google LLC', 'Cloudflare, Inc.', 'Turnstile'],
+    account: ['mayores de 18 años', '7 días', 'Puede aceptarla quien tenga el enlace', 'por fuera del blog', '30 días', '35 días', 'borrar tu cuenta', 'privacidad@rutaopta.org'],
+    cookies: ['«es» o «en»', '7 días', '5 minutos', 'Turnstile'],
+    ownDeletion: 'puedes borrarla tú mismo desde la página de tu cuenta.',
   },
   en: {
     policy: en.Privacy,
@@ -41,6 +46,11 @@ const locales = {
     notices: 'new-contact notices',
     newsList: ['confirm your email address', 'On that list your phone number and entity', 'We keep the news list'],
     stopContact: 'stop contacting you by email, phone or WhatsApp',
+    blogLinks: 'blog buttons and links you tap',
+    blogProviders: ['Neon', 'Databricks, Inc.', 'Google LLC', 'Cloudflare, Inc.', 'Turnstile'],
+    account: ['18 or over', '7 days', 'Whoever has the link can accept it', 'outside the blog', '30 days', '35 days', 'delete your account', 'privacy@rutaopta.org'],
+    cookies: ['"es" or "en"', '7 days', '5 minutes', 'Turnstile'],
+    ownDeletion: 'you can delete it yourself from your account page.',
   },
 };
 
@@ -49,22 +59,34 @@ const strings = (value) => (typeof value === 'object' ? Object.values(value).fla
 
 test('the policy has its sections in reading order, in both locales', () => {
   for (const [locale, { policy }] of Object.entries(locales)) {
-    assert.deepEqual(Object.keys(policy.sections), ['controller', 'data', 'purpose', 'measurement', 'contact', 'processor', 'rights', 'requests'], locale);
+    assert.deepEqual(Object.keys(policy.sections), ['controller', 'data', 'purpose', 'accounts', 'measurement', 'contact', 'processor', 'rights', 'requests'], locale);
   }
 });
 
-test('the measurement section names Plausible, then the cookie, in two paragraphs', () => {
-  for (const [locale, { policy }] of Object.entries(locales)) {
+test('the measurement section names Plausible and the links it records, then every cookie, in two paragraphs', () => {
+  for (const [locale, { policy, blogLinks, cookies }] of Object.entries(locales)) {
     const [measurement, cookie, ...rest] = paragraphs(policy.sections.measurement.text);
     assert.deepEqual(rest, [], `${locale}: more than two paragraphs`);
     assert.ok(measurement.includes('Plausible'), `${locale}: the first paragraph does not name Plausible`);
-    assert.ok(cookie?.includes('cookie'), `${locale}: the second paragraph does not mention the cookie`);
+    assert.ok(measurement.includes(blogLinks), `${locale}: the first paragraph does not name the links to the blog`);
+    assert.ok(cookie?.includes('cookie'), `${locale}: the second paragraph does not mention the cookies`);
+    for (const fact of cookies) assert.ok(cookie.includes(fact), `${locale}: the second paragraph does not say "${fact}"`);
   }
 });
 
-test('the processor section names the company that processes the visit data', () => {
-  for (const [locale, { policy }] of Object.entries(locales)) {
+// The blog's accounts (apps/blog): who may have one, how long each thing is kept, and how to delete it
+test('the accounts section says who may have one, how long things are kept and how to delete it', () => {
+  for (const [locale, { policy, account }] of Object.entries(locales)) {
+    assert.equal(paragraphs(policy.sections.accounts.text).length, 6, `${locale}: paragraphs`);
+    for (const fact of account) assert.ok(policy.sections.accounts.text.includes(fact), `${locale}: the accounts section does not say "${fact}"`);
+    assert.ok(policy.sections.purpose.text.includes(policy.sections.accounts.title), `${locale}: the purpose section does not lead to the accounts section by its title`);
+  }
+});
+
+test('the processor section names the company that processes the visit data, and the blog\'s providers', () => {
+  for (const [locale, { policy, blogProviders: policyProviders }] of Object.entries(locales)) {
     assert.ok(policy.sections.processor.text.includes('Plausible Insights OÜ'), locale);
+    for (const provider of policyProviders) assert.ok(policy.sections.processor.text.includes(provider), `${locale}: ${provider}`);
   }
 });
 
@@ -85,16 +107,18 @@ test('the controller section ends with the privacy address', () => {
   }
 });
 
-// The form asks for four things and the second paragraph says where they go; the policy is for adults; the sign-up protection stays last
-test('the data section names what the form asks, says it is for adults and ends with the sign-up protection', () => {
+// The form asks for four things and the second paragraph says where they go; the policy is for adults; the sign-up protection comes fourth,
+// and the blog's sign-in protection, which does keep the address, stays last
+test('the data section names what the form asks, says it is for adults and ends with the two protections', () => {
   for (const [locale, { policy, ipAddress, notDeleted, fields, adults }] of Object.entries(locales)) {
-    const [asked, kept, forAdults, protection, ...rest] = paragraphs(policy.sections.data.text);
-    assert.deepEqual(rest, [], `${locale}: more than four paragraphs`);
+    const [asked, kept, forAdults, protection, signIn, ...rest] = paragraphs(policy.sections.data.text);
+    assert.deepEqual(rest, [], `${locale}: more than five paragraphs`);
     for (const field of fields) assert.ok(asked?.includes(field), `${locale}: the first paragraph does not name "${field}"`);
     assert.ok(kept?.includes(fields[3]) || kept?.includes(fields[2]), `${locale}: the second paragraph does not say what reaches the team`);
     assert.ok(forAdults?.includes(adults), `${locale}: the third paragraph does not say the form is for adults`);
-    assert.ok(protection?.includes(ipAddress), `${locale}: the last paragraph does not name the IP address`);
-    assert.ok(protection.includes(notDeleted), `${locale}: the last paragraph does not say the codes are not deleted automatically`);
+    assert.ok(protection?.includes(ipAddress), `${locale}: the fourth paragraph does not name the IP address`);
+    assert.ok(protection.includes(notDeleted), `${locale}: the fourth paragraph does not say the codes are not deleted automatically`);
+    assert.ok(signIn?.includes('blog') && signIn.includes(ipAddress), `${locale}: the last paragraph does not say the blog's sign-in keeps the IP address`);
   }
 });
 
@@ -111,10 +135,11 @@ test('the data, purpose and providers sections say the phone and the entity join
   }
 });
 
-test('the rights section says how to stop being contacted', () => {
-  for (const [locale, { policy, stopContact, address }] of Object.entries(locales)) {
+test('the rights section says how to stop being contacted and how to delete a blog account', () => {
+  for (const [locale, { policy, stopContact, address, ownDeletion }] of Object.entries(locales)) {
     assert.ok(policy.sections.rights.text.includes(stopContact), `${locale}: the rights section does not say "${stopContact}"`);
-    assert.ok(policy.sections.rights.text.endsWith(`${address}.`), `${locale}: the rights section must end with the privacy address`);
+    assert.ok(policy.sections.rights.text.includes(`${address}. `), `${locale}: the rights section does not name the privacy address`);
+    assert.ok(policy.sections.rights.text.endsWith(ownDeletion), `${locale}: the rights section must end with how to delete a blog account`);
   }
 });
 

@@ -19,7 +19,7 @@ export const generateMetadata = async (): Promise<Metadata> => {
 };
 
 // The keys of Privacy.sections, which are also the section ids the contents link to
-const sections = ['controller', 'data', 'purpose', 'measurement', 'contact', 'processor', 'rights', 'requests'] as const;
+const sections = ['controller', 'data', 'purpose', 'accounts', 'measurement', 'contact', 'processor', 'rights', 'requests'] as const;
 
 // The privacy address first, then the English one, in every locale
 const contacts = ['Es', 'En'] as const;

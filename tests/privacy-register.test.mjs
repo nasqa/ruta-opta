@@ -19,6 +19,7 @@ const publishedPins = {
   '2026-11-draft': '667ee53eacab2f3db5524d51d520ba1a7236413e05d266f48b612583b9c3d5a8',
   '2026-11-25-draft': '2b8145647aaf584587f39bbd7d30ba96b1d498034ecf8f8d1404e216fa76d1ac',
   '2026-12-17-draft': '6ec789d3552e33069d881053aae7791a615303c13adb9d936cee7e7ea41e2ad1',
+  '2026-12-17-2-draft': '4d7a19f9255243d678cabd27c63303a094bf0d6f37a9764764f54e3487045d66',
 };
 
 // Every action and what it blocks: null, 'measurement', or 'publish:<the version it gates>' (scope below). An action is closed with status
@@ -59,6 +60,10 @@ const actionPins = {
   'check-subscribers-2026-12-17-2-draft': 'publish:2026-12-17-2-draft',
   'confirm-effective-date-2026-12-17-2-draft': 'publish:2026-12-17-2-draft',
   'record-publication-2026-12-17-2-draft': null,
+  'check-subscribers-2026-12-22-draft': 'publish:2026-12-22-draft',
+  'confirm-effective-date-2026-12-22-draft': 'publish:2026-12-22-draft',
+  'approve-wording-2026-12-22-draft': 'publish:2026-12-22-draft',
+  'record-publication-2026-12-22-draft': null,
   'zoho-unsubscribed-phone-entity': null,
   'media-policy-photos-section': null,
   'media-host-provider': null,
