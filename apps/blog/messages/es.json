@@ -127,7 +127,7 @@
       "emailNotVerified": "Google no confirmó este correo, así que no podemos usarlo para entrar.",
       "unavailable": "Entrar con correo no está disponible en este momento."
     },
-    "notice": "Guardamos tu correo para que puedas entrar y apoyar entradas. Lee la <privacy>política de tratamiento de datos</privacy>.",
+    "notice": "Al continuar creas una cuenta en el blog de Ruta Opta y aceptas que tratemos tus datos como explica la <privacy>política de tratamiento de datos</privacy>. Debes tener 18 años o más.",
     "mail": {
       "sender": "Ruta OPTA",
       "subject": "Tu código para entrar al blog de Ruta Opta",

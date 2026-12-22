@@ -107,6 +107,8 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
           {error === 'captcha' || (!error && captchaFailed) ? t('captcha.failed') : t(`errors.${error ?? 'generic'}`)}
         </p>
       )}
+      {/* Above the buttons, where a person reads it before pressing one: pressing is what accepts it */}
+      <p className={`${styles.notice} t-caption`}>{t.rich('notice', { privacy: (chunks) => <a href={paths.privacy(locale)}>{chunks}</a> })}</p>
       {options && step === 'email' && (
         <>
           {options.google && (
@@ -178,7 +180,6 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
       {/* Turnstile mounts here; with "interaction-only" it shows something only when Cloudflare needs the person to do something */}
       <div ref={mount} className={styles.captcha} />
       {options && waiting && <p className="t-caption">{t('captcha.checking')}</p>}
-      <p className={`${styles.notice} t-caption`}>{t.rich('notice', { privacy: (chunks) => <a href={paths.privacy(locale)}>{chunks}</a> })}</p>
     </div>
   );
 };
