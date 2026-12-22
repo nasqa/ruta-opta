@@ -4,6 +4,7 @@ import { type Actor, type Role, can } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
 import { auditEvents, authors, users } from '@/shared/db/schema';
 import type { MemberSummary } from './dto';
+import { revokeInvitesBeyond } from './invites';
 
 export type RoleChange = 'done' | 'forbidden' | 'missing' | 'lastAdmin';
 
@@ -33,6 +34,7 @@ export const changeRole = async (actor: Actor, userId: string, role: Role): Prom
     if (member.role === role) return 'done';
     if (member.role === 'admin' && admins.length === 1) return 'lastAdmin';
     await tx.update(users).set({ role }).where(eq(users.id, userId));
+    await revokeInvitesBeyond(tx, userId, role);
     await tx.insert(auditEvents).values({ actorUserId: actor.userId, action: role === 'reader' ? 'member.removed' : 'role.changed', entityType: 'user', entityId: userId, data: { from: member.role, to: role } });
 
     return 'done';

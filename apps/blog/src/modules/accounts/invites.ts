@@ -1,7 +1,8 @@
 import 'server-only';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { type Actor, can, roles } from '@/shared/auth/policy';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { type Actor, type Role, can, roles } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
+import type { Transaction } from '@/shared/db/client';
 import { auditEvents, invites, users } from '@/shared/db/schema';
 import type { InviteStatus, InviteSummary } from './dto';
 import { type Signed, signAs } from './bylines';
@@ -74,17 +75,24 @@ export const revokeInviteRecord = async (actor: Actor, id: string): Promise<'rev
   });
 
 // "Copy link" for an invitation nobody has accepted, expired ones included. Only the hash of its token is kept, so the link cannot be shown again: this makes a new one, for
-// another week, and the old one stops working
+// another week, and the old one stops working. Whoever copied the link last is who answers for it (revokeInvitesBeyond)
 export const renewInviteRecord = async (actor: Actor, id: string): Promise<{ token: string } | null> =>
   db().transaction(async (tx) => {
     const [invite] = await tx.select({ role: invites.role }).from(invites).where(and(eq(invites.id, id), isNull(invites.acceptedAt), isNull(invites.revokedAt))).for('update').limit(1);
     if (!invite || !can(actor, 'invite:create', { role: invite.role })) return null;
     const token = newInviteToken();
-    await tx.update(invites).set({ tokenHash: hashInviteToken(token), expiresAt: sql`now() + ${lifetime}` }).where(eq(invites.id, id));
+    await tx.update(invites).set({ tokenHash: hashInviteToken(token), invitedById: actor.userId, expiresAt: sql`now() + ${lifetime}` }).where(eq(invites.id, id));
     await tx.insert(auditEvents).values({ actorUserId: actor.userId, action: 'invite.renewed', entityType: 'invite', entityId: id, data: { role: invite.role } });
 
     return { token };
   });
+
+// A link works for whoever holds it, so a person who loses a role, or their account, may not keep one that would give it back: their open invitations that
+// the role they are left with could not send are cancelled, in the transaction that changes it
+export const revokeInvitesBeyond = async (tx: Transaction, userId: string, role: Role) => {
+  const beyond = roles.filter((invited) => !can({ userId, role, authorId: null }, 'invite:create', { role: invited }));
+  await tx.update(invites).set({ revokedAt: sql`now()` }).where(and(eq(invites.invitedById, userId), inArray(invites.role, beyond), isNull(invites.acceptedAt), isNull(invites.revokedAt)));
+};
 
 export type Accepted = { ok: true; handle: string } | { ok: false; error: 'unavailable' } | { ok: false; error: 'handleTaken'; handle: string };
 

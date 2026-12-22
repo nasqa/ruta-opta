@@ -31,7 +31,8 @@ const { createLabel } = await at('editor/labels.ts');
 const { publish, unpublish } = await at('editor/publish.ts');
 const { purgeTrash, restorePost, trashPost } = await at('editor/trash.ts');
 const { changeRole, selectMembers } = await at('accounts/team.ts');
-const { createInviteRecord, renewInviteRecord, revokeInviteRecord, selectInviteSummaries } = await at('accounts/invites.ts');
+const { createInviteRecord, findInvite, renewInviteRecord, revokeInviteRecord, selectInviteSummaries } = await at('accounts/invites.ts');
+const { deleteAccountRecord } = await at('accounts/account-deletion.ts');
 
 after(() => client.close());
 
@@ -244,4 +245,30 @@ test('an invitation is renewed or cancelled by who could have sent it, and a ren
   assert.equal((await selectInviteSummaries(boss)).filter((invite) => invite.id === id).length, 1);
   assert.equal(await revokeInviteRecord(boss, id), 'revoked');
   assert.equal(await renewInviteRecord(boss, id), null);
+});
+
+test('whoever loses a role, or their account, keeps no link that gives it back', async () => {
+  const boss = await person('admin');
+  const invite = async (actor, role) => {
+    const { id, token } = await createInviteRecord(actor, { email: `${randomUUID()}@example.test`, role });
+    return { id, token };
+  };
+  const isOpen = async (token) => (await findInvite(token)) !== undefined;
+
+  const leaving = await person('admin');
+  const [asAdmin, asContributor, bossInvite] = [await invite(leaving, 'admin'), await invite(leaving, 'contributor'), await invite(boss, 'admin')];
+  const renewed = await renewInviteRecord(leaving, bossInvite.id);
+  const untouched = await invite(boss, 'admin');
+  assert.equal(await changeRole(boss, leaving.userId, 'editor'), 'done');
+  assert.equal(await isOpen(asAdmin.token), false, 'an editor could not have sent it');
+  assert.equal(await isOpen(renewed.token), false, 'they copied this link last');
+  assert.equal(await isOpen(asContributor.token), true, 'an editor still invites contributors');
+  assert.equal(await changeRole(boss, leaving.userId, 'reader'), 'done');
+  assert.equal(await isOpen(asContributor.token), false);
+
+  const deleted = await person('admin');
+  const last = await invite(deleted, 'admin');
+  assert.equal(await deleteAccountRecord(deleted.userId), true);
+  assert.equal(await isOpen(last.token), false);
+  assert.equal(await isOpen(untouched.token), true);
 });

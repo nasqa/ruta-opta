@@ -2,13 +2,15 @@ import 'server-only';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/shared/db/client';
 import { auditEvents, authors, invites, postAuthors, posts, users } from '@/shared/db/schema';
+import { revokeInvitesBeyond } from './invites';
 
 // Deleting an account, in one transaction:
 // - the user row goes, and with it (ON DELETE CASCADE) the sessions, the linked accounts and the reactions; every other reference to the user
 //   (post creator, invite inviter, audit actor, media) is set null by its foreign key;
 // - the author profile keeps the byline of what was published (user_id goes null), is scrubbed when nothing public carries it, and is deleted
 //   when nothing refers to it at all (its handle is then free for another person);
-// - every invitation to this address loses the address, the handle and the name (an open one is revoked, so it leaves the open-invite index);
+// - every invitation to this address loses the address, the handle and the name (an open one is revoked, so it leaves the open-invite index), and the open ones
+//   this person sent are cancelled;
 // - one audit event says that an account was deleted, with the role and nothing that identifies the person.
 export const deleteAccountRecord = async (userId: string): Promise<boolean> =>
   db().transaction(async (tx) => {
@@ -26,6 +28,8 @@ export const deleteAccountRecord = async (userId: string): Promise<boolean> =>
         revokedAt: sql`case when ${invites.acceptedAt} is null and ${invites.revokedAt} is null then now() else ${invites.revokedAt} end`,
       })
       .where(or(eq(invites.email, user.email), eq(invites.acceptedUserId, userId)));
+
+    await revokeInvitesBeyond(tx, userId, 'reader');
 
     if (author) {
       const [onByline] = await tx
