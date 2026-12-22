@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { address, grantRole, grantRoleToExisting, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
+import { address, grantRole, grantRoleToExisting, mailsAfter, makeWriter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
 
 const origin = (baseURL: string | undefined) => ({ Origin: new URL(baseURL ?? '').origin });
 const captcha = { 'x-captcha-response': 'stand-in-captcha-token' };
@@ -49,12 +49,14 @@ test.describe('sign-in', () => {
     await page.waitForURL('**/es/blog/cuenta');
 
     const writer = address(info, 'columnist');
-    grantRole(writer, 'contributor');
+    await makeWriter(writer, 'contributor', `Columnist ${info.project.name}`);
     await page.context().clearCookies();
     await signIn(page, writer);
     await page.goto('/es/blog/entrar');
     await page.waitForURL('**/es/blog/escritorio');
-    await expect(page.getByRole('heading', { level: 1, name: es.Desk.title })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: es.Desk.posts })).toBeVisible();
+    // The desk has its own bar: nobody there needs a way in
+    await expect(page.getByRole('link', { name: es.SiteShell.signIn, exact: true })).toHaveCount(0);
   });
 
   test('an address with capitals is stored lowercase, and only hashes and nothing about the browser are kept', async ({ page }, info) => {
