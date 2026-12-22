@@ -42,11 +42,9 @@ test('the blog paths, and only they, are rewritten to one origin, each to its ow
   );
 });
 
-// Until the blog's site exists the origin is a name that never resolves (.invalid), so nobody else can claim it. The landing's own address would
-// make a loop. TOML has other spellings of a string, and one this file does not unquote would hide its host
-test('the blog origin is the placeholder or a netlify.app site, never the landing', () => {
-  assert.match(blogOrigin, /^https:\/\/(blog-site-placeholder\.invalid|[a-z0-9-]+\.netlify\.app)$/);
-  assert.notEqual(new URL(blogOrigin).host, 'rutaopta.netlify.app');
+// The landing's own address would make a loop. TOML has other spellings of a string, and one this file does not unquote would hide its host
+test('the blog origin is the blog\'s own Netlify site', () => {
+  assert.equal(blogOrigin, 'https://rutaopta-blog.netlify.app');
   for (const { from, writtenTo } of blogRewrites) assert.match(writtenTo ?? '', /^"[^"]*"$/, from);
 });
 
@@ -64,13 +62,37 @@ test('the blog rewrites sit together above every path rule', () => {
   for (const from of froms.slice(0, first)) assert.match(from, /^https:\/\//, `${from} is above the blog rewrites and could shadow them`);
 });
 
+// One hop to the one address the blog has, and no rule above it that could answer first: the default-hostname redirect is scoped to its host and the
+// four rewrites match none of these paths
+test('the addresses a person guesses go to /es/blog with a 301, and the proxy does not answer them first', () => {
+  const guessed = [
+    { from: '/blog', to: '/es/blog' },
+    { from: '/blog/*', to: '/es/blog/:splat' },
+    { from: '/en/blog', to: '/es/blog' },
+    { from: '/en/blog/*', to: '/es/blog/:splat' },
+  ];
+  const first = froms.indexOf('/blog');
+  assert.deepEqual(
+    redirects.slice(first, first + guessed.length).map(({ from, to, status, force }) => ({ from, to, status, force })),
+    guessed.map((rule) => ({ ...rule, status: '301', force: 'true' })),
+  );
+  const pathRules = froms.slice(0, first).filter((from) => from.startsWith('/'));
+  assert.deepEqual(pathRules, blogPaths.map(({ from }) => from));
+  const covers = (rule, path) => (rule.endsWith('/*') ? path === rule.slice(0, -2) || path.startsWith(rule.slice(0, -1)) : path === rule);
+  const matcher = new RegExp(`^${config.matcher}$`);
+  for (const path of ['/blog', '/blog/', '/blog/a-post', '/blog/@handle', '/blog/tema/a-topic', '/en/blog', '/en/blog/', '/en/blog/a-post']) {
+    assert.deepEqual(pathRules.filter((rule) => covers(rule, path)), [], path);
+    assert.doesNotMatch(path, matcher, path);
+  }
+});
+
 // Netlify runs the proxy before the rewrites: a path it matched would get a locale (and NEXT_LOCALE) and never reach the blog
 test('the proxy leaves the blog zone to the rewrites', () => {
   const matcher = new RegExp(`^${config.matcher}$`);
   const blogZone = ['/es/blog', '/es/blog/', '/es/blog/a-post', '/es/blog/@handle', '/blog-static/_next/image', '/blog-static/_next/static/chunks/a.js'];
   for (const path of [...blogZone, '/blog-static/x', '/api/auth/get-session']) assert.doesNotMatch(path, matcher, path);
   // A page that only starts with the same letters is still the landing's
-  for (const path of ['/es/blogger', '/en/blog', '/blog', '/blog-statics', '/es/privacidad']) assert.match(path, matcher, path);
+  for (const path of ['/es/blogger', '/en/blogger', '/blogger', '/fr/blog', '/blog-statics', '/es/privacidad', '/en/privacy']) assert.match(path, matcher, path);
 });
 
 // The landing links to the blog by the path the first rewrite serves, and does not route it: a next-intl Link or a pathname here would

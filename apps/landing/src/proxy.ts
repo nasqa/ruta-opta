@@ -29,9 +29,9 @@ const proxy = (request: NextRequest) => {
 export default proxy;
 
 export const config = {
-  // Every path except API routes, Next and Vercel internals, the analytics paths under /o/, the blog zone (/es/blog and its /blog-static assets)
-  // and files with an extension. Netlify runs the proxy before the rewrites, so a path matched here would get a locale and never reach its
+  // Every path except API routes, Next and Vercel internals, the analytics paths under /o/, the blog zone (/es/blog and its /blog-static assets),
+  // the addresses netlify.toml sends to it with a 301 (/blog and /en/blog) and files with an extension. Netlify runs the proxy before the rewrites, so a path matched here would get a locale and never reach its
   // rewrite: /blog-static/_next/image has no extension, and next-intl answered it with a 307 to /es/blog-static/_next/image and a NEXT_LOCALE
   // cookie. /api/auth/* (the blog's sign-in) is already out through api. Next takes only a literal here
-  matcher: '/((?!api|trpc|_next|_vercel|o/|es/blog(?:/|$)|blog-static(?:/|$)|.*\\..*).*)',
+  matcher: '/((?!api|trpc|_next|_vercel|o/|(?:e[ns]/)?blog(?:/|$)|blog-static(?:/|$)|.*\\..*).*)',
 };
