@@ -1,6 +1,6 @@
-# Blog policy text assembled on 2026-12-22, for approval
+# Blog policy text assembled and approved on 2026-12-22
 
-**Not approved and not published.** It starts from `blog-policy-approved-2026-12-22.md` and changes only what stopped being true with the writer's redesign (pull request #33), what the code contradicts, and the two sentences approved later that day. The owner approves this exact text, in both languages, before it goes into `apps/landing/messages` (workbook, case 11).
+**Approved by the owner on 2026-12-22, in both languages, with a yes to the four decisions at the end. Not published.** Do not edit the text here: the published wording is in `apps/landing/messages`, where decision 1 is already applied. It starts from `blog-policy-approved-2026-12-22.md` and changes only what stopped being true with the writer's redesign (pull request #33), what the code contradicts, and the two sentences approved later that day.
 
 **Bold marks what differs from the text approved on 2026-12-22.** The marks are not part of the text. Everything else in a section is either live today or approved. `SignIn.notice` does not change: it is section 1.3 of the approved file.
 
@@ -153,15 +153,15 @@ Read on 2026-12-22 on `main` at b6013a4 and in the installed Better Auth 1.7.31.
 
 ## Decisions apart from the text
 
-The owner has not approved these. Each one is a yes or a no, and the text above does not assume any of them.
+The owner said yes to the four on 2026-12-22. The text above does not hold the first one: the messages do.
 
-1. **The measurement wording for the links to the blog.** Pull request #30 records taps on the landing's links to the blog, and the policy names only the contact and sign-up buttons. Yes: in `sections.measurement` "los botones y enlaces de contacto o inscripción que tocas" becomes «los botones y enlaces de contacto, inscripción o hacia el blog que tocas», and "the contact and sign-up buttons and links you tap" becomes "the contact, sign-up and blog buttons and links you tap". No: the events on those links leave #30 before it merges. Recommendation: yes.
-2. **Who keeps the authorizations of the people in photos.** Proposal: the blog's administrator keeps them, outside the blog. A minor appears only with the authorization of their guardian and with nothing that identifies them (name, school, address). Recommendation: yes; change 5 promises this check, so somebody has to do it from the first photo.
-3. **Withdrawing a photo when somebody asks:** within 48 business hours (`blog-media-withdrawal`). Recommendation: yes.
-4. **The private images of abandoned drafts** (`staged/`) do not expire for now, and the owner reviews that every 6 months (`blog-staged-expiry`). Recommendation: yes.
+1. **The measurement wording for the links to the blog.** Pull request #30 records taps on the landing's links to the blog, and the policy names only the contact and sign-up buttons. In `sections.measurement` "los botones y enlaces de contacto o inscripción que tocas" becomes «los botones y enlaces de contacto, inscripción o hacia el blog que tocas», and "the contact and sign-up buttons and links you tap" becomes "the contact, sign-up and blog buttons and links you tap".
+2. **Who keeps the authorizations of the people in photos.** The blog's administrator keeps them, outside the blog. A minor appears only with the authorization of their guardian and with nothing that identifies them (name, school, address). Change 5 promises this check, so it is done from the first photo.
+3. **Withdrawing a photo when somebody asks:** within 48 business hours (`blog-media-withdrawal`).
+4. **The private images of abandoned drafts** (`staged/`) do not expire for now, and the owner reviews that every 6 months (`blog-staged-expiry`).
 
 Counsel's question about invitations nobody accepts stays open (question 12, `blog-invitation-addresses`): the address stays after the link stops working, and the text promises no term.
 
-## When it is approved
+## Where it goes
 
-`tests/privacy-measurement.test.mjs` pins the section keys and their order, the data section as four paragraphs and the cookie paragraph: they move with the text. The version needs its entry and its own actions in the register, with `substantial: true` (new data, new providers, new cookies). First record that `2026-12-17-2-draft` is published: its text was live on www.rutaopta.org on 2026-12-22 and the register still says it is not.
+The pull request from `feat/blog-privacy-policy` puts it in the messages as `2026-12-22-draft`, with its actions in the register, and records that `2026-12-17-2-draft` is published. The effective date waits for the day of publication.

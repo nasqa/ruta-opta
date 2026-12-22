@@ -1,6 +1,6 @@
 # Blog accounts: proposed additions to the privacy policy
 
-**Superseded on 2026-12-22.** Kept as the record of the first proposal. The text to approve is `blog-policy-assembled-2026-12-22.md`, made from `blog-policy-approved-2026-12-22.md`.
+**Superseded on 2026-12-22.** Kept as the record of the first proposal. The approved text is `blog-policy-assembled-2026-12-22.md`, made from `blog-policy-approved-2026-12-22.md`.
 
 **A proposal, not text.** Nothing here is approved, in `messages`, live or tested. The owner approves the exact wording of the policy and the consent (workbook, "Who does what" and case 11); this file only says what the policy has to cover before the blog's sign-in opens, and offers wording to start from. Written in English because the repository is; the policy's source is Spanish (`es.json`), and the Spanish and English texts are drafted outside the repository and go through the plain-language pass (workbook, case 11, steps 2 to 4). Counsel is not named yet; every legal point is marked for counsel and cites nothing the workbook's "Legal references" do not already hold.
 

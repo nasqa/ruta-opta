@@ -6,8 +6,9 @@ From the merged code to a public blog at www.rutaopta.org/es/blog. In order; eac
 
 ## Before the day
 
-- [ ] The owner approved the exact policy text (`docs/privacy/drafts/blog-policy-assembled-2026-12-22.md`), and the pull request `feat/blog-privacy-policy` carries it with that day's date.
-- [ ] No open action in `docs/privacy/register.json` has `blocks: "publish"` for that version, and `2026-12-17-2-draft` is recorded as published (its text was live on 2026-12-22; the register still says it is not).
+- [x] The owner approved the exact policy text on 2026-12-22 (`docs/privacy/drafts/blog-policy-assembled-2026-12-22.md`).
+- [ ] Its pull request (`feat/blog-privacy-policy`) has the day's date in `Privacy.effective`, in both languages, with the new hash in the register.
+- [ ] Zoho Campaigns was checked for who is on the news list, and with those two its publish blockers are closed in the register.
 - [ ] The three pull requests are green: the blog's (`feat/blog-seo`), #29 and #30.
 - [ ] **Automatic builds are stopped on both Netlify sites** (Build and deploy, Build settings). A merge would otherwise build with whatever variables exist at that moment. While builds are stopped there are no new previews: keep #30's.
 - [ ] `www.rutaopta.org` is already in Turnstile's hostnames and in the Google client (origin, and `https://www.rutaopta.org/api/auth/callback/google`). Google can take hours to apply a change.
@@ -31,7 +32,7 @@ From the merged code to a public blog at www.rutaopta.org/es/blog. In order; eac
 | 9 | **One real photo:** a new post, a phone photo as the cover, publish. Only a photo whose people authorized it | The post shows it from `img.rutaopta.org`, the shared link shows its card, and the downloaded photo has no location | Move the post to the trash. If the upload fails, the function's log names the step |
 | 10 | **Clean up** (below) | | |
 
-If the policy is not approved that day, stop before step 4. If something fails after step 7, take the landing back first and the blog second: the old blog build does not work behind www.
+If the policy cannot go out that day, stop before step 4. If something fails after step 7, take the landing back first and the blog second: the old blog build does not work behind www.
 
 ## Commands
 
