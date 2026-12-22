@@ -18,3 +18,5 @@ test-results
 
 # Synthetic media stand-ins (scripts/media/placeholders.mjs); real media never enters this public repository
 apps/landing/public/media-dev/
+# The copy of .next/static that the blog's Netlify build publishes under its assetPrefix (apps/blog/scripts/netlify-asset-prefix.mjs)
+apps/blog/public/blog-static/
