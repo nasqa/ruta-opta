@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -41,13 +41,31 @@ const text = Object.fromEntries(await Promise.all(workflows.map(async (name) => 
 
 test("the blog's netlify.toml builds the blog and rebuilds only for its own changes", async () => {
   const toml = await read('apps/blog/netlify.toml');
-  assert.match(toml, /^\s*command = "npm run build -w apps\/blog"$/m);
+  assert.match(toml, /^\s*command = "npm run build -w apps\/blog && node apps\/blog\/scripts\/netlify-asset-prefix\.mjs"$/m);
   const ignore = /^\s*ignore = '(.+)'$/m.exec(toml)?.[1];
   assert.ok(ignore, 'netlify.toml has no ignore rule');
   assert.match(ignore, /-- apps\/blog package\.json package-lock\.json$/, 'the ignore rule must list the app, the root package.json and the lockfile');
   // The landing's rule, with its own folder: same logic, same refs
   const landing = /^\s*ignore = '(.+)'$/m.exec(await read('apps/landing/netlify.toml'))[1];
   assert.equal(ignore, landing.replace('apps/landing', 'apps/blog'));
+});
+
+test('the Netlify build publishes .next/static under the assetPrefix recorded by the build', async () => {
+  const app = await mkdtemp(join(tmpdir(), 'blog-asset-prefix-'));
+  try {
+    await mkdir(join(app, '.next/static/chunks'), { recursive: true });
+    await writeFile(join(app, '.next/static/chunks/a.css'), 'body{}');
+    await writeFile(join(app, '.next/required-server-files.json'), JSON.stringify({ config: { assetPrefix: '/blog-static' } }));
+    await mkdir(join(app, 'public/blog-static/stale'), { recursive: true });
+    const result = spawnSync(process.execPath, [join(root, 'apps/blog/scripts/netlify-asset-prefix.mjs'), app], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(await readFile(join(app, 'public/blog-static/_next/static/chunks/a.css'), 'utf8'), 'body{}');
+    await assert.rejects(access(join(app, 'public/blog-static/stale')), 'a stale copy is replaced, not merged');
+    // The value the script reads is the one next.config.ts sets
+    assert.match(await read('apps/blog/next.config.ts'), /^\s*assetPrefix: '\/blog-static',$/m);
+  } finally {
+    await rm(app, { recursive: true, force: true });
+  }
 });
 
 test("the blog's netlify.toml holds no secret, no context override and no redirect of its own host", async () => {
