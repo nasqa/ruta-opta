@@ -36,6 +36,27 @@ test.describe('sign-in', () => {
     expect(session).toMatchObject({ httpOnly: true, path: '/', sameSite: 'Lax' });
   });
 
+  test('someone already in who opens "Entrar" lands on their own page: a reader on the account, a contributor on the desk', async ({ page }, info) => {
+    const reader = address(info, 'returner');
+    await signIn(page, reader);
+    await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).click();
+    await page.waitForURL('**/es/blog/cuenta');
+    await expect(page.getByRole('main').getByText(reader)).toBeVisible();
+    // The account page is never listed either
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    // A ?next= does not hold someone already in on the sign-in page
+    await page.goto('/es/blog/entrar?next=%2Fes%2Fblog');
+    await page.waitForURL('**/es/blog/cuenta');
+
+    const writer = address(info, 'columnist');
+    grantRole(writer, 'contributor');
+    await page.context().clearCookies();
+    await signIn(page, writer);
+    await page.goto('/es/blog/entrar');
+    await page.waitForURL('**/es/blog/escritorio');
+    await expect(page.getByRole('heading', { level: 1, name: es.Desk.title })).toBeVisible();
+  });
+
   test('an address with capitals is stored lowercase, and only hashes and nothing about the browser are kept', async ({ page }, info) => {
     const email = address(info, 'capitals');
     await page.goto('/es/blog/entrar');

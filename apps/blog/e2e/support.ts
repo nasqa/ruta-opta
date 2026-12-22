@@ -33,6 +33,8 @@ export const people = [
   'departing', 'latecomer',
   // accounts.spec.ts: the first admin, who signs in once before the script raises them
   'founder',
+  // accounts.spec.ts: a reader and a contributor who come back to the header's "Entrar" once they are in
+  'returner', 'columnist',
 ] as const;
 // editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
 // after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader
