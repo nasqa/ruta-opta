@@ -1,10 +1,13 @@
-/* One line at every width. It stays at the top while the page scrolls, on the canvas, and lines up with the pages' widest container */
+/* One line at every width: the brand at the start, the way in at the end. It stays at the top while the page scrolls, on the canvas, and lines
+   up with the pages' widest container */
 .header {
   position: sticky;
   top: 0;
   z-index: var(--mantine-z-index-app);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
   padding: var(--space-4) max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
   border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);
@@ -26,7 +29,8 @@
 }
 
 .home:focus-visible,
-.product:focus-visible {
+.product:focus-visible,
+.account:focus-visible {
   outline: var(--focus-width-normal) solid var(--color-focus-ring);
   outline-offset: var(--focus-offset);
 }
@@ -44,7 +48,8 @@
   background: var(--color-border-subtle);
 }
 
-.product {
+.product,
+.account {
   color: var(--color-text-secondary);
   white-space: nowrap;
   text-decoration: none;
@@ -53,9 +58,19 @@
 }
 
 .product:hover,
-.product:focus-visible {
+.product:focus-visible,
+.account:hover,
+.account:focus-visible {
   color: var(--color-text-primary);
   text-decoration-line: underline;
+}
+
+/* A word on its own at the end of the line: its box is a small control's height (36 px), past the 24 px minimum target at any width */
+.account {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--control-height-sm);
 }
 
 @media (max-width: 30em) {

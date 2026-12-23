@@ -283,6 +283,53 @@ test.describe('photos', () => {
   });
 });
 
+test.describe('a cover taken away while it goes up', () => {
+  test('it does not come back when the upload ends, and one dropped in its place stays', async ({ page }, info) => {
+    const { email } = await arrive(page, info, 'switcher', 'contributor');
+    const title = `Portada quitada ${info.project.name}`;
+    await page.keyboard.type(title);
+    await saved(page);
+    const file = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await photo() };
+    // The first two uploads wait at the store until they are let go
+    const held: (() => void)[] = [];
+    let sent = 0;
+    await page.route('**/api/standin-storage/**', async (route) => {
+      sent += 1;
+      if (sent <= 2) await new Promise<void>((release) => held.push(release));
+      await route.continue();
+    });
+    const settled = (mediaCount: number) =>
+      expect.poll(async () => (await withDb((db) => db.query("select count(*)::int as n from media_assets m join users u on u.id = m.owner_user_id where u.email = $1 and m.status = 'ready'", [email]))).rows[0].n, { timeout: 30_000 }).toBe(mediaCount);
+    const coverOf = async () => (await withDb((db) => db.query('select cover_media_id from posts where title = $1', [title]))).rows[0].cover_media_id as string | null;
+    const add = page.getByRole('button', { name: es.Editor.cover.add });
+
+    await dropFile(add, file);
+    await expect.poll(() => held.length).toBe(1);
+    await page.getByRole('button', { name: es.Editor.cover.remove }).click();
+    await expect(add).toBeVisible();
+    held[0]();
+    await settled(1);
+    await saved(page);
+    await expect(add).toBeVisible();
+    expect(await coverOf()).toBeNull();
+
+    // Removed again, and another photo in its place: the one that ends last is not the one that stays
+    await dropFile(add, file);
+    await expect.poll(() => held.length).toBe(2);
+    await page.getByRole('button', { name: es.Editor.cover.remove }).click();
+    await dropFile(add, file);
+    await page.getByRole('textbox', { name: es.Editor.cover.alt }).fill('La que se queda');
+    await saved(page);
+    const kept = await coverOf();
+    expect(kept).not.toBeNull();
+    held[1]();
+    await settled(3);
+    await saved(page);
+    await expect(page.getByRole('textbox', { name: es.Editor.cover.alt })).toHaveValue('La que se queda');
+    expect(await coverOf()).toBe(kept);
+  });
+});
+
 test.describe('the desk', () => {
   test('one list with tabs, counts and a search; an editor sees every post, a contributor their own; the trash can be undone and empties itself after 30 days', async ({ page, request }, info) => {
     const boss = address(info, 'boss');

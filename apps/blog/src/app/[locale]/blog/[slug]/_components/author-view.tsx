@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { Locale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { ActionLink, Breadcrumb, JsonLd, Pagination, PostList, breadcrumbList, listingMetadata, type Crumb } from '@/modules/reader';
+import { ActionLink, Breadcrumb, JsonLd, Pagination, PostList, breadcrumbList, listingMetadata, profilePage, type Crumb } from '@/modules/reader';
 import { getAuthorByHandle, listAuthorPosts } from '@/modules/reader/server';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
@@ -35,6 +35,8 @@ export const AuthorView = async ({ handle, locale, page = 1 }: { handle: string;
 
   return (
     <section className={styles.view}>
+      {/* The profile is the author's own address; a later page is a list of their posts */}
+      {page === 1 && <JsonLd data={profilePage(author, { locale, url: absolute(paths.author(locale, author.handle)) })} />}
       <JsonLd data={breadcrumbList(crumbs, absolute)} />
       <Breadcrumb crumbs={crumbs} />
       <header className={styles.head}>

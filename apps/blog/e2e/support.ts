@@ -33,6 +33,8 @@ export const people = [
   'departing', 'latecomer',
   // accounts.spec.ts: the first admin, who signs in once before the script raises them
   'founder',
+  // accounts.spec.ts: a reader and a contributor who come back to the header's "Entrar" once they are in
+  'returner', 'columnist',
 ] as const;
 // editor.spec.ts publishes real posts, which change the index, the feed and the term pages every other spec reads, so it runs in projects of its own
 // after all the others have finished (playwright.config.ts): an admin who invites and publishes, the contributor who writes, and a reader
@@ -40,7 +42,7 @@ export const editorProjects = ['editor-desktop', 'editor-phone'] as const;
 export const editorPeople = [
   'chief', 'writer', 'bystander', 'illustrator', 'passerby',
   // writer.spec.ts: one person per test, because tests run side by side and a new sign-in code replaces the one before it
-  'founder', 'drafter', 'rival', 'leaver', 'paster', 'keyboard', 'tidier', 'looker', 'boss', 'mate', 'reviewer', 'author',
+  'founder', 'drafter', 'rival', 'leaver', 'paster', 'keyboard', 'tidier', 'looker', 'boss', 'mate', 'reviewer', 'author', 'switcher',
 ] as const;
 export const allowlist = [
   ...lightProjects.flatMap((project) => people.map((person) => `${project}-${person}@example.test`)),
@@ -94,6 +96,8 @@ export const codeOf = (mail: Mail) => mail.text.match(/\n(\d{6})\n/)?.[1] ?? '';
 // The sign-in form as a person uses it: the address, then the six digits that come to it
 export const requestCode = async (page: Page, to: string) => {
   const mark = outboxMark();
+  // On only once the page has its scripts and the captcha has answered: an address typed before that is cleared when React takes over the field
+  await expect(page.getByRole('button', { name: 'Enviarme un código' })).toBeEnabled({ timeout: 15_000 });
   await page.getByRole('textbox', { name: 'Tu correo' }).fill(to);
   await page.getByRole('textbox', { name: 'Tu correo' }).press('Enter');
   await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
