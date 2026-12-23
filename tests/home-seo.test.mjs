@@ -48,14 +48,14 @@ test('the Organization carries the name, address, areas and languages it was giv
   assert.deepEqual(organization.knowsLanguage, ['es', 'en']);
 });
 
-test('both nodes point at the site root, the same in every language, and keep an @id per language', () => {
+test('both nodes point at the site root; the Organization has one @id in every language and the WebSite one per language', () => {
   for (const data of [graph, english]) {
     assert.equal(node(data, 'Organization').url, 'https://www.rutaopta.org/');
     assert.equal(node(data, 'WebSite').url, 'https://www.rutaopta.org/');
   }
-  assert.equal(organization['@id'], 'https://www.rutaopta.org/es#organization');
+  assert.equal(organization['@id'], 'https://www.rutaopta.org/#organization');
   assert.equal(website['@id'], 'https://www.rutaopta.org/es#website');
-  assert.equal(node(english, 'Organization')['@id'], 'https://www.rutaopta.org/en#organization');
+  assert.equal(node(english, 'Organization')['@id'], 'https://www.rutaopta.org/#organization');
   assert.equal(node(english, 'WebSite')['@id'], 'https://www.rutaopta.org/en#website');
 });
 

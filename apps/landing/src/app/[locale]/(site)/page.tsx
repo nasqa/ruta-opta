@@ -78,7 +78,11 @@ const PrelaunchPage = () => {
 
   return (
     <>
-      <SiteHeader href="/" sections={sections.map((id) => ({ id, label: shell(`sections.${id}`) }))} />
+      <SiteHeader
+        href="/"
+        sections={sections.map((id) => ({ id, label: shell(`sections.${id}`) }))}
+        tracking={{ blog: eventProps('header-blog'), menuBlog: eventProps('menu-blog') }}
+      />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
       <main>
         <Hero />

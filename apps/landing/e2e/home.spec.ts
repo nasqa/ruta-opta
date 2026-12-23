@@ -1,7 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import en from '../messages/en.json';
 import es from '../messages/es.json';
+import { events } from '../src/modules/analytics/catalog';
 import { contrastRatio, type Rgb } from './contrast';
+import { goalOfElement } from './fixtures';
 
 const messages = { es, en };
 const locales = ['es', 'en'] as const;
@@ -59,7 +61,7 @@ for (const locale of locales) {
       expect(await page.locator('main > section[id]').evaluateAll((elements) => elements.map(({ id }) => id))).toEqual([...sections, 'lista']);
     });
 
-    test('the sticky header links to the sections from 62em, lands them below itself, and takes the links off the header on phones', async ({ page }) => {
+    test('the sticky header links to the sections from 66em, lands them below itself, and takes the links off the header on phones', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(`/${locale}`);
       const header = page.getByRole('banner');
@@ -69,6 +71,14 @@ for (const locale of locales) {
       for (const section of sections) await expect(nav.getByRole('link', { name: SiteShell.sections[section], exact: true })).toHaveAttribute('href', `#${section}`);
       // Targets of at least 44 px (WCAG 2.5.5, well over 2.5.8's 24)
       for (const height of await nav.getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))) expect(height).toBeGreaterThanOrEqual(44);
+
+      // The blog is another page, not a section: a plain link beside the nav that says "on this page", with its own event and a full target
+      const blog = header.getByRole('link', { name: SiteShell.sections.blog, exact: true });
+      await expect(nav.getByRole('link', { name: SiteShell.sections.blog })).toHaveCount(0);
+      await expect(blog).toHaveAttribute('href', '/es/blog');
+      await expect(blog).toHaveAttribute('hreflang', 'es');
+      expect(await goalOfElement(blog)).toBe(events['header-blog'].goal);
+      expect((await blog.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
       await nav.getByRole('link', { name: SiteShell.sections.allies, exact: true }).click();
       await expect(page).toHaveURL(/#allies$/);
@@ -80,6 +90,26 @@ for (const locale of locales) {
 
       await page.setViewportSize({ width: 375, height: 667 });
       await expect(header.locator(`nav[aria-label="${SiteShell.sections.label}"]`)).toBeHidden();
+    });
+
+    // The links, the blog's included, are the widest thing on the line (about 1022 px in Spanish): a misfit shows as a sideways scroll
+    test('the header holds its one line from 66em, where the links take over, and the menu takes over a pixel below', async ({ page }) => {
+      const header = page.getByRole('banner');
+      const nav = header.getByRole('navigation', { name: SiteShell.sections.label, exact: true });
+      const button = header.getByRole('button', { name: SiteShell.menu, exact: true });
+      const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+      await page.setViewportSize({ width: 1056, height: 800 });
+      await page.goto(`/${locale}`);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(nav).toBeVisible();
+      await expect(button).toBeHidden();
+      expect(await fits()).toBe(true);
+
+      await page.setViewportSize({ width: 1055, height: 800 });
+      await expect(nav).toBeHidden();
+      await expect(button).toBeVisible();
+      expect(await fits()).toBe(true);
     });
 
     test('on a phone the section links wait behind the menu button, and the panel closes on a link, on Escape and on a tap outside', async ({ page }) => {
@@ -95,7 +125,13 @@ for (const locale of locales) {
 
       await button.click();
       await expect(button).toHaveAttribute('aria-expanded', 'true');
-      await expect(panel.getByRole('link')).toHaveText(sections.map((section) => SiteShell.sections[section]));
+      // The blog's link comes last: the same plain link, with the menu's own event
+      await expect(panel.getByRole('link')).toHaveText([...sections.map((section) => SiteShell.sections[section]), SiteShell.sections.blog]);
+      const blog = panel.getByRole('link', { name: SiteShell.sections.blog, exact: true });
+      await expect(blog).toHaveAttribute('href', '/es/blog');
+      await expect(blog).toHaveAttribute('hreflang', 'es');
+      expect(await goalOfElement(blog)).toBe(events['menu-blog'].goal);
+      expect((await blog.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
       await panel.getByRole('link', { name: SiteShell.sections.tourism, exact: true }).click();
       await expect(panel).toBeHidden();
@@ -332,10 +368,10 @@ for (const locale of locales) {
       // Ruta Opta is the foundation's initiative: the legal name is the parent's
       expect(organization.legalName).toBeUndefined();
       expect(organization.parentOrganization).toMatchObject({ '@type': 'Organization', name: Prelaunch.who.legalName });
-      // Both point at the site root in every language; the @id stays per language
+      // Both point at the site root in every language: one Organization, and a WebSite @id per language
       expect(organization.url).toBe(`${site.origin}/`);
       expect(website.url).toBe(`${site.origin}/`);
-      expect(organization['@id']).toBe(`${site.origin}/${locale}#organization`);
+      expect(organization['@id']).toBe(`${site.origin}/#organization`);
       expect(website['@id']).toBe(`${site.origin}/${locale}#website`);
       expect(website.alternateName).toEqual(['rutaopta.org']);
       expect(website.inLanguage).toBe(locale);

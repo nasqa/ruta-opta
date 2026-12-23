@@ -70,12 +70,18 @@ html:has(.header) {
   white-space: nowrap;
 }
 
-/* Beside the language switch, with a hairline between the two groups */
-.sections {
+/* The section links and the blog's, beside the language switch, with a hairline between the two groups. They need about 1022 px in Spanish,
+   so they take the header's line from 66em (1056 px) and not before: below it the menu does */
+.links {
   display: none;
   align-items: center;
   padding-inline-end: var(--space-2);
   border-inline-end: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.sections {
+  display: flex;
+  align-items: center;
 }
 
 /* A 48 px target around the label; the hairline underline is the hover and focus cue (focus also gets the theme's ring) */
@@ -97,11 +103,10 @@ html:has(.header) {
   text-decoration-line: underline;
 }
 
-@media (min-width: 62em) {
-  .sections {
+@media (min-width: 66em) {
+  .links {
     display: flex;
   }
-
 }
 
 .switcher {
@@ -134,7 +139,7 @@ html:has(.header) {
 }
 
 /* The phone menu: a 48 px button at the end of the header and, under the header, a panel with the section links, one per row. Gone
-   from 62em, where the links sit on the header's line */
+   from 66em, where the links sit on the header's line */
 .menu {
   display: contents;
 }
@@ -180,7 +185,7 @@ html:has(.header) {
   text-decoration-line: underline;
 }
 
-@media (min-width: 62em) {
+@media (min-width: 66em) {
   .menu {
     display: none;
   }

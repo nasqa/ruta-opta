@@ -6,7 +6,9 @@ import { ArtImage } from './art-image';
 import horizon from './assets/footer-horizon.webp';
 import logo from './assets/opta-horizontal-light.svg';
 import whatsapp from './assets/whatsapp.svg';
+import { blogHref } from './blog';
 import styles from './site-frame.module.css';
+import { type Tracking, tagged } from './tracking';
 
 // The same mark as the header's, with the wordmark in the paper colour for the dark band. Below the fold on every page, so lazy
 const { props: logoProps } = getImageProps({ src: logo, alt: '', width: 176, loading: 'lazy' });
@@ -14,12 +16,8 @@ const { props: logoProps } = getImageProps({ src: logo, alt: '', width: 176, loa
 // WhatsApp's own round mark, green included: its colour is the brand's, so it lives in the file and not in the theme
 const { props: whatsappProps } = getImageProps({ src: whatsapp, alt: '', width: 48, height: 48 });
 
-// Attributes the route hands down for the links that reach Ruta Opta; what they mean is the route's business
-type Tracking = { className?: string; [key: `data-${string}`]: string | undefined };
-export type SiteTracking = Record<'floating' | 'whatsapp' | 'email' | 'instagram', Tracking>;
-
-// A slot's attributes, with its class added to the link's own
-const tagged = (slot: Tracking, className?: string) => ({ ...slot, className: [className, slot.className].filter(Boolean).join(' ') || undefined });
+// The route hands down the attributes of the links that reach Ruta Opta or the blog
+export type SiteTracking = Record<'floating' | 'whatsapp' | 'email' | 'instagram' | 'blog', Tracking>;
 
 // The home's sections, in page order: the footer links to them from every page
 const sections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
@@ -57,6 +55,11 @@ const SiteFooter = ({ tracking }: { tracking: SiteTracking }) => {
                   <a href={`${home}#${section}`}>{t(`sections.${section}`)}</a>
                 </li>
               ))}
+              <li>
+                <a {...tagged(tracking.blog)} href={blogHref} hrefLang="es">
+                  {t('sections.blog')}
+                </a>
+              </li>
             </ul>
           </nav>
           <div className={styles.column}>

@@ -37,7 +37,7 @@ const homeKeys = [
 ];
 
 const shellKeys = [
-  ...['label', 'about', 'how', 'tourism', 'infancia', 'allies'].map((key) => `sections.${key}`),
+  ...['label', 'about', 'how', 'tourism', 'infancia', 'allies', 'blog'].map((key) => `sections.${key}`),
   'whatsappFloat.label', 'whatsappFloat.message',
   ...['initiative', 'privacy', 'email', 'mission', 'explore', 'contact', 'legal', 'whatsapp', 'whatsappNumber', 'infoEmail', 'instagram', 'instagramUrl', 'place', 'rights'].map(
     (key) => `footer.${key}`,

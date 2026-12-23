@@ -44,6 +44,6 @@ test('no noindex page appears, in any locale', () => {
   for (const href of noindex) for (const path of Object.values(routing.pathnames[href])) assert.ok(!listed.includes(path), `${path} is listed`);
 });
 
-test('robots allows everything, disallows nothing and names the sitemap', () => {
-  assert.deepEqual(robots(), { rules: { userAgent: '*', allow: '/' }, sitemap: absolute('/sitemap.xml') });
+test('robots allows everything, disallows nothing and names both sitemaps, the landing\'s and the blog\'s', () => {
+  assert.deepEqual(robots(), { rules: { userAgent: '*', allow: '/' }, sitemap: [absolute('/sitemap.xml'), absolute('/es/blog/sitemap.xml')] });
 });

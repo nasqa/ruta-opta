@@ -9,6 +9,7 @@ export const questions = {
   instagram: { ask: 'What does Instagram contribute to sign-ups and confirmations?', action: 'Whether Instagram keeps its weekly time' },
   'ally-route': { ask: 'Which ally route or contact link turns clicks into real messages?', action: 'Which invitation or pre-written message to rewrite or push' },
   funnel: { ask: 'Where does the funnel leak: visit, call to action, sign-up, confirmation?', action: 'Which step of the page or the sign-up to fix first' },
+  blog: { ask: 'Do visitors go on to the blog, and from which link: the header, the phone menu or the footer?', action: 'Which of those links keeps its place' },
 } as const;
 
 // One route per way of connecting with Ruta Opta: fund or sponsor, volunteer or take part, partner. The WhatsApp message and the email
@@ -19,9 +20,9 @@ export type AllyRoute = (typeof allyRoutes)[number];
 // Intent and channel stay comparable when a redesign moves things around; only the placements change
 type EventDefinition = {
   goal: string;
-  intent: 'follow' | 'ally' | 'contact' | 'social';
-  placement: 'hero' | 'tourism' | 'infancia' | 'ally-routes' | 'floating' | 'footer' | 'signup-form';
-  channel: 'page' | 'whatsapp' | 'email' | 'instagram' | 'form';
+  intent: 'follow' | 'ally' | 'contact' | 'social' | 'read';
+  placement: 'hero' | 'tourism' | 'infancia' | 'ally-routes' | 'floating' | 'header' | 'menu' | 'footer' | 'signup-form';
+  channel: 'page' | 'whatsapp' | 'email' | 'instagram' | 'form' | 'blog';
   allyRoute?: AllyRoute;
   answers: readonly (keyof typeof questions)[];
 };
@@ -42,6 +43,10 @@ export const events = {
   'footer-whatsapp': { goal: 'Footer WhatsApp', intent: 'contact', placement: 'footer', channel: 'whatsapp', answers: ['ally-route'] },
   'footer-email': { goal: 'Footer Email', intent: 'contact', placement: 'footer', channel: 'email', answers: ['ally-route'] },
   'footer-instagram': { goal: 'Footer Instagram', intent: 'social', placement: 'footer', channel: 'instagram', answers: ['instagram'] },
+  // The blog is another app: its three links are three events, because the header's and the phone menu's sit on the same page
+  'header-blog': { goal: 'Header Blog', intent: 'read', placement: 'header', channel: 'blog', answers: ['blog'] },
+  'menu-blog': { goal: 'Menu Blog', intent: 'read', placement: 'menu', channel: 'blog', answers: ['blog'] },
+  'footer-blog': { goal: 'Footer Blog', intent: 'read', placement: 'footer', channel: 'blog', answers: ['blog'] },
   // Counts attempts, refused ones included (the form validates after submitting). The mailing list is the truth for sign-ups
   'signup-submit': { goal: 'Signup Submit', intent: 'follow', placement: 'signup-form', channel: 'form', answers: ['funnel', 'channel', 'instagram'] },
 } as const satisfies Record<string, EventDefinition>;
