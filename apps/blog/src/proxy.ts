@@ -17,6 +17,8 @@ const malformedEscape = (pathname: string) => {
 };
 
 // Only next-intl's, and the one guard above: it gives every page its locale prefix and maps the Spanish paths to the English folders.
+// Netlify runs no edge function for a request the landing proxies here (www.rutaopta.org/es/blog/*), so behind www neither happens: the
+// rewrites in next.config.ts map the same paths there (src/i18n/rewrites.ts), and the guard is missing (a malformed escape answers 500).
 // Authorization is never decided here (Proxy is not a security boundary): the data layer and the actions check the actor
 const proxy = (request: NextRequest) =>
   malformedEscape(request.nextUrl.pathname) ? new NextResponse(null, { status: 404 }) : handleI18nRouting(request);
