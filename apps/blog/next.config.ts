@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { localizedRewrites } from './src/i18n/rewrites';
 
 // Netlify sets CONTEXT only while building, so the deploy context is checked here, and inlined below (BLOG_DEPLOY_CONTEXT) so that src/shared/env.ts
 // can check it again when the function boots: the production site must never answer with a stand-in adapter (fake mail, captcha, storage or
@@ -46,7 +47,7 @@ const publicHost = (() => {
 
 // Until launch every response says noindex. Fail closed: only the exact value 'on' lifts it. It is read here, at build, because the proxy may
 // import only i18n and src/ reads process.env through shared/env.ts alone; a catch-all header rule also covers prerendered pages, route
-// handlers and assets, and next-intl's rewrites to English folder names do not change which rule matches. Flipping BLOG_INDEXING needs a rebuild
+// handlers and assets, whatever path a rewrite leaves. Flipping BLOG_INDEXING needs a rebuild
 const indexing = process.env.BLOG_INDEXING === 'on';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
@@ -70,10 +71,14 @@ const nextConfig: NextConfig = {
     // The invitation's token is in its path, so no request from the page may carry the address: Turnstile's script and any link on it learn only the
     // origin. Not no-referrer: a browser puts "Origin: null" on a form it submits itself (the button pressed before the page hydrated) when the policy
     // is no-referrer, and Next refuses a Server Action whose origin is not the site's. strict-origin keeps the Origin header and drops the path
-    { source: '/:locale/blog/invitacion/:token', headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }] },
+    // Both paths: a header rule matches the path the server sees, and on Netlify the proxy's edge function has already rewritten the Spanish one
+    // to the English folder before this site's function runs (measured 2026-12-23: no Referrer-Policy on the blog's host)
+    ...['/:locale/blog/invitacion/:token', '/:locale/blog/invite/:token'].map((source) => ({ source, headers: [{ key: 'Referrer-Policy', value: 'strict-origin' }] })),
     // The API answers JSON (Better Auth, the cleanup retry) and is never a page to list, launched or not
     ...(indexing ? [{ source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }] : [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]),
   ],
+  // Before the filesystem, as the proxy's rewrites are: a Spanish path always reaches its folder, never [slug] (src/i18n/rewrites.ts)
+  rewrites: async () => ({ beforeFiles: localizedRewrites, afterFiles: [], fallback: [] }),
   experimental: { agentFeedback: false, serverActions: { allowedOrigins: publicHost ? [publicHost] : [] } },
 };
 
