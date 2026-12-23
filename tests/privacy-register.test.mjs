@@ -68,6 +68,18 @@ const actionPins = {
   'blog-trash-retention': null,
   'blog-invitation-any-account': null,
   'blog-photos-people-not-asked': null,
+  'blog-policy-accounts-section': null,
+  'blog-providers-record': null,
+  'blog-cookies-and-storage': null,
+  'blog-signin-and-analytics-proxy': null,
+  'blog-retention-and-deletion': null,
+  'blog-adults-only-accounts': null,
+  'blog-invitation-addresses': null,
+  'blog-uploads-and-people': null,
+  'blog-ai-illustrations': null,
+  'blog-auth-config-matches-rows': null,
+  'blog-media-withdrawal': null,
+  'blog-staged-expiry': null,
 };
 
 const sortKeys = (value) =>
