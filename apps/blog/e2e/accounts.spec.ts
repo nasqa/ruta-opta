@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { address, grantRole, grantRoleToExisting, mailsAfter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
+import { address, grantRole, grantRoleToExisting, mailsAfter, makeWriter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
 
 const origin = (baseURL: string | undefined) => ({ Origin: new URL(baseURL ?? '').origin });
 const captcha = { 'x-captcha-response': 'stand-in-captcha-token' };
@@ -34,6 +34,29 @@ test.describe('sign-in', () => {
     const session = cookies.find(({ name }) => name === 'ruta-opta.session_token');
     expect(session, 'the session cookie carries the app prefix').toBeTruthy();
     expect(session).toMatchObject({ httpOnly: true, path: '/', sameSite: 'Lax' });
+  });
+
+  test('someone already in who opens "Entrar" lands on their own page: a reader on the account, a contributor on the desk', async ({ page }, info) => {
+    const reader = address(info, 'returner');
+    await signIn(page, reader);
+    await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).click();
+    await page.waitForURL('**/es/blog/cuenta');
+    await expect(page.getByRole('main').getByText(reader)).toBeVisible();
+    // The account page is never listed either
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    // A ?next= does not hold someone already in on the sign-in page
+    await page.goto('/es/blog/entrar?next=%2Fes%2Fblog');
+    await page.waitForURL('**/es/blog/cuenta');
+
+    const writer = address(info, 'columnist');
+    await makeWriter(writer, 'contributor', `Columnist ${info.project.name}`);
+    await page.context().clearCookies();
+    await signIn(page, writer);
+    await page.goto('/es/blog/entrar');
+    await page.waitForURL('**/es/blog/escritorio');
+    await expect(page.getByRole('heading', { level: 1, name: es.Desk.posts })).toBeVisible();
+    // The desk has its own bar: nobody there needs a way in
+    await expect(page.getByRole('link', { name: es.SiteShell.signIn, exact: true })).toHaveCount(0);
   });
 
   test('an address with capitals is stored lowercase, and only hashes and nothing about the browser are kept', async ({ page }, info) => {

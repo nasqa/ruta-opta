@@ -8,5 +8,5 @@ export { summaryLeads } from './lead';
 export { Pagination } from './pagination';
 export { PostList } from './post-list';
 export { PostMeta } from './post-meta';
-export { breadcrumbList, listingMetadata, pageAlternates, postMetadata, postStructuredData } from './seo';
+export { breadcrumbList, collectionPage, listingMetadata, pageAlternates, postMetadata, postStructuredData, profilePage } from './seo';
 export { TermChips } from './term-chips';

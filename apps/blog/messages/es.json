@@ -27,7 +27,8 @@
       "report": "Informe",
       "guide": "Guía"
     },
-    "publisher": "Fundación Embajadores de la Paz"
+    "publisher": "Fundación Embajadores de la Paz",
+    "related": "Sigue leyendo"
   },
   "Author": {
     "overline": "Autoría",
@@ -126,12 +127,7 @@
       "emailNotVerified": "Google no confirmó este correo, así que no podemos usarlo para entrar.",
       "unavailable": "Entrar con correo no está disponible en este momento."
     },
-    "notice": "Guardamos tu correo para que puedas entrar y apoyar entradas. Lee la <privacy>política de tratamiento de datos</privacy>.",
-    "signedIn": {
-      "text": "Ya entraste con {email}.",
-      "account": "Ir a mi cuenta",
-      "back": "Volver al blog"
-    },
+    "notice": "Al continuar creas una cuenta en el blog de Ruta Opta y aceptas que tratemos tus datos como explica la <privacy>política de tratamiento de datos</privacy>. Debes tener 18 años o más.",
     "mail": {
       "sender": "Ruta OPTA",
       "subject": "Tu código para entrar al blog de Ruta Opta",
@@ -341,6 +337,7 @@
   },
   "SiteShell": {
     "home": "Ruta Opta, inicio",
+    "signIn": "Entrar",
     "footer": {
       "initiative": "Ruta Opta es una iniciativa de la Fundación Embajadores de la Paz.",
       "privacy": "Política de tratamiento de datos",

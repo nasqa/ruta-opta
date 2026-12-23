@@ -10,8 +10,8 @@ import styles from './site-header.module.css';
 const { props: logoProps } = getImageProps({ src: onLight, alt: '', width: 120, loading: 'eager' });
 const { props: darkLogoProps } = getImageProps({ src: onDark, alt: '', width: 120 });
 
-// The blog's first shell: the brand, which leads to the landing, and the way to the blog's own list. The landing's header, footer and menu come
-// with the shell workstream
+// The blog's first shell: the brand, which leads to the landing, the way to the blog's own list, and the way in. The landing's header, footer and
+// menu come with the shell workstream
 export const SiteHeader = () => {
   const locale = useLocale();
   const t = useTranslations('SiteShell');
@@ -34,6 +34,11 @@ export const SiteHeader = () => {
           {common('blog')}
         </Link>
       </div>
+      {/* The same static link for everyone, so no page reads the session to draw it and every page stays cached: the sign-in page sends someone
+          already signed in to their account, or to the desk if they publish */}
+      <Link href="/blog/sign-in" prefetch={false} className={`${styles.account} t-label`}>
+        {t('signIn')}
+      </Link>
     </header>
   );
 };

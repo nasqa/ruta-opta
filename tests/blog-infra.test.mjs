@@ -83,11 +83,13 @@ test('R2 CORS lets only the blog origin PUT, with the header the presigned uploa
   assert.ok(rules[0].maxAgeSeconds > 0 && rules[0].maxAgeSeconds <= 86400);
 });
 
-test('R2 lifecycle expires the private uploads after a day and the encrypted backups after 35, and nothing else', async () => {
+test('R2 lifecycle expires the private uploads after a day and the encrypted backups after 35, aborts unfinished multipart uploads after 7, and nothing else', async () => {
   const only = async (file) => {
     const { rules } = await readJSON(`apps/blog/infra/${file}`);
-    assert.equal(rules.length, 1);
-    const [rule] = rules;
+    assert.equal(rules.length, 2);
+    const [rule, abort] = rules;
+    // `set` replaces the whole configuration, the rule every new bucket comes with included, so the file carries that rule too
+    assert.deepEqual(abort, { id: 'abort-incomplete-multipart-uploads', enabled: true, conditions: { prefix: '' }, abortMultipartUploadsTransition: { condition: { type: 'Age', maxAge: 7 * 86400 } } });
     assert.equal(rule.enabled, true);
     assert.deepEqual(Object.keys(rule).toSorted(), ['conditions', 'deleteObjectsTransition', 'enabled', 'id']);
     assert.deepEqual(Object.keys(rule.conditions), ['prefix']);

@@ -315,14 +315,17 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await expect(primaryOf(page)).toHaveText(es.Editor.actions.republish);
     const visitor = await newVisitor(browser, info, origin);
     await visitor.page.goto(`/es/blog/${slug}`);
-    await expect(visitor.page.getByText(added)).toHaveCount(0);
+    // What this post says, and not the summaries of the others under "Sigue leyendo": the other project's copy of it may be there, published with the sentence
+    const own = (text: string) => visitor.page.getByRole('main').getByText(text).and(visitor.page.locator(':not([aria-labelledby="related-heading"] *)'));
+    await expect(own(sentence).last()).toBeVisible();
+    await expect(own(added)).toHaveCount(0);
 
     await primaryOf(page).click();
     await page.getByRole('dialog', { name: es.Editor.publish.titles.republish }).getByRole('button', { name: es.Editor.publish.confirm.republish }).click();
     await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive, { timeout: 30_000 });
     await visitor.page.reload();
     // The summary is the text's first sentences here, so it says it too
-    await expect(visitor.page.getByRole('main').getByText(edited).last()).toBeVisible();
+    await expect(own(edited).last()).toBeVisible();
     expect(visitor.page.url()).toContain(`/es/blog/${slug}`);
     // The picture survived the edit: the cover and the one in the body, with the alt text the revision holds
     await expect(visitor.page.getByRole('main').getByRole('img', { name: alt })).toHaveCount(2);

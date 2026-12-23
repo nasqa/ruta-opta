@@ -1,5 +1,5 @@
 import es from '../messages/es.json';
-import { expect, test } from './support';
+import { expect, fixtures, test } from './support';
 
 test('the footer links to the landing by literal paths', async ({ page }) => {
   await page.goto('/es/blog');
@@ -22,7 +22,24 @@ test('the header logo links to the landing home and the Blog label to the blog l
   await expect(logo).toHaveAttribute('href', '/es');
   await expect(logo.locator('picture img')).toBeVisible();
   await expect(header.getByRole('link', { name: es.Common.blog, exact: true })).toHaveAttribute('href', '/es/blog');
-  await expect(header.getByRole('link')).toHaveCount(2);
+  await expect(header.getByRole('link')).toHaveCount(3);
+});
+
+// The way in is the same plain link on every reader page (no session read, so the pages stay cached), and it fits the line at 320 px
+test('every reader page has the way in at the end of the header, and it opens the sign-in sheet', async ({ page }) => {
+  const { posts, authors, topics, territories } = fixtures;
+  for (const path of ['/es/blog', `/es/blog/${posts.cover}`, `/es/blog/@${authors.lena}`, `/es/blog/tema/${topics.learning}`, `/es/blog/territorio/${territories.valle}`]) {
+    await page.goto(path);
+    const signIn = page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true });
+    await expect(signIn, path).toHaveAttribute('href', '/es/blog/entrar');
+    await expect(signIn, path).toBeInViewport();
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).click();
+  await page.waitForURL('**/es/blog/entrar');
+  await expect(page.getByRole('heading', { level: 1, name: es.SignIn.title })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: es.SignIn.fields.email.label })).toBeVisible();
 });
 
 test('the paper horizon is shown in light and hidden in dark, where it would be a pale band', async ({ page }, testInfo) => {

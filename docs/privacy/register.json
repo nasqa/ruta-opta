@@ -26,11 +26,19 @@
     },
     {
       "version": "2026-12-17-2-draft",
-      "publishedOn": null,
+      "publishedOn": "2026-12-17",
       "textSha256": "6904b579546989662cc2ad89681a9d2be9cbea54f42791081ebdc583074547cb",
-      "summary": "Sends the phone number and, when written, the entity to the news list too, only for people who tick the news box and confirm their email address. The data section says so; the purpose section says both are used there only to know who signed up and to talk with them about taking part or collaborating, and that the news arrives by email; the providers section says the news list is kept with Zoho Campaigns. Both consent boxes are unchanged. The owner approved the design and the exact wording, in both languages, on 2026-12-17. Links sealed before this change carry neither and subscribe as before (docs/decisions/0005). `Privacy.effective` is unchanged (confirm-effective-date-2026-12-17-2-draft). NOT PUBLISHED YET: publishedOn stays null and there is no published pin until `record-publication-2026-12-17-2-draft` is done after the deploy.",
+      "summary": "Sends the phone number and, when written, the entity to the news list too, only for people who tick the news box and confirm their email address. The data section says so; the purpose section says both are used there only to know who signed up and to talk with them about taking part or collaborating, and that the news arrives by email; the providers section says the news list is kept with Zoho Campaigns. Both consent boxes are unchanged. The owner approved the design and the exact wording, in both languages, on 2026-12-17. Links sealed before this change carry neither and subscribe as before (docs/decisions/0005). `Privacy.effective` is unchanged (confirm-effective-date-2026-12-17-2-draft). Published by the merge of pull request #23 (884e39a, 2026-12-17 21:57 -05); when that deploy went live was not looked up. On 2026-12-22 every paragraph of the live policy, in both languages, was compared with this text and is the same. Recorded that day.",
       "substantial": true,
       "subjectsTold": "Not needed: on 2026-12-17 the owner reported being the only subscriber. Nothing changes for data already held: phone and entity reach the list only with a new sign-up under this text."
+    },
+    {
+      "version": "2026-12-22-draft",
+      "publishedOn": null,
+      "textSha256": "546d0ecedfa72eee7c7badf2d4e4dc0bc9888935019e4f2645c8b95d9d2f5cf6",
+      "summary": "Covers the blog (apps/blog): a new section on accounts after the purpose (what is kept, invitations, authors, images, the record of actions, the 30-day trash, deletion and backups; adults only), the blog's sign-in protection, which does keep the IP address, the session cookie and Google's 5-minute cookie, Turnstile, the taps on links to the blog, and Neon, Google and Cloudflare among the providers. The intro names the blog and the rights section says how to delete an account. Both consent boxes are unchanged. The owner approved the exact wording, in both languages, on 2026-12-22, with the wording for the links to the blog. `Privacy.effective` says 23 December 2026, the day of publication (confirm-effective-date-2026-12-22-draft). NOT PUBLISHED YET.",
+      "substantial": true,
+      "subjectsTold": "Not needed: on 2026-12-23 the owner stated that only the owner is on the news list, in both the Spanish and the English list, so nobody had to be told (check-subscribers-2026-12-22-draft). No blog account outside the team exists before this version."
     }
   ],
   "actions": [
@@ -386,7 +394,50 @@
     },
     {
       "id": "record-publication-2026-12-17-2-draft",
-      "title": "Record the publication of 2026-12-17-2-draft: set publishedOn, bring subjectsTold and summary up to date, pin the entry in publishedPins and close this action (workbook, case 11, step 17)",
+      "title": "Record the publication of 2026-12-17-2-draft: set publishedOn, bring subjectsTold and summary up to date, pin the entry in publishedPins and close this action (workbook, case 11, step 17). Done 2026-12-22",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "done",
+      "workbook": "#11-publishing-a-policy-version"
+    },
+    {
+      "id": "check-subscribers-2026-12-22-draft",
+      "title": "Before publishing, check in Zoho Campaigns who is on the news list, in both languages. The version is substantial (new data, providers and cookies, for people who create a blog account), and what it says about the list does not change. If anyone but the owner is on it, tell them before it applies (workbook, case 5 and case 11, step 6) Done 2026-12-23: the owner stated that only the owner is on the news list, in both the Spanish and the English list; nobody to notify.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": "publish",
+      "gates": "2026-12-22-draft",
+      "status": "done",
+      "workbook": "#11-publishing-a-policy-version"
+    },
+    {
+      "id": "confirm-effective-date-2026-12-22-draft",
+      "title": "On the day of publication, put that day in the effective line (`Privacy.effective`) in both languages and the hash the test prints in textSha256. Done 2026-12-23: the line says 23 December 2026 in both languages, and textSha256 holds the new hash.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": "publish",
+      "gates": "2026-12-22-draft",
+      "status": "done",
+      "workbook": "#11-publishing-a-policy-version"
+    },
+    {
+      "id": "approve-wording-2026-12-22-draft",
+      "title": "Approve the exact wording of the policy for the blog, in both languages. Done 2026-12-22: the owner approved the text assembled in docs/privacy/drafts/blog-policy-assembled-2026-12-22.md (pull request #29) with its decision 1, the wording for the links to the blog. Counsel has not reviewed it (counsel-review)",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": "publish",
+      "gates": "2026-12-22-draft",
+      "status": "done",
+      "workbook": "#5-a-wording-change"
+    },
+    {
+      "id": "record-publication-2026-12-22-draft",
+      "title": "Record the publication of 2026-12-22-draft: set publishedOn, bring subjectsTold and summary up to date, pin the entry in publishedPins and close this action (workbook, case 11, step 17)",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
@@ -456,12 +507,12 @@
     },
     {
       "id": "blog-trash-retention",
-      "title": "The blog's desk moves a post to a trash for 30 days and then deletes it for good, with its versions and the pictures no other post shows (scheduled route /api/media-cleanup, inert without MEDIA_CLEANUP_TOKEN). Done looks like: the owner confirms the 30 days and approves the sentence the policy says about it, together with the section on blog accounts, which no published version has yet. On 2026-12-22 the owner confirmed the 30 days and approved the exact sentence (pull request #33); the section on blog accounts is still missing",
+      "title": "The blog's desk moves a post to a trash for 30 days and then deletes it for good, with its versions and the pictures no other post shows (scheduled route /api/media-cleanup, inert without MEDIA_CLEANUP_TOKEN). Done looks like: the owner confirms the 30 days and approves the sentence the policy says about it, together with the section on blog accounts, which no published version has yet. On 2026-12-22 the owner confirmed the 30 days and approved the exact sentence (pull request #33); the section on blog accounts is assembled with it in docs/privacy/drafts/blog-policy-assembled-2026-12-22.md and was approved that day; this closes when it is published Done 2026-12-23: the 30-day sentence is in the accounts section of 2026-12-22-draft, published by merging this pull request with that day's landing build.",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
       "blocks": null,
-      "status": "open",
+      "status": "done",
       "workbook": "#7-retention-or-how-long-the-database-lasts"
     },
     {
@@ -476,13 +527,133 @@
     },
     {
       "id": "blog-photos-people-not-asked",
-      "title": "The blog no longer asks whether people appear in a photo nor for the reference of their authorization, by the owner's decision of 2026-12-22, and the record says that nobody asked. Done looks like: how the written authorization of the people in a photo, and of a parent or representative for a child, is checked and kept outside the app is written down, and counsel says whether that is enough. On 2026-12-22 the owner approved the exact sentence for the policy (pull request #33); the written procedure and counsel are still missing",
+      "title": "The blog no longer asks whether people appear in a photo nor for the reference of their authorization, by the owner's decision of 2026-12-22, and the record says that nobody asked. Done looks like: how the written authorization of the people in a photo, and of a parent or representative for a child, is checked and kept outside the app is written down, and counsel says whether that is enough. On 2026-12-22 the owner approved the exact sentence for the policy (pull request #33); the procedure is written since then (9, A person writes about their data) and counsel is still missing",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
       "blocks": null,
       "status": "open",
       "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-policy-accounts-section",
+      "title": "The blog adds accounts: a person signs in with Google or an e-mailed code, and the blog keeps their e-mail address, role, sessions and reactions, and their name when Google gives it (rows in What we hold and where; no picture, no Google token, no IP address or browser details in the session). A publisher also has a byline, written when they accept the invitation and public once a post of theirs is published. A published policy version needs a section on accounts first: what is kept, why, who sees it, how long, how to delete the account (what goes at once, what stays, what the backups keep), adults only, and the cookies, with the consent for creating an account checked against it. The sign-in line the owner approved on 2026-12-22, with the age statement, is in feat/blog-seo. Google's consent screen links to the policy, so the app stays in Testing mode and branding is not verified until then. The owner approves the exact wording; on 2026-12-22 the owner approved a text (docs/privacy/drafts/blog-policy-approved-2026-12-22.md), and what changed since is assembled in docs/privacy/drafts/blog-policy-assembled-2026-12-22.md, which the owner approved the same day; feat/blog-privacy-policy carries it as 2026-12-22-draft. This closes when that version is published. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done. Done 2026-12-23: 2026-12-22-draft carries the section (what is kept, why, who sees it, how long, deleting the account and what the backups keep, adults only, the cookies) with the wording the owner approved on 2026-12-22, and merging this pull request publishes it with that day's landing build. The sign-in line in pull request #34 is, word for word, the one approved in docs/privacy/drafts/blog-policy-approved-2026-12-22.md: it names the account, links the policy and states the age of 18.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "done",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-providers-record",
+      "title": "The blog adds providers that receive or keep personal data: Neon (Databricks, Inc., United States; the runbook sets aws-us-east-2), Google for sign-in, Zoho CPaaS (ZeptoMail) for the sign-in codes and invitations, Cloudflare for Turnstile, R2 and the cache purge (a token the runbook scopes to Zone, Cache Purge, Purge on the media zone, which is sent only URLs), and a second Netlify site that also runs the media-cleanup scheduled function. What their own pages say, read 2026-12-20, is in What we hold and where. Record what no page says and nobody has looked at (the Neon project's region and plan, this Zoho account's data centre and content-retention setting, R2's bucket location, Turnstile's widget mode and whether its Privacy Addendum must be referenced for the interaction-only appearance the sheet uses, Netlify's plan), check each country against the SIC's list, and draft the providers section of the policy (question 13 for counsel). ElevenLabs is covered by blog-ai-illustrations. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done. Done 2026-12-23, checked that day: the Neon project is in aws-us-east-2 on the Free plan, with a 6-hour history (restore) window; the blog's three R2 buckets have the location hint ENAM (Eastern North America) and no jurisdiction; the Turnstile widget is in Managed mode, for the blog's netlify.app host and www.rutaopta.org; the Netlify account that holds both sites is on the Personal plan. These providers and Google are in the United States, which the SIC's list includes (3, step 3). The providers section of 2026-12-22-draft names them and cites Turnstile's privacy addendum. Zoho CPaaS (ZeptoMail) is not live (MAIL_ADAPTER=off) and the version leaves it out: turning mail on is a new provider under case 3, with this Zoho account's data centre, its content-retention setting and question 13 first.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "done",
+      "workbook": "#3-a-new-or-changed-provider-or-data-going-to-a-new-country"
+    },
+    {
+      "id": "blog-cookies-and-storage",
+      "title": "The blog's sign-in sets two cookies the landing does not: a session cookie (7 days) and, during Google sign-in, a state cookie (5 minutes); names in What we hold and where. Turnstile loads only when the sign-in sheet or the invitation page is open, drawn interaction-only, and may store items of its own in the browser. growth-opta rule 8 allows no cookie but NEXT_LOCALE without the owner's yes. Ask him; inspect a real browser with the real widget (cookies and local storage of www.rutaopta.org and of challenges.cloudflare.com, before and after sign-in) and confirm that no other cookie appears and the blog sets no NEXT_LOCALE (today the landing's proxy sets it on /es/blog paths until its matcher leaves them alone, which the pull request that publishes the blog must do); record the result and draft the cookie paragraph of the measurement section. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done. 2026-12-23: the owner said yes to the two cookies with the wording approved on 2026-12-22. Checked without signing in: the blog's netlify.app host sets no cookie on /es/blog, /es/blog/entrar, /api/auth/sign-in-options or /api/auth/get-session, and a sign-in start without a solved captcha answers 403 and sets none; on the deploy preview of pull request #30 the landing's proxy sets NEXT_LOCALE on /es and not on /es/blog. Still to do: a real browser with the widget, before and after a sign-in on www (cookies and local storage of www.rutaopta.org and challenges.cloudflare.com).",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#4-a-new-script-cookie-storage-embed-or-analytics-event"
+    },
+    {
+      "id": "blog-signin-and-analytics-proxy",
+      "title": "Before the blog's sign-in is open to anyone, settle case 8: the session cookie must not reach the analytics vendor through the proxy on the same domain. Done by pull request #27, checked in the code on 2026-12-22: /o/* is an Edge Function that builds its request to the vendor from an allowlist of headers (user agent and content type) and a fixed referer, no redirect rule goes to the vendor, and tests/analytics-proxy.test.mjs and tests/analytics-wiring.test.mjs fail if a cookie or an Authorization header gets through. It holds by construction; it was not checked with a real session on www.rutaopta.org, which has none yet.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "done",
+      "workbook": "#8-anything-that-signs-people-in-on-this-domain"
+    },
+    {
+      "id": "blog-retention-and-deletion",
+      "title": "Decide how long the blog keeps each kind of data and how an account is deleted. Nothing deletes: expired sessions nobody presents again, sign-in codes nobody asks to replace and sign-in state rows, invitations (a revoked, expired or accepted one keeps its address, name and handle until the account with that address is deleted, and someone who never accepts has no account to delete), audit events, illustration requests (the requester is only set to null), the upload and illustration burst counters (user ids that no longer name anyone) and the private variants of abandoned drafts (blog-staged-expiry). Rate-limit rows hold the client IP in clear and Better Auth deletes them only when other counters roll over, about a minute after their last request and with no timer: decide whether a daily sweep is wanted. Account deletion already erases, at once, the account, its sessions, Google record and reactions, the uploads no published post shows, and the address, name and handle on every invitation naming it; the byline of published posts stays unlinked from the account, and so do the person's drafts, unpublished posts and saved revisions (deleting an account deletes no post), and the owner decides whether an author may also ask to remove the name and whether drafts should go. Backups keep a deleted account for 35 days (lifecycle), and Neon's own recovery copies are unverified (ask Neon). After a restore the deletions made since the dump must be applied again, but a deletion by the account's owner leaves an audit row with the role only and no id: decide who records those and where, and decide before the monthly off-site copy of the dump that the runbook suggests is ever made, because it would outlive the 35 days. Say who applies a deletion that arrives by e-mail. Write it into the policy's data section and into 9, A person writes about their data. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done. 2026-12-23: the owner's decisions of 2026-12-22 on deletion, invitations, the limiter and restores are in the approved text of 2026-12-22-draft, and Neon's own recovery window was checked: 6 hours of history on this project. Still open: who applies a deletion that arrives by e-mail, and who records the deletions to apply again after a restore, written into 9.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#7-retention-or-how-long-the-database-lasts"
+    },
+    {
+      "id": "blog-adults-only-accounts",
+      "title": "Accounts on the blog are for adults (18 or older), like the forms. Ask counsel whether a statement at sign-in is enough or the blog needs something stronger, what it must do when someone says they are a minor, and what the policy must say (question 11). Until counsel answers, the sign-in line the owner approved on 2026-12-22 says 18 or older (feat/blog-seo). AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#questions-for-counsel"
+    },
+    {
+      "id": "blog-invitation-addresses",
+      "title": "A publisher invitation stores the invitee's e-mail address and role (one made before pull request #33 may hold a name and a handle too) before that person has authorized anything; its link works for 7 days; editors and admins see the address on the team page. Its link holds a token in the URL path, so the blog site's request logs (Netlify, 30 days online and up to 13 months archived) hold the token too; only its SHA-256 hash is stored, the token opens nothing once the invitation is accepted, revoked or expired, whoever holds the link may accept with any account, and the page sends Referrer-Policy strict-origin so no request from it carries the path. Revoking an invitation, or sending a new one to the same address, only marks it closed: a revoked, expired or accepted invitation keeps its address until the account that accepted it, or the one with that address, is deleted, which blanks it, so a person who never accepts has no account to delete and only a written request removes the address. Ask counsel how long an unaccepted invitation may be kept and whether the invitation e-mail needs a notice (question 12); then write the answer into What we hold and where, the invitation e-mail and the policy, and make the blog delete expired invitations. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-uploads-and-people",
+      "title": "Publishers upload images. The original is deleted after processing, and the variants, re-encoded without metadata, are born private under staged/, in a private bucket with no public address (only media/ and og/ live in the public one, served at img.rutaopta.org); a public copy exists only while a published revision shows the picture, a draft's picture is shown only to the people who may see the post, and unpublishing is not erasing (the private variants stay). Before anyone outside the owner's team uploads, decide how decision 0006 applies to authors' photos (who holds the authorizations and where; nobody is asked in the app since 2026-12-22, blog-photos-people-not-asked). Decided on 2026-12-22: the administrator keeps them, and a minor appears only with their guardian's authorization and nothing that identifies them, verify that GPS and camera data are gone on real phone photos (the test uses a generated file), and link it to media-authorizations-record. Who withdraws a picture is blog-media-withdrawal; the expiry of staged/ is blog-staged-expiry. A policy text on photographs is media-policy-photos-section. Once the version that carries it is drafted in the register, re-pin this action to it as a publish blocker, with the owner's yes. AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-ai-illustrations",
+      "title": "Illustrations are made from a style preset and a concept drawn from the preset's own vocabulary: no title, summary or draft text reaches a prompt, and the art director is a stand-in that calls no service. ElevenLabs is deferred (ILLUSTRATION_ADAPTER is off by default and the adapter is never called without a key); its Image and Video cannot use zero retention and it is processed by third-party model providers, and an art-director model is not chosen. A chosen image is public from the choice, before an editor's review, and nothing retires it when the post is unpublished or the account deleted (a withdrawal erases it); the render rows have no deletion job. Decide what may be sent (no name or personal data in a prompt, no author's photo), record the retention and the model providers that serve the images, ask counsel about the training wording (question 14) and the entity for a Colombian account, and keep ILLUSTRATION_ADAPTER off in production until then. Builds on media-ai-processors.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#3-a-new-or-changed-provider-or-data-going-to-a-new-country"
+    },
+    {
+      "id": "blog-auth-config-matches-rows",
+      "title": "The blog's authentication was checked against What we hold and where on 2026-12-20 (feat/blog at c6a7400, installed Better Auth 1.7.31), and the rows now state the built behaviour: Google's tokens and the picture are never stored and every unused route is closed, the session keeps no IP address or user agent, the sign-in code is stored hashed (300 seconds, 3 attempts) and answers in a fixed 1.5 seconds, the limiter keys on the client IP in clear and prunes itself, and Turnstile's server call sends no visitor IP. Still open, because they need a deploy or a console: what x-nf-client-connection-ip carries behind the landing's rewrite (on a deploy preview, post from two networks and read auth_rate_limits), what Turnstile stores in a real browser (shared with blog-cookies-and-storage), and a re-check when Better Auth is upgraded (tests/blog-auth.test.mjs fails when the library serves a route nobody classified). AUTH_OPEN_SIGNUP stays off in Netlify, so only AUTH_ALLOWLIST can sign in, until this is done. 2026-12-23: the blog site's variables in Netlify read MAIL_ADAPTER off (no code or invitation e-mail is sent), CAPTCHA_ADAPTER turnstile, STORAGE_ADAPTER r2 with two different buckets, ILLUSTRATION_ADAPTER off, CACHE_PURGE_ADAPTER cloudflare, MEDIA_PUBLIC_BASE_URL https://img.rutaopta.org and SITE_URL https://www.rutaopta.org, and its database URL is the pooled one of the least-privilege role, not the owner's. Still open: the client address behind the rewrite, now on www, and Turnstile in a real browser.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#1-a-new-field-or-datum"
+    },
+    {
+      "id": "blog-media-withdrawal",
+      "title": "Decide who withdraws a picture when a person or a family asks, and how fast. The tool exists: an editor or admin opens the post, uses withdraw, and every copy (private and public) is queued for deletion in the same transaction, the picture leaves every draft, the share card drawn over it is deleted, the CDN is purged by URL, and an audit event records the picture's id, the post ids and a reason code (consent withdrawn, people present, other), never a name; the post then has to be published again. Unpublishing is not erasing. A browser that already has the image keeps it for up to a year and nobody can purge that, and backups keep the queue rows and the variants lists (keys, not bytes) for 35 days. Write who does it, how fast, and what the person is told into 9, A person writes about their data; it ties to media-removal-on-request and blog-uploads-and-people. Done 2026-12-22: the owner decided that an editor or the administrator withdraws it within 48 business hours, and it is written in 9.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "done",
+      "workbook": "#9-a-person-writes-about-their-data"
+    },
+    {
+      "id": "blog-staged-expiry",
+      "title": "Open owner question: the private variants of a draft that is abandoned or never published (staged/) have no expiry; only a withdrawal, an account deletion or the owner removes them. Decide whether they expire, after how long, and who runs it, and say it in the policy's retention wording. Decided by the owner on 2026-12-22: no expiry for now, reviewed every 6 months; move the date on at each review.",
+      "owner": "Santiago",
+      "due": "2027-06-22",
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#7-retention-or-how-long-the-database-lasts"
     }
   ]
 }

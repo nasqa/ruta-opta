@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Skeleton } from '@mantine/core';
-import { Link } from '@/i18n/navigation';
+import { redirect } from '@/i18n/navigation';
 import { SignInPanel, type SignInErrorKey, safeNextPath } from '@/modules/accounts';
 import { getMyAccount, getSignInOptions } from '@/modules/accounts/server';
 import { paths } from '@/shared/paths';
@@ -22,20 +22,9 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 const SignInContent = async ({ searchParams }: { searchParams: PageProps<'/[locale]/blog/sign-in'>['searchParams'] }) => {
   const [locale, t, query, account] = await Promise.all([getLocale(), getTranslations('SignIn'), searchParams, getMyAccount()]);
 
-  if (account) {
-    return (
-      <>
-        <h1 className="t-display-md">{t('title')}</h1>
-        <p className="t-body-lg">{t('signedIn.text', { email: account.email })}</p>
-        <p className="t-body-md">
-          <Link href="/blog/account">{t('signedIn.account')}</Link>
-        </p>
-        <p className="t-body-md">
-          <Link href="/blog">{t('signedIn.back')}</Link>
-        </p>
-      </>
-    );
-  }
+  // Someone already in has nothing to do here: the header's static "Entrar" doubles as the way to their own page, the desk for anyone who
+  // publishes. ?next= only ever comes from a signed-out guard (the desk, the account page), so it is not in play here
+  if (account) return redirect({ href: account.role === 'reader' ? '/blog/account' : '/blog/desk', locale });
 
   const error = first(query.error);
   const options = getSignInOptions();
