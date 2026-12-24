@@ -144,6 +144,8 @@
     "trashed": "Entrada en la papelera",
     "undo": "Deshacer",
     "failed": "No pudimos hacerlo. Inténtalo de nuevo.",
+    "beyond": "Hay {total, number} entradas. Aquí están las {shown, number} editadas más recientemente: la búsqueda y el orden solo abarcan esas.",
+    "beyondTrash": "Hay {total, number} entradas en la papelera. Aquí están las {shown, number} borradas más recientemente.",
     "bin": "Papelera {count}",
     "pages": {
       "label": "Páginas",

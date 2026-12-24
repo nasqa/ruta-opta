@@ -23,21 +23,24 @@ const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale
   const locale = await getLocale();
   const actor = await deskActor(paths.desk(locale));
   if (!actor.authorId) return <AskByline />;
-  const [{ Desk }, { deshacer, ...query }, items, trash] = await Promise.all([getMessages(), searchParams, listDesk(), listTrash()]);
-  const counts = await getSupportCounts((items ?? []).flatMap((item) => (item.publishedAt ? [item.id] : [])));
+  const [{ Desk }, { deshacer, ...query }, desk, bin] = await Promise.all([getMessages(), searchParams, listDesk(), listTrash()]);
+  const { items, beyond } = desk ?? { items: [], beyond: [] };
+  const trash = bin ?? { items: [], beyond: 0 };
+  const counts = await getSupportCounts(items.flatMap((item) => (item.publishedAt ? [item.id] : [])));
   const undo = z.uuid().safeParse(deshacer);
 
   return (
     // One clock for the server and the browser: a date said in relative words is the same in both
     <NextIntlClientProvider messages={{ Desk }} now={new Date()}>
       <PostTable
-        items={(items ?? []).map((item) => ({ ...item, support: item.publishedAt ? (counts.get(item.id) ?? 0) : null }))}
+        items={items.map((item) => ({ ...item, support: item.publishedAt ? (counts.get(item.id) ?? 0) : null }))}
+        beyond={beyond}
         initialView={parseView(query)}
         addressed={saysView(query)}
         initialSpot={spotOf(query)}
         trash={trash}
         links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder'), live: paths.post(locale, 'slug-placeholder') }}
-        justTrashed={undo.success && trash.some((item) => item.id === undo.data) ? undo.data : null}
+        justTrashed={undo.success && trash.items.some((item) => item.id === undo.data) ? undo.data : null}
       />
     </NextIntlClientProvider>
   );

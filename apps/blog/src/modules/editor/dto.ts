@@ -28,6 +28,9 @@ export type DeskItem = {
   canTrash: boolean;
 };
 export type TrashItem = { id: string; title: string; deletedAt: string };
+// A list has a limit: `beyond` is how many more there are
+export type DeskList = { items: DeskItem[]; beyond: { status: PostStatus; count: number }[] };
+export type TrashList = { items: TrashItem[]; beyond: number };
 
 // An image as the editor needs to show it: the desk's private address of its widest variant, never a public one
 export type EditorImage = { src: string; alt: string };

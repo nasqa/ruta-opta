@@ -5,7 +5,7 @@ import { useClipboard, useHotkeys } from '@mantine/hooks';
 import { IconCopy, IconExternalLink, IconPencil, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import { useFormatter, useLocale, useNow, useTimeZone, useTranslations } from 'next-intl';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActionsMenu, type DeskItem, minutesFor, PostState, Sheet, type TrashItem } from '@/modules/editor';
+import { ActionsMenu, type DeskItem, type DeskList, minutesFor, PostState, Sheet, type TrashList } from '@/modules/editor';
 import { undoTrash } from '@/modules/editor/actions';
 import { trashPost, unpublishPost } from '../../_components/desk-actions';
 import { Cut, PostLink, When } from './cells';
@@ -15,7 +15,7 @@ import { sayer } from './dates';
 import { Pages } from './pages';
 import { PhoneView } from './phone-view';
 import styles from './post-table.module.css';
-import { filterIds, pageOf, passes, type Spot } from './spot';
+import { countOf, filterIds, pageOf, passes, type Spot } from './spot';
 import table from './table.module.css';
 import { useView } from './use-view';
 import { shownIn, sorted, type View } from './view';
@@ -23,12 +23,14 @@ import { viewKey } from './view-store';
 
 type Props = {
   items: ListItem[];
+  // How many more there are, by state, that the list did not bring (modules/editor/desk-list.ts)
+  beyond: DeskList['beyond'];
   // What the address says about the view, and whether it says anything
   initialView: View;
   addressed: boolean;
   // The filter and the page it says
   initialSpot: Spot;
-  trash: TrashItem[];
+  trash: TrashList;
   // `write` opens a blank sheet; `post` has `id-placeholder` where the post's id goes, and `live` has `slug-placeholder` for its address on the blog
   links: { write: string; post: string; live: string };
   // A post that the editor's own screen has just sent to the trash: undo is offered here
@@ -43,7 +45,7 @@ const noticeTime = 6000;
 const waitScript = `try{if(localStorage.getItem(${JSON.stringify(viewKey)})){const d=document.currentScript.parentElement.dataset;d.waits='';setTimeout(()=>{delete d.waits},3000)}}catch{}`;
 const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export const PostTable = ({ items: initial, initialView, addressed, initialSpot, trash: initialTrash, links, justTrashed }: Props) => {
+export const PostTable = ({ items: initial, beyond, initialView, addressed, initialSpot, trash: initialTrash, links, justTrashed }: Props) => {
   const t = useTranslations('Desk');
   const format = useFormatter();
   const locale = useLocale();
@@ -58,7 +60,7 @@ export const PostTable = ({ items: initial, initialView, addressed, initialSpot,
     if (known) desk.current?.removeAttribute('data-waits');
   }, [known]);
   const [items, setItems] = useState(initial);
-  const [trash, setTrash] = useState(initialTrash);
+  const [trash, setTrash] = useState(initialTrash.items);
   const [search, setSearch] = useState('');
   const [showTrash, setShowTrash] = useState(false);
   // A question about a published post: its public address stops working
@@ -75,6 +77,8 @@ export const PostTable = ({ items: initial, initialView, addressed, initialSpot,
   const wanted = plain(search.trim());
   const found = items.filter((item) => plain([item.title, item.label ?? '', ...item.bylines].join(' ')).includes(wanted));
   const page = pageOf(sorted(found.filter((item) => passes(item, spot.filter)), view, locale), spot.page, view.size);
+  // Said of all there are, also of what is not here, but a search answers only for what is
+  const more = (filter: Spot['filter']) => (wanted ? 0 : countOf(beyond, filter));
   const columns = shownIn(view);
   const room = useMemo(() => Object.fromEntries(Object.entries(byId).flatMap(([id, column]) => ('cell' in column ? [[id, widest(items, column)]] : []))) as Record<ColumnId, Cell[]>, [items]);
   // Another page is read from its first post. On a desktop the list moves in its own box, and on a phone the page does
@@ -216,7 +220,7 @@ export const PostTable = ({ items: initial, initialView, addressed, initialSpot,
                 setShowTrash(false);
               }}
             >
-              {t.rich('tab', { name: t(`tabs.${each}`), count: found.filter((item) => passes(item, each)).length, number: (count) => <span className={styles.count}>{count}</span> })}
+              {t.rich('tab', { name: t(`tabs.${each}`), count: found.filter((item) => passes(item, each)).length + more(each), number: (count) => <span className={styles.count}>{count}</span> })}
             </button>
           ))}
         </div>
@@ -244,6 +248,9 @@ export const PostTable = ({ items: initial, initialView, addressed, initialSpot,
           {t('failed')}
         </p>
       )}
+
+      {!showTrash && countOf(beyond, 'all') > 0 && <p className={`${styles.note} t-body-sm`}>{t('beyond', { shown: items.length, total: items.length + countOf(beyond, 'all') })}</p>}
+      {showTrash && initialTrash.beyond > 0 && <p className={`${styles.note} t-body-sm`}>{t('beyondTrash', { shown: trash.length, total: trash.length + initialTrash.beyond })}</p>}
 
       {!showTrash &&
         (page.total === 0 ? (
@@ -314,10 +321,10 @@ export const PostTable = ({ items: initial, initialView, addressed, initialSpot,
         <div className={styles.foot}>
           {trash.length > 0 && (
             <button type="button" aria-pressed={showTrash} className={`${styles.tab} t-body-sm`} onClick={() => setShowTrash((before) => !before)}>
-              {t('bin', { count: trash.length })}
+              {t('bin', { count: trash.length + initialTrash.beyond })}
             </button>
           )}
-          {!showTrash && page.total > 0 && <Pages {...page} size={view.size} onPage={turn} onSize={(size) => look({ ...view, size })} />}
+          {!showTrash && page.total > 0 && <Pages {...page} total={page.total + more(spot.filter)} size={view.size} onPage={turn} onSize={(size) => look({ ...view, size })} />}
         </div>
       )}
 

@@ -742,6 +742,22 @@ test.describe('the desk', () => {
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem('ruta-opta.desk-view') ?? ''))).toEqual({ v: 2, sort: 'title', descending: false, size: 50 });
   });
 
+  test('a list that is longer than it brings says so, and counts all there is', async ({ page, baseURL }, info) => {
+    const { title, email } = await openPost(page, info, baseURL, 'muchas');
+    // One in five is in review: 201, two of them beyond the limit
+    await fill(email, title, 1005);
+    await page.goto('/es/blog/escritorio?pagina=40');
+    const foot = page.getByText(/^[\d.]+–[\d.]+ de [\d.]+$/).filter({ visible: true });
+    await expect(foot).toHaveText(/^976–1\.?000 de 1\.?006$/);
+    await expect(page.getByRole('button', { name: es.Desk.pages.next, exact: true })).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText(/^Hay 1\.?006 entradas\. Aquí están las 1\.?000 editadas más recientemente/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^En revisión 201$/ })).toBeVisible();
+    // A search answers for what is here
+    await page.getByRole('searchbox', { name: es.Desk.search }).fill(`${title} 1005`);
+    await expect(page.getByText(es.Desk.nothing)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Todas 0$/ })).toBeVisible();
+  });
+
   test('on a desktop the desk is the window: only the rows scroll, and what is over and under them stays; the widths do not depend on the page, the filter, the search or the order', async ({ page, baseURL }, info) => {
     test.skip(phone(info), 'a phone scrolls its page');
     const { title, email } = await openPost(page, info, baseURL, 'ventana');

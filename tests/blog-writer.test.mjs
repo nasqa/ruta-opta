@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import './support/next-resolution.mjs';
 import './support/next-intl-server.mjs';
 import './support/server-only.mjs';
@@ -25,6 +25,7 @@ const { client, db } = await openDatabase();
 globalThis.blogDb = db;
 const { schema } = world;
 const at = (path) => import(join(blog, 'src/modules', path));
+const { deskLimit, selectDesk, selectTrash, trashLimit } = await at('editor/desk-list.ts');
 const { latestSubmitted, loadPost, moveStatus, returnToWriter, saveDraft, usableCover } = await at('editor/drafts.ts');
 const { listRevisions, readRevision, restoreRevision } = await at('editor/history.ts');
 const { createLabel } = await at('editor/labels.ts');
@@ -281,4 +282,45 @@ test('whoever loses a role, or their account, keeps no link that gives it back',
   assert.equal(await deleteAccountRecord(deleted.userId), true);
   assert.equal(await isOpen(last.token), false);
   assert.equal(await isOpen(untouched.token), true);
+});
+
+test('the desk brings a bounded list and the true total, by the same rule of who sees what', async () => {
+  const [author, colleague, other] = [await person('contributor'), await person('contributor'), await person('contributor')];
+  const day = (n) => new Date(Date.UTC(2026, 0, n));
+  const write = async (by, n, change = {}) => {
+    const post = await makePost(db, { createdBy: by, authorIds: [by.authorId] });
+    await db.update(schema.posts).set({ title: `Entrada ${n}`, updatedAt: day(n), ...change }).where(eq(schema.posts.id, post.id));
+
+    return post.id;
+  };
+  for (const n of [1, 2, 3]) await write(author, n);
+  await write(author, 4, { status: 'in_review' });
+  // A post of somebody else that this person signs too is theirs, and one they have no part in is not
+  await write(colleague, 5, { draftTaxonomy: { authorIds: [colleague.authorId, author.authorId], termIds: [], primaryTopicId: null } });
+  for (const n of [6, 7]) await write(other, n);
+  const titles = ({ items }) => items.map(({ title }) => title);
+
+  // Under the limit, and at it: everything, and nothing beyond
+  for (const limit of [undefined, 6, 5]) {
+    const desk = await selectDesk(author, limit);
+    assert.deepEqual([titles(desk), desk.beyond], [['Entrada 5', 'Entrada 4', 'Entrada 3', 'Entrada 2', 'Entrada 1'], []], `limit ${limit}`);
+  }
+  // Over it: the last ones edited, and how many more of each state, of their own only
+  const cut = await selectDesk(author, 1);
+  assert.deepEqual(titles(cut), ['Entrada 5']);
+  assert.deepEqual(cut.beyond.toSorted((a, b) => a.count - b.count), [{ status: 'in_review', count: 1 }, { status: 'draft', count: 3 }]);
+  assert.deepEqual((await selectDesk(other, 1)).beyond, [{ status: 'draft', count: 1 }]);
+  // An editor's total is everybody's
+  const all = await db.$count(schema.posts, isNull(schema.posts.deletedAt));
+  const seen = await selectDesk(editor, 2);
+  assert.equal(seen.items.length + seen.beyond.reduce((sum, { count }) => sum + count, 0), all);
+  assert.equal(await selectDesk(reader), null);
+  assert.ok(deskLimit <= 1000 && trashLimit <= 200, 'measured in desk-list.ts: past that, page in the server');
+
+  // The trash, which only who made a post sees
+  for (const n of [8, 9, 10]) await write(author, n, { deletedAt: day(n) });
+  await write(other, 11, { deletedAt: day(11) });
+  assert.deepEqual(await selectTrash(author).then((bin) => [titles(bin), bin.beyond]), [['Entrada 10', 'Entrada 9', 'Entrada 8'], 0]);
+  assert.deepEqual(await selectTrash(author, 2).then((bin) => [titles(bin), bin.beyond]), [['Entrada 10', 'Entrada 9'], 1]);
+  assert.deepEqual(await selectTrash(reader), { items: [], beyond: 0 });
 });

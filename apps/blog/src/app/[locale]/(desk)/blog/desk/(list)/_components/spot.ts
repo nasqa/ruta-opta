@@ -1,4 +1,4 @@
-import type { DeskItem } from '@/modules/editor';
+import type { DeskItem, DeskList } from '@/modules/editor';
 import type { View } from './view';
 
 // Where in the list a person is: the filter and the page. It is in the address, so a reload and the back button find it, and it is not remembered for the next visit
@@ -44,3 +44,6 @@ export const pageOf = <Row>(all: readonly Row[], page: number, size: number) => 
 
   return { rows, page: at, pages, from: rows.length && start + 1, to: start + rows.length, total: all.length };
 };
+
+// How many posts of a filter there are among the ones the list did not bring
+export const countOf = (groups: DeskList['beyond'], filter: Filter) => groups.filter((group) => passes(group, filter)).reduce((sum, { count }) => sum + count, 0);

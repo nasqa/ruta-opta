@@ -1,6 +1,6 @@
 import 'server-only';
 import type { JSONContent } from '@tiptap/core';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
 import { z } from 'zod';
 import { routing } from '@/i18n/routing';
@@ -8,12 +8,13 @@ import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
 import { newId } from '@/shared/db/ids';
 import { authors, mediaAssets, postRevisions, posts, termTranslations, terms } from '@/shared/db/schema';
-import { canonicalVariant, type MediaVariant, previewFile, smallestVariant } from '@/shared/media-variants';
+import { canonicalVariant, previewFile } from '@/shared/media-variants';
 import { paths } from '@/shared/paths';
 import { imageNodes, mediaIdsOf } from './body-images';
 import { withdrawReasons } from './constants';
+import { selectDesk, selectTrash } from './desk-list';
 import { coverAltOf, failure, isEditorial, latestSubmitted, loadPost, missingFrom, ownerOf } from './drafts';
-import type { DeskItem, DeskPost, PostStatus, PostVersion, StepResult, TaxonomyOptions, TrashItem, TrashResult, WithdrawResult } from './dto';
+import type { DeskPost, PostStatus, PostVersion, StepResult, TaxonomyOptions, TrashResult, WithdrawResult } from './dto';
 import type { MediaPort } from './media-port';
 import { publish, unpublish } from './publish';
 import { missingFor } from './readiness';
@@ -28,87 +29,16 @@ export type { MediaPort } from './media-port';
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
 const locale = 'es';
 
-const mine = (actor: Actor) =>
-  actor.authorId
-    ? sql`(${posts.createdById} = ${actor.userId} or ${posts.draftTaxonomy}->'authorIds' @> ${JSON.stringify([actor.authorId])}::jsonb)`
-    : eq(posts.createdById, actor.userId);
-
-const thumbnailOf = (postId: string, mediaId: string | null, variants: readonly MediaVariant[]) => {
-  const smallest = smallestVariant(variants);
-
-  return mediaId && smallest ? paths.deskMedia(routing.defaultLocale, postId, previewFile(mediaId, smallest)) : null;
-};
-
-// The words of a stored body, counted where it is stored: the list never downloads a text to say how long it is. The same count as the editor's (text-count.ts) and the
-// reader's (modules/reader/reading-time.ts): the pieces of a line join as they are written, and a line break and an image part two words
-const words = sql<number>`(
-  select count(*)
-  from jsonb_path_query(${posts.body}, 'strict $.** ? (@.content[*].type == "text")') as line,
-    lateral (select string_agg(coalesce(piece ->> 'text', ' '), '' order by place) as text from jsonb_array_elements(line -> 'content') with ordinality as pieces (piece, place)) as joined,
-    lateral regexp_matches(joined.text, '[^[:space:]\u00a0]+', 'g')
-)`.mapWith(Number);
-// Two versions with the same body are compared without it
-const noBody: JSONContent = { type: 'doc' };
-
-// The posts this person works with, newest change first: every one for editors and admins, their own for a contributor
-export const listDesk = async (): Promise<DeskItem[] | null> => {
+// The posts this person works with, and the ones they may still bring back (desk-list.ts)
+export const listDesk = async () => {
   const actor = await getActor();
-  if (!actor || !can(actor, 'post:create')) return null;
-  const rows = await db()
-    .select({
-      id: posts.id,
-      title: posts.title,
-      status: posts.status,
-      slug: posts.slug,
-      updatedAt: posts.updatedAt,
-      publishedAt: posts.firstPublishedAt,
-      createdById: posts.createdById,
-      taxonomy: posts.draftTaxonomy,
-      words,
-      draft: { title: posts.title, summary: posts.summary, format: posts.format, coverMediaId: posts.coverMediaId, coverAlt: sql<string | null>`coalesce(${posts.coverAlt}, (select ${mediaAssets.alt} from ${mediaAssets} where ${mediaAssets.id} = ${posts.coverMediaId}))` },
-      live: { title: postRevisions.title, summary: postRevisions.summary, format: postRevisions.format, coverMediaId: postRevisions.coverMediaId, coverAlt: postRevisions.coverAlt, taxonomy: postRevisions.taxonomy },
-      sameBody: sql<boolean | null>`${posts.body} = ${postRevisions.body}`,
-      coverId: mediaAssets.id,
-      variants: mediaAssets.variants,
-    })
-    .from(posts)
-    .leftJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
-    // Only an upload has a private address on the desk
-    .leftJoin(mediaAssets, and(eq(mediaAssets.id, posts.coverMediaId), eq(mediaAssets.kind, 'upload'), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
-    .where(and(isNull(posts.deletedAt), isEditorial(actor) ? undefined : mine(actor)))
-    .orderBy(desc(posts.updatedAt));
-  const authorIds = [...new Set(rows.flatMap((row) => row.taxonomy.authorIds))];
-  const labelIds = [...new Set(rows.flatMap((row) => row.taxonomy.primaryTopicId ?? []))];
-  const [names, labels] = await Promise.all([
-    authorIds.length === 0 ? [] : db().select({ id: authors.id, name: authors.displayName }).from(authors).where(inArray(authors.id, authorIds)),
-    labelIds.length === 0 ? [] : db().select({ id: termTranslations.termId, name: termTranslations.name }).from(termTranslations).where(and(inArray(termTranslations.termId, labelIds), eq(termTranslations.locale, locale))),
-  ]);
-  const nameOf = new Map([...names, ...labels].map((row) => [row.id, row.name]));
 
-  return rows.map(({ taxonomy, createdById, updatedAt, publishedAt, coverId, variants, draft, live, sameBody, ...row }) => ({
-    ...row,
-    publishedAt: publishedAt?.toISOString() ?? null,
-    changed: row.status === 'published' && live !== null && (!sameBody || differs({ ...draft, taxonomy, body: noBody }, { ...live, body: noBody })),
-    thumbnail: thumbnailOf(row.id, coverId, variants ?? []),
-    canUnpublish: can(actor, 'post:unpublish') && row.status === 'published',
-    updatedAt: updatedAt.toISOString(),
-    label: nameOf.get(taxonomy.primaryTopicId ?? '') ?? null,
-    bylines: taxonomy.authorIds.flatMap((id) => nameOf.get(id) ?? []),
-    canTrash: can(actor, 'post:trash', { createdById, authorIds: taxonomy.authorIds, published: row.status === 'published' }),
-  }));
+  return actor && selectDesk(actor);
 };
-
-// What this person may still bring back
-export const listTrash = async (): Promise<TrashItem[]> => {
+export const listTrash = async () => {
   const actor = await getActor();
-  if (!actor || !can(actor, 'post:create')) return [];
-  const rows = await db()
-    .select({ id: posts.id, title: posts.title, deletedAt: posts.deletedAt })
-    .from(posts)
-    .where(and(isNotNull(posts.deletedAt), isEditorial(actor) ? undefined : eq(posts.createdById, actor.userId)))
-    .orderBy(desc(posts.deletedAt));
 
-  return rows.flatMap(({ deletedAt, ...row }) => (deletedAt ? [{ ...row, deletedAt: deletedAt.toISOString() }] : []));
+  return actor && selectTrash(actor);
 };
 
 // Active labels and territories in the post's language, and the authors a byline can name
