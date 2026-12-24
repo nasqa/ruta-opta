@@ -15,7 +15,7 @@ import { sayer } from './dates';
 import { Pages } from './pages';
 import { PhoneView } from './phone-view';
 import styles from './post-table.module.css';
-import { countOf, filterIds, pageOf, passes, type Spot } from './spot';
+import { countOf, filterIds, pageOf, passes, silence, type Spot, withoutUndo } from './spot';
 import table from './table.module.css';
 import { useView } from './use-view';
 import { shownIn, sorted, type View } from './view';
@@ -118,8 +118,9 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
     setProblem(false);
     const result = await undoTrash({ id }).catch(() => null);
     if (result?.status !== 'ok') return setProblem(true);
-    // The list is the server's: it says where the post comes back, and as what
-    window.location.assign(window.location.pathname);
+    // The list is the server's: it says where the post comes back, and as what. The filter, the page and the view are still the ones there were
+    window.history.replaceState(null, '', `${window.location.pathname}${withoutUndo(window.location.search)}`);
+    window.location.reload();
   };
 
   const ask = (question: NonNullable<typeof asking>) => {
@@ -153,6 +154,18 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
       ],
     ];
   };
+  const whole = (at: string) => format.dateTime(new Date(at), { dateStyle: 'long', timeStyle: 'short' });
+  const datesOf = (item: DeskItem) => (
+    <>
+      {t('whole', { name: t('look.columns.updated'), date: whole(item.updatedAt) })}
+      {item.publishedAt && (
+        <>
+          <br />
+          {t('whole', { name: t('look.columns.published'), date: whole(item.publishedAt) })}
+        </>
+      )}
+    </>
+  );
   // One way to draw each kind of cell (columns.ts says which column holds which). A figure has its unit on a phone, where there is no header over it
   const unit = (text: React.ReactNode) => <span className={table.unit}>{text}</span>;
   const draw = (cell: Cell) => {
@@ -252,7 +265,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
 
       {!showTrash &&
         (page.total === 0 ? (
-          <p className={`${styles.empty} t-body-md`}>{t(items.length === 0 ? 'empty' : 'nothing')}</p>
+          <p className={`${styles.empty} t-body-md`}>{t(silence({ loaded: items.length, beyond, filter: spot.filter, searched: wanted !== '' }), { shown: items.length, count: countOf(beyond, spot.filter) })}</p>
         ) : (
           // A table to every reader of the screen, on a phone too, where each row is laid out as a card: the roles are written, as a card is not a table's own element.
           // The headers and the rows are in one box and on one grid (table.module.css), so a column is the same width in both, whatever it holds
@@ -290,7 +303,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
                         );
                       })}
                       <div role="cell" className={table.cell} data-column="end">
-                        <ActionsMenu name={t('more', { title: name })} groups={actionsOf(item)} />
+                        <ActionsMenu name={t('more', { title: name })} groups={actionsOf(item)} about={datesOf(item)} />
                       </div>
                     </div>
                   );

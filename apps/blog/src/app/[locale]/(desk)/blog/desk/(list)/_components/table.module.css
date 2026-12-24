@@ -51,8 +51,7 @@
 }
 
 .title:focus-visible,
-.cut:focus-visible,
-.when:focus-visible {
+.cut:focus-visible {
   outline: var(--focus-width-normal) solid var(--color-focus-ring);
   outline-offset: var(--focus-offset);
 }

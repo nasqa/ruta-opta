@@ -6,8 +6,8 @@ import './support/next-resolution.mjs';
 import es from '../apps/blog/messages/es.json' with { type: 'json' };
 
 const list = join(import.meta.dirname, '../apps/blog/src/app/[locale]/(desk)/blog/desk/(list)/_components');
-const { cardFields, defaultView, hiddenIn, hideColumn, landing, moveColumn, parseView, placeAt, placeColumn, sameView, saysView, setWidth, shiftColumn, showColumn, shownIn, sizes, sortBy, sorted, toggleColumn, withView } = await import(join(list, 'view.ts'));
-const { countOf, filters, pageOf, spotOf, startsOver, withSpot } = await import(join(list, 'spot.ts'));
+const { cardFields, defaultView, hiddenIn, hideColumn, landing, moveColumn, parseView, placeAt, placeColumn, sameView, saysView, setWidth, shiftColumn, showColumn, shownIn, sizes, sortBy, sorted, toggleColumn, widthFor, withView } = await import(join(list, 'view.ts'));
+const { countOf, filters, pageOf, silence, spotOf, startsOver, withoutUndo, withSpot } = await import(join(list, 'spot.ts'));
 const { sayer } = await import(join(list, 'dates.ts'));
 const { columns, title } = await import(join(list, 'columns.ts'));
 const { browserPlace, viewFrom, viewKey, viewText } = await import(join(list, 'view-store.ts'));
@@ -287,6 +287,32 @@ test('a width set by hand is kept in the browser, only for that column and only 
   assert.deepEqual(read({ author: 200, words: '200', label: -5, status: 1e9, reading: null, color: 200, constructor: 200 }), { author: 200 });
   for (const broken of [null, 'x', 7, undefined]) assert.deepEqual(read(broken), {});
   assert.deepEqual(read([200, 300]), {});
+});
+
+test('a column grows up to half the list and never jumps: one that is wider already stays as it is, and shrinks from there', () => {
+  assert.equal(widthFor({ own: 200, by: 24, least: 0, cap: 690 }), 224);
+  assert.equal(widthFor({ own: 200, by: 900, least: 0, cap: 690 }), 690);
+  assert.equal(widthFor({ own: 900, by: 3, least: 900, cap: 690 }), 900, 'a title alone in the window');
+  assert.equal(widthFor({ own: 900, by: 3, least: 0, cap: 690 }), 900, 'a width kept from a larger window');
+  assert.equal(widthFor({ own: 900, by: -24, least: 0, cap: 690 }), 876);
+  assert.equal(widthFor({ own: 900, by: -24, least: 900, cap: 690 }), 900, 'the title is never under what the others leave');
+  assert.equal(widthFor({ own: 20, by: -400, least: 0, cap: 690 }), 1);
+});
+
+test('a list with no rows says why: there is nothing, nothing matches, or what there is was not brought', () => {
+  const beyond = [{ status: 'in_review', count: 2 }];
+  assert.equal(silence({ loaded: 0, beyond: [], filter: 'all', searched: false }), 'empty');
+  assert.equal(silence({ loaded: 9, beyond: [], filter: 'review', searched: false }), 'nothing');
+  assert.equal(silence({ loaded: 9, beyond, filter: 'review', searched: false }), 'notHere');
+  assert.equal(silence({ loaded: 0, beyond, filter: 'all', searched: false }), 'notHere', 'everything that came was deleted');
+  assert.equal(silence({ loaded: 9, beyond, filter: 'all', searched: true }), 'notSearched');
+  assert.equal(silence({ loaded: 9, beyond, filter: 'published', searched: true }), 'nothing', 'all the published ones are here');
+});
+
+test('what brings a post back leaves the address as it was, but for the offer to undo', () => {
+  assert.equal(withoutUndo('?mostrar=borradores&pagina=2&columnas=autoria,estado&deshacer=x'), '?mostrar=borradores&pagina=2&columnas=autoria,estado');
+  assert.equal(withoutUndo('?deshacer=x'), '');
+  assert.equal(withoutUndo(''), '');
 });
 
 test('what the list did not bring is counted by the filter it would be under', () => {

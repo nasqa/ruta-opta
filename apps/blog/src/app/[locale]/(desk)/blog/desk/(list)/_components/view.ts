@@ -115,6 +115,8 @@ export const setWidth = (view: View, id: SortId, width: number | null): View => 
   ...view,
   widths: Object.fromEntries([...Object.entries(view.widths).filter(([other]) => other !== id), ...(width === null ? [] : [[id, Math.round(width)]])]),
 });
+// As wide as somebody pulls it: up to `cap` (half the list), and never under `least`. One that is wider than that already is not cut down by a touch
+export const widthFor = ({ own, by, least, cap }: { own: number; by: number; least: number; cap: number }) => Math.max(least, Math.min(own + by, Math.max(own, cap)), 1);
 // It comes back as the last one in sight, beside the button that brought it
 export const showColumn = (view: View, id: ColumnId): View => {
   const last = shownIn(view).filter((other) => other !== id).at(-1);

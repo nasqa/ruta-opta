@@ -221,7 +221,6 @@
     min-width: var(--space-9);
   }
 
-  /* All of them in sight, each with its count under the name. With a larger text they take a second row */
   /* Under the list, over its pages: what is above it is for the posts */
   .foot {
     flex-wrap: wrap;
@@ -231,6 +230,7 @@
     flex: 1 0 100%;
   }
 
+  /* All of them in sight, each with its count under the name. With a larger text they take a second row */
   .tabs {
     flex: 1 0 100%;
     gap: 0;

@@ -36,7 +36,7 @@ const noBody: JSONContent = { type: 'doc' };
 
 // How many posts the list brings, at most. The browser searches, orders and pages them (the desk's (list)/_components), so they all travel at once. Measured on 2026-12-24
 // (`next start` with PGlite on a laptop, texts of 9 KB): 1000 posts are 68 KB gzip and the page takes 1.2 to 3.4 s, 1.1 of them the query, which without the count of words is
-// 4 ms. Beyond the limit, the oldest changes are left out, and the list says so
+// 4 ms. Beyond the limit, the oldest changes are left out, and the list says so. What waits for a review is never one of them: it is what an editor comes for
 export const deskLimit = 1000;
 // The trash is a plain list that empties itself after trashDays
 export const trashLimit = 200;
@@ -68,9 +68,8 @@ export const selectDesk = async (actor: Actor, limit = deskLimit): Promise<DeskL
     .leftJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
     // Only an upload has a private address on the desk
     .leftJoin(mediaAssets, and(eq(mediaAssets.id, posts.coverMediaId), eq(mediaAssets.kind, 'upload'), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
-    .where(visible)
-    .orderBy(desc(posts.updatedAt), desc(posts.id))
-    .limit(limit);
+    .where(inArray(posts.id, db().select({ id: posts.id }).from(posts).where(visible).orderBy(desc(sql`${posts.status} = 'in_review'`), desc(posts.updatedAt), desc(posts.id)).limit(limit)))
+    .orderBy(desc(posts.updatedAt), desc(posts.id));
   const authorIds = [...new Set(rows.flatMap((row) => row.taxonomy.authorIds))];
   const labelIds = [...new Set(rows.flatMap((row) => row.taxonomy.primaryTopicId ?? []))];
   const [names, labels] = await Promise.all([

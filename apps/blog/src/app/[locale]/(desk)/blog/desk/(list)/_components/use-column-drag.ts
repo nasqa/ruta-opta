@@ -16,7 +16,9 @@ const pace = 10;
 export const useColumnDrag = (drop: (id: ColumnId, to: number) => void) => (id: ColumnId) => (press: Press<HTMLElement>) => {
   const table = press.currentTarget.closest<HTMLElement>('[role="table"]');
   const scroller = table?.parentElement;
-  if (!table || !scroller || press.button !== 0 || press.pointerType === 'touch') return;
+  if (!table || !scroller || press.button !== 0 || press.ctrlKey || press.pointerType === 'touch') return;
+  // The header's menu is drawn elsewhere, and React says its presses here too
+  if (!press.currentTarget.contains(press.target as Node)) return;
   const from = press.clientX;
   let x = from;
   let lift: ReturnType<typeof pick> | null = null;
@@ -57,6 +59,8 @@ export const useColumnDrag = (drop: (id: ColumnId, to: number) => void) => (id: 
   };
 
   const move = (event: PointerEvent) => {
+    // Let go where nobody could tell (a menu of the system, another window)
+    if (event.buttons === 0) return end(false);
     x = event.clientX;
     if (lift || Math.abs(x - from) < slack) return;
     lift = pick();
