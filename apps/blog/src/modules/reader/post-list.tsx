@@ -21,6 +21,12 @@ const shapeOf = (index: number, cards: number) => {
   return { wide: cards === 1, odd: cards % 2 === 1 && index === 0, half };
 };
 
+// The browser asks for a post's page when a reader may be about to open it, so it opens at once: on a desktop when the pointer rests on its card, and on a
+// phone, which has no pointer, when Chrome sees its title stay in view as the list scrolls (some three posts in a whole page of the list, two at a time).
+// A prefetch, never a prerender: no script of the post runs before the visit. A browser that does not know the rule skips it, and nothing is downloaded
+// for it: these are lines of the HTML
+const prefetchPosts = JSON.stringify({ prefetch: [{ where: { selector_matches: 'a[data-post]' }, eagerness: 'moderate' }] });
+
 type PostListProps = { posts: PostListItem[]; headingLevel?: 2 | 3; layout?: 'rows' | 'home'; lead?: boolean };
 
 // The whole card opens the post, with one link: the title's, whose ::after covers the card. The authors' links lie over it and lead to their own pages.
@@ -34,6 +40,7 @@ export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = fals
 
   return (
     <>
+      <script type="speculationrules" dangerouslySetInnerHTML={{ __html: prefetchPosts }} />
       <ul role="list" className={`${styles.list} ${layout === 'home' ? styles.home : styles.rows}`}>
         {posts.map((post, index) => {
           const leads = lead && index === 0;
@@ -46,7 +53,7 @@ export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = fals
                 <div className={styles.text}>
                   <p className={`${styles.format} t-overline`}>{t(`formats.${post.format}`)}</p>
                   <Heading className={`${styles.title} ${leads ? 'story-title' : 't-heading-sm'}`}>
-                    <a href={paths.post(locale, post.slug)} className={styles.open}>
+                    <a href={paths.post(locale, post.slug)} data-post="" className={styles.open}>
                       {post.title}
                     </a>
                   </Heading>

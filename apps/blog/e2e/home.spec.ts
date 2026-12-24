@@ -60,3 +60,29 @@ test('Back returns to the same place of the list', async ({ page }) => {
     await expect(link).toBeInViewport();
   }
 });
+
+test('a post is fetched when the pointer rests on its card, with nothing of it run and no script added to the page', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-light', 'one browser says it for all');
+  const session = await page.context().newCDPSession(page);
+  const states: string[] = [];
+  session.on('Preload.prefetchStatusUpdated', ({ prefetchUrl, status }) => states.push(`${new URL(prefetchUrl).pathname} ${status}`));
+  const prerendered: string[] = [];
+  session.on('Preload.prerenderStatusUpdated', ({ key }) => prerendered.push(key.url));
+  await session.send('Preload.enable');
+  // The header of this page asks who is signed in, once: from there on, a call would be the other page running
+  const viewer = page.waitForResponse('**/api/auth/viewer');
+  await page.goto('/es/blog');
+  await viewer;
+  expect(states).toEqual([]);
+  const asked: string[] = [];
+  page.on('request', (request) => request.url().includes('/api/') && asked.push(request.url()));
+  await page.locator(`main li a[href="/es/blog/${posts.cover}"]`).hover();
+  await expect.poll(() => states).toContain(`/es/blog/${posts.cover} Ready`);
+  // Only that post: not its author, not its neighbours; and no part of it runs before the visit
+  expect(new Set(states.map((state) => state.split(' ')[0]))).toEqual(new Set([`/es/blog/${posts.cover}`]));
+  expect(prerendered).toEqual([]);
+  expect(asked).toEqual([]);
+  await page.locator(`main li a[href="/es/blog/${posts.cover}"]`).click();
+  await page.waitForURL(`**/es/blog/${posts.cover}`);
+  expect(await page.evaluate(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming & { deliveryType: string }).deliveryType)).toBe('navigational-prefetch');
+});
