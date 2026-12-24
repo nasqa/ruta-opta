@@ -86,3 +86,38 @@ test('a post is fetched when the pointer rests on its card, with nothing of it r
   await page.waitForURL(`**/es/blog/${posts.cover}`);
   expect(await page.evaluate(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming & { deliveryType: string }).deliveryType)).toBe('navigational-prefetch');
 });
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`with motion "${motion}", the cover ${motion === 'reduce' ? 'does not travel' : 'travels to the post and back, never stretched'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.addInitScript(() => {
+      window.addEventListener('pagereveal', (event) => {
+        const transition = (event as Event & { viewTransition: { ready: Promise<void> } | null }).viewTransition;
+        const seen = { transition: transition !== null, moved: [] as string[], fits: [] as string[] };
+        Object.assign(window, { seen });
+        void transition?.ready.then(() => {
+          seen.moved = document.getAnimations().map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? '');
+          const name = document.querySelector('[data-cover]')?.getAttribute('data-cover');
+          seen.fits = ['old', 'new'].map((side) => getComputedStyle(document.documentElement, `::view-transition-${side}(${name})`).objectFit);
+        });
+      });
+    });
+    const seen = () => page.evaluate(() => (window as unknown as { seen: { transition: boolean; moved: string[]; fits: string[] } }).seen);
+    await page.goto('/es/blog');
+    const link = page.locator(`main li a[href="/es/blog/${posts.cover}"]`);
+    await link.scrollIntoViewIfNeeded();
+    const name = await page.locator('main li').filter({ has: page.locator(`a[href="/es/blog/${posts.cover}"]`) }).locator('[data-cover]').getAttribute('data-cover');
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await link.click();
+    await page.waitForURL(`**/es/blog/${posts.cover}`);
+    if (motion === 'reduce') return expect((await seen()).transition).toBe(false);
+    await expect.poll(async () => (await seen()).moved).toContain(`::view-transition-group(${name})`);
+    expect((await seen()).fits).toEqual(['cover', 'cover']);
+    await page.goBack();
+    await page.waitForURL('**/es/blog');
+    await expect.poll(async () => (await seen()).transition).toBe(true);
+    await expect(link).toBeInViewport();
+    expect(errors).toEqual([]);
+  });
+}

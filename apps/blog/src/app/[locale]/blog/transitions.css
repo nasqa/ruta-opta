@@ -1,0 +1,33 @@
+/* From a list to a post and back, the cover travels: the browser draws the way between two pages of the site, with no script. Only where it knows how
+   (elsewhere the page simply opens) and only for who has not asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* The name is the post's own (cover-picture.tsx), the same on both pages */
+[data-cover] {
+  view-transition-name: attr(data-cover type(<custom-ident>), none);
+  view-transition-class: cover;
+}
+
+/* The page's own change is a short fade; the cover takes the theme's brand movement */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-effect);
+}
+
+::view-transition-group(.cover) {
+  overflow: clip;
+  animation-duration: var(--motion-brand-duration);
+  animation-timing-function: var(--motion-brand-easing);
+}
+
+/* A card shows a crop and the post the whole photo: both fill the box as it changes shape, so neither is ever stretched */
+::view-transition-old(.cover),
+::view-transition-new(.cover) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

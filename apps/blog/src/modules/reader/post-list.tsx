@@ -49,7 +49,7 @@ export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = fals
           return (
             <li key={post.id} className={layout === 'home' ? shape : undefined}>
               <article className={`${styles.item} ${post.cover ? '' : styles.plain}`}>
-                {post.cover && <CoverPicture cover={post.cover} sizes={leads ? sizes.lead : layout === 'rows' || wide ? sizes.row : half ? sizes.half : sizes.card} eager={index === 0 && headingLevel === 2} className={styles.cover} />}
+                {post.cover && <CoverPicture cover={post.cover} name={post.id} sizes={leads ? sizes.lead : layout === 'rows' || wide ? sizes.row : half ? sizes.half : sizes.card} eager={index === 0 && headingLevel === 2} className={styles.cover} />}
                 <div className={styles.text}>
                   <p className={`${styles.format} t-overline`}>{t(`formats.${post.format}`)}</p>
                   <Heading className={`${styles.title} ${leads ? 'story-title' : 't-heading-sm'}`}>
