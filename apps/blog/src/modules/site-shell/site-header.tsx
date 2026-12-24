@@ -2,6 +2,7 @@ import { getImageProps } from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { paths } from '@/shared/paths';
+import { AccountLink } from './account-link';
 import onDark from './assets/opta-horizontal-light.svg';
 import onLight from './assets/opta-horizontal-mono.svg';
 import styles from './site-header.module.css';
@@ -16,6 +17,8 @@ export const SiteHeader = () => {
   const locale = useLocale();
   const t = useTranslations('SiteShell');
   const common = useTranslations('Common');
+  const account = useTranslations('Account');
+  const desk = useTranslations('Desk');
 
   return (
     <header className={styles.header}>
@@ -34,11 +37,15 @@ export const SiteHeader = () => {
           {common('blog')}
         </Link>
       </div>
-      {/* The same static link for everyone, so no page reads the session to draw it and every page stays cached: the sign-in page sends someone
-          already signed in to their account, or to the desk if they publish */}
-      <Link href="/blog/sign-in" prefetch={false} className={`${styles.account} t-label`}>
-        {t('signIn')}
-      </Link>
+      {/* The page is cached and the same for everyone, so it leaves the server saying "Entrar"; the island asks who is there once the page has loaded */}
+      <AccountLink
+        className={`${styles.account} t-label`}
+        choices={{
+          none: { href: paths.signIn(locale), label: t('signIn') },
+          reader: { href: paths.account(locale), label: account('title') },
+          writer: { href: paths.desk(locale), label: desk('title') },
+        }}
+      />
     </header>
   );
 };

@@ -65,12 +65,23 @@
   text-decoration-line: underline;
 }
 
-/* A word on its own at the end of the line: its box is a small control's height (36 px), past the 24 px minimum target at any width */
+/* A word on its own at the end of the line: its box is a small control's height (36 px), past the 24 px minimum target at any width. The words it
+   may show lie in one cell, at its end, and keep the width of the longest */
 .account {
-  display: inline-flex;
+  display: inline-grid;
   flex: none;
   align-items: center;
+  justify-items: end;
   min-height: var(--control-height-sm);
+}
+
+.account > * {
+  grid-area: 1 / 1;
+}
+
+.account > [hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 @media (max-width: 30em) {
