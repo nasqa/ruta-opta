@@ -427,6 +427,72 @@
       "undo": "Deshacer",
       "redo": "Rehacer"
     },
+    "tools": {
+      "label": "Herramientas del texto",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "style": "Estilo: {name}",
+      "noStyle": "Estilo",
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "link": "Enlace",
+      "bullets": "Lista",
+      "numbers": "Lista numerada",
+      "outdent": "Quitar sangría",
+      "indent": "Añadir sangría",
+      "photo": "Foto",
+      "clear": "Quitar formato",
+      "add": "Añadir",
+      "more": "Más herramientas"
+    },
+    "blocks": {
+      "text": "Texto",
+      "h2": "Subtítulo",
+      "h3": "Subtítulo menor",
+      "bullets": "Lista",
+      "numbers": "Lista numerada",
+      "quote": "Cita",
+      "photo": "Foto",
+      "divider": "Separador"
+    },
+    "keys": {
+      "mac": {
+        "Mod": "⌘",
+        "Shift": "⇧",
+        "Alt": "⌥",
+        "Tab": "⇥",
+        "Enter": "↩",
+        "ArrowUp": "↑",
+        "ArrowDown": "↓"
+      },
+      "pc": {
+        "Mod": "Ctrl",
+        "Shift": "Mayús",
+        "Alt": "Alt",
+        "Tab": "Tab",
+        "Enter": "Enter",
+        "ArrowUp": "↑",
+        "ArrowDown": "↓"
+      },
+      "spokenMac": {
+        "Mod": "Comando",
+        "Shift": "Mayúsculas",
+        "Alt": "Opción",
+        "Tab": "Tabulador",
+        "Enter": "Intro",
+        "ArrowUp": "flecha arriba",
+        "ArrowDown": "flecha abajo"
+      },
+      "spokenPc": {
+        "Mod": "Control",
+        "Shift": "Mayúsculas",
+        "Alt": "Alt",
+        "Tab": "Tabulador",
+        "Enter": "Intro",
+        "ArrowUp": "flecha arriba",
+        "ArrowDown": "flecha abajo"
+      }
+    },
     "insert": {
       "label": "Añadir al texto",
       "open": "Añadir algo",
@@ -443,7 +509,8 @@
       "placeholder": "rutaopta.org",
       "invalid": "Escribe una dirección web, un correo o un teléfono.",
       "apply": "Aplicar",
-      "remove": "Quitar enlace"
+      "remove": "Quitar enlace",
+      "edit": "Cambiar"
     },
     "details": {
       "labels": "Etiquetas",

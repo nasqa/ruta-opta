@@ -1,0 +1,83 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, type Page, type TestInfo } from '@playwright/test';
+import { bodyOf, makeWriter, saved, withDb } from './support';
+
+// What the specs of the writing screen share: a post put straight in the database, and a session made without a code
+
+export const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+export const postOf = async (title: string) => (await withDb((db) => db.query('select id, status, body, summary, draft_taxonomy, deleted_at from posts where title = $1', [title]))).rows[0];
+
+export const addPost = async (email: string, title: string, body: object[] = [paragraph('Un texto de prueba.')]) => {
+  const id = randomUUID();
+  await withDb((db) =>
+    db.query("insert into posts (id, title, body, created_by_id, draft_taxonomy) select $1, $2, $3, u.id, jsonb_build_object('authorIds', jsonb_build_array(a.id::text), 'termIds', '[]'::jsonb, 'primaryTopicId', null) from users u join authors a on a.user_id = u.id where u.email = $4", [
+      id,
+      title,
+      JSON.stringify({ type: 'doc', content: body }),
+      email,
+    ]),
+  );
+
+  return id;
+};
+
+// Someone who signs in in more than one test, or in none. Better Auth's cookie is the token and its HMAC with the run's secret, which .env.example publishes
+const sessionCookie = (token: string, url: string) => {
+  const secret = /^BETTER_AUTH_SECRET=(.*)$/m.exec(readFileSync(join(__dirname, '..', '.env.example'), 'utf8'))?.[1] ?? '';
+
+  return { name: 'ruta-opta.session_token', value: encodeURIComponent(`${token}.${createHmac('sha256', secret).update(token).digest('base64')}`), url };
+};
+export const enterAs = async (page: Page, email: string, base: string) => {
+  const token = randomUUID();
+  await withDb((db) => db.query("insert into sessions (id, token, user_id, expires_at) select gen_random_uuid(), $2, id, now() + interval '1 hour' from users where email = $1", [email, token]));
+  await page.context().addCookies([sessionCookie(token, base)]);
+};
+
+// A writer of this test alone, on the screen of a post that says `body`
+export const openPost = async (page: Page, info: TestInfo, base: string | undefined, name: string, body?: object[], role: 'contributor' | 'editor' | 'admin' = 'contributor') => {
+  const email = `${info.project.name}-${name}@example.test`;
+  const title = `${name} ${info.project.name}`;
+  await makeWriter(email, role, 'Persona de Prueba');
+  const id = await addPost(email, title, body);
+  await enterAs(page, email, base ?? '');
+  await page.goto(`/es/blog/escritorio/${id}`);
+  await expect(bodyOf(page)).toBeVisible();
+
+  return { id, title, email };
+};
+
+// The caret at the end of the block that holds these words, set in the DOM: the End key does not move it on macOS
+export const caretAfter = async (page: Page, words: string) => {
+  const block = bodyOf(page).getByText(words, { exact: false }).last();
+  await block.click();
+  await block.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let end: Text | null = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) end = node as Text;
+    if (end) window.getSelection()?.collapse(end, end.length);
+  });
+};
+
+type Saved = { type: string; attrs?: Record<string, unknown>; content?: Saved[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
+// The stored text as a short outline, one entry per block: `h2 Título`, `ul(uno, dos)`, `image`. It is read from the database, so it passed the server's validator
+export const outline = (node: Saved): string => {
+  const inside = (node.content ?? []).map(outline);
+  const words = inside.join('');
+  if (node.type === 'text') return (node.marks ?? []).reduce((text, mark) => `<${mark.type}>${text}</${mark.type}>`, node.text ?? '');
+  if (node.type === 'paragraph') return words;
+  if (node.type === 'heading') return `h${String(node.attrs?.level)} ${words}`;
+  const short: Record<string, string> = { bulletList: 'ul', orderedList: 'ol', blockquote: 'quote' };
+
+  return inside.length > 0 && node.type !== 'listItem' ? `${short[node.type] ?? node.type}(${inside.join(', ')})` : node.type === 'listItem' ? inside.join(' ') : node.type;
+};
+export const savedOutline = async (page: Page, title: string) => {
+  await page.waitForTimeout(100);
+  await saved(page);
+  const blocks = ((await postOf(title)).body as Saved).content ?? [];
+  // The empty line the editor keeps at the end is not the writer's
+  const texts = blocks.map(outline);
+
+  return texts.at(-1) === '' ? texts.slice(0, -1) : texts;
+};

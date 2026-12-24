@@ -13,9 +13,9 @@ const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 
 // Light and dark, on a desktop and a phone: the page follows prefers-color-scheme. The accounts and smoke specs say nothing about colour, and
 // reactions.spec.ts and illustrations.spec.ts check both schemes themselves, so the dark pair does not run them. editor.spec.ts and writer.spec.ts
-// publish posts, which every list and feed the other specs read would then show: they run on their own two projects, once the four above have finished
+// publish posts, which every list and feed the other specs read would then show: they run on their own two projects, with text-tools.spec.ts (the desk again), once the four above have finished
 const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts', '**/illustrations.spec.ts'];
-const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts'];
+const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts', '**/text-tools.spec.ts'];
 // touch.spec.ts holds the sizes a finger and iOS need, on WebKit with an iPhone's screen, and leaves drafts behind: a project of its own, after the four too
 const touchSpec = '**/touch.spec.ts';
 const iphone = { ...devices['iPhone 15'], colorScheme: 'light' as const };

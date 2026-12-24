@@ -2,7 +2,6 @@
 
 import { Button } from '@mantine/core';
 import { type Editor, useEditorState } from '@tiptap/react';
-import { BubbleMenu } from '@tiptap/react/menus';
 import { useTranslations } from 'next-intl';
 import styles from './format-menu.module.css';
 import { useKeyboardInset } from './use-keyboard-inset';
@@ -42,22 +41,6 @@ const useFormats = ({ editor, onLink }: Omit<Props, 'onPhoto'>) => {
 
 // Pressing a button must not take the focus from the text: on a phone that would close the keyboard on every press
 const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
-
-// Over the selection, on a screen with room for it
-export const SelectionMenu = ({ editor, onLink }: Omit<Props, 'onPhoto'>) => {
-  const t = useTranslations('Editor.toolbar');
-  const { formats } = useFormats({ editor, onLink });
-
-  return (
-    <BubbleMenu editor={editor} className={styles.selection} role="toolbar" aria-label={t('label')} updateDelay={100} shouldShow={({ state, editor: current, element }) => !state.selection.empty && !current.isActive('image') && current.isEditable && (current.isFocused || element.contains(document.activeElement))}>
-      {formats.map(([key, active, action]) => (
-        <Button key={key} type="button" size="compact-sm" variant={active ? 'filled' : 'subtle'} aria-pressed={active} onMouseDown={keepFocus} onClick={action}>
-          {t(key)}
-        </Button>
-      ))}
-    </BubbleMenu>
-  );
-};
 
 // Docked above the keyboard on a small screen: the system's selection menu owns the text a person selects there, so a menu over it would fight it
 export const DockedToolbar = ({ editor, onLink, onPhoto }: Props) => {

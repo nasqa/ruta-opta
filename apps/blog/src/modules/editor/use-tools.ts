@@ -1,0 +1,47 @@
+'use client';
+
+import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconClearFormatting, IconIndentDecrease, IconIndentIncrease, IconItalic, IconLink, IconPhoto } from '@tabler/icons-react';
+import { type Editor, useEditorState } from '@tiptap/react';
+import { blockIcons } from './block-icons';
+import { type TextBlock, clearFormatting, inText, textBlockAt, turnInto } from './blocks';
+
+// Something a toolbar does. `pressed` is there only for what is on or off in the text; `off` is a button that would do nothing now
+export type ToolId = 'undo' | 'redo' | 'bold' | 'italic' | 'link' | 'bullets' | 'numbers' | 'outdent' | 'indent' | 'photo' | 'clear';
+export type Tool = { id: ToolId; icon: typeof IconBold; pressed?: boolean; off?: boolean; run: () => void };
+
+type Props = { editor: Editor; onLink: () => void; onPhoto: () => void };
+
+// Every command of the toolbars, with what the text at the caret says of it. The desktop bar and the phone's take the ones they show
+export const useTools = ({ editor, onLink, onPhoto }: Props) => {
+  const now = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      block: textBlockAt(current.state),
+      bold: current.isActive('bold'),
+      italic: current.isActive('italic'),
+      link: current.isActive('link'),
+      marks: current.can().toggleBold(),
+      indent: current.can().sinkListItem('listItem'),
+      outdent: current.can().liftListItem('listItem'),
+      undo: current.can().undo(),
+      redo: current.can().redo(),
+    }),
+  });
+  const run = () => inText(editor);
+
+  const tools: Record<ToolId, Tool> = {
+    undo: { id: 'undo', icon: IconArrowBackUp, off: !now.undo, run: () => run().undo().run() },
+    redo: { id: 'redo', icon: IconArrowForwardUp, off: !now.redo, run: () => run().redo().run() },
+    bold: { id: 'bold', icon: IconBold, pressed: now.bold, off: !now.marks, run: () => run().toggleBold().run() },
+    italic: { id: 'italic', icon: IconItalic, pressed: now.italic, off: !now.marks, run: () => run().toggleItalic().run() },
+    link: { id: 'link', icon: IconLink, pressed: now.link, off: !now.marks, run: onLink },
+    bullets: { id: 'bullets', icon: blockIcons.bullets, pressed: now.block === 'bullets', off: !now.block, run: () => run().toggleBulletList().run() },
+    numbers: { id: 'numbers', icon: blockIcons.numbers, pressed: now.block === 'numbers', off: !now.block, run: () => run().toggleOrderedList().run() },
+    outdent: { id: 'outdent', icon: IconIndentDecrease, off: !now.outdent, run: () => run().liftListItem('listItem').run() },
+    indent: { id: 'indent', icon: IconIndentIncrease, off: !now.indent, run: () => run().sinkListItem('listItem').run() },
+    photo: { id: 'photo', icon: IconPhoto, run: onPhoto },
+    clear: { id: 'clear', icon: IconClearFormatting, off: !now.block, run: () => clearFormatting(editor) },
+  };
+
+  return { tools, block: now.block, turnInto: (to: TextBlock) => turnInto(editor, to) };
+};

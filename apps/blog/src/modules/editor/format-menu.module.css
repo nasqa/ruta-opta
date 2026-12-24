@@ -1,23 +1,8 @@
-.selection {
-  z-index: var(--mantine-z-index-popover);
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: var(--border-width-hairline) solid var(--color-border-subtle);
-  border-radius: var(--shape-item);
-  background: var(--color-surface-overlay);
-  box-shadow: var(--shadow-overlay);
-}
-
 .docked {
   display: none;
 }
 
 @media (max-width: 48em) {
-  .selection {
-    display: none;
-  }
-
   .docked {
     position: fixed;
     inset-inline: 0;

@@ -65,6 +65,18 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - A post's needs are `modules/editor/readiness.ts`, used by the screen and the server. Never ask who appears in a photo.
 - An editor-only extension may not change the schema: the picture's node view is in `editor-extensions.ts`, the node itself in `shared/rich-text`.
 
+### The writing screen
+
+- A kind of text is a name the writer chooses (Texto, Subtítulo, Cita), never a font, a size or a colour. `modules/editor/blocks.ts` lists the kinds and holds every change to them; the toolbars, the menus and the keys call it, so all of them do the same.
+- A command starts with `inText(editor)`: the focus goes back to the text in the same event (iOS opens its keyboard only then), and the command is one step of undo.
+- A toolbar's tool that would do nothing is `aria-disabled`, not `disabled`: a disabled button drops the focus. Its keys are `toolbar-keys.ts` (one tab stop, arrows, Escape to the text; Alt+F10 comes back).
+- Every shortcut is declared once, in `shortcuts.ts`: tooltips, menus and `aria-keyshortcuts` read it.
+- `e2e/desk-support.ts` opens a post in one call and reads what the server stored as an outline (`savedOutline`). The controls are tested in `e2e/text-tools.spec.ts`, a post's life in `editor.spec.ts`.
+
+### What the editor's packages cost and why they are here
+
+- `@tabler/icons-react` 3.61.0 (MIT): an editor needs icons, and neither Trama nor Mantine has them. Import each by name; only the ones named reach a chunk (22 of them weigh 2.2 KB gzip), and only the desk's. It replaces text buttons, and hand-drawn SVG that someone would have to maintain.
+
 ## Light and dark, no cookie
 
 - The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.

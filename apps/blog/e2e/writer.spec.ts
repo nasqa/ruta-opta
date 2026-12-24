@@ -1,31 +1,17 @@
-import { createHmac, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
 import { cleanupToken } from '../scripts/e2e-data.mjs';
+import { addPost, enterAs, paragraph, postOf } from './desk-support';
 import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, wcagViolations, withDb } from './support';
 
 // What the writing screen, the desk and the team page do on their own, one person per test (the way of a post from one end to the other is editor.spec.ts)
 const phone = (info: TestInfo) => info.project.name === 'editor-phone';
 const blank = '/es/blog/escritorio/nuevo';
 const deskRow = (page: Page, title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
-const postOf = async (title: string) => (await withDb((db) => db.query('select id, status, body, summary, draft_taxonomy, deleted_at from posts where title = $1', [title]))).rows[0];
 const userIdOf = async (email: string) => (await withDb((db) => db.query('select id from users where email = $1', [email]))).rows[0].id as string;
-const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
-const addPost = async (email: string, title: string, body = [paragraph('Un texto de prueba.')]) => {
-  const id = randomUUID();
-  await withDb((db) =>
-    db.query("insert into posts (id, title, body, created_by_id, draft_taxonomy) select $1, $2, $3, u.id, jsonb_build_object('authorIds', jsonb_build_array(a.id::text), 'termIds', '[]'::jsonb, 'primaryTopicId', null) from users u join authors a on a.user_id = u.id where u.email = $4", [
-      id,
-      title,
-      JSON.stringify({ type: 'doc', content: body }),
-      email,
-    ]),
-  );
-
-  return id;
-};
 const arrive = async (page: Page, info: TestInfo, person: Parameters<typeof address>[1], role: 'contributor' | 'editor' | 'admin', next = blank) => {
   const email = address(info, person);
   const byline = await makeWriter(email, role, `${person} ${info.project.name}`);
@@ -33,18 +19,6 @@ const arrive = async (page: Page, info: TestInfo, person: Parameters<typeof addr
   if (next === blank) await expect(titleOf(page)).toBeFocused();
 
   return { email, ...byline };
-};
-
-// Someone who signs in in more than one test, or in none: a session made without a code. Better Auth's cookie is the token and its HMAC with the run's secret, which .env.example publishes
-const sessionCookie = (token: string, url: string) => {
-  const secret = /^BETTER_AUTH_SECRET=(.*)$/m.exec(readFileSync(join(__dirname, '..', '.env.example'), 'utf8'))?.[1] ?? '';
-
-  return { name: 'ruta-opta.session_token', value: encodeURIComponent(`${token}.${createHmac('sha256', secret).update(token).digest('base64')}`), url };
-};
-const enterAs = async (page: Page, email: string, base: string) => {
-  const token = randomUUID();
-  await withDb((db) => db.query("insert into sessions (id, token, user_id, expires_at) select gen_random_uuid(), $2, id, now() + interval '1 hour' from users where email = $1", [email, token]));
-  await page.context().addCookies([sessionCookie(token, base)]);
 };
 
 test.describe('the first visit', () => {
@@ -463,9 +437,11 @@ test.describe('without a mouse, and for everyone', () => {
     await page.keyboard.type(' y ');
     await page.keyboard.press('ControlOrMeta+i');
     await page.keyboard.type('cuéntalo');
-    // A word selected with the keyboard brings the toolbar, one Tab away
-    await page.keyboard.press('Shift+ArrowLeft');
-    await expect(page.getByRole('toolbar', { name: es.Editor.toolbar.label })).toBeVisible();
+    // The toolbar is always there, one key away, and Escape goes back to the text
+    await page.keyboard.press('Alt+F10');
+    await expect(page.getByRole('toolbar', { name: es.Editor.tools.label }).locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(bodyOf(page)).toBeFocused();
     await saved(page);
 
     const reach = async (name: string, key = 'Shift+Tab') => {

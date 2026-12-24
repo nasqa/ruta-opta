@@ -19,6 +19,7 @@
     "@mantine/hooks": "^9.8.2",
     "@nasqa/trama-react": "^0.1.2",
     "@nasqa/trama-theme-opta": "^0.1.2",
+    "@tabler/icons-react": "3.61.0",
     "@tiptap/core": "3.35.3",
     "@tiptap/extension-image": "3.35.3",
     "@tiptap/extensions": "3.35.3",

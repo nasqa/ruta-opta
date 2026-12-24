@@ -2,6 +2,13 @@
   min-height: 100%;
 }
 
+/* Under the top bar, whose height is this token's */
+.tools {
+  position: sticky;
+  top: var(--space-8);
+  z-index: var(--mantine-z-index-app);
+}
+
 /* The writing column is the reading column of a published post (one measure for the text), on a sheet with margins of its own */
 .sheet {
   display: grid;
@@ -16,7 +23,11 @@
   margin: 0;
 }
 
-/* The properties sit beside the sheet, which stays centred in what is left */
+/* The properties sit beside the toolbar and the sheet, which stays centred in what is left */
+.page[data-properties] .tools {
+  margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6);
+}
+
 .page[data-properties] .sheet {
   margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6 + max(0 * var(--space-1), (100% - var(--mantine-breakpoint-xs) * 1.6 - var(--space-7) * 2) / 2));
 }

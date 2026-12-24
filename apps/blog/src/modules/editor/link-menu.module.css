@@ -1,0 +1,37 @@
+.menu {
+  z-index: var(--mantine-z-index-popover);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-item);
+  background: var(--color-surface-overlay);
+  box-shadow: var(--shadow-overlay);
+}
+
+.address {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--color-action-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.menu > button {
+  flex: none;
+}
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .address {
+    min-height: var(--control-height-lg);
+    align-content: center;
+  }
+}

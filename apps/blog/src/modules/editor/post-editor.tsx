@@ -3,10 +3,11 @@
 import { Button, Drawer, Modal, Textarea } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { JSONContent } from '@tiptap/core';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
+import { clearFormatting, edgeNear, placeBlocks } from './blocks';
 import { plainBody } from './body-images';
 import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
@@ -14,11 +15,14 @@ import dialog from './dialog.module.css';
 import type { DeskPost, EditorCover, EditorError, StepResult, TaxonomyOptions, TermOption, TrashResult, WithdrawResult } from './dto';
 import bar from './editor-bar.module.css';
 import { editorExtensions } from './editor-extensions';
-import { DockedToolbar, SelectionMenu } from './format-menu';
+import { DeskToolbar } from './desk-toolbar';
+import { DockedToolbar } from './format-menu';
 import { HistorySection } from './history-section';
 import { ImageWithdraw } from './image-withdraw';
 import { type InsertKeys, InsertMenu } from './insert-menu';
 import { LinkDialog } from './link-dialog';
+import { LinkMenu } from './link-menu';
+import { ownKeys } from './own-keys';
 import { PhotoContext } from './photo-context';
 import { type UploadPhoto, createPhotoStore } from './photo-store';
 import styles from './post-editor.module.css';
@@ -99,6 +103,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [started, setStarted] = useState(post.version !== null);
   const [derived, setDerived] = useState(() => deriveSummary(post.body));
   const wide = useMediaQuery('(min-width: 62em)');
+  // A phone: its own toolbar over the keyboard
+  const compact = useMediaQuery('(max-width: 48em)');
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [open, setOpen] = useState<'link' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
   const [blockers, setBlockers] = useState<Blocker[]>([]);
@@ -123,22 +129,23 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     };
   };
 
-  const editor = useEditor({
+  const pressKey = ownKeys({
+    link: () => setOpen('link'),
+    clear: () => editor && clearFormatting(editor),
+    indent: () => editor?.chain().sinkListItem('listItem').run(),
+    outdent: () => editor?.chain().liftListItem('listItem').run(),
+    toolbar: () => document.querySelector<HTMLElement>('[role="toolbar"] [data-tool][tabindex="0"]')?.focus(),
+  });
+
+  const editor: Editor | null = useEditor({
     extensions,
     content: post.body,
     editable: post.can.edit,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: { class: `${styles.prose} t-body-lg`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
-      handleKeyDown: (_view, event) => {
-        if (insertKeys.current?.onKeyDown(event)) return true;
-        if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return false;
-        event.preventDefault();
-        setOpen('link');
-
-        return true;
-      },
+      attributes: { id: 'post-body', class: `${styles.prose} t-body-lg`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
+      handleKeyDown: (view, event) => insertKeys.current?.onKeyDown(event) || pressKey(view, event),
       handlePaste: (_view, event) => {
         // A copied photo comes as a file; text copied with its pictures (a document, a web page) comes as HTML, and its words are what matters
         const files = imagesOf(event.clipboardData?.files);
@@ -201,17 +208,14 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     edit(patch);
   };
 
-  function insertPhotos(files: File[], at?: number) {
-    if (!editor) return;
-    let to = at;
-    for (const file of files) {
-      const { name, done } = photos.add(file);
-      const picture = { type: 'image', attrs: { src: name } };
-      if (to === undefined) editor.chain().focus().insertContent(picture).run();
-      else editor.chain().focus().insertContentAt(to, picture).run();
-      to = undefined;
-      void done.then((image) => image && !editor.isDestroyed && touch(editor.getJSON()));
-    }
+  // Whole, one under the other, between two blocks: under the one the caret is in, or at the edge nearest to where they were let go
+  function insertPhotos(files: File[], letGoAt?: number) {
+    if (!editor || files.length === 0) return;
+    const added = files.map((file) => photos.add(file));
+    const pictures = added.map(({ name }) => ({ type: 'image', attrs: { src: name } }));
+    const edge = letGoAt === undefined ? undefined : edgeNear(editor.state.doc, letGoAt);
+    placeBlocks(editor, pictures, edge === undefined ? undefined : { from: edge, to: edge });
+    added.forEach(({ done }) => void done.then((image) => image && !editor.isDestroyed && touch(editor.getJSON())));
   }
   const setPendingCover = (name: string | null) => {
     awaited.current = name;
@@ -439,6 +443,12 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         </span>
       </header>
 
+      {!compact && post.can.edit && editor && (
+        <div className={styles.tools}>
+          <DeskToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />
+        </div>
+      )}
+
       <main className={styles.sheet}>
         {autosave.state === 'signedOut' && (
           <div role="alert" className={`${styles.alert} t-body-md`}>
@@ -511,13 +521,13 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             <EditorContent editor={editor} />
             {post.can.edit && editor && (
               <>
-                <SelectionMenu editor={editor} onLink={() => setOpen('link')} />
+                <LinkMenu editor={editor} onEdit={() => setOpen('link')} />
                 <InsertMenu editor={editor} onPhoto={() => pick('body')} keys={insertKeys} />
               </>
             )}
           </div>
         </PhotoContext>
-        {post.can.edit && editor && <DockedToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+        {compact && post.can.edit && editor && <DockedToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
         <input ref={picker} type="file" accept={accept} multiple hidden onChange={picked} data-testid="photo-file" />
       </main>
 
