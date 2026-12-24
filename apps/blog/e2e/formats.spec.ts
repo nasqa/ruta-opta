@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
-import { caretAfter, expectOutline, openPost, paragraph } from './desk-support';
+import { addFromSheet, caretAfter, expectOutline, openPost, paragraph } from './desk-support';
 import { bodyOf, wcagViolations } from './support';
 
 // The formats that came after the first ones: each is made with the toolbar a writer has at hand, read back from the database (so it passed the server's validator), and
@@ -137,4 +137,44 @@ test('a checklist: ticked while it is written, read as done or not done, and nev
     await expect(text.getByRole('listitem').filter({ hasText: 'Agua' }).getByRole('img')).toHaveAccessibleName(es.Post.task.done);
     await expect(text.getByRole('listitem').filter({ hasText: 'Botas' }).getByRole('img')).toHaveAccessibleName(es.Post.task.pending);
   });
+});
+
+test('a table: written with Tab, changed from the toolbar, and read on a phone with no page to drag', async ({ page, baseURL }, info) => {
+  const { id, title } = await openPost(page, info, baseURL, 'tabla', [paragraph('Antes'), paragraph('Después')]);
+  await caretAfter(page, 'Antes');
+  if (compact(info)) await addFromSheet(page, es.Editor.blocks.table);
+  else {
+    await page.locator('[data-tool="add"]').click();
+    await page.getByRole('menuitem', { name: es.Editor.blocks.table }).click();
+  }
+  await expect(bodyOf(page).getByRole('table')).toBeVisible();
+  // The caret is in the first cell; Tab goes from one to the next, and past the last there is a new row
+  const words = ['Hora', 'Lugar', 'Quién', '6:00', 'La tienda de la vereda', 'Las familias', '7:00', 'La escuela', 'Docentes'];
+  for (const [index, word] of words.entries()) {
+    if (index > 0) await page.keyboard.press('Tab');
+    await page.keyboard.type(word);
+  }
+  const rows = ['#Hora | #Lugar | #Quién', '6:00 | La tienda de la vereda | Las familias', '7:00 | La escuela | Docentes'];
+  await expectOutline(title, ['Antes', `table(${rows.join(', ')})`, 'Después']);
+  const option = async (name: string) => {
+    await page.locator('[data-tool="style"]').click();
+    await (compact(info) ? page.getByRole('dialog').getByRole('button', { name, exact: true }) : page.getByRole('menuitem', { name })).first().click();
+    await expect(page.getByRole('dialog').or(page.getByRole('menu'))).toHaveCount(0);
+  };
+  await option(es.Editor.table.columnRight);
+  await option(es.Editor.table.rowBelow);
+  await expectOutline(title, ['Antes', `table(${rows.map((row, index) => `${row} | ${index === 0 ? '#' : ''}`).join(', ')},  |  |  | )`, 'Después']);
+  // Each is one step back
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expectOutline(title, ['Antes', `table(${rows.join(', ')})`, 'Después']);
+  await asReader(page, id, async (text) => {
+    await expect(text.getByRole('columnheader')).toHaveText(['Hora', 'Lugar', 'Quién']);
+    await expect(text.getByRole('cell')).toHaveCount(6);
+    await expect(text.getByRole('group', { name: es.Post.table })).toHaveAttribute('tabindex', '0');
+  });
+  await page.goBack();
+  await caretAfter(page, 'Docentes');
+  await option(es.Editor.table.deleteTable);
+  await expectOutline(title, ['Antes', 'Después']);
 });

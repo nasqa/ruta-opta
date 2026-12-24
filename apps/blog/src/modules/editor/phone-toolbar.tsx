@@ -27,7 +27,8 @@ const inSheet: ToolId[] = ['strike', 'highlight', 'outdent', 'indent', 'clear'];
 export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
   const t = useTranslations('Editor.tools');
   const names = useTranslations('Editor.blocks');
-  const { tools, block, turnInto } = useTools({ editor, onLink, onPhoto });
+  const tableNames = useTranslations('Editor.table');
+  const { tools, block, table, turnInto } = useTools({ editor, onLink, onPhoto });
   const { ref, ...keys } = useToolbarKeys(() => editor.view.focus());
   const bar = useMergedRef(useKeyboardInset(), ref);
   const [open, setOpen] = useState<'style' | 'add' | null>(null);
@@ -48,7 +49,7 @@ export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
         <ActionIcon type="button" className={styles.tool} variant="subtle" color="gray" aria-label={t('add')} aria-haspopup="dialog" data-tool="add" onClick={() => setOpen('add')}>
           <IconPlus size={iconSize} aria-hidden="true" />
         </ActionIcon>
-        <ActionIcon type="button" className={styles.tool} variant="subtle" color="gray" aria-label={t('style', { name: block ? names(block) : t('noStyle') })} aria-haspopup="dialog" data-tool="style" onClick={() => setOpen('style')}>
+        <ActionIcon type="button" className={styles.tool} variant="subtle" color="gray" aria-label={table ? tableNames('label') : t('style', { name: block ? names(block) : t('noStyle') })} aria-haspopup="dialog" data-tool="style" onClick={() => setOpen('style')}>
           <IconLetterCase size={iconSize} aria-hidden="true" />
         </ActionIcon>
         {inRow.map((id) => (
@@ -62,9 +63,13 @@ export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
           ))}
         </div>
       </Sheet>
-      <Sheet opened={open === 'style'} onClose={dismiss} title={t('styleTitle')} returnFocus={false}>
+      <Sheet opened={open === 'style'} onClose={dismiss} title={table ? tableNames('label') : t('styleTitle')} returnFocus={false}>
         <div className={sheet.grid}>
-          {textBlocks.map((kind) => (
+          {/* In a cell there are no styles to choose: what is useful there is the table's own */}
+          {table?.map(({ id, icon, danger, run }) => (
+            <SheetItem key={id} icon={icon} label={tableNames(id)} danger={danger} onClick={choose(run)} />
+          ))}
+          {!table && textBlocks.map((kind) => (
             <SheetItem key={kind} icon={blockIcons[kind]} label={names(kind)} pressed={kind === block} onClick={choose(() => turnInto(kind))} />
           ))}
         </div>

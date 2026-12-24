@@ -227,6 +227,49 @@
   margin: 0;
 }
 
+.prose [data-table] {
+  overflow-x: auto;
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text-primary);
+  font-size: var(--text-body-md-font-size);
+  line-height: var(--text-body-md-line-height);
+}
+
+.prose th,
+.prose td {
+  min-width: calc(var(--space-9) * 1.1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+
+.prose th {
+  background: var(--color-surface-subtle);
+  font-weight: var(--text-label-font-weight);
+}
+
+.prose td > *,
+.prose th > * {
+  margin: 0;
+}
+
+.prose td > * + *,
+.prose th > * + * {
+  margin-block-start: var(--space-2);
+}
+
+/* Several cells chosen at once */
+.prose :global(.selectedCell) {
+  background: var(--color-action-bg-subtle);
+  outline: var(--border-width-state) solid var(--color-action-solid);
+  outline-offset: calc(-1 * var(--border-width-state));
+}
+
 .prose hr {
   width: 100%;
   margin: var(--space-3) 0;

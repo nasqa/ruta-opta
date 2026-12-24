@@ -98,6 +98,7 @@ export const outline = (node: Saved): string => {
   if (node.type === 'text') return (node.marks ?? []).reduce((text, mark) => `<${mark.type}>${text}</${mark.type}>`, node.text ?? '');
   if (node.type === 'paragraph') return words;
   if (node.type === 'heading') return `h${String(node.attrs?.level)} ${words}`;
+  if (node.type === 'tableRow') return (node.content ?? []).map((cell) => `${cell.type === 'tableHeader' ? '#' : ''}${(cell.content ?? []).map(outline).join('¶')}`).join(' | ');
   const short: Record<string, string> = { bulletList: 'ul', orderedList: 'ol', blockquote: 'quote', callout: 'callout', taskList: 'tasks' };
 
   return inside.length > 0 && !['listItem', 'taskItem'].includes(node.type) ? `${short[node.type] ?? node.type}(${inside.join(', ')})` : node.type === 'listItem' ? inside.join(' ') : node.type === 'taskItem' ? `${node.attrs?.checked ? '☑' : '☐'} ${inside.join(' ')}` : node.type;

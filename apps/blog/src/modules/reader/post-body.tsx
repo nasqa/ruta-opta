@@ -12,8 +12,10 @@ const refuse = (what: string): never => {
   throw new Error(`post body: ${what} reached the renderer, which only draws what the validator let through`);
 };
 
+const spans = ({ colspan, rowspan }: Record<string, unknown>) => ({ colSpan: Number(colspan) > 1 ? Number(colspan) : undefined, rowSpan: Number(rowspan) > 1 ? Number(rowspan) : undefined });
+
 // A stored body, drawn on the server from validated JSON: no editor, no ProseMirror view and no client JavaScript. The extension list is the
-// editor's own (shared/rich-text), so what is drawn is exactly what can be written. Only link and image are drawn by hand, to decide every
+// editor's own (shared/rich-text), so what is drawn is exactly what can be written. Links, images, checklists and tables are drawn by hand, to decide every
 // attribute that reaches the page; the rest uses the extensions' own output. Anything the schema does not know throws: the validator has
 // refused it long before, and this is the second lock
 export const PostBody = async ({ doc, images = {} }: { doc: JSONContent; images?: Record<string, Cover> }) => {
@@ -43,6 +45,21 @@ export const PostBody = async ({ doc, images = {} }: { doc: JSONContent; images?
               <div className={styles.task}>{children}</div>
             </li>
           ),
+          // Wider than a phone, it scrolls by itself and the page does not; the arrows scroll it for whoever has no mouse
+          table: ({ children }) => (
+            <div role="group" aria-label={t('table')} tabIndex={0} className={styles.scroll}>
+              <table className={`${styles.table} t-body-md`}>
+                <tbody>{children}</tbody>
+              </table>
+            </div>
+          ),
+          tableHeader: ({ node, parent, children }) => (
+            // A row of nothing but titles names the columns; a title among data names its row
+            <th scope={parent && !Array.from(parent.children).every((cell) => cell.type.name === 'tableHeader') ? 'row' : 'col'} {...spans(node.attrs)}>
+              {children}
+            </th>
+          ),
+          tableCell: ({ node, children }) => <td {...spans(node.attrs)}>{children}</td>,
           image: ({ node }) => {
             const { src, alt, width, height, mediaId, caption } = node.attrs;
             // A picture from the media module: its own variants in <picture> and the alt text the body holds (the revision's, not the record's). Missing or unfinished: nothing

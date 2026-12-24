@@ -140,3 +140,15 @@ test('a checklist of a page', async ({ page, baseURL }, info) => {
   await paste(page, '<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" checked disabled> Uno</li><li class="task-list-item"><input type="checkbox" disabled> Dos</li></ul>');
   await expectOutline(title, ['tasks(☑ Uno, ☐ Dos)']);
 });
+
+test('a table comes as a table, and one that only lays a page out comes as its text', async ({ page, baseURL }, info) => {
+  const { title } = await openPost(page, info, baseURL, 'tablas', []);
+  await paste(
+    page,
+    "<table class=MsoTableGrid border=1 style='border-collapse:collapse;width:425pt'><tr style='mso-yfti-irow:0'><td width=283 style='width:212.4pt;background:yellow'><h3>Hora</h3></td><td width=283><p class=MsoNormal><b>Lugar</b><o:p></o:p></p></td></tr><tr><td colspan=2><ul><li>Uno<ul><li>Dos</li></ul></li></ul></td></tr><tr><td><p class=MsoNormal><o:p>&nbsp;</o:p></p></td><td><p>Fin</p></td></tr></table>",
+  );
+  await expectOutline(title, ['table(Hora | <bold>Lugar</bold>, Uno¶Dos,  | Fin)']);
+  const { title: other } = await openPost(page, info, baseURL, 'maqueta', []);
+  await paste(page, '<table role="presentation"><tr><td><table><tr><td><p>Hola a todas</p></td></tr><tr><td>Nos vemos el lunes</td></tr></table></td></tr></table>');
+  await expectOutline(other, ['Hola a todas', 'Nos vemos el lunes']);
+});

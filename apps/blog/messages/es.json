@@ -32,7 +32,8 @@
     "task": {
       "done": "Hecho",
       "pending": "Pendiente"
-    }
+    },
+    "table": "Tabla"
   },
   "Author": {
     "overline": "Autoría",
@@ -464,6 +465,7 @@
       "quote": "Cita",
       "callout": "Recuadro",
       "photo": "Foto",
+      "table": "Tabla",
       "divider": "Separador"
     },
     "blockHints": {
@@ -476,6 +478,7 @@
       "quote": "Palabras de alguien",
       "callout": "Un aviso o un dato aparte",
       "photo": "De tu equipo o tu galería",
+      "table": "Datos en filas y columnas",
       "divider": "Una línea entre dos partes"
     },
     "blockWords": {
@@ -488,6 +491,7 @@
       "quote": "cita, comillas",
       "callout": "nota, aviso, destacado, caja",
       "photo": "imagen, foto",
+      "table": "filas, columnas, cuadro",
       "divider": "linea, division"
     },
     "block": {
@@ -779,7 +783,18 @@
       "text": "Alguien movió esta entrada a la papelera. Tu texto sigue aquí.",
       "recover": "Recuperarla y guardar"
     },
-    "emptyTask": "Tarea sin texto"
+    "emptyTask": "Tarea sin texto",
+    "table": {
+      "label": "Opciones de la tabla",
+      "rowBelow": "Fila debajo",
+      "rowAbove": "Fila encima",
+      "columnRight": "Columna a la derecha",
+      "columnLeft": "Columna a la izquierda",
+      "header": "Títulos en la primera fila",
+      "deleteRow": "Eliminar fila",
+      "deleteColumn": "Eliminar columna",
+      "deleteTable": "Eliminar tabla"
+    }
   },
   "Byline": {
     "question": "¿Cómo firmas?",

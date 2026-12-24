@@ -8,7 +8,7 @@ import { type EditorState, TextSelection, type Transaction } from '@tiptap/pm/st
 export const textBlocks = ['text', 'h2', 'h3', 'bullets', 'numbers', 'tasks', 'quote', 'callout'] as const;
 export type TextBlock = (typeof textBlocks)[number];
 // What can be added to the text: the kinds above, and what is not text
-export const insertable = ['h2', 'h3', 'bullets', 'numbers', 'tasks', 'quote', 'callout', 'photo', 'divider', 'text'] as const;
+export const insertable = ['h2', 'h3', 'bullets', 'numbers', 'tasks', 'quote', 'callout', 'photo', 'table', 'divider', 'text'] as const;
 export type Insertable = (typeof insertable)[number];
 
 // A list and what it is made of: a checklist's items are of a kind of their own, because each is done or not
@@ -17,9 +17,11 @@ type ListKind = keyof typeof lists;
 const isListKind = (kind: TextBlock | null): kind is ListKind => kind !== null && kind in lists;
 
 // What the text at the caret is. The innermost list wins, so an item of a numbered list inside a bulleted one is numbered
+// null in a table: a cell holds plain paragraphs
 export const textBlockAt = ({ selection: { $from } }: Pick<EditorState, 'selection'>): TextBlock | null => {
   for (let depth = $from.depth; depth > 0; depth--) {
     const { type, attrs } = $from.node(depth);
+    if (type.name === 'tableRow') return null;
     if (type.name === 'heading') return attrs.level === 2 ? 'h2' : 'h3';
     if (type.name === 'bulletList') return 'bullets';
     if (type.name === 'orderedList') return 'numbers';
@@ -95,6 +97,7 @@ export const spotBelow = ({ selection: { $from, $to } }: Pick<EditorState, 'sele
 };
 
 const line: JSONContent = { type: 'paragraph' };
+const row = (type: 'tableHeader' | 'tableCell'): JSONContent => ({ type: 'tableRow', content: Array.from({ length: 3 }, () => ({ type, content: [line] })) });
 const shapes: Record<Exclude<Insertable, 'photo'>, JSONContent> = {
   text: line,
   h2: { type: 'heading', attrs: { level: 2 } },
@@ -104,6 +107,7 @@ const shapes: Record<Exclude<Insertable, 'photo'>, JSONContent> = {
   tasks: { type: 'taskList', content: [{ type: 'taskItem', content: [line] }] },
   quote: { type: 'blockquote', content: [line] },
   callout: { type: 'callout', content: [line] },
+  table: { type: 'table', content: [row('tableHeader'), row('tableCell'), row('tableCell')] },
   divider: { type: 'horizontalRule' },
 };
 
