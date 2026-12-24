@@ -167,6 +167,9 @@ test('writing: the photo, the link, the drawer and the publish dialog', async ({
   const dialog = page.getByRole('dialog', { name: es.Editor.publish.titles.publish });
   await expect(dialog.locator('img')).toBeVisible({ timeout: 30_000 });
   await fits(page, info, 'publish');
+  await dialog.getByRole('button', { name: es.Editor.publish.confirm.publish }).click();
+  await expect(page.getByRole('link', { name: es.Editor.publish.done.view })).toBeVisible({ timeout: 30_000 });
+  await fits(page, info, 'published');
 });
 
 test('what an editor opens: a post sent to review, its illustrations, and the withdrawal of a photo from a published one', async ({ page, baseURL }, info) => {

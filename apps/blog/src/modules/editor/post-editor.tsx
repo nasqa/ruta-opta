@@ -37,6 +37,7 @@ import styles from './post-editor.module.css';
 import { PhoneToolbar } from './phone-toolbar';
 import { type Details, PropertiesPanel } from './properties-panel';
 import { type Blocker, PublishDialog } from './publish-dialog';
+import { announcePublished, forgetPublished, usePublished } from './published-news';
 import { missingFor } from './readiness';
 import { Sheet } from './sheet';
 import { smallIcon } from './sheet';
@@ -125,6 +126,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [lastPanel, setLastPanel] = useState<Panel>('properties');
   const [open, setOpen] = useState<'link' | 'shortcuts' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
   const [finding, setFinding] = useState(false);
+  const published = usePublished(post.id);
   const [blockers, setBlockers] = useState<Blocker[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<EditorError | null>(null);
@@ -604,8 +606,9 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       />
       {editor && <LinkDialog editor={editor} opened={open === 'link'} onClose={() => setOpen(null)} />}
       <PublishDialog
-        opened={open === 'submit' || open === 'publish'}
+        opened={open === 'submit' || open === 'publish' || published !== null}
         onClose={() => {
+          forgetPublished();
           setOpen(null);
           setProblem(null);
         }}
@@ -616,7 +619,13 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         busy={busy}
         error={problem && problem !== 'incomplete' ? t(`errors.${problem}`) : null}
         settled={autosave.flush}
-        onConfirm={() => void move(publishAction, () => setChanged(false))}
+        onConfirm={() =>
+          void move(publishAction, ({ slug: address }) => {
+            setChanged(false);
+            if (address) announcePublished(post.id, title, links.live, address);
+          })
+        }
+        published={published}
       />
       <Sheet opened={open === 'unpublish' || open === 'trash'} onClose={() => setOpen(null)} title={t(open === 'trash' ? 'trashDialog.title' : 'unpublishDialog.title')}>
         <div className={dialog.body}>

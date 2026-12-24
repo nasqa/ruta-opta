@@ -11,6 +11,7 @@ import dialog from './dialog.module.css';
 import type { StepResult } from './dto';
 import { EditorBar } from './editor-bar';
 import { PublishDialog } from './publish-dialog';
+import { announcePublished } from './published-news';
 import type { Missing } from './readiness';
 import { Sheet } from './sheet';
 import { useCompact } from './use-compact';
@@ -18,6 +19,7 @@ import { useCompact } from './use-compact';
 type Props = {
   postId: string;
   revisionId: string;
+  title: string;
   everPublished: boolean;
   publishAction: (input: unknown) => Promise<StepResult>;
   // `live` has `slug-placeholder` where the post's slug goes, known only once it is published
@@ -26,8 +28,9 @@ type Props = {
 
 const ready = () => Promise.resolve(true);
 
-// The bar over a submitted text: publish exactly what is on the screen, or send it back with a note
-export const ReviewBar = ({ postId, revisionId, everPublished, publishAction, links }: Props) => {
+// The bar over a submitted text: publish exactly what is on the screen, or send it back with a note. Once published there is nothing to review, the route draws the editor
+// in its place, and that one gives the news
+export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAction, links }: Props) => {
   const t = useTranslations('Editor');
   const compact = useCompact();
   const [open, setOpen] = useState<'publish' | 'return' | null>(null);
@@ -112,7 +115,7 @@ export const ReviewBar = ({ postId, revisionId, everPublished, publishAction, li
         busy={busy}
         error={problem}
         settled={ready}
-        onConfirm={() => void run(publishAction({ id: postId, revisionId }), ({ slug }) => window.location.assign(slug ? links.live.replace('slug-placeholder', slug) : links.desk))}
+        onConfirm={() => void run(publishAction({ id: postId, revisionId }), ({ slug }) => slug && announcePublished(postId, title, links.live, slug))}
       />
     </>
   );

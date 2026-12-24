@@ -112,3 +112,11 @@ export const expectOutline = (title: string, wanted: string[]) =>
       return texts.at(-1) === '' ? texts.slice(0, -1) : texts;
     })
     .toEqual(wanted);
+
+// "Tu entrada está publicada", read and closed: the writer stays in the editor
+export const closePublished = async (page: Page) => {
+  const done = page.getByRole('dialog', { name: es.Editor.publish.done.title });
+  await expect(done.getByRole('link', { name: es.Editor.publish.done.view })).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(done).toHaveCount(0);
+};

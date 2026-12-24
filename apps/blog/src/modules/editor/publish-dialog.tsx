@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { previewOgCard } from './actions';
 import dialog from './dialog.module.css';
 import type { Missing } from './readiness';
+import { Published } from './published';
 import { Sheet } from './sheet';
 
 export type Blocker = Missing | 'photos';
@@ -25,6 +26,8 @@ type Props = {
   // Saves what is typed and resolves once the server holds it, so the card below is drawn from the saved text
   settled: () => Promise<boolean>;
   onConfirm: () => void;
+  // Once it is published: where it can be read. The same dialog says so and offers what comes next
+  published?: { address: string; title: string } | null;
 };
 
 type Card = { status: 'loading' } | { status: 'ready'; dataUrl: string; address: string } | { status: 'failed' };
@@ -58,11 +61,11 @@ const CardPreview = ({ postId, revisionId, settled }: Pick<Props, 'postId' | 're
 };
 
 // What is missing, each with the way to it; or, when nothing is, the card people will see and the address the post will keep, and the button that does it
-export const PublishDialog = ({ opened, onClose, postId, revisionId, mode, missing, onFix, busy, error, settled, onConfirm }: Props) => {
+export const PublishDialog = ({ opened, onClose, postId, revisionId, mode, missing, onFix, busy, error, settled, onConfirm, published }: Props) => {
   const t = useTranslations('Editor.publish');
 
   return (
-    <Sheet opened={opened} onClose={busy ? () => undefined : onClose} title={missing.length > 0 ? t('missingTitle') : t(`titles.${mode}`)} returnFocus={missing.length === 0}>
+    <Sheet opened={opened} onClose={busy ? () => undefined : onClose} title={published ? t('done.title') : missing.length > 0 ? t('missingTitle') : t(`titles.${mode}`)} returnFocus={missing.length === 0}>
       <div className={dialog.body}>
         {missing.length > 0 && (
           <ul className={dialog.missing}>
@@ -84,7 +87,8 @@ export const PublishDialog = ({ opened, onClose, postId, revisionId, mode, missi
             {error}
           </p>
         )}
-        {missing.length === 0 && (
+        {published && <Published {...published} />}
+        {missing.length === 0 && !published && (
           <div className={dialog.row}>
             <Button type="button" loading={busy} onClick={onConfirm} data-autofocus>
               {t(`confirm.${mode}`)}

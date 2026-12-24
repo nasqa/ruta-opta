@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
 import { cleanupToken } from '../scripts/e2e-data.mjs';
-import { addPost, enterAs, fromMore, openProperties, paragraph, postOf, sendBack } from './desk-support';
+import { closePublished, addPost, enterAs, fromMore, openProperties, paragraph, postOf, sendBack } from './desk-support';
 import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, wcagViolations, withDb } from './support';
 
 // What the writing screen, the desk and the team page do on their own, one person per test (the way of a post from one end to the other is editor.spec.ts)
@@ -43,7 +43,8 @@ test.describe('the first visit', () => {
     await saved(page);
     await primaryOf(page).click();
     await page.getByRole('dialog').getByRole('button', { name: es.Editor.publish.confirm.publish }).click();
-    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive, { timeout: 30_000 });
+    await closePublished(page);
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
   });
 
   test('a taken @ is never given: the next one is shown and confirmed', async ({ page }, info) => {

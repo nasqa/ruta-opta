@@ -688,7 +688,15 @@
       "card": "Así se verá al compartirla",
       "cardLoading": "Preparando la vista previa…",
       "cardFailed": "No se pudo preparar la vista previa. Puedes publicar igual.",
-      "address": "Dirección permanente: {address}"
+      "address": "Dirección permanente: {address}",
+      "done": {
+        "title": "Tu entrada está publicada",
+        "text": "Ya se puede leer en el blog.",
+        "view": "Ver entrada",
+        "share": "Compartir",
+        "copy": "Copiar enlace",
+        "copied": "Enlace copiado"
+      }
     },
     "unpublishDialog": {
       "title": "¿Despublicar la entrada?",

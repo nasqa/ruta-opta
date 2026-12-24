@@ -80,6 +80,7 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - `ActionsMenu` gives the focus back to its button before the action runs, with Mantine's `returnFocus` off: Mantine's comes 10 ms later and takes it from whatever the action opened.
 - The minutes under a text (`text-count.ts`) are worked out as the reader's are (`modules/reader`): change both.
 - Pasted HTML goes through `paste.ts` before the schema reads it: Word's paragraphs become lists, comments, deleted words, trackers and styles go. It keeps no picture of another place and fetches none; the count goes to the writer in a notice. A new source gets a sample in `e2e/paste.spec.ts`, written by hand, never a real document.
+- What must outlive the editor ("Tu entrada está publicada") waits in a store outside it (`published-news.ts`): a Server Action that refreshes the route draws another editor when the post was born on the blank sheet or was published from its review.
 - What the screen has to say (`notices.tsx`) hangs under the bars, in sight from any line of a long post.
 - `e2e/desk-support.ts` opens a post in one call and waits for what the server stored, as an outline (`expectOutline`). The controls are tested in `e2e/text-tools.spec.ts`, a post's life in `editor.spec.ts`.
 
