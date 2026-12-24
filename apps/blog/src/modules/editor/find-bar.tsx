@@ -68,7 +68,6 @@ export const FindBar = ({ editor, onClose, say }: Props) => {
   };
 
   return (
-    <div className={styles.place}>
     <search className={styles.bar} aria-label={t('title')}>
       <div className={styles.row}>
         <TextInput
@@ -111,6 +110,5 @@ export const FindBar = ({ editor, onClose, say }: Props) => {
         <IconX size={iconSize} aria-hidden="true" />
       </ActionIcon>
     </search>
-    </div>
   );
 };

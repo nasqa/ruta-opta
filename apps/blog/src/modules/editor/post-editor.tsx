@@ -489,6 +489,16 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             )}
           </>
         }
+        tools={
+          (!compact || finding) &&
+          post.can.edit &&
+          editor && (
+            <div className={styles.tools}>
+              {!compact && <DeskToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+              {finding && <FindBar editor={editor} onClose={() => setFinding(false)} say={setSaid} />}
+            </div>
+          )
+        }
       >
         <span role="status" aria-live="polite" className={`${bar.save} t-body-sm`} data-testid="save-state" data-state={autosave.state} data-error={autosave.error ?? undefined}>
           {started && (
@@ -500,13 +510,6 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         </span>
         {wide && editor && <CountLine editor={editor} className={bar.count} />}
       </EditorBar>
-
-      {(!compact || finding) && post.can.edit && editor && (
-        <div className={styles.tools}>
-          {!compact && <DeskToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
-          {finding && <FindBar editor={editor} onClose={() => setFinding(false)} say={setSaid} />}
-        </div>
-      )}
 
       <Notices
         problem={shownProblem && open !== 'publish' ? t(`errors.${shownProblem}`) : null}

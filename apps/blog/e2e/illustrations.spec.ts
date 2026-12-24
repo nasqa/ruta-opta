@@ -218,7 +218,7 @@ test('the panel fits the phone and has no accessibility violation in either colo
     await page.emulateMedia({ colorScheme: scheme });
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
     // The buttons fade between schemes: axe reads the colours of the moment, so it waits for the fade to end
-    await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished)));
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished)));
     expect(await wcagViolations(page)).toEqual([]);
   }
   // A section proposal is the other purpose: its own batch, its own aspect

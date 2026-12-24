@@ -10,11 +10,12 @@ const blank = '/es/blog/escritorio/nuevo';
 const emailOf = (info: TestInfo, person: string) => `${info.project.name}-${person}@example.test`;
 
 const fits = async (page: Page, info: TestInfo, screen: string) => {
-  // Settled first: a dialog and the drawer grow into place, and a box measured on the way is smaller than it is
+  // Settled first: a dialog and the drawer grow into place, and a box measured on the way is smaller than it is.
+  // Only what runs on time: the bar's edge follows the scroll and never finishes
   await expect
     .poll(async () => {
       await page.waitForTimeout(100);
-      return page.evaluate(() => document.getAnimations().filter((animation) => animation.playState !== 'finished').length);
+      return page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState !== 'finished').length);
     })
     .toBe(0);
   await page.screenshot({ path: info.outputPath(`${screen}.png`) });

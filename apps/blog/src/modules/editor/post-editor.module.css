@@ -2,13 +2,6 @@
   min-height: 100%;
 }
 
-/* Under the top bar, whose height is this token's */
-.tools {
-  position: sticky;
-  top: calc(var(--space-8) + var(--border-width-hairline));
-  z-index: var(--mantine-z-index-app);
-}
-
 /* The writing column is the reading column of a published post, 36 times the size of its text, so a line breaks here where it will break there. The sheet has margins of its
    own */
 .sheet {

@@ -29,9 +29,7 @@
 }
 
 .divided {
-  margin-block-start: var(--space-3);
-  padding-block-start: var(--space-3);
-  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
+  margin-block-start: var(--space-5);
 }
 
 .item {
