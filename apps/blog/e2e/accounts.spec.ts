@@ -118,26 +118,31 @@ test.describe('sign-in', () => {
     expect(urls.filter((url) => /[?&]email=/.test(url))).toEqual([]);
   });
 
-  test('Enter before the captcha has answered is kept, and what the server refuses leaves the address in the field', async ({ page }, info) => {
-    const email = address(info, 'waiting');
-    // Cloudflare's widget, answering when the test says so with the token the server's stand-in takes
+  // Cloudflare's widget, answering when the test says so. The server's stand-in takes only its own token
+  const sheetWithCaptcha = async (page: Page) => {
     await page.route('**/api/auth/sign-in-options', (route) => route.fulfill({ json: { google: false, email: true, captcha: { kind: 'turnstile', siteKey: 'a-site-key' } } }));
     await page.route('https://challenges.cloudflare.com/**', (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        body: "window.turnstile = { render: (_, options) => { window.answer = () => options.callback('stand-in-captcha-token'); return 'widget'; }, reset: () => {}, remove: () => {} }",
-      }),
+      route.fulfill({ contentType: 'text/javascript', body: "window.turnstile = { render: (_, options) => { window.answer = options.callback; return 'widget'; }, reset: () => {}, remove: () => {} }" }),
     );
     await page.goto(`/es/blog/${fixtures.posts.first}`);
     await page.getByRole('button', { name: es.Reactions.label }).click();
     const sheet = page.getByRole('dialog', { name: es.SignIn.sheetTitle });
-    const field = sheet.getByRole('textbox', { name: es.SignIn.fields.email.label });
     await expect(sheet.getByText(es.SignIn.captcha.checking)).toBeVisible();
+    await page.waitForFunction(() => 'answer' in window);
+
+    return {
+      sheet,
+      field: sheet.getByRole('textbox', { name: es.SignIn.fields.email.label }),
+      answer: (token = captcha['x-captcha-response']) => page.evaluate((given) => (window as unknown as { answer: (token: string) => void }).answer(given), token),
+    };
+  };
+
+  test('Enter before the captcha has answered is kept, and what the server refuses leaves the address in the field', async ({ page }, info) => {
+    const email = address(info, 'waiting');
+    const { sheet, field, answer } = await sheetWithCaptcha(page);
     await field.fill(email);
     await field.press('Enter');
     const mark = outboxMark();
-    await page.waitForFunction(() => 'answer' in window);
-    const answer = () => page.evaluate(() => (window as unknown as { answer: () => void }).answer());
 
     await page.route('**/api/auth/email-otp/send-verification-otp', (route) => route.fulfill({ status: 429, json: {} }), { times: 1 });
     await answer();
@@ -147,6 +152,32 @@ test.describe('sign-in', () => {
     await answer();
     await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
     await waitForMail(email, mark);
+  });
+
+  test('one press sends one request, though the captcha renews its token while the request is on its way', async ({ page }, info) => {
+    const email = address(info, 'waiting');
+    const { sheet, field, answer } = await sheetWithCaptcha(page);
+    const sent: string[] = [];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/auth/email-otp/send-verification-otp', async (route) => {
+      sent.push(route.request().headers()['x-captcha-response'] ?? '');
+      await held;
+      await route.fulfill({ json: { success: true } });
+    });
+    await field.fill(email);
+    await field.press('Enter');
+    await answer();
+    await expect.poll(() => sent.length).toBe(1);
+    await answer('a-renewed-token');
+    await answer('and-renewed-again');
+    release();
+    await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    expect(sent).toEqual([captcha['x-captcha-response']]);
+    // The next press is a request of its own
+    await answer('for-the-second-code');
+    await sheet.getByRole('button', { name: es.SignIn.code.resend }).click();
+    await expect.poll(() => sent).toEqual([captcha['x-captcha-response'], 'for-the-second-code']);
   });
 
   test('an address with capitals is stored lowercase, and only hashes and nothing about the browser are kept', async ({ page }, info) => {

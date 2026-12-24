@@ -6,6 +6,9 @@ export type SendCodeResult = 'sent' | 'captcha' | 'tooMany' | 'mail' | 'generic'
 export type VerifyCodeResult = 'ok' | 'wrong' | 'tooMany' | 'notAllowed' | 'generic';
 export type GoogleResult = { url: string } | 'captcha' | 'tooMany' | 'generic';
 
+// A connection that stalls without failing would leave the form waiting: it ends here, and reads as any other failure
+const giveUpAfterMs = 30_000;
+
 // The token of an invitation goes in a header of our own requests, so it reaches no address, no log line and no other site
 const post = async (doFetch: Fetch, path: string, body: unknown, { captchaToken, invite }: { captchaToken?: string; invite?: string } = {}) => {
   try {
@@ -14,6 +17,7 @@ const post = async (doFetch: Fetch, path: string, body: unknown, { captchaToken,
       headers: { 'Content-Type': 'application/json', ...(captchaToken && { 'x-captcha-response': captchaToken }), ...(invite && { 'x-invite-token': invite }) },
       body: JSON.stringify(body),
       credentials: 'same-origin',
+      signal: AbortSignal.timeout(giveUpAfterMs),
     });
     const data: unknown = await response.json().catch(() => null);
 
