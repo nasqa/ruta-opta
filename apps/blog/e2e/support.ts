@@ -33,6 +33,8 @@ export const people = [
   'departing', 'latecomer',
   // accounts.spec.ts: the first admin, who signs in once before the script raises them
   'founder',
+  // accounts.spec.ts: the ones who type, or press Enter, before the page has its scripts, and before the captcha has answered
+  'typist', 'hasty', 'waiting',
   // accounts.spec.ts: a reader and a contributor who come back to the header's "Entrar" once they are in
   'returner', 'columnist',
 ] as const;
@@ -96,8 +98,7 @@ export const codeOf = (mail: Mail) => mail.text.match(/\n(\d{6})\n/)?.[1] ?? '';
 // The sign-in form as a person uses it: the address, then the six digits that come to it
 export const requestCode = async (page: Page, to: string) => {
   const mark = outboxMark();
-  // On only once the page has its scripts and the captcha has answered: an address typed before that is cleared when React takes over the field
-  await expect(page.getByRole('button', { name: 'Enviarme un código' })).toBeEnabled({ timeout: 15_000 });
+  // Nothing to wait for: what is typed and pressed before the page has its scripts counts too
   await page.getByRole('textbox', { name: 'Tu correo' }).fill(to);
   await page.getByRole('textbox', { name: 'Tu correo' }).press('Enter');
   await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();

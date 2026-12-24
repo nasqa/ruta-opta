@@ -1,4 +1,5 @@
-/* Always in view at the top of the writing screens: the bar and, under it, the tools. They are one surface with one edge, at its foot */
+/* Always in view at the top of the writing screens, where the public header leaves (site-header.module.css): whether the text is saved and what publishes it
+   are here. The bar and, under it, the tools are one surface with one edge, at its foot */
 .top {
   position: sticky;
   top: 0;
@@ -23,13 +24,13 @@
   }
 }
 
-/* One line: where you are on the left, what you can do on the right */
+/* One line: where you are on the left, what you can do on the right. It is as tall as its buttons and a little air: 48 px, and 56 with a touch screen's */
 .bar {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: var(--space-8);
-  padding: var(--space-2) var(--space-inset-page);
+  min-height: var(--space-7);
+  padding: var(--space-1) var(--space-inset-page);
 }
 
 .back {

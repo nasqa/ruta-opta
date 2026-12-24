@@ -92,6 +92,14 @@ test('sending a code maps the server answer to what the sheet says', async () =>
   assert.equal(await sendCode('a@example.test', 'tok', async () => Promise.reject(new TypeError('offline'))), 'generic');
 });
 
+test('a connection that stalls does not leave the form waiting: the request is given up and reads as a failure', async (t) => {
+  const limit = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', () => limit.signal);
+  const stalled = sendCode('a@example.test', 'tok', (_, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
+  limit.abort(new DOMException('too long', 'TimeoutError'));
+  assert.equal(await stalled, 'generic');
+});
+
 test('sending a code puts the captcha token in x-captcha-response and the address in the body', async () => {
   let seen;
   await sendCode('a@example.test', 'the-token', async (url, init) => ((seen = { url, init }), new Response('{}', { status: 200 })));

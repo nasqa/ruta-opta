@@ -228,6 +228,13 @@ test('what a reader can do about a post is one line of quiet controls, on the na
   await expect(band.getByRole('link', { name: es.Post.all })).toHaveAttribute('href', '/es/blog');
 });
 
+test('a post leads on to what is closest to it: its topic, then what shares its other topics and places', async ({ page }) => {
+  // On local tourism in Valle del Cauca: the other post of that topic; the one that shares both; the one that shares the place
+  await page.goto(`/es/blog/${posts.rich}`);
+  const next = page.getByRole('region', { name: es.Post.related }).getByRole('heading', { level: 3 }).getByRole('link');
+  await expect(next).toHaveText(['A week of local tourism', 'Building a route together', 'A body the reader refuses']);
+});
+
 test('WhatsApp is a plain link with the address of the post, and on a desktop its link is copied, said and shown to be', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) }, configurable: true }));
   await page.goto(`/es/blog/${posts.cover}`);

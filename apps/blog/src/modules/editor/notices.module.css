@@ -1,7 +1,7 @@
 /* Takes no room of its own: the cards hang from it over the text */
 .place {
   position: sticky;
-  top: calc(var(--space-8) * 2);
+  top: calc(var(--space-7) + var(--space-8));
   z-index: var(--mantine-z-index-app);
   display: grid;
   justify-items: center;

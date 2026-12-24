@@ -1,14 +1,16 @@
-/* Not part of the page under it, which is the post as it will be: a surface of its own says so. Forced colours drop it and paint the transparent edge */
+/* Not part of the page under it, which is the post as it will be: a surface of its own says so. Forced colours drop it and paint the transparent edge.
+   It stays, and is as tall as the writing screen's bar. Fixed, not sticky: with the scroll padding under it, a browser would scroll the page to show the
+   button of a sticky bar each time it takes the focus */
 .bar {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: var(--mantine-z-index-app);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  min-height: var(--space-8);
-  padding: var(--space-2) var(--space-inset-page);
+  min-height: var(--space-7);
+  padding: 0 var(--space-inset-page);
   border-bottom: var(--border-width-hairline) solid transparent;
   background: var(--color-surface-element);
   color: var(--color-text-secondary);
@@ -17,4 +19,29 @@
 /* Whole on the narrowest phone: the words beside it break first */
 .bar > a {
   flex: none;
+}
+
+/* Its room in the page */
+.bar + main {
+  margin-block-start: var(--space-7);
+}
+
+/* A link of the post never takes the focus under it (WCAG 2.4.11) */
+:global(html):has(.bar) {
+  scroll-padding-block-start: calc(var(--space-7) + var(--space-4));
+}
+
+/* A touch screen's button is 48 px (app/[locale]/touch.css) */
+@media (max-width: 48em), (pointer: coarse) {
+  .bar {
+    min-height: calc(var(--space-7) + var(--space-2));
+  }
+
+  .bar + main {
+    margin-block-start: calc(var(--space-7) + var(--space-2));
+  }
+
+  :global(html):has(.bar) {
+    scroll-padding-block-start: calc(var(--space-7) + var(--space-5));
+  }
 }

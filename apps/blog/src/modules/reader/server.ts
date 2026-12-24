@@ -1,6 +1,6 @@
 import 'server-only';
 import type { JSONContent } from '@tiptap/core';
-import { type SQL, and, asc, count, desc, eq, exists, inArray, isNull, max, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, isNull, max, ne, sql } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 import { tags } from '@/shared/cache-tags';
 import { db } from '@/shared/db/client';
@@ -10,6 +10,7 @@ import { publicKeyOf } from '@/shared/media-variants';
 import { parseRichText } from '@/shared/rich-text/validate';
 import { coverPicture, toCover } from './cover';
 import { readingMinutes } from './reading-time';
+import { relatedOrder } from './related-order';
 import type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostListItem, PostPage, PostSummary, PostTerm, SitemapEntry, TermPage } from './dto';
 
 export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostListItem, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
@@ -130,23 +131,20 @@ export const listPublishedPosts = async (locale: string, page: number): Promise<
   return { posts: await withDetails(summaries), page, pageCount: pageCountOf(total) };
 };
 
-// Up to three other posts for the end of a post: the newest of its primary topic first, then the newest of the blog, so a post on a young topic
-// still links on to something. Any publish or unpublish can change either, and every one invalidates tags.list
-export const listRelatedPosts = async (locale: string, postId: string, primaryTopicId: string | null): Promise<PostListItem[]> => {
+// Up to three other posts for the end of a post, the closest first (related-order.ts). Any publish or unpublish can change them, and every one
+// invalidates tags.list
+export const listRelatedPosts = async (locale: string, postId: string): Promise<PostListItem[]> => {
   'use cache';
   cacheLife('days');
   cacheTag(tags.list);
-  const newest = (where: SQL | undefined, limit: number) =>
-    db()
-      .select(summaryColumns)
-      .from(posts)
-      .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
-      .where(and(published(locale), ne(posts.id, postId), where))
-      .orderBy(desc(posts.lastPublishedAt), desc(posts.id))
-      .limit(limit);
-  const sameTopic = primaryTopicId ? await newest(eq(posts.primaryTopicId, primaryTopicId), relatedSize) : [];
-  const others = sameTopic.length < relatedSize ? await newest(sameTopic.length > 0 ? notInArray(posts.id, sameTopic.map((row) => row.id)) : undefined, relatedSize - sameTopic.length) : [];
-  const { summaries, authorIds } = await withBylines([...sameTopic, ...others]);
+  const rows = await db()
+    .select(summaryColumns)
+    .from(posts)
+    .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
+    .where(and(published(locale), ne(posts.id, postId)))
+    .orderBy(...relatedOrder(postId))
+    .limit(relatedSize);
+  const { summaries, authorIds } = await withBylines(rows);
   cacheTag(...authorIds.map(tags.author));
 
   return withDetails(summaries);

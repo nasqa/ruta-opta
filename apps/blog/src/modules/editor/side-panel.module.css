@@ -1,6 +1,7 @@
 .panel {
   position: fixed;
-  inset-block: var(--space-8) 0;
+  /* Under the writing bar (editor-bar.module.css) */
+  inset-block: var(--space-7) 0;
   inset-inline-end: 0;
   z-index: var(--mantine-z-index-app);
   display: grid;
@@ -12,6 +13,13 @@
   padding: var(--space-3) var(--space-5) var(--space-6);
   border-inline-start: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);
+}
+
+/* The bar is as tall as a touch screen's buttons */
+@media (pointer: coarse) {
+  .panel {
+    inset-block-start: calc(var(--space-7) + var(--space-2));
+  }
 }
 
 .head {

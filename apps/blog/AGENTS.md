@@ -82,6 +82,12 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - The cover leads the row, in the same link as the title, so a post is found by its photo. A post without one keeps the place in the table, where every title starts at the same edge, and gives it to the title on a phone. Rows have no lines between them: the covers and the room between rows tell them apart, and the pointer's row is marked.
 - A menu's groups are told apart by space, never by a line (`ActionsMenu`).
 
+### The bars at the top
+
+- The public header is one line of 56 px that leaves while the page is read downwards and is back after a few pixels up (`modules/site-shell/site-bar.tsx` says when, `site-header.module.css` how). The writing screen's and the preview's are 48 px (56 with a touch screen's buttons) and stay, because they hold what a writer watches and presses. Why, with its evidence: `docs/references/blog-header.md`.
+- A bar with `scroll-padding` under it is `position: fixed`, never `sticky`: browsers scroll the page to show a focused link of a sticky bar (up to 375 px for each Tab, measured in Chromium and WebKit). Its room is a padding or a margin of what follows it.
+- What sticks under the header must work with the header there and gone. `e2e/header-scroll.spec.ts` holds all of it, in Chromium and in WebKit.
+
 ### The page of a post
 
 - `app/[locale]/reading-grid.css` is its layout, on the public page and in the desk's preview: one axis. The text has a measure of 36 times the body's size (648 px, some 75 characters) in the middle of the page; what needs more room says `data-measure="wide"` and grows the same on both sides, up to the header's width (1152 px). Nothing is ever against one edge with a hole at the other.
@@ -90,6 +96,7 @@ The landing answers every path the rewrite does not send here, so nothing the bl
   - a landscape one (4:3 or wider) lies under the title, as wide as the header;
   - any other (square, upright) stands at the left of the words from 62em, as the first post of the home does, and under the title, in the middle, between the two.
 - The cover is never cropped and never enlarged, so no face is ever cut: `coverPlace` (`picture-shape.ts`) works out the largest box of the photo's own shape that is no wider than its place and no taller than 720 px, and that box goes in the picture's `width` and `height`. It also writes `sizes`, exact at every width; `e2e/post.spec.ts` compares it with what is drawn. A new place for the cover needs both. A crop would need a focal point kept with the photo, which does not exist.
+- The related posts are made alike, with a photo or without one: one without has a crop of the mark in the photo's place (`modules/reader/mark-cover.tsx`). On the home and in the lists it is still a text set to be one. What they are ordered by, and why: `docs/references/blog-related-posts.md`.
 - A post ends where the surface changes, never at a line: the article, then a band from edge to edge with the related posts (`data-band` makes `main` as wide as the screen, `blog/layout.module.css`). What a reader can do about the post is one line that closes the article (`post-actions.tsx`): quiet controls that share a class, `app/[locale]/quiet-action.css`. A new one goes in that line. No count is shown while it is zero.
 - What the post is and is about is the line over its title (`TermLine`), without what the trail already says: the trail's topic is in the line too, marked `data-trail-twin`, and `article-opening.module.css` draws one of the two, never both.
 - A photo of the text takes its width from its shape (`modules/reader/picture-shape.ts` and its module): none is taller than some 720 px, none is cropped, a small one keeps its size in the middle of the column, and the caption keeps the photo's edges.

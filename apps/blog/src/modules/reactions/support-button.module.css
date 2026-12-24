@@ -4,11 +4,6 @@
   color: var(--color-action-text);
 }
 
-/* The way back from signing in ends at the button: under the header that stays at the top, not behind it */
-.button {
-  scroll-margin-block-start: var(--space-9);
-}
-
 /* The tap is answered at once: a phone has no pointer to change */
 .button[aria-disabled='true'] {
   background: var(--color-surface-element-active);

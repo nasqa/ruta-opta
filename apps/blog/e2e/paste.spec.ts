@@ -68,11 +68,11 @@ const wordWeb = `<div class="OutlineElement Ltr"><p class="Paragraph"><span clas
 const web = `<div style="font-family:Georgia"><h1 class="hero">Titular</h1><script>window.pasted = true</script><div onclick="alert(1)">Primera frase.<br>Con un salto.<br><br>Otro párrafo.<br/></div><blockquote><p>Una cita.</p></blockquote><p><a href="javascript:alert(1)">Un botón</a><span style="display:none">escondido</span></p><img src="https://example.org/pixel.gif" width="1" height="1"><hr></div>`;
 
 test('from Word on the web and from a page: one list and not three, paragraphs where there were two breaks, and nothing that runs', async ({ page, baseURL }, info) => {
-  const { title } = await openPost(page, info, baseURL, 'web', []);
+  const { title: fromWord } = await openPost(page, info, baseURL, 'word-web', []);
   await paste(page, wordWeb);
-  await expectOutline(title, ['<bold>Hoy</bold>', 'ul(Uno ul(Dentro de uno), Dos)']);
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.press('Backspace');
+  await expectOutline(fromWord, ['<bold>Hoy</bold>', 'ul(Uno ul(Dentro de uno), Dos)']);
+  // A post of its own, not this one emptied: on Linux ControlOrMeta+A is Ctrl+A, which goes to the start of the line in the keymap Tiptap gives an iPhone
+  const { title } = await openPost(page, info, baseURL, 'web', []);
   await paste(page, web);
   await expectOutline(title, ['h2 Titular', 'Primera frase.hardBreakCon un salto.', 'Otro párrafo.', 'quote(Una cita.)', 'Un botón', 'horizontalRule']);
   expect(await page.evaluate(() => 'pasted' in window)).toBe(false);

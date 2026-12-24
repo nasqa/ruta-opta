@@ -2,7 +2,7 @@
 
 import { Button, PinInput, Skeleton, TextInput } from '@mantine/core';
 import { useLocale, useTranslations } from 'next-intl';
-import { type FormEvent, Suspense, use, useState } from 'react';
+import { Suspense, use, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { paths } from '@/shared/paths';
 import styles from './sign-in-panel.module.css';
 import type { SignInOptions } from './sign-in-options';
@@ -45,28 +45,42 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
   const [wrongCode, setWrongCode] = useState(false);
   const [error, setError] = useState<SignInErrorKey | null>(initialError ?? (options ? null : 'unavailable'));
   const [busy, setBusy] = useState(false);
+  // The address a code was asked for, until the server has answered: a press that comes before the captcha's token waits for it here
+  const [asked, setAsked] = useState<string | null>(null);
+  // One press is one request, whatever the token does meanwhile: a second code would leave the first one useless
+  const onItsWay = useRef(false);
+  // An address typed before the page had its handlers is in the field and not in the state: it is read once, when the field gets them
+  const typedEarly = useCallback((input: HTMLInputElement | null) => void (input && setEmail(input.value)), []);
 
-  const send = async () => {
-    if (!token) return;
-    setBusy(true);
+  const ask = (address: string) => {
     setError(null);
-    const result = await sendCode(email.trim(), token, fetch, invite);
-    renew();
-    setBusy(false);
+    setAsked(address);
+  };
+
+  const answered = useEffectEvent((address: string, result: SendCodeResult) => {
+    onItsWay.current = false;
+    setAsked(null);
     if (result === 'sent') {
+      setEmail(address);
       setStep('code');
       setPin('');
       setWrongCode(false);
-      return;
-    }
-    setError(sendErrors[result]);
-  };
+    } else setError(sendErrors[result]);
+    renew();
+  });
+  useEffect(() => {
+    if (!asked || !token || onItsWay.current) return;
+    onItsWay.current = true;
+    void sendCode(asked, token, fetch, invite).then((result) => answered(asked, result));
+  }, [asked, token, invite]);
 
-  const submitEmail = (event: FormEvent) => {
-    event.preventDefault();
-    const valid = looksLikeEmail(email.trim());
+  // The form's action and not its onSubmit: React keeps a press made before the page has its scripts, and runs the action with it once it does
+  const submitEmail = (data: FormData) => {
+    const typed = String(data.get('email') ?? '').trim();
+    const valid = looksLikeEmail(typed);
+    setEmail(typed);
     setEmailInvalid(!valid);
-    if (valid) void send();
+    if (valid) ask(typed);
   };
 
   const submitCode = async (code: string) => {
@@ -99,6 +113,7 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
   };
 
   const waiting = !token && !captchaFailed;
+  const waitingForCode = asked !== null && !captchaFailed;
 
   return (
     <div className={styles.panel}>
@@ -112,14 +127,15 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
       {options && step === 'email' && (
         <>
           {options.google && (
-            <Button variant="default" fullWidth disabled={!token || busy} onClick={() => void google()}>
+            <Button variant="default" fullWidth disabled={!token || busy || waitingForCode} onClick={() => void google()}>
               {t('google')}
             </Button>
           )}
           {options.google && options.email && <p className={`${styles.or} t-caption`}>{t('or')}</p>}
           {options.email && (
-            <form className={styles.form} noValidate onSubmit={submitEmail}>
+            <form className={styles.form} noValidate action={submitEmail}>
               <TextInput
+                ref={typedEarly}
                 name="email"
                 type="email"
                 inputMode="email"
@@ -132,7 +148,7 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
                 required
                 withAsterisk={false}
               />
-              <Button type="submit" fullWidth loading={busy} disabled={!token}>
+              <Button type="submit" fullWidth loading={busy || waitingForCode} disabled={captchaFailed && !token}>
                 {t('sendCode')}
               </Button>
             </form>
@@ -155,7 +171,7 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
               setWrongCode(false);
             }}
             onComplete={(code) => void submitCode(code)}
-            disabled={busy}
+            disabled={busy || waitingForCode}
             error={wrongCode}
             aria-label={t('code.label')}
             getInputProps={(index) => ({ 'aria-label': t('code.digit', { n: index + 1 }) })}
@@ -168,10 +184,10 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
           )}
           {busy && <p className="t-caption">{t('code.checking')}</p>}
           <div className={styles.row}>
-            <Button variant="default" disabled={!token || busy} onClick={() => void send()}>
+            <Button variant="default" disabled={!token || busy || waitingForCode} onClick={() => ask(email.trim())}>
               {t('code.resend')}
             </Button>
-            <Button variant="subtle" disabled={busy} onClick={() => setStep('email')}>
+            <Button variant="subtle" disabled={busy || waitingForCode} onClick={() => setStep('email')}>
               {t('code.change')}
             </Button>
           </div>
