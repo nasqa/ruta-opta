@@ -1,6 +1,7 @@
 .line {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   overflow-x: clip;
   color: var(--color-text-secondary);
 }
@@ -12,6 +13,8 @@
 
 /* The dot is decoration, in the gap before each part; the one that would start a line falls outside the box, which clips it (as in post-meta.module.css) */
 .part {
+  display: inline-flex;
+  align-items: center;
   margin-inline-start: calc(-1 * var(--space-4));
   padding-inline-end: var(--space-4);
 }
