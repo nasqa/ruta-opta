@@ -9,14 +9,14 @@
   vertical-align: middle;
 }
 
-/* One anatomy for every state: an icon, a word, a soft surface, the same height. Calm by default, as most of a list is published and that asks nothing of anybody */
+/* One anatomy for every state: an icon, a word, a soft surface, the same height. A pill, which no control of the desk is. Calm by default, as most of a list is published and that asks nothing of anybody */
 .badge {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--shape-item);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
   background: var(--badge-neutral-bg);
   color: var(--color-text-secondary);
   white-space: nowrap;
