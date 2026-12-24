@@ -9,6 +9,7 @@
 .item {
   display: grid;
   gap: var(--space-4);
+  position: relative;
   padding-block-start: var(--space-5);
   border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
@@ -37,16 +38,49 @@
   }
 }
 
-.text :is(h2, h3) a {
+.text .open {
   color: var(--color-text-primary);
   text-decoration: none;
   text-decoration-thickness: var(--border-width-hairline);
   text-underline-offset: var(--space-1);
 }
 
-.text :is(h2, h3) a:hover,
-.text :is(h2, h3) a:focus-visible {
+/* The title's link, over the whole card: the cover and the words under it open the post too */
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--shape-item);
+}
+
+/* The authors come after the title in the document, so being positioned is enough to lie over its cover */
+.text p a {
+  position: relative;
+}
+
+.text .open:hover,
+.text .open:focus-visible,
+.item:has(.open:is(:hover, :focus-visible)) .cue {
   text-decoration-line: underline;
+}
+
+.item:has(.open:active) {
+  background: var(--color-surface-element-hover);
+}
+
+.item .text .open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.cue {
+  color: var(--color-action-text-low);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
 }
 
 .format {
