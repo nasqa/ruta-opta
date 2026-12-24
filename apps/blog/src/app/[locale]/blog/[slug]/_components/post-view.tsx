@@ -49,7 +49,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
     getTranslations('Post'),
     getTranslations('BlogIndex'),
     getTranslations('Site'),
-    listRelatedPosts(locale, post.id, primary?.id ?? null),
+    listRelatedPosts(locale, post.id),
   ]);
   const path = paths.post(locale, post.slug);
   const blog = { name: tSite('name'), url: absolute(paths.index(locale)) };

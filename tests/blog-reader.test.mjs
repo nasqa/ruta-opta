@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { eq, ne } from 'drizzle-orm';
 import './support/next-resolution.mjs';
 
 const blog = join(import.meta.dirname, '../apps/blog');
@@ -8,6 +9,7 @@ const { rssFeed, sitemapXml } = await import(join(blog, 'src/modules/reader/feed
 const { toCover } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
 const { coverPlace, photoShapeOf, shapeOf } = await import(join(blog, 'src/modules/reader/picture-shape.ts'));
+const { relatedOrder } = await import(join(blog, 'src/modules/reader/related-order.ts'));
 const { readingMinutes } = await import(join(blog, 'src/modules/reader/reading-time.ts'));
 
 const absolute = (path) => `https://blog.example.org${path}`;
@@ -180,4 +182,42 @@ test('a photo clearly narrower than the text keeps its size, one almost as wide 
   assert.equal(photoShapeOf(320, 200), 'small');
   assert.equal(photoShapeOf(600, 400), 'landscape');
   assert.equal(photoShapeOf(null, null), 'landscape');
+});
+
+test('what follows a post: its topic first, then what shares its other topics and places, then the newest', async () => {
+  const { makePost, openDatabase, world } = await import('./support/media-world.mjs');
+  const { posts, postTerms, terms } = world.schema;
+  const { client, db } = await openDatabase();
+  try {
+    const [learning, tourism, stories, quindio, choco] = (
+      await db.insert(terms).values([{ kind: 'topic' }, { kind: 'topic' }, { kind: 'topic' }, { kind: 'territory', divipolaCode: '63' }, { kind: 'territory', divipolaCode: '27' }]).returning()
+    ).map((term) => term.id);
+    const names = new Map();
+    // `day` is when it was published: a higher one is newer
+    const post = async (name, day, termIds, { primary = termIds[0] ?? null, ...change } = {}) => {
+      const { id } = await makePost(db);
+      if (termIds.length > 0) await db.insert(postTerms).values(termIds.map((termId) => ({ postId: id, termId })));
+      const publishedAt = new Date(Date.UTC(2026, 10, day));
+      await db.update(posts).set({ slug: name, primaryTopicId: primary, firstPublishedAt: publishedAt, lastPublishedAt: publishedAt, ...change }).where(eq(posts.id, id));
+      names.set(id, name);
+      return id;
+    };
+    const read = await post('read', 1, [learning, tourism, quindio]);
+    await post('same-topic-older', 2, [learning]);
+    await post('same-topic-newer', 3, [learning, choco]);
+    await post('shares-a-topic-and-a-place', 4, [tourism, quindio]);
+    await post('shares-a-place', 5, [stories, quindio]);
+    await post('shares-nothing', 6, [stories, choco]);
+    await post('no-topic-at-all', 7, []);
+    const after = async (id) => (await db.select({ id: posts.id }).from(posts).where(ne(posts.id, id)).orderBy(...relatedOrder(id))).map((row) => names.get(row.id));
+    assert.deepEqual(await after(read), ['same-topic-newer', 'same-topic-older', 'shares-a-topic-and-a-place', 'shares-a-place', 'no-topic-at-all', 'shares-nothing']);
+    // One with a place and no topic leads on to its place
+    const placed = await post('placed', 0, [quindio], { primary: null });
+    assert.deepEqual((await after(placed)).slice(0, 3), ['shares-a-place', 'shares-a-topic-and-a-place', 'read']);
+    // A post with no topic has nothing to share: the newest, and no other topicless post is taken for a relative
+    const bare = await post('bare', 8, []);
+    assert.deepEqual((await after(bare)).slice(0, 3), ['no-topic-at-all', 'shares-nothing', 'shares-a-place']);
+  } finally {
+    await client.close();
+  }
 });
