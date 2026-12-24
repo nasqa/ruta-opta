@@ -9,6 +9,7 @@ const { rssFeed, sitemapXml } = await import(join(blog, 'src/modules/reader/feed
 const { toCover } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
 const { coverPlace, photoShapeOf, shapeOf } = await import(join(blog, 'src/modules/reader/picture-shape.ts'));
+const { markCrops } = await import(join(blog, 'src/modules/reader/mark-crops.ts'));
 const { relatedOrder } = await import(join(blog, 'src/modules/reader/related-order.ts'));
 const { readingMinutes } = await import(join(blog, 'src/modules/reader/reading-time.ts'));
 
@@ -182,6 +183,19 @@ test('a photo clearly narrower than the text keeps its size, one almost as wide 
   assert.equal(photoShapeOf(320, 200), 'small');
   assert.equal(photoShapeOf(600, 400), 'landscape');
   assert.equal(photoShapeOf(null, null), 'landscape');
+});
+
+test('the cover of a post without a photo is always the same crop of the mark, and no two beside each other are alike', () => {
+  const ids = Array.from({ length: 300 }, (_, index) => `0199a000-0000-7000-8000-${String(index * 7919).padStart(12, '0')}`);
+  const own = ids.map((id) => markCrops([id])[0]);
+  assert.deepEqual(ids.map((id) => markCrops([id])[0]), own);
+  assert.ok(new Set(own).size >= 6, 'the posts of the blog do not all look alike');
+  for (let index = 0; index + 3 <= ids.length; index += 1) {
+    const crops = markCrops(ids.slice(index, index + 3));
+    assert.equal(crops[0], own[index], 'the first keeps its own');
+    assert.equal(new Set(crops).size, 3, 'three in a row are three crops');
+  }
+  assert.equal(markCrops(ids).length, ids.length, 'a list longer than the crops there are still gets one each');
 });
 
 test('what follows a post: its topic first, then what shares its other topics and places, then the newest', async () => {

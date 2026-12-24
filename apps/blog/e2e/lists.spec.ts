@@ -43,13 +43,49 @@ for (const { list, path } of withCover) {
     const picture = await image.boundingBox();
     if (!info.project.name.startsWith('phone') && (list === 'the index' || list === 'the related posts')) expect(words?.y ?? 0).toBeGreaterThan((picture?.y ?? 0) + (picture?.height ?? 0));
     else expect(picture?.x ?? 0).toBeGreaterThanOrEqual((words?.x ?? 0) + (words?.width ?? 0));
-    // One without a photo is a surface with words, never an empty box
+    // Under a post every card is made alike (the next test). Anywhere else one without a photo is a surface with words, never an empty box
+    if (list === 'the related posts') return;
     const plain = items.filter({ hasNot: page.locator('picture') }).first();
     expect(await plain.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     await expect(plain.locator('img, svg')).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('list.png'), fullPage: true, animations: 'disabled' });
   });
 }
+
+// "Sigue leyendo" is three posts to choose from, so they are read alike: the one place for the picture, the words starting at the one place after it, in one size
+test('the related posts are made alike, with a photo or without one, at every width', async ({ page }, info) => {
+  // Its related posts: one with a photo and two without; and three without
+  for (const [slug, photos] of [[posts.broken, 1], [posts.first, 0]] as const) {
+    await page.goto(`/es/blog/${slug}`);
+    const cards = page.getByRole('region', { name: es.Post.related }).getByRole('article');
+    await expect(cards).toHaveCount(3);
+    await expect(cards.locator('picture')).toHaveCount(photos);
+    const marks = cards.locator('svg');
+    await expect(marks).toHaveCount(3 - photos);
+    // Decoration, and no two alike beside each other
+    expect(await marks.evaluateAll((all) => all.every((mark) => mark.getAttribute('aria-hidden') === 'true' && !mark.querySelector('title, text')))).toBe(true);
+    expect(new Set(await marks.evaluateAll((all) => all.map((mark) => mark.getAttribute('viewBox')))).size).toBe(3 - photos);
+    for (const width of info.project.name.startsWith('phone') ? [390, 320] : [1280, 1024, 768]) {
+      await page.setViewportSize({ width, height: 800 });
+      const made = await cards.evaluateAll((all) =>
+        all.map((card) => {
+          const own = card.getBoundingClientRect();
+          const from = (element: Element | null) => {
+            const box = element?.getBoundingClientRect();
+            return box && [box.x - own.x, box.y - own.y].map(Math.round);
+          };
+          const media = card.querySelector('picture img, svg');
+          const title = card.querySelector('h3');
+          const size = media?.getBoundingClientRect();
+          return { media: from(media), size: size && [size.width, size.height].map(Math.round), format: from(card.querySelector('p')), title: from(title), type: title && getComputedStyle(title).fontSize };
+        }),
+      );
+      expect(made[1], `${slug} at ${width}`).toEqual(made[0]);
+      expect(made[2], `${slug} at ${width}`).toEqual(made[0]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+  }
+});
 
 test('the whole card opens the post, and the author stays a link of its own', async ({ page }, info) => {
   const press = (x: number, y: number) => (info.project.name.startsWith('phone') ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));

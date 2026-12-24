@@ -41,7 +41,8 @@
 
 /* The picture clips its image, which comes a little closer under the pointer. A photo of a person usually has the face in its upper part, so a portrait
    one is cropped near its top, not around its middle */
-.item > picture {
+.item > picture,
+.item > .mark {
   display: block;
   overflow: hidden;
   border-radius: var(--shape-container);
@@ -147,7 +148,8 @@ li:not(.lead) > .plain .title {
     grid-template-rows: auto 1fr;
   }
 
-  li:not(.lead) > .item:not(.plain) > picture {
+  li:not(.lead) > .item:not(.plain) > picture,
+  li:not(.lead) > .item:not(.plain) > .mark {
     grid-area: 1 / 2 / 3 / 3;
     align-self: start;
   }
@@ -189,7 +191,8 @@ li:not(.lead) > .plain .title {
   }
 
   .rows .item > picture,
-  .wide > .item > picture {
+  .wide > .item > picture,
+  .wide > .item > .mark {
     grid-area: 1 / 2;
   }
 
@@ -271,32 +274,16 @@ li:not(.lead) > .plain .title {
   }
 }
 
-/* Under a post: every title is the same size, no line is under it until it is pointed at, and a card with no photo stands on the band's colour */
+/* Under a post no line is under a title until it is pointed at */
 .related .text .open:not(:hover, :focus-visible) {
   text-decoration-line: none;
 }
 
-.related > li > .plain {
-  height: auto;
-  background: var(--card-bg-rest);
-}
-
-.related > li > .plain:has(.open:hover) {
-  background: var(--card-bg-hover);
-}
-
-.related > li > .plain:has(.open:active) {
-  background: var(--card-bg-active);
-}
-
-/* As tall as its words: beside photos, an empty one would look like a photo that did not arrive */
-.related > li > .plain .text {
-  grid-template-rows: auto;
-}
-
-.related > li:not(.lead) > .plain .title {
-  font: var(--text-heading-sm-font-weight) var(--text-heading-sm-font-size) / var(--text-heading-sm-line-height) var(--text-heading-sm-font-family);
-  letter-spacing: var(--text-heading-sm-letter-spacing);
+/* Three side by side from a tablet up, so that all of them are read the same way */
+@media (min-width: 48em) {
+  .related > li:not(.half, .wide) {
+    grid-column: span 2;
+  }
 }
 
 /* With no summary under both, everything a card says is beside its photo */
