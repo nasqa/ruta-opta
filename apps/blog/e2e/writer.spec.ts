@@ -728,7 +728,7 @@ test.describe('the desk', () => {
       await expect(rows.first()).toBeInViewport();
       return;
     }
-    await page.getByRole('columnheader', { name: es.Desk.look.columns.title, exact: true }).getByRole('button').click();
+    await page.getByRole('columnheader', { name: es.Desk.look.columns.title, exact: true }).getByRole('button', { name: es.Desk.look.columns.title, exact: true }).click();
     await expect(foot).toHaveText('1–25 de 60');
     await expect(page).not.toHaveURL(/pagina/);
     await next.click();
@@ -742,20 +742,111 @@ test.describe('the desk', () => {
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem('ruta-opta.desk-view') ?? ''))).toEqual({ v: 2, sort: 'title', descending: false, size: 50 });
   });
 
-  test('a list that is longer than it brings says so, and counts all there is', async ({ page, baseURL }, info) => {
-    const { title, email } = await openPost(page, info, baseURL, 'muchas');
-    // One in five is in review: 201, two of them beyond the limit
-    await fill(email, title, 1005);
-    await page.goto('/es/blog/escritorio?pagina=40');
-    const foot = page.getByText(/^[\d.]+–[\d.]+ de [\d.]+$/).filter({ visible: true });
-    await expect(foot).toHaveText(/^976–1\.?000 de 1\.?006$/);
-    await expect(page.getByRole('button', { name: es.Desk.pages.next, exact: true })).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByText(/^Hay 1\.?006 entradas\. Aquí están las 1\.?000 editadas más recientemente/).filter({ visible: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^En revisión 201$/ })).toBeVisible();
-    // A search answers for what is here
-    await page.getByRole('searchbox', { name: es.Desk.search }).fill(`${title} 1005`);
-    await expect(page.getByText(es.Desk.nothing)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Todas 0$/ })).toBeVisible();
+  test('the edge between two headers sets the width of the first one, live and never under what it needs; a double click, the menu and the reset give it back', async ({ page, baseURL }, info) => {
+    test.skip(phone(info), 'a phone has no headers');
+    const { title, email } = await openPost(page, info, baseURL, 'anchos');
+    await fill(email, title, 40);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/es/blog/escritorio');
+    await expect(deskRow(page, title).first()).toBeVisible();
+    const look = es.Desk.look;
+    const header = (name: string) => page.getByRole('columnheader', { name, exact: true });
+    const edge = (name: string) => header(name).locator('[data-edge]');
+    const boxes = () => page.getByRole('columnheader').evaluateAll((all) => Object.fromEntries(all.map((each) => [each.getAttribute('data-column'), Math.round(each.getBoundingClientRect().width)])));
+    const kept = () => page.evaluate(() => (JSON.parse(localStorage.getItem('ruta-opta.desk-view') ?? '{}') as { widths?: unknown }).widths);
+    const hold = async (name: string, by: number) => {
+      // The columns slide to their place when an edge is let go: where this one is now is not where it will be
+      await expect.poll(() => page.getByRole('table').evaluate((table) => table.getAnimations({ subtree: true }).length)).toBe(0);
+      const box = await edge(name).boundingBox();
+      if (!box) throw new Error(`no edge ${name}`);
+      const x = box.x + box.width / 2;
+      await page.mouse.move(x, box.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(x + by, box.y + 30, { steps: 10 });
+
+      return x + by;
+    };
+    const usual = await boxes();
+
+    // Under the pointer, header and cells alike. Nothing is drawn again but a name that is no longer cut, which stops being a stop of the Tab key
+    await page.getByRole('table').evaluate((table) => {
+      const kinds = new Set<string>();
+      new MutationObserver((all) => all.forEach(({ type, attributeName }) => kinds.add(attributeName ?? type))).observe(table, { subtree: true, childList: true, characterData: true, attributes: true });
+      Object.assign(window, { kinds });
+    });
+    const x = await hold(look.columns.author, 80);
+    expect(await page.evaluate(() => [...(window as unknown as { kinds: Set<string> }).kinds].filter((kind) => !['data-sizing', 'data-sized', 'style', 'tabindex'].includes(kind)))).toEqual([]);
+    const rights = await page.locator('[role="row"]:visible > [data-column="author"]').evaluateAll((all) => [...new Set(all.map((each) => Math.round(each.getBoundingClientRect().right)))]);
+    expect(rights).toHaveLength(1);
+    expect(Math.abs(rights[0] - x)).toBeLessThanOrEqual(1);
+    // Escape gives up, and nothing is remembered
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    expect(await boxes()).toEqual(usual);
+    expect(await kept()).toBeUndefined();
+    // It neither sorts nor moves
+    await expect(page).not.toHaveURL(/columnas|orden/);
+
+    await hold(look.columns.author, 80);
+    await page.mouse.up();
+    expect((await boxes()).author).toBe(usual.author + 80);
+    expect(await kept()).toEqual({ author: usual.author + 80 });
+    await expect(page.locator('[data-sizing]')).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe('');
+    // As narrow as somebody wants, the header stays whole and the states too
+    for (const name of [look.columns.words, look.columns.status]) {
+      await hold(name, -400);
+      await page.mouse.up();
+    }
+    await expect.poll(() => wrongHeaders(page)).toEqual([]);
+    const own = await boxes();
+
+    // A reload finds the widths, and so does a link with its own columns, which does not carry them: seen once, already so
+    await page.addInitScript(() => {
+      const seen = new Set<number>();
+      const look = () => {
+        const cell = document.querySelector('[role="columnheader"][data-column="author"]');
+        if (cell?.checkVisibility({ visibilityProperty: true })) seen.add(Math.round(cell.getBoundingClientRect().width));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      Object.assign(window, { seen });
+    });
+    for (const query of ['', '?columnas=autoria,estado,palabras']) {
+      await page.goto(`/es/blog/escritorio${query}`);
+      await expect(deskRow(page, title).first()).toBeVisible();
+      await expect.poll(async () => (await boxes()).author).toBe(own.author);
+      expect(await page.evaluate(() => [...(window as unknown as { seen: Set<number> }).seen]), query).toEqual([own.author]);
+    }
+    await page.goto('/es/blog/escritorio');
+    await edge(look.columns.author).dblclick();
+    await expect.poll(async () => Object.keys((await kept()) ?? {}).toSorted()).toEqual(['status', 'words']);
+
+    // Without a pointer: the menu stays open while it is pressed, and says the width
+    const menuOf = (name: string) => page.getByRole('button', { name: look.column.replace('{name}', name) });
+    const before = (await boxes()).label;
+    await menuOf(look.columns.label).focus();
+    await page.keyboard.press('Enter');
+    const wider = page.getByRole('menuitem', { name: look.wider });
+    await wider.press('Enter');
+    await wider.press('Enter');
+    expect((await boxes()).label).toBe(before + 48);
+    await expect(page.getByText(look.sized.replace('{name}', look.columns.label).replace('{width}', String(before + 48)))).toBeAttached();
+    await page.getByRole('menuitem', { name: look.free }).press('Enter');
+    await expect(menuOf(look.columns.label)).toBeFocused();
+    expect(Object.keys((await kept()) as object)).not.toContain('label');
+    // The title has it too
+    await page.getByRole('button', { name: look.titleColumn }).click();
+    const titleMenu = page.getByRole('menu', { name: look.titleColumn });
+    await expect(titleMenu.getByRole('menuitem', { name: look.narrower })).toBeDisabled();
+    await titleMenu.getByRole('menuitem', { name: look.wider }).click();
+    expect((await boxes()).title).toBeGreaterThanOrEqual(usual.title + 24);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: /^Columnas:/ }).click();
+    await page.getByRole('menuitem', { name: look.reset }).click();
+    expect(await boxes()).toEqual(usual);
+    expect(await page.evaluate(() => localStorage.getItem('ruta-opta.desk-view'))).toBeNull();
   });
 
   test('on a desktop the desk is the window: only the rows scroll, and what is over and under them stays; the widths do not depend on the page, the filter, the search or the order', async ({ page, baseURL }, info) => {

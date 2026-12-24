@@ -9,8 +9,8 @@ import { ShortcutKeys } from './shortcut-keys';
 import type { ShortcutId } from './shortcuts';
 import { useCompact } from './use-compact';
 
-// `current` is the choice in force among the ones beside it (how a list is sorted)
-export type Action = { id: string; icon: Icon; label: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; current?: boolean; run: () => void };
+// `current` is the choice in force among the ones beside it (how a list is sorted). One that `stays` is pressed many times in a row (a column, wider and wider)
+export type Action = { id: string; icon: Icon; label: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; current?: boolean; stays?: boolean; run: () => void };
 type Props = { name: string; groups: Action[][]; about?: ReactNode; variant?: 'subtle' | 'default'; icon?: Icon; small?: boolean; className?: string; children?: ReactNode };
 
 // Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by space, never a line; `about` is
@@ -25,8 +25,8 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle', icon: Ope
     setOpened(false);
     opener.current?.focus();
   };
-  const choose = (run: () => void) => () => {
-    close();
+  const choose = (run: () => void, stays = false) => () => {
+    if (!stays) close();
     run();
   };
   const shown = groups.filter((group) => group.length > 0);
@@ -43,7 +43,7 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle', icon: Ope
       <Sheet opened={opened} onClose={close} title={name} returnFocus={false}>
         {shown.map((group, index) => (
           <div key={group[0]?.id} className={index > 0 ? `${sheet.list} ${sheet.divided}` : sheet.list}>
-            {group.map(({ id, icon, label, off, danger, current, run }) => (
+            {group.map(({ id, icon, label, off, danger, current, stays, run }) => (
               <SheetItem
                 key={id}
                 icon={icon}
@@ -51,7 +51,7 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle', icon: Ope
                 off={off}
                 danger={danger}
                 pressed={current}
-                onClick={choose(run)}
+                onClick={choose(run, stays)}
               />
             ))}
           </div>
@@ -65,7 +65,7 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle', icon: Ope
       <Menu.Dropdown>
         {shown.map((group, index) => (
           <div key={group[0]?.id} role="group" className={index > 0 ? sheet.apart : undefined}>
-            {group.map(({ id, icon: Icon, label, shortcut, off, danger, current, run }) => (
+            {group.map(({ id, icon: Icon, label, shortcut, off, danger, current, stays, run }) => (
               <Menu.Item
                 key={id}
                 leftSection={<Icon size={iconSize} aria-hidden="true" />}
@@ -74,7 +74,7 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle', icon: Ope
                 disabled={off}
                 color={danger ? 'red' : undefined}
                 closeMenuOnClick={false}
-                onClick={choose(run)}
+                onClick={choose(run, stays)}
               >
                 {label}
               </Menu.Item>

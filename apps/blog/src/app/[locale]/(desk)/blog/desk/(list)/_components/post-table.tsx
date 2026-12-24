@@ -42,7 +42,8 @@ const noticeTime = 6000;
 // something is kept, the list waits out of sight for the moment React learns it, so it is seen once, as the writer left it, and nothing moves afterwards. The
 // room it takes is already there. Nothing is kept for most people, and for them, as without JavaScript, the server's list is the list
 // It waits three seconds at most: if the page's scripts never come, the list is shown as the server drew it, and every post is still a link
-const waitScript = `try{if(localStorage.getItem(${JSON.stringify(viewKey)})){const d=document.currentScript.parentElement.dataset;d.waits='';setTimeout(()=>{delete d.waits},3000)}}catch{}`;
+// A view in the address wins over the kept one, except in how wide the columns are: then it is only worth waiting for that
+const waitScript = (addressed: boolean) => `try{const k=localStorage.getItem(${JSON.stringify(viewKey)});if(k${addressed ? "&&k.includes('\"widths\"')" : ''}){const d=document.currentScript.parentElement.dataset;d.waits='';setTimeout(()=>{delete d.waits},3000)}}catch{}`;
 const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export const PostTable = ({ items: initial, beyond, initialView, addressed, initialSpot, trash: initialTrash, links, justTrashed }: Props) => {
@@ -205,7 +206,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
     // `data-waits` is the script's, so React is told not to mind it
     <div ref={desk} className={styles.desk} suppressHydrationWarning>
       {/* Only in the page the server sends: a script that React draws in the browser never runs, and there the kept view is known at once */}
-      {!addressed && !known && <script dangerouslySetInnerHTML={{ __html: waitScript }} />}
+      {!known && <script dangerouslySetInnerHTML={{ __html: waitScript(addressed) }} />}
       <div className={styles.tools}>
         <h1 className={`${styles.heading} story-title`}>{t('posts')}</h1>
         <div className={styles.tabs} role="group" aria-label={t('filter')}>
@@ -266,7 +267,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
               {/* Never seen: it gives each column the room of what the whole list has in it (`widest` in columns.ts) */}
               <div className={table.room} aria-hidden="true">
                 {columns.map((id) => (
-                  <div key={id} className={`${table.cell} t-body-sm`} data-cut={byId[id].cut}>
+                  <div key={id} className={`${table.cell} t-body-sm`} data-room={id} data-cut={byId[id].cut} data-sized={view.widths[id] ? '' : undefined}>
                     {room[id].map((cell, index) => (
                       <Fragment key={index}>{draw(cell)}</Fragment>
                     ))}

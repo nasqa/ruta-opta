@@ -9,13 +9,15 @@ export const isSize = (value: unknown): value is Size => sizes.some((size) => si
 // the writer's browser remembers the last one for an address that says nothing (view-store.ts). Nothing about it is kept on the server
 // `usual` is while nobody has chosen the columns: they are then the ones the list comes with, today's and any that is added, and neither the address nor the browser
 // says them
-export type View = { usual: boolean; columns: { id: ColumnId; shown: boolean }[]; sort: SortId; descending: boolean; size: Size };
+// `widths` holds only the columns somebody has made wider or narrower by hand, in pixels: the rest are as wide as they need (table.module.css). It is a thing of one
+// person's screen, so the browser remembers it and the address does not say it
+export type View = { usual: boolean; columns: { id: ColumnId; shown: boolean }[]; sort: SortId; descending: boolean; size: Size; widths: Partial<Record<SortId, number>> };
 // Where a column goes: before or after another one
 export type Place = { id: ColumnId; after: boolean };
 
 // Every column is in sight, however wide the window is: where they do not all fit, the list goes sideways under its titles. So the list as it comes is the same for the
 // server, for every browser and in every link, and nothing is hidden that nobody hid. A phone's card is the one that starts with fewer (`cardFields`)
-export const defaultView: View = { usual: true, columns: columns.map(({ id }) => ({ id, shown: true })), sort: 'updated', descending: true, size: sizes[0] };
+export const defaultView: View = { usual: true, columns: columns.map(({ id }) => ({ id, shown: true })), sort: 'updated', descending: true, size: sizes[0], widths: {} };
 
 type Query = { columnas?: string | string[]; orden?: string | string[]; filas?: string | string[] };
 const named = <Id extends SortId>(all: readonly { id: Id; name: string }[], name: string) => all.find((column) => column.name === name)?.id;
@@ -54,7 +56,8 @@ export const withView = (search: string, view: View) => {
   return text ? `?${text}` : '';
 };
 
-export const sameView = (one: View, other: View) => one.usual === other.usual && columnsText(one) === columnsText(other) && sortText(one) === sortText(other) && one.size === other.size;
+const widthsText = ({ widths }: View) => Object.entries(widths).toSorted(([one], [other]) => one.localeCompare(other)).join();
+export const sameView = (one: View, other: View) => one.usual === other.usual && widthsText(one) === widthsText(other) && columnsText(one) === columnsText(other) && sortText(one) === sortText(other) && one.size === other.size;
 
 export const shownIn = (view: View) => view.columns.flatMap(({ id, shown }) => (shown ? [id] : []));
 export const hiddenIn = (view: View) => view.columns.flatMap(({ id, shown }) => (shown ? [] : [id]));
@@ -107,6 +110,11 @@ export const hideColumn = (view: View, id: ColumnId): View => ({
 });
 // What a phone's card shows: until somebody chooses, all but the extra ones (columns.ts). `table.module.css` draws it so, as the server cannot know it is a phone
 export const cardFields = (view: View): View => (view.usual ? { ...view, columns: view.columns.map(({ id }) => ({ id, shown: !byId[id].extra })) } : view);
+// `null` is as wide as it needs again
+export const setWidth = (view: View, id: SortId, width: number | null): View => ({
+  ...view,
+  widths: Object.fromEntries([...Object.entries(view.widths).filter(([other]) => other !== id), ...(width === null ? [] : [[id, Math.round(width)]])]),
+});
 // It comes back as the last one in sight, beside the button that brought it
 export const showColumn = (view: View, id: ColumnId): View => {
   const last = shownIn(view).filter((other) => other !== id).at(-1);

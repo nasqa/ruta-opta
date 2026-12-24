@@ -23,4 +23,5 @@ Refero calls used: 3 (budget 20). The ids are Refero screen ids. No images are k
 3. **The dragged column is the mark** (ref 5): dimmed, it follows the pointer, and the free place is where it lands.
 4. **Dates** (ref 6): relative today and yesterday, then day and month, and the year when it is not this one; when a post was published is always a day.
 5. **What is cut says so and can be read by keyboard** (ref 7). A cell that is whole is not a stop of the Tab key.
-6. **Paging in the browser** (ref 8), with the page and the filter in the address. The measurements and the limit are in `apps/blog/AGENTS.md`.
+6. **Widths are automatic; the edge between two headers is the exception.** The column before the edge changes, as in a spreadsheet ([MUI X, column dimensions](https://mui.com/x/react-data-grid/column-dimensions/), [AG Grid, column sizing](https://www.ag-grid.com/javascript-data-grid/column-sizing/)), and the title takes or gives the difference when it is let go.
+7. **Paging in the browser** (ref 8), with the page and the filter in the address. The measurements and the limit are in `apps/blog/AGENTS.md`.

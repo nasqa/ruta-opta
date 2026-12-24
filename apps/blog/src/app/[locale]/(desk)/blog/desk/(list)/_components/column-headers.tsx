@@ -1,18 +1,20 @@
 'use client';
 
-import { IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowsSort, IconArrowUp, IconEye, IconEyeOff, IconGripVertical, IconPlus, IconRestore } from '@tabler/icons-react';
+import { IconArrowAutofitWidth, IconArrowDown, IconArrowLeft, IconArrowRight, IconArrowsSort, IconArrowUp, IconDotsVertical, IconEye, IconEyeOff, IconGripVertical, IconPlus, IconRestore, IconViewportNarrow, IconViewportWide } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionsMenu } from '@/modules/editor';
 import styles from './table.module.css';
 import { byId, type ColumnId, type SortId } from './columns';
 import { useColumnDrag } from './use-column-drag';
-import { defaultView, hiddenIn, hideColumn, placeAt, sameView, shiftColumn, showColumn, shownIn, sortBy, type View } from './view';
+import { layOut, stride, useColumnWidth } from './use-column-width';
+import { defaultView, hiddenIn, hideColumn, placeAt, sameView, setWidth, shiftColumn, showColumn, shownIn, sortBy, type View } from './view';
 
 type Props = { view: View; onChange: (view: View) => void; cell: string };
 
 // Everything about a column is in its own header and in sight: the arrows say that it sorts and which way, the grip that it moves (drag it) and that there is more to
-// do with it (press it: sort either way, one place to the left or to the right, hide). Over figures the two change sides, so that the name ends where the figures do. The title has no grip, as it stays where it is. A hidden column comes back from
+// do with it (press it: sort either way, one place to the left or to the right, hide). Over figures the two change sides, so that the name ends where the figures do. Between two headers is the edge that makes the first one wider or narrower,
+// which the menu does too. The title stays where it is, so its menu has dots and not a grip. A hidden column comes back from
 // the "+" that ends the row, which also puts the list back as it comes
 export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
   const t = useTranslations('Desk.look');
@@ -33,6 +35,39 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
     setSaid(t('moved', { name: t(`columns.${id}`), place: shownIn(next).indexOf(id) + 1, total: shown.length }));
   };
   const start = useColumnDrag((id, to) => place(placeAt(view, id, to), id));
+
+  const tableOf = () => row.current?.closest<HTMLElement>('[role="table"]') ?? null;
+  const { start: size, step, free } = useColumnWidth(view, (id, width) => onChange(setWidth(view, id, width)));
+  // Before anything is painted, and again when a column comes, goes or moves
+  useLayoutEffect(() => {
+    const table = tableOf();
+    if (table) layOut(table, view);
+  }, [view]);
+  const adjust = (id: SortId, by: number | null) => {
+    const table = tableOf();
+    if (!table) return;
+    const name = t(`columns.${id}`);
+    if (by === null) free(table, id);
+    setSaid(by === null ? t('freed', { name }) : t('sized', { name, width: step(table, id, by) }));
+  };
+  const widthsOf = (id: SortId) => [
+    { id: 'wider', icon: IconViewportWide, label: t('wider'), stays: true, run: () => adjust(id, stride) },
+    // What the others leave is the least the title has
+    { id: 'narrower', icon: IconViewportNarrow, label: t('narrower'), stays: true, off: id === 'title' && !view.widths.title, run: () => adjust(id, -stride) },
+    { id: 'free', icon: IconArrowAutofitWidth, label: t('free'), off: !view.widths[id], run: () => adjust(id, null) },
+  ];
+  const edge = (id: SortId) => (
+    <span
+      className={styles.edge}
+      data-edge=""
+      aria-hidden="true"
+      onPointerDown={size(id)}
+      onDoubleClick={(event) => {
+        const table = event.currentTarget.closest<HTMLElement>('[role="table"]');
+        if (table && view.widths[id]) free(table, id);
+      }}
+    />
+  );
 
   const sort = (id: SortId) => {
     const active = view.sort === id;
@@ -60,6 +95,8 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
       {/* A header is named by its column alone: with the grip's name in it, a screen reader would say that too before every cell under it */}
       <div role="columnheader" aria-label={t('columns.title')} aria-sort={orderOf('title')} className={`${cell} ${styles.header}`} data-column="title">
         {sort('title')}
+        <ActionsMenu small icon={IconDotsVertical} className={styles.grip} name={t('titleColumn')} groups={[ways('title'), widthsOf('title')]} />
+        {edge('title')}
       </div>
       {shown.map((id, index) => {
         const name = t(`columns.${id}`);
@@ -88,6 +125,7 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
                   { id: 'left', icon: IconArrowLeft, label: t('left'), off: index === 0, run: () => place(shiftColumn(view, id, -1), id) },
                   { id: 'right', icon: IconArrowRight, label: t('right'), off: index === shown.length - 1, run: () => place(shiftColumn(view, id, 1), id) },
                 ],
+                widthsOf(id),
                 [
                   {
                     id: 'hide',
@@ -102,6 +140,7 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
                 ],
               ]}
             />
+            {edge(id)}
           </div>
         );
       })}

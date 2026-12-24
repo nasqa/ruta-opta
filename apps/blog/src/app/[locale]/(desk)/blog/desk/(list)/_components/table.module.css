@@ -167,9 +167,14 @@
     visibility: hidden;
   }
 
-  .room .cell[data-cut] {
+  .room .cell[data-cut]:not([data-sized]) {
     min-width: calc(var(--space-9) * 1.5);
     max-width: calc(var(--space-9) * 2.5);
+  }
+
+  /* A width set by hand (use-column-width.ts) asks nobody how long the names are */
+  .room .cell[data-cut][data-sized] {
+    max-width: 0;
   }
 
   .cut {
@@ -211,6 +216,7 @@
 
   /* A header: what sorts, and after it the grip. Over figures they are the other way round, so that the name ends where the figures do */
   .header {
+    position: relative;
     display: flex;
     align-items: center;
     padding-block: var(--space-1);
@@ -282,6 +288,46 @@
     cursor: grab;
   }
 
+  /* The edge between two headers makes the first one wider or narrower. Nothing is drawn until the pointer or the focus is on the header, and it lies in the room between
+     what sorts in one and in the next, so it is in the way of neither */
+  .edge {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(-0.5 * var(--space-2));
+    z-index: var(--mantine-z-index-app);
+    display: grid;
+    place-items: center;
+    width: var(--space-2);
+    cursor: col-resize;
+  }
+
+  .edge::after {
+    content: '';
+    width: var(--focus-width-normal);
+    height: var(--space-5);
+    border-radius: var(--radius-full);
+    background: var(--color-border-interactive);
+    opacity: 0;
+    transition: opacity var(--motion-effect) var(--motion-easing-enter);
+  }
+
+  .header:hover .edge::after,
+  .header:has(:focus-visible) .edge::after {
+    opacity: 0.5;
+  }
+
+  .header .edge:hover::after,
+  .table[data-sizing] .edge:active::after {
+    background: var(--color-action-solid);
+    opacity: 1;
+  }
+
+  /* One thing at a time */
+  .table[data-moving] .edge,
+  .table[data-sizing] .header:hover .edge:not(:active)::after {
+    opacity: 0;
+  }
+
   /* How many are hidden, beside the "+" that brings them back */
   .more {
     gap: var(--space-1);
@@ -318,7 +364,7 @@
     min-width: calc(var(--space-9) * 3);
   }
 
-  .room .cell[data-cut] {
+  .room .cell[data-cut]:not([data-sized]) {
     min-width: calc(var(--space-9) * 1.4);
   }
 }
@@ -390,5 +436,10 @@
 
   .grip {
     width: var(--control-height-lg);
+  }
+
+  /* A finger has the header's menu for this */
+  .edge {
+    display: none;
   }
 }

@@ -2,7 +2,8 @@ import { byId, type ColumnId, type SortId } from './columns';
 import { defaultView, isSize, sameView, type View } from './view';
 
 // The view a writer left the list in is remembered in their browser (the owner's yes of 2026-12-24; docs/privacy/workbook.md, "What we hold and where"): one key,
-// never sent, that holds which columns, in what order, which are in sight, what the list is sorted by and how many posts a page has. Never what was searched, a filter, a title or a name
+// never sent, that holds which columns, in what order, which are in sight, what the list is sorted by, how many posts a page has and how wide a column
+// is when somebody set it by hand. Never what was searched, a filter, a title or a name
 export const viewKey = 'ruta-opta.desk-view';
 // The shape of what the key holds: another number is read as nothing. The second one says the columns only when somebody chose them, and the size of a page. The first
 // one always said them, so one that says them as the list came then (`before`) is of somebody who chose none
@@ -47,9 +48,11 @@ export const browserPlace: ViewPlace = {
 
 // The list as it comes is not kept: the key is gone, which is also what "Restablecer la vista" does
 export const viewText = (view: View) =>
-  sameView(view, defaultView) ? null : JSON.stringify({ v: version, ...(!view.usual && { columns: view.columns.map(({ id, shown }) => [id, shown]) }), sort: view.sort, descending: view.descending, size: view.size });
+  sameView(view, defaultView) ? null : JSON.stringify({ v: version, ...(!view.usual && { columns: view.columns.map(({ id, shown }) => [id, shown]) }), sort: view.sort, descending: view.descending, size: view.size, ...(Object.keys(view.widths).length > 0 && { widths: view.widths }) });
 
 const isColumn = (id: unknown): id is ColumnId => typeof id === 'string' && id !== 'title' && Object.hasOwn(byId, id);
+// Wider than any screen gives a column, or narrower than a letter, nobody left it
+const isWidth = (value: unknown): value is number => typeof value === 'number' && value >= 24 && value <= 2000;
 const isSort = (id: unknown): id is SortId => typeof id === 'string' && Object.hasOwn(byId, id);
 
 // What was kept is read as if anybody could have written it. A column that no longer exists is left out, one that did not exist then takes the place and the
@@ -72,9 +75,10 @@ export const viewFrom = (text: string | null): View | null => {
     }, once);
     const sort = 'sort' in kept && isSort(kept.sort) ? kept.sort : null;
 
+    const widths = 'widths' in kept && typeof kept.widths === 'object' && kept.widths !== null ? Object.fromEntries(Object.entries(kept.widths).filter(([id, width]) => isSort(id) && isWidth(width))) : {};
     const size = 'size' in kept && isSize(kept.size) ? kept.size : defaultView.size;
 
-    return { ...defaultView, usual, columns, size, ...(sort && { sort, descending: 'descending' in kept && kept.descending === true }) };
+    return { ...defaultView, usual, columns, size, widths, ...(sort && { sort, descending: 'descending' in kept && kept.descending === true }) };
   } catch {
     return null;
   }

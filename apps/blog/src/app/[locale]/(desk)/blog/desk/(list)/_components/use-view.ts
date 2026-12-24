@@ -18,7 +18,8 @@ export const useView = (from: { view: View; addressed: boolean; spot: Spot }, pl
   const [spot, setSpot] = useState(from.spot);
   const text = useSyncExternalStore(place.watch, place.read, unknown);
   const kept = useMemo(() => (text === undefined ? null : viewFrom(text)), [text]);
-  const view = chosen ?? (from.addressed ? from.view : (kept ?? from.view));
+  // How wide a column was left is this person's, whatever link they came by
+  const view = useMemo(() => chosen ?? (from.addressed ? { ...from.view, widths: kept?.widths ?? {} } : (kept ?? from.view)), [chosen, from.addressed, from.view, kept]);
   // The back button goes to the page or the filter there was before. The columns and the order stay as they are now, and that entry's address is told so
   useEffect(() => write(withView(window.location.search, view), 'replaceState'), [view, spot]);
   useEffect(() => {

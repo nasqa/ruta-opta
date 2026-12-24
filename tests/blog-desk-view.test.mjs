@@ -6,8 +6,8 @@ import './support/next-resolution.mjs';
 import es from '../apps/blog/messages/es.json' with { type: 'json' };
 
 const list = join(import.meta.dirname, '../apps/blog/src/app/[locale]/(desk)/blog/desk/(list)/_components');
-const { cardFields, defaultView, hiddenIn, hideColumn, landing, moveColumn, parseView, placeAt, placeColumn, saysView, shiftColumn, showColumn, shownIn, sizes, sortBy, sorted, toggleColumn, withView } = await import(join(list, 'view.ts'));
-const { filters, pageOf, spotOf, startsOver, withSpot } = await import(join(list, 'spot.ts'));
+const { cardFields, defaultView, hiddenIn, hideColumn, landing, moveColumn, parseView, placeAt, placeColumn, sameView, saysView, setWidth, shiftColumn, showColumn, shownIn, sizes, sortBy, sorted, toggleColumn, withView } = await import(join(list, 'view.ts'));
+const { countOf, filters, pageOf, spotOf, startsOver, withSpot } = await import(join(list, 'spot.ts'));
 const { sayer } = await import(join(list, 'dates.ts'));
 const { columns, title } = await import(join(list, 'columns.ts'));
 const { browserPlace, viewFrom, viewKey, viewText } = await import(join(list, 'view-store.ts'));
@@ -271,4 +271,25 @@ test('a phone\'s card starts without the extra fields, and shows all of them to 
   assert.deepEqual(shown(cardFields(defaultView)), ['status', 'words', 'reading', 'updated', 'author']);
   const all = ['label', 'published', 'support'].reduce((view, id) => toggleColumn(cardFields(view), id), defaultView);
   assert.deepEqual(shown(cardFields(all)), columns.map(({ id }) => id));
+});
+
+test('a width set by hand is kept in the browser, only for that column and only if it can be one, and never in the address', () => {
+  const wide = setWidth(setWidth(defaultView, 'author', 240.4), 'title', 500);
+  assert.deepEqual(wide.widths, { author: 240, title: 500 });
+  assert.equal(wide.usual, true, 'a width chooses no columns');
+  assert.equal(withView('', wide), '');
+  assert.deepEqual(JSON.parse(viewText(wide)), { v: 2, sort: 'updated', descending: true, size: 25, widths: { author: 240, title: 500 } });
+  assert.deepEqual(viewFrom(viewText(wide)), wide);
+  assert.ok(!sameView(wide, defaultView) && sameView(wide, setWidth(setWidth(defaultView, 'title', 500), 'author', 240)));
+  // Given back, the list is as it comes and nothing is kept
+  assert.equal(viewText(setWidth(setWidth(wide, 'author', null), 'title', null)), null);
+  const read = (widths) => viewFrom(JSON.stringify({ v: 2, sort: 'updated', descending: true, size: 25, widths })).widths;
+  assert.deepEqual(read({ author: 200, words: '200', label: -5, status: 1e9, reading: null, color: 200, constructor: 200 }), { author: 200 });
+  for (const broken of [null, 'x', 7, undefined]) assert.deepEqual(read(broken), {});
+  assert.deepEqual(read([200, 300]), {});
+});
+
+test('what the list did not bring is counted by the filter it would be under', () => {
+  const beyond = [{ status: 'draft', count: 3 }, { status: 'unpublished', count: 2 }, { status: 'published', count: 10 }];
+  assert.deepEqual(['all', 'drafts', 'review', 'published'].map((filter) => countOf(beyond, filter)), [15, 5, 0, 10]);
 });
