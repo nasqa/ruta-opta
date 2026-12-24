@@ -467,6 +467,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         back={links.desk}
         onBack={(event) => follow(event, links.desk)}
         status={status}
+        changed={live && changed}
         actions={
           <>
             {wide && (

@@ -8,7 +8,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { ActionsMenu, type DeskItem, type DeskList, minutesFor, PostState, Sheet, type TrashList } from '@/modules/editor';
 import { undoTrash } from '@/modules/editor/actions';
 import { trashPost, unpublishPost } from '../../_components/desk-actions';
-import { Cut, PostLink, When } from './cells';
+import { Cut, PostLink, Tip, When } from './cells';
 import { ColumnHeaders } from './column-headers';
 import { byId, type Cell, type ColumnId, type ListItem, widest } from './columns';
 import { sayer } from './dates';
@@ -155,8 +155,18 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
     ];
   };
   const whole = (at: string) => format.dateTime(new Date(at), { dateStyle: 'long', timeStyle: 'short' });
-  const datesOf = (item: DeskItem) => (
+  const stateOf = ({ status, changed }: Pick<DeskItem, 'status' | 'changed'>) => t(`status.${changed ? 'changed' : status}`);
+  // A phone's card gives every state the room of the longest one in the list, so none of them sends the figures after it to another line (table.module.css)
+  const states = [...new Set(room.status.map((cell) => (cell.kind === 'state' ? stateOf(cell) : '')))].join('\n');
+  // What a row says in short, whole
+  const about = (item: DeskItem) => (
     <>
+      {item.changed && (
+        <>
+          {t('changedWhole')}
+          <br />
+        </>
+      )}
       {t('whole', { name: t('look.columns.updated'), date: whole(item.updatedAt) })}
       {item.publishedAt && (
         <>
@@ -172,9 +182,11 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
     switch (cell.kind) {
       case 'state':
         return (
-          <PostState status={cell.status} pending={cell.changed && t('changed')}>
-            {t(`status.${cell.status}`)}
-          </PostState>
+          <Tip label={t('changedWhole')} off={!cell.changed}>
+            <PostState status={cell.status} changed={cell.changed && t('changedWhole')}>
+              {stateOf(cell)}
+            </PostState>
+          </Tip>
         );
       case 'count':
         return t.rich(cell.unit, { [cell.unit]: cell.count, unit });
@@ -297,13 +309,13 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
                         const cell = byId[id].cell(item);
 
                         return (
-                          <div key={id} role="cell" className={`${table.cell} t-body-sm`} data-column={id} data-cut={byId[id].cut} data-extra={byId[id].extra} data-end={byId[id].order === 'numbers' || undefined} data-same={(id === 'author' && oneAuthor) || undefined}>
+                          <div key={id} role="cell" className={`${table.cell} t-body-sm`} data-column={id} data-cut={byId[id].cut} data-extra={byId[id].extra} data-states={id === 'status' ? states : undefined} data-end={byId[id].order === 'numbers' || undefined} data-same={(id === 'author' && oneAuthor) || undefined}>
                             {cell && draw(cell)}
                           </div>
                         );
                       })}
                       <div role="cell" className={table.cell} data-column="end">
-                        <ActionsMenu name={t('more', { title: name })} groups={actionsOf(item)} about={datesOf(item)} />
+                        <ActionsMenu name={t('more', { title: name })} groups={actionsOf(item)} about={about(item)} />
                       </div>
                     </div>
                   );

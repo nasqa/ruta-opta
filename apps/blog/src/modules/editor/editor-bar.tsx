@@ -12,6 +12,8 @@ type Props = {
   back: string;
   onBack?: (event: MouseEvent<HTMLAnchorElement>) => void;
   status: DeskPost['status'];
+  // It is out, and there is something its readers do not see yet
+  changed?: boolean;
   // What is said beside the state: that everything is saved, how long the text is
   children?: ReactNode;
   actions: ReactNode;
@@ -20,7 +22,7 @@ type Props = {
 };
 
 // One row at every width: the way back, the state of the post and what can be done with it. On a phone the state and what is beside it are two short lines
-export const EditorBar = ({ back, onBack, status, children, actions, tools }: Props) => {
+export const EditorBar = ({ back, onBack, status, changed = false, children, actions, tools }: Props) => {
   const t = useTranslations('Editor');
 
   return (
@@ -31,7 +33,9 @@ export const EditorBar = ({ back, onBack, status, children, actions, tools }: Pr
           <span className={styles.backName}>{t('actions.back')}</span>
         </a>
         <div className={styles.meta}>
-          <PostState status={status}>{t(`status.${status}`)}</PostState>
+          <PostState status={status} changed={changed && t('changedWhole')}>
+            {t(`status.${changed ? 'changed' : status}`)}
+          </PostState>
           {children}
         </div>
         <span className={styles.end}>{actions}</span>

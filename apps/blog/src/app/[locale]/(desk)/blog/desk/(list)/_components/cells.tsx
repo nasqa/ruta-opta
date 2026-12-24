@@ -6,7 +6,7 @@ import { type Said, spans } from './dates';
 import table from './table.module.css';
 
 // What a cell says in short, in full
-const Tip = ({ label, off = false, children }: { label: string; off?: boolean; children: ReactElement }) => (
+export const Tip = ({ label, off = false, children }: { label: string; off?: boolean; children: ReactElement }) => (
   <Tooltip className={table.tip} label={label} disabled={off} events={{ hover: true, focus: true, touch: true }} openDelay={300} interactive multiline>
     {children}
   </Tooltip>

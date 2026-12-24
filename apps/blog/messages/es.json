@@ -84,9 +84,10 @@
       "draft": "Borrador",
       "in_review": "En revisión",
       "published": "Publicada",
-      "unpublished": "Despublicada"
+      "unpublished": "Despublicada",
+      "changed": "Con cambios"
     },
-    "changed": "Cambios sin publicar",
+    "changedWhole": "Publicada, con cambios sin publicar",
     "words": "{words, number}<unit> {words, plural, one {palabra} other {palabras}}</unit>",
     "minutes": "{minutes, number} min",
     "support": "{support, number}<unit> {support, plural, one {apoyo} other {apoyos}}</unit>",
@@ -778,8 +779,10 @@
       "draft": "Borrador",
       "in_review": "En revisión",
       "published": "Publicada",
-      "unpublished": "Despublicada"
+      "unpublished": "Despublicada",
+      "changed": "Con cambios"
     },
+    "changedWhole": "Publicada, con cambios sin publicar",
     "actions": {
       "back": "Entradas",
       "properties": "Propiedades",

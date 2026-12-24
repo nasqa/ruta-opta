@@ -291,14 +291,28 @@ test('the bar over the text says its state, its save and what is next, whole, on
   test.slow();
   for (const role of ['contributor', 'editor'] as const) {
     const { id } = await openPost(page, info, baseURL, `barra-${role}`, undefined, role);
-    for (const width of [320, 375, 390]) {
+    if (role === 'editor') {
+      const revision = randomUUID();
+      await withDb(async (db) => {
+        await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title || ' de antes', summary, body, format, draft_taxonomy from posts where id = $1", [id, revision]);
+        await db.query("update posts set slug = $2, published_revision_id = $3, last_published_at = now() - interval '10 years', first_published_at = now() - interval '10 years' where id = $1", [id, `barra-${id}`, revision]);
+      });
+    }
+    for (const width of [320, 375, 390, 420, 430]) {
       await page.setViewportSize({ width, height: 700 });
-      for (const status of role === 'editor' ? ['draft', 'unpublished'] : ['draft', 'in_review', 'unpublished']) {
+      for (const status of role === 'editor' ? ['published', 'draft', 'unpublished'] : ['draft', 'in_review', 'unpublished']) {
         await withDb((db) => db.query('update posts set status = $2 where id = $1', [id, status]));
         await page.reload();
         await expect(page.getByTestId('save-state')).toContainText(es.Editor.save.saved);
-        const cut = await page.locator('header [data-status], [data-testid="save-state"]').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).map((each) => each.textContent));
+        const cut = await page.locator('header [data-status], [data-testid="save-state"]').evaluateAll((all) => all.filter((each) => {
+          // Cut by itself, or by whatever is around it
+          for (let around = each.parentElement; around; around = around.parentElement) if (getComputedStyle(around).overflowX !== 'visible' && around.getBoundingClientRect().right < each.getBoundingClientRect().right - 0.5) return true;
+
+          return each.scrollWidth > each.clientWidth;
+        }).map((each) => each.textContent));
         expect(cut, `${role}, ${status} at ${width}`).toEqual([]);
+        // What is out and has something its readers do not see is one state, here too
+        if (status === 'published') await expect(page.locator('header [data-status]')).toContainText(es.Editor.status.changed);
         await fits(page, info, `bar-${role}-${status}-${width}`);
       }
     }

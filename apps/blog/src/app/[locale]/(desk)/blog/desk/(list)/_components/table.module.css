@@ -360,7 +360,7 @@
 /* Where all the columns fit, the title has the first word on what is left (a laptop of 1440 px) */
 @media (width > 85em) {
   .cell[data-column='title'] {
-    min-width: calc(var(--space-9) * 3);
+    min-width: calc(var(--space-9) * 3.5);
   }
 
   .room .cell[data-cut]:not([data-sized]) {
@@ -407,6 +407,17 @@
   .cell[data-same],
   .table[data-usual] .cell[data-extra] {
     display: none;
+  }
+
+  /* Never seen: the names of all the states, one under another, with the room a pill has around them (modules/editor/post-state.module.css) */
+  .cell[data-states]::after {
+    content: attr(data-states);
+    display: block;
+    overflow: hidden;
+    height: 0;
+    padding-inline-start: calc(var(--space-2) + var(--space-4) + var(--space-1) + var(--space-3));
+    visibility: hidden;
+    white-space: pre;
   }
 
   .cell[data-column='end'] {

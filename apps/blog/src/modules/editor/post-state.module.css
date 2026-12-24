@@ -1,9 +1,5 @@
-/* The state, and beside or under it what is still to be done about it */
 .state {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
   max-width: 100%;
   /* No room under it for the tails of letters it does not have */
   vertical-align: middle;
@@ -11,6 +7,7 @@
 
 /* One anatomy for every state: an icon, a word, a soft surface, the same height. A pill, which no control of the desk is. Calm by default, as most of a list is published and that asks nothing of anybody */
 .badge {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -37,7 +34,7 @@
 
 /* The two that wait for somebody are the only ones with a colour under them */
 .badge[data-status='in_review'],
-.badge[data-pending] {
+.badge[data-status='changed'] {
   background: var(--color-warning-el);
   color: var(--color-warning-text);
 }

@@ -1056,13 +1056,62 @@ test.describe('the desk', () => {
       // Old, so it takes no other test's place among the newest posts that lists and related posts show
       await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now() - interval '10 years', first_published_at = now() - interval '10 years' where id = $1", [id, `pendiente-${id}`, revision]);
     });
-    const waits = deskRow(page, title).getByText(es.Desk.changed);
+    const waits = deskRow(page, title).getByText(es.Desk.status.changed, { exact: true });
     await page.goto('/es/blog/escritorio');
     await expect(deskRow(page, title).getByText(es.Desk.status.published, { exact: true })).toBeVisible();
     await expect(waits).toHaveCount(0);
     await withDb((db) => db.query('update posts set body = $2 where id = $1', [id, JSON.stringify({ type: 'doc', content: [paragraph('Otro texto.')] })]));
     await page.reload();
     await expect(waits).toBeVisible();
+    // It takes the place of the other, and the whole of it is heard, in the row's menu and, with a pointer, over the pill
+    await expect(deskRow(page, title).locator('[data-status]')).toHaveCount(1);
+    await expect(deskRow(page, title).getByRole('cell', { name: es.Desk.changedWhole })).toBeVisible();
+    if (!phone(info)) {
+      await waits.hover();
+      await expect(page.getByRole('tooltip')).toHaveText(es.Desk.changedWhole);
+      await page.mouse.move(0, 0);
+    }
+    const more = es.Desk.more.replace('{title}', title);
+    await page.getByRole('button', { name: more, exact: true }).click();
+    await expect(page.getByRole(phone(info) ? 'dialog' : 'menu', { name: more })).toContainText(es.Desk.changedWhole);
+  });
+
+  test('one pill in each row, whatever the state: no row is taller for it, and the pills are all as far from the next', async ({ page, baseURL }, info) => {
+    const { id, title, email } = await openPost(page, info, baseURL, 'ritmo');
+    await withDb((db) => db.query('delete from posts where id = $1', [id]));
+    const text = (word: string) => [paragraph(`${'palabra '.repeat(1095)}${word}`)];
+    const states = ['published', 'changed', 'changed', 'draft', 'in_review', 'unpublished', 'published'] as const;
+    for (const [index, state] of states.entries()) {
+      const post = await addPost(email, `${title} ${index}`, text('una'));
+      const at = `2020-05-${20 - index}T10:00:00-05:00`;
+      if (state === 'published' || state === 'changed') await publishAt(post, at);
+      else await withDb((db) => db.query('update posts set status = $2, updated_at = $3 where id = $1', [post, state, at]));
+      if (state === 'changed') await withDb((db) => db.query('update posts set body = $2 where id = $1', [post, JSON.stringify({ type: 'doc', content: text('otra') })]));
+    }
+    await page.goto('/es/blog/escritorio');
+    const rows = page.getByRole('row').filter({ has: page.getByRole('link') });
+    for (const width of phone(info) ? [320, 360, 375, 390, 430] : [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(rows).toHaveCount(states.length);
+      const seen = await rows.evaluateAll((all) =>
+        all.map((row) => {
+          const pills = [...row.querySelectorAll('[data-status]')].map((pill) => pill.getBoundingClientRect());
+
+          return { pills: pills.length, top: pills[0].top, bottom: pills[0].bottom, wide: pills[0].width, height: Math.round(row.getBoundingClientRect().height), words: Math.round(row.querySelector('[data-column="words"]')?.getBoundingClientRect().left ?? 0), cell: row.querySelector('[data-column="status"]')?.getBoundingClientRect().width ?? 0 };
+        }),
+      );
+      expect(seen.map(({ pills }) => pills), `one pill at ${width}`).toEqual(states.map(() => 1));
+      expect(new Set(seen.map(({ height }) => height)).size, `one height at ${width}: ${seen.map(({ height }) => height).join()}`).toBe(1);
+      const gaps = seen.slice(1).map(({ top }, index) => Math.round(top - seen[index].bottom));
+      expect(Math.max(...gaps) - Math.min(...gaps), `the same gap at ${width}: ${gaps.join()}`).toBeLessThanOrEqual(1);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(24);
+      expect(new Set(seen.map(({ words }) => words)).size, `what follows the state starts at one edge at ${width}`).toBe(1);
+      // The column is as wide as its longest pill, or as its header, and no more
+      if (!phone(info)) {
+        const header = await page.getByRole('columnheader', { name: es.Desk.look.columns.status, exact: true }).evaluate((each) => [...each.children].filter((child) => !child.hasAttribute('data-edge')).reduce((sum, child) => sum + child.getBoundingClientRect().width, 0));
+        expect(seen[0].cell, `the column at ${width}`).toBeLessThanOrEqual(Math.max(header, ...seen.map(({ wide }) => wide)) + 24);
+      }
+    }
   });
 
   test('one list with tabs, counts and a search; an editor sees every post, a contributor their own; the trash can be undone and empties itself after 30 days', async ({ page, request }, info) => {
