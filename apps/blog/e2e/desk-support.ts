@@ -65,6 +65,8 @@ export const caretAfter = async (page: Page, words: string) => {
 export const fromMore = async (page: Page, name: string) => {
   await page.getByRole('button', { name: es.Editor.actions.more }).click();
   await page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first().click();
+  // The menu or the sheet itself is gone before anything is asked of what it opened
+  await expect(page.getByRole('menu').or(page.getByRole('dialog', { name: es.Editor.actions.more }))).toHaveCount(0);
 };
 // A button of its own where there is room for the panel beside the text
 export const openProperties = async (page: Page) => {

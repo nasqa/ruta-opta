@@ -24,7 +24,9 @@ import { ImageWithdraw } from './image-withdraw';
 import { type InsertKeys, InsertMenu } from './insert-menu';
 import { LinkDialog } from './link-dialog';
 import { LinkMenu } from './link-menu';
+import { Notices } from './notices';
 import { ownKeys } from './own-keys';
+import { cleanPaste } from './paste';
 import { PhotoContext } from './photo-context';
 import { type UploadPhoto, createPhotoStore } from './photo-store';
 import styles from './post-editor.module.css';
@@ -119,6 +121,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<EditorError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [droppedSeen, setDroppedSeen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<'cover' | 'body'>('body');
   const insertKeys = useRef<InsertKeys>(null);
@@ -173,18 +176,11 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
 
         return true;
       },
-      // A picture of another page cannot come with its text: it is left out, and the person is told, never in silence
       transformPastedHTML: (html) => {
-        let lost = 0;
-        const kept = html.replace(/<img\b[^>]*>/gi, (tag) => {
-          const own = /\sdata-media-id="[0-9a-f-]{36}"/i.test(tag) || photos.get(/\ssrc="(blob:[^"]*)"/i.exec(tag)?.[1] ?? '') !== undefined;
-          if (!own) lost += 1;
+        const pasted = cleanPaste(html, (image) => image.matches('[data-media-id]') || photos.get(image.getAttribute('src') ?? '') !== undefined);
+        if (pasted.lostPhotos > 0) setNotice(t('pastedPhotos', { count: pasted.lostPhotos }));
 
-          return own ? tag : '';
-        });
-        if (lost > 0) setNotice(t('pastedPhotos', { count: lost }));
-
-        return kept;
+        return pasted.html;
       },
     },
     onUpdate: ({ editor: current }) => {
@@ -467,6 +463,16 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         </div>
       )}
 
+      <Notices
+        problem={shownProblem && open !== 'publish' ? t(`errors.${shownProblem}`) : null}
+        notice={notice ?? (autosave.droppedImages > 0 && !droppedSeen ? t('droppedPhotos', { count: autosave.droppedImages }) : null)}
+        onClose={() => {
+          setNotice(null);
+          setProblem(null);
+          setDroppedSeen(true);
+        }}
+      />
+
       <main className={styles.sheet}>
         {autosave.state === 'signedOut' && (
           <div role="alert" className={`${styles.alert} t-body-md`}>
@@ -491,23 +497,12 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             </span>
           </div>
         )}
-        {shownProblem && open !== 'publish' && (
-          <p role="alert" className={`${styles.alert} t-body-md`}>
-            {t(`errors.${shownProblem}`)}
-          </p>
-        )}
         {post.note && status === 'draft' && (
           <aside className={`${styles.note} t-body-md`} aria-label={t('returned')}>
             <p className="t-title">{t('returned')}</p>
             <p>{post.note}</p>
           </aside>
         )}
-        {(notice || autosave.droppedImages > 0) && (
-          <p role="status" className={`${styles.note} t-body-md`}>
-            {notice ?? t('droppedPhotos', { count: autosave.droppedImages })}
-          </p>
-        )}
-
         <SheetCover cover={cover} pending={pendingCover} store={photos} disabled={frozen} onPick={() => pick('cover')} onDrop={uploadCover} onAlt={(alt) => cover && setCover({ ...cover, alt })} onRemove={() => (pendingCover ? setPendingCover(null) : setCover(null))} />
         <button type="button" className={`${styles.label} t-overline`} onClick={() => openPanel('properties')}>
           {details.labels[0]?.name ?? t('addLabel')}

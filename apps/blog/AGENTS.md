@@ -75,6 +75,8 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - A command starts with `inText(editor)`: the focus goes back to the text in the same event (iOS opens its keyboard only then), and the command is one step of undo.
 - A toolbar's tool that would do nothing is `aria-disabled`, not `disabled`: a disabled button drops the focus. Its keys are `toolbar-keys.ts` (one tab stop, arrows, Escape to the text; Alt+F10 comes back).
 - Every shortcut is declared once, in `shortcuts.ts`: tooltips, menus and `aria-keyshortcuts` read it.
+- Pasted HTML goes through `paste.ts` before the schema reads it: Word's paragraphs become lists, comments, deleted words, trackers and styles go. It keeps no picture of another place and fetches none; the count goes to the writer in a notice. A new source gets a sample in `e2e/paste.spec.ts`, written by hand, never a real document.
+- What the screen has to say (`notices.tsx`) hangs under the bars, in sight from any line of a long post.
 - `e2e/desk-support.ts` opens a post in one call and reads what the server stored as an outline (`savedOutline`). The controls are tested in `e2e/text-tools.spec.ts`, a post's life in `editor.spec.ts`.
 
 ### What the editor's packages cost and why they are here
