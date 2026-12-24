@@ -453,7 +453,9 @@ test('withdrawing an image tombstones it, removes its bytes and its place in eve
   const kept = await makeUpload(db, storage, { owner: writer });
   const first = await makePost(db, { createdBy: writer, body: bodyWith(kept.id, asset.id) });
   const second = await makePost(db, { createdBy: writer, body: bodyWith(asset.id), coverMediaId: asset.id });
-  const before = (await db.select({ updatedAt: schema.posts.updatedAt }).from(schema.posts).where(eq(schema.posts.id, first.id)))[0].updatedAt;
+  // An hour ago: two writes can share a millisecond
+  const before = new Date(Date.now() - 3_600_000);
+  await db.update(schema.posts).set({ updatedAt: before }).where(eq(schema.posts.id, first.id));
 
   const result = await withdraw.withdrawImage(withdrawing(media), editor, { postId: first.id, mediaId: asset.id, reason: 'consent_withdrawn' });
   assert.deepEqual(result, { status: 'ok', republish: false });
