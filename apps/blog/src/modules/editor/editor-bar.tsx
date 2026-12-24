@@ -15,23 +15,28 @@ type Props = {
   // What is said beside the state: that everything is saved, how long the text is
   children?: ReactNode;
   actions: ReactNode;
+  // The rows under it that stay in view with it: the toolbar, the search
+  tools?: ReactNode;
 };
 
 // One row at every width: the way back, the state of the post and what can be done with it. On a phone the state and what is beside it are two short lines
-export const EditorBar = ({ back, onBack, status, children, actions }: Props) => {
+export const EditorBar = ({ back, onBack, status, children, actions, tools }: Props) => {
   const t = useTranslations('Editor');
 
   return (
-    <header className={styles.bar}>
-      <a className={`${styles.back} t-label`} href={back} aria-label={t('actions.back')} onClick={onBack}>
-        <IconChevronLeft size={iconSize} aria-hidden="true" />
-        <span className={styles.backName}>{t('actions.back')}</span>
-      </a>
-      <div className={styles.meta}>
-        <PostState status={status}>{t(`status.${status}`)}</PostState>
-        {children}
-      </div>
-      <span className={styles.end}>{actions}</span>
-    </header>
+    <div className={styles.top}>
+      <header className={styles.bar}>
+        <a className={`${styles.back} t-label`} href={back} aria-label={t('actions.back')} onClick={onBack}>
+          <IconChevronLeft size={iconSize} aria-hidden="true" />
+          <span className={styles.backName}>{t('actions.back')}</span>
+        </a>
+        <div className={styles.meta}>
+          <PostState status={status}>{t(`status.${status}`)}</PostState>
+          {children}
+        </div>
+        <span className={styles.end}>{actions}</span>
+      </header>
+      {tools}
+    </div>
   );
 };

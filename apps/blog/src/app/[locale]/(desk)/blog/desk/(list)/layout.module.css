@@ -11,6 +11,22 @@
   background: var(--color-surface-canvas);
 }
 
+/* The edge is there only while the page passes under the bar, as in the blog's header (site-header.module.css) */
+@supports (animation-timeline: scroll()) {
+  .bar {
+    border-bottom-color: transparent;
+    animation: edge var(--motion-effect) linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 var(--space-4);
+  }
+}
+
+@keyframes edge {
+  to {
+    border-bottom-color: var(--color-border-subtle);
+  }
+}
+
 .waiting {
   width: var(--space-9);
   height: var(--space-4);
