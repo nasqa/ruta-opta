@@ -12,6 +12,7 @@ import styles from './block-handle.module.css';
 import { blockIcons } from './block-icons';
 import { inText, spotBelow, textBlockAt, textBlocks, turnInto } from './blocks';
 import { iconSize, smallIcon } from './sheet';
+import sheet from './sheet.module.css';
 import { ShortcutKeys } from './shortcut-keys';
 import { hasShortcut } from './shortcuts';
 
@@ -182,8 +183,7 @@ export const BlockHandle = ({ editor, area, actions, keys }: Props) => {
           ))}
           {caret.kind && (
             <>
-              <Menu.Divider />
-              <Menu.Label>{t('turnInto')}</Menu.Label>
+              <Menu.Label className={sheet.apart}>{t('turnInto')}</Menu.Label>
               {textBlocks
                 .filter((kind) => kind !== caret.kind)
                 .map((kind) => {

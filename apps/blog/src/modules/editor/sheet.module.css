@@ -32,6 +32,11 @@
   margin-block-start: var(--space-5);
 }
 
+/* The same in a desktop's menu, whose rows are closer together */
+.apart {
+  margin-block-start: var(--space-3);
+}
+
 .item {
   display: flex;
   align-items: center;

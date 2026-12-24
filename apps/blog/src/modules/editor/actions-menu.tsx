@@ -2,7 +2,7 @@
 
 import { ActionIcon, Menu } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
-import { Fragment, type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { type Icon, Sheet, SheetItem, iconSize } from './sheet';
 import sheet from './sheet.module.css';
 import { ShortcutKeys } from './shortcut-keys';
@@ -11,7 +11,7 @@ import { useCompact } from './use-compact';
 
 export type Action = { id: string; icon: Icon; label: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; run: () => void };
 
-// Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by a line; `about` is
+// Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by space; `about` is
 // something to read under them
 export const ActionsMenu = ({ name, groups, about, variant = 'subtle' }: { name: string; groups: Action[][]; about?: ReactNode; variant?: 'subtle' | 'default' }) => {
   const compact = useCompact();
@@ -60,21 +60,15 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle' }: { name:
       <Menu.Target>{button}</Menu.Target>
       <Menu.Dropdown>
         {shown.map((group, index) => (
-          <Fragment key={group[0]?.id}>
-            {index > 0 && <Menu.Divider />}
+          <div key={group[0]?.id} role="group" className={index > 0 ? sheet.apart : undefined}>
             {group.map(({ id, icon: Icon, label, shortcut, off, danger, run }) => (
               <Menu.Item key={id} leftSection={<Icon size={iconSize} aria-hidden="true" />} rightSection={shortcut && <ShortcutKeys id={shortcut} />} disabled={off} color={danger ? 'red' : undefined} closeMenuOnClick={false} onClick={choose(run)}>
                 {label}
               </Menu.Item>
             ))}
-          </Fragment>
+          </div>
         ))}
-        {about && (
-          <>
-            <Menu.Divider />
-            <Menu.Label>{about}</Menu.Label>
-          </>
-        )}
+        {about && <Menu.Label className={sheet.apart}>{about}</Menu.Label>}
       </Menu.Dropdown>
     </Menu>
   );
