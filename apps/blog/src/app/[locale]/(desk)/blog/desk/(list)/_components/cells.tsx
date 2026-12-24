@@ -1,6 +1,6 @@
 import { Image, Tooltip } from '@mantine/core';
 import { IconPhoto } from '@tabler/icons-react';
-import { useFormatter } from 'next-intl';
+import { useFormatter, useLocale } from 'next-intl';
 import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
 import { type Said, spans } from './dates';
 import table from './table.module.css';
@@ -65,13 +65,17 @@ export const PostLink = ({ href, name, thumbnail }: { href: string; name: string
 // A date in the words of dates.ts, and the whole of it, with the hour, on hover and on focus
 export const When = ({ at, said, now }: { at: string; said: Said; now: Date }) => {
   const format = useFormatter();
+  // next-intl says the number of the days, and nobody says "1 day ago"
+  const days = new Intl.RelativeTimeFormat(useLocale(), { numeric: 'auto' });
   const date = new Date(at);
 
   return (
     <Tip label={format.dateTime(date, { dateStyle: 'full', timeStyle: 'short' })}>
       <time dateTime={at} tabIndex={0} className={table.when}>
         {'unit' in said
-          ? format.relativeTime(now.getTime() - said.ago * spans[said.unit], { now, unit: said.unit, style: 'short' })
+          ? said.unit === 'day'
+            ? days.format(-said.ago, 'day')
+            : format.relativeTime(now.getTime() - said.ago * spans[said.unit], { now, unit: said.unit, style: 'short' })
           : format.dateTime(date, { day: 'numeric', month: 'short', year: said.year ? 'numeric' : undefined })}
       </time>
     </Tip>

@@ -1,6 +1,7 @@
+/* Fixed, not sticky, where the page scrolls: with the scroll padding under it, a browser would scroll the page to show a link of a sticky bar that takes the focus */
 .bar {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: var(--mantine-z-index-app);
   display: flex;
   align-items: center;
@@ -55,7 +56,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  margin-block-start: var(--space-7);
   padding: var(--space-4) var(--space-inset-page) var(--space-9);
+}
+
+/* Nothing takes the focus behind the bar (WCAG 2.4.11), nor, on a phone, behind the button that writes (post-table.module.css) */
+:global(html):has(.shell) {
+  scroll-padding-block: calc(var(--space-7) + var(--space-2)) var(--space-9);
 }
 
 /* A desktop's desk is as tall and as wide as the window: the bar stays, and what is under it is scrolled in its own box. The list of posts scrolls only its rows
@@ -70,11 +77,13 @@
   }
 
   .bar {
+    position: relative;
     animation-timeline: --desk;
   }
 
   .main {
     overflow: auto;
+    margin-block-start: 0;
     padding-block-end: var(--space-3);
     scroll-timeline: --desk;
   }

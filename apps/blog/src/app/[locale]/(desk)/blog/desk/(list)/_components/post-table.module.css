@@ -58,6 +58,14 @@
   outline-offset: var(--focus-offset);
 }
 
+/* Forced colours drop the surface that says which one is chosen */
+@media (forced-colors: active) {
+  .tab[aria-pressed='true'] {
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+  }
+}
+
 /* The trash, and which posts are in sight */
 .foot {
   display: flex;

@@ -902,6 +902,23 @@ test.describe('the desk', () => {
     await page.goto('/es/blog/escritorio');
     await expect(page.getByRole('table')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+    // There, and at 200% of a laptop's screen, the focus that goes back up never stops behind the bar either
+    for (const [width, height] of [[1100, 450], [720, 450]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/es/blog/escritorio');
+      await page.getByRole('cell').getByRole('link').last().focus();
+      const behind: string[] = [];
+      for (let index = 0; index < 60; index += 1) {
+        await page.keyboard.press('Shift+Tab');
+        const hidden = await page.evaluate(() => {
+          const [focused, bar] = [document.activeElement as HTMLElement, document.querySelector('header') as HTMLElement];
+
+          return focused !== document.body && !bar.contains(focused) && focused.getBoundingClientRect().top < bar.getBoundingClientRect().bottom - 1 ? focused.outerHTML.slice(0, 80) : null;
+        });
+        if (hidden) behind.push(hidden);
+      }
+      expect(behind, `${width} by ${height}`).toEqual([]);
+    }
   });
 
   test('a date is said the way it is read, in the zone of the blog and the same in the server and the browser; what is cut or short says the whole by pointer and by keyboard, and only then', async ({ page, baseURL, browser }, info) => {
@@ -909,6 +926,8 @@ test.describe('the desk', () => {
     const long = `${title}: ${'una historia que no cabe en dos líneas de ninguna columna '.repeat(4)}`.trim();
     const near = await addPost(email, long);
     const old = await addPost(email, `Antigua de ${title}`);
+    const last = await addPost(email, `Ayer de ${title}`);
+    await withDb((db) => db.query("update posts set updated_at = (date_trunc('day', now() at time zone 'America/Bogota') - interval '2 hours') at time zone 'America/Bogota' where id = $1", [last]));
     await withDb((db) => db.query("update posts set updated_at = now() - interval '5 minutes 10 seconds' where id = $1", [near]));
     await publishAt(old, '2016-12-31T21:00:00-05:00');
     // A machine that is on another day: its own zone changes nothing, and React finds what the server drew
@@ -920,6 +939,7 @@ test.describe('the desk', () => {
     await other.goto('/es/blog/escritorio');
     const row = (name: string) => deskRow(other, name);
     await expect(row(long).locator('[data-column="updated"]')).toHaveText('hace 5 min');
+    await expect(row(`Ayer de ${title}`).locator('[data-column="updated"]')).toHaveText('ayer');
     await expect(row(`Antigua de ${title}`).locator('[data-column="updated"]')).toHaveText('31 dic 2016');
     await expect(row(`Antigua de ${title}`).locator('[data-column="published"] time')).toHaveText('31 dic 2016');
     expect(errors).toEqual([]);

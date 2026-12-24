@@ -24,6 +24,19 @@
   outline-offset: var(--focus-offset);
 }
 
+/* Forced colours paint the transparent edges: only the section one is in keeps its line */
+@media (forced-colors: active) {
+  .link:not([aria-current]) {
+    padding-block: calc(var(--space-2) + var(--border-width-state));
+    border: 0;
+  }
+
+  .link[aria-current] {
+    padding-block-start: calc(var(--space-2) + var(--border-width-state));
+    border-block-start: 0;
+  }
+}
+
 /* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
 @media (max-width: 48em), (pointer: coarse) {
   .link {
