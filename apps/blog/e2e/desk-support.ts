@@ -66,6 +66,9 @@ export const caretAfter = async (page: Page, words: string) => {
 // An entry of the bar's "…": a menu on a desktop, a sheet on a phone
 export const fromMore = async (page: Page, name: string) => {
   await page.getByRole('button', { name: es.Editor.actions.more }).click();
+  // Open and still: a click that is tried again while the menu grows scrolls the page, and the menu leaves with its row
+  await expect(page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState !== 'finished').length)).toBe(0);
   await page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first().click();
   // The menu or the sheet itself is gone before anything is asked of what it opened
   await expect(page.getByRole('menu').or(page.getByRole('dialog', { name: es.Editor.actions.more }))).toHaveCount(0);

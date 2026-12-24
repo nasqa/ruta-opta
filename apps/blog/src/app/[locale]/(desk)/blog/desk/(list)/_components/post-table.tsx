@@ -47,6 +47,8 @@ export const PostTable = ({ items: initial, trash: initialTrash, links, justTras
   const wanted = plain(search.trim());
   const found = items.filter((item) => plain([item.title, item.label ?? '', ...item.bylines].join(' ')).includes(wanted));
   const shown = found.filter((item) => inTab(item, tab));
+  // Whoever sees only what is theirs reads one name on every row: a phone keeps the line for the rest
+  const oneAuthor = new Set(items.map(({ bylines }) => bylines.join())).size < 2;
 
   const settle = async <Result extends { status: string }>(action: Promise<Result>) => {
     setProblem(false);
@@ -137,7 +139,7 @@ export const PostTable = ({ items: initial, trash: initialTrash, links, justTras
                 setShowTrash(false);
               }}
             >
-              {t('tab', { name: t(`tabs.${each}`), count: found.filter((item) => inTab(item, each)).length })}
+              {t.rich('tab', { name: t(`tabs.${each}`), count: found.filter((item) => inTab(item, each)).length, number: (count) => <span className={styles.count}>{count}</span> })}
             </button>
           ))}
         </div>
@@ -176,7 +178,7 @@ export const PostTable = ({ items: initial, trash: initialTrash, links, justTras
                   <time className={styles.quiet} dateTime={item.updatedAt}>
                     {format.dateTime(new Date(item.updatedAt), { day: 'numeric', month: 'short', year: 'numeric' })}
                   </time>
-                  <span className={`${styles.quiet} ${styles.author}`}>{item.bylines.join(', ')}</span>
+                  <span className={`${styles.quiet} ${styles.author}`} data-same={oneAuthor || undefined}>{item.bylines.join(', ')}</span>
                   </span>
                   {/* The cover, for the eye: the title beside it is the link and says what it is. A plain img, as the address is private and never optimised */}
                   {item.thumbnail && <Image className={styles.thumbnail} src={item.thumbnail} alt="" loading="lazy" />}

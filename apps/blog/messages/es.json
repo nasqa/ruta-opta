@@ -63,7 +63,7 @@
     "write": "Escribir",
     "writeHint": "Atajo: N",
     "filter": "Mostrar",
-    "tab": "{name} {count}",
+    "tab": "{name} <number>{count}</number>",
     "tabs": {
       "all": "Todas",
       "drafts": "Borradores",

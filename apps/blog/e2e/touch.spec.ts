@@ -87,6 +87,33 @@ test('the desk and the team', async ({ page }, info) => {
   expect(whole).toBeGreaterThanOrEqual(5);
   expect((await page.getByRole('group', { name: es.Desk.filter }).boundingBox())?.height).toBeLessThan(60);
   await fits(page, info, 'desk-full');
+  // Every filter whole and in sight, and every name whole, on the narrowest phone too: long names, a cover beside the title, and each state
+  const names = ['María Fernanda Castiblanco Rodríguez', 'Juan Sebastián de la Hoz Villamizar'];
+  await withDb(async (db) => {
+    const authors = await Promise.all(names.map(async (name) => String((await db.query("insert into authors (id, handle, display_name) values (gen_random_uuid(), 'n' || substr(md5(random()::text), 1, 12), $1) returning id", [name])).rows[0].id)));
+    const { rows: posts } = await db.query("select p.id, p.created_by_id from posts p join users u on u.id = p.created_by_id where u.email = $1 and p.title like 'Una entrada con%' order by p.title", [email]);
+    const states = ['draft', 'in_review', 'unpublished', 'draft'];
+    for (const [index, state] of states.entries()) {
+      const media = await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) values (gen_random_uuid(), $1, $2, 'upload', 'ready', $3, 640, 480) returning id", [posts[index].created_by_id, posts[index].id, JSON.stringify([{ key: 'staged/none/640.webp', width: 640, height: 480, format: 'webp', bytes: 1 }])]);
+      await db.query("update posts set status = $2, cover_media_id = $3, cover_alt = 'Un camino', draft_taxonomy = jsonb_set(draft_taxonomy, '{authorIds}', jsonb_build_array($4::text)) where id = $1", [posts[index].id, state, media.rows[0].id, authors[index % 2]]);
+    }
+  });
+  const inside = (boxes: Element[]) =>
+    boxes.map((element) => {
+      const box = element.getBoundingClientRect();
+
+      return { text: element.textContent, whole: box.left >= 0 && box.right <= window.innerWidth && element.scrollWidth <= element.clientWidth + 1 && getComputedStyle(element).textOverflow !== 'ellipsis', wide: box.width > 40 };
+    });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.reload();
+    for (const name of names) await expect(page.getByRole('listitem').getByText(name, { exact: true }).first()).toBeVisible();
+    const filters = await page.getByRole('group', { name: es.Desk.filter }).getByRole('button').evaluateAll(inside);
+    expect(filters).toHaveLength(4);
+    expect(filters.filter(({ whole }) => !whole), `filters at ${width}`).toEqual([]);
+    for (const name of names) expect((await page.getByRole('listitem').getByText(name, { exact: true }).evaluateAll(inside)).filter(({ whole, wide }) => !whole || !wide), `names at ${width}`).toEqual([]);
+    await fits(page, info, `desk-${width}`);
+  }
   if (size) await page.setViewportSize(size);
   await page.getByRole('button', { name: es.Desk.more.replace('{title}', 'Un borrador para la papelera') }).click();
   await fits(page, info, 'desk-row');
