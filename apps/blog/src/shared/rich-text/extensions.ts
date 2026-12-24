@@ -38,7 +38,6 @@ export const richTextExtensions = [
     heading: { levels: headingLevels },
     code: false,
     codeBlock: false,
-    strike: false,
     underline: false,
     link: {
       openOnClick: false,

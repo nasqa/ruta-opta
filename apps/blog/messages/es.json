@@ -436,6 +436,7 @@
       "noStyle": "Estilo",
       "bold": "Negrita",
       "italic": "Cursiva",
+      "strike": "Tachado",
       "link": "Enlace",
       "bullets": "Lista",
       "numbers": "Lista numerada",

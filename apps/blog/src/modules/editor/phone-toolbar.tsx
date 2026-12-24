@@ -20,7 +20,7 @@ import { type ToolId, useTools } from './use-tools';
 type Props = { editor: Editor; actions: Action[]; onLink: () => void; onPhoto: () => void };
 
 const inRow: ToolId[] = ['bold', 'italic', 'link', 'undo', 'redo'];
-const inSheet: ToolId[] = ['outdent', 'indent', 'clear'];
+const inSheet: ToolId[] = ['strike', 'outdent', 'indent', 'clear'];
 
 // Docked above the keyboard on a small screen: the system's selection menu owns the text a person selects there, so a menu over it would fight it. Seven buttons,
 // what 320 px hold at a thumb's size: nothing is off the edge, and the two sheets have everything else with its name
@@ -70,7 +70,7 @@ export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
         </div>
         <div className={`${sheet.list} ${sheet.divided}`}>
           {inSheet.map((id) => (
-            <SheetItem key={id} icon={tools[id].icon} label={t(id)} off={tools[id].off} onClick={choose(tools[id].run)} />
+            <SheetItem key={id} icon={tools[id].icon} label={t(id)} pressed={tools[id].pressed} off={tools[id].off} onClick={choose(tools[id].run)} />
           ))}
         </div>
         <div className={`${sheet.grid} ${sheet.divided}`}>

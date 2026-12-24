@@ -84,6 +84,7 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - A module's `index.ts` can export the whole editor beside a menu because `package.json` declares `sideEffects`: only what a page uses reaches it (without it, the list of posts carried 200 KB of Tiptap). A file imported only for what it does when loaded, other than a stylesheet, would have to be named there.
 - What must outlive the editor ("Tu entrada está publicada") waits in a store outside it (`published-news.ts`): a Server Action that refreshes the route draws another editor when the post was born on the blank sheet or was published from its review.
 - What the screen has to say (`notices.tsx`) hangs under the bars, in sight from any line of a long post.
+- A format of the text is in one place for everybody (`shared/rich-text/extensions.ts`): the editor writes it, `validate.ts` lets it through and `post-body.tsx` draws it. Taking one out later breaks the posts that use it. `tests/blog-rich-text.test.mjs` holds how a body of the first schema is drawn, letter by letter, and `e2e/formats.spec.ts` follows each later format from the toolbar to the reader.
 - `e2e/desk-support.ts` opens a post in one call and waits for what the server stored, as an outline (`expectOutline`). The controls are tested in `e2e/text-tools.spec.ts`, a post's life in `editor.spec.ts`.
 
 ### What the editor's packages cost and why they are here

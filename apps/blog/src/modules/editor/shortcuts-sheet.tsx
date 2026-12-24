@@ -7,7 +7,7 @@ import type { ShortcutId } from './shortcuts';
 import styles from './shortcuts-sheet.module.css';
 
 const groups: { id: 'text' | 'kinds' | 'blocks' | 'rest'; keys: ShortcutId[] }[] = [
-  { id: 'text', keys: ['bold', 'italic', 'link', 'clear', 'undo', 'redo'] },
+  { id: 'text', keys: ['bold', 'italic', 'strike', 'link', 'clear', 'undo', 'redo'] },
   { id: 'kinds', keys: ['text', 'h2', 'h3', 'bullets', 'numbers', 'quote', 'indent', 'outdent'] },
   { id: 'blocks', keys: ['moveUp', 'moveDown', 'duplicate', 'block'] },
   { id: 'rest', keys: ['find', 'toolbar', 'help'] },

@@ -5,6 +5,7 @@ export const shortcuts = {
   redo: 'Mod-Shift-z',
   bold: 'Mod-b',
   italic: 'Mod-i',
+  strike: 'Mod-Shift-x',
   link: 'Mod-k',
   clear: 'Mod-\\',
   text: 'Mod-Alt-0',

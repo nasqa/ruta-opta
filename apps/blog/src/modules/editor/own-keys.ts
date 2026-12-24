@@ -12,6 +12,7 @@ const own = {
   bullets: shortcuts.bullets,
   numbers: shortcuts.numbers,
   quote: shortcuts.quote,
+  strike: shortcuts.strike,
   link: shortcuts.link,
   clear: shortcuts.clear,
   toolbar: shortcuts.toolbar,

@@ -243,7 +243,8 @@ test('every key on the list of shortcuts does what the list says', async ({ page
   await bodyOf(page).getByText('Uno').dblclick();
   await press('bold');
   await press('italic');
-  await expectOutline(title, ['<italic><bold>Uno</bold></italic>', 'ol(Dos, Tres, Tres)']);
+  await press('strike');
+  await expectOutline(title, ['<strike><italic><bold>Uno</bold></italic></strike>', 'ol(Dos, Tres, Tres)']);
   await press('clear');
   await expectOutline(title, ['Uno', 'ol(Dos, Tres, Tres)']);
   for (const [id, opened] of [
@@ -262,7 +263,7 @@ test('every key on the list of shortcuts does what the list says', async ({ page
   }
   await press('toolbar');
   await expect(page.locator('[data-tool]:focus')).toHaveCount(1);
-  for (const id of ['bold', 'italic', 'clear', 'toolbar']) done.add(id);
+  for (const id of ['bold', 'italic', 'strike', 'clear', 'toolbar']) done.add(id);
   expect([...done].sort()).toEqual(Object.keys(shortcuts).sort());
 });
 

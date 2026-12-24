@@ -21,7 +21,7 @@ type Props = { editor: Editor; onLink: () => void; onPhoto: () => void };
 // In reading order. When the room runs out the last ones go into "Más formato" first; the style picker and the button that adds something always stay
 const groups: { id: string; tools: ToolId[] }[] = [
   { id: 'history', tools: ['undo', 'redo'] },
-  { id: 'marks', tools: ['bold', 'italic', 'link'] },
+  { id: 'marks', tools: ['bold', 'italic', 'strike', 'link'] },
   { id: 'lists', tools: ['bullets', 'numbers', 'outdent', 'indent'] },
   { id: 'extras', tools: ['photo', 'clear'] },
 ];

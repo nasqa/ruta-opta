@@ -1,0 +1,61 @@
+import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
+import es from '../messages/es.json';
+import { caretAfter, expectOutline, openPost, paragraph } from './desk-support';
+import { bodyOf, wcagViolations } from './support';
+
+// The formats that came after the first ones: each is made with the toolbar a writer has at hand, read back from the database (so it passed the server's validator), and
+// looked at as a reader gets it
+const compact = (info: TestInfo) => info.project.name !== 'editor-desktop';
+
+// A tool by its name: in the bar where there is room, in the phone's sheet of styles
+const useTool = async (page: Page, info: TestInfo, name: string) => {
+  if (!compact(info)) return page.getByRole('toolbar').getByRole('button', { name, exact: true }).click();
+  await page.locator('[data-tool="style"]').click();
+  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+const selectWord = async (page: Page, word: string) => {
+  const box = await bodyOf(page).evaluate((body, wanted) => {
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(wanted) ?? -1;
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + wanted.length);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      return true;
+    }
+    return false;
+  }, word);
+  expect(box).toBe(true);
+};
+// The reader's own renderer, on the private preview of the post, in light and in dark
+const asReader = async (page: Page, id: string, check: (text: Locator) => Promise<void>) => {
+  await page.goto(`/es/blog/escritorio/${id}/vista-previa`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await check(page.getByRole('main'));
+  for (const colorScheme of ['light', 'dark'] as const) {
+    // Loaded again: a button half way from one colour to the other is neither
+    await page.emulateMedia({ colorScheme });
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect((await wcagViolations(page)).map(({ id: rule, nodes }) => [rule, nodes.map((node) => node.target.join(' '))]), colorScheme).toEqual([]);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+};
+
+test('struck text', async ({ page, baseURL }, info) => {
+  const { id, title } = await openPost(page, info, baseURL, 'tachado', [paragraph('Son tres cuatro veredas')]);
+  await caretAfter(page, 'veredas');
+  await selectWord(page, 'tres');
+  await useTool(page, info, es.Editor.tools.strike);
+  await expectOutline(title, ['Son <strike>tres</strike> cuatro veredas']);
+  await caretAfter(page, 'veredas');
+  await page.keyboard.type(' y ~~dos~~');
+  await expectOutline(title, ['Son <strike>tres</strike> cuatro veredas y <strike>dos</strike>']);
+  await asReader(page, id, async (text) => {
+    await expect(text.locator('s')).toHaveText(['tres', 'dos']);
+  });
+});

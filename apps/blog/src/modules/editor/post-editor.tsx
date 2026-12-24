@@ -11,7 +11,7 @@ import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useE
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
 import { type Action, ActionsMenu } from './actions-menu';
 import { BlockHandle, type HandleKeys } from './block-handle';
-import { type TextBlock, clearFormatting, edgeNear, placeBlocks, toggleKind } from './blocks';
+import { type TextBlock, clearFormatting, edgeNear, inText, placeBlocks, toggleKind } from './blocks';
 import { plainBody } from './body-images';
 import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
@@ -162,6 +162,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     bullets: kind('bullets'),
     numbers: kind('numbers'),
     quote: kind('quote'),
+    strike: () => editor && inText(editor).toggleStrike().run(),
     link: () => setOpen('link'),
     clear: () => editor && clearFormatting(editor),
     indent: () => editor?.chain().sinkListItem('listItem').run(),
