@@ -35,7 +35,8 @@ const noticeTime = 6000;
 // Runs while the HTML parses, before anything of the list is painted. The server drew the list as it comes, because it cannot know what this browser kept: when
 // something is kept, the list waits out of sight for the moment React learns it, so it is seen once, as the writer left it, and nothing moves afterwards. The
 // room it takes is already there. Nothing is kept for most people, and for them, as without JavaScript, the server's list is the list
-const waitScript = `try{if(localStorage.getItem(${JSON.stringify(viewKey)}))document.currentScript.parentElement.dataset.waits=''}catch{}`;
+// It waits three seconds at most: if the page's scripts never come, the list is shown as the server drew it, and every post is still a link
+const waitScript = `try{if(localStorage.getItem(${JSON.stringify(viewKey)})){const d=document.currentScript.parentElement.dataset;d.waits='';setTimeout(()=>{delete d.waits},3000)}}catch{}`;
 const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const inTab = (item: DeskItem, tab: Tab) => tabs[tab] === null || tabs[tab].some((status) => status === item.status);
 

@@ -515,6 +515,14 @@ test.describe('the desk', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a kept view never leaves the list hidden: without the page\'s scripts it is shown as the server drew it', async ({ page, baseURL }, info) => {
+    const { title } = await openPost(page, info, baseURL, 'sin-scripts');
+    await page.evaluate(() => localStorage.setItem('ruta-opta.desk-view', '{}'));
+    await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+    await page.goto('/es/blog/escritorio');
+    await expect(deskRow(page, title).getByRole('link', { name: title })).toBeVisible({ timeout: 10_000 });
+  });
+
   test('a published post says that it has something its readers do not see yet, and stops saying it when it has not', async ({ page, baseURL }, info) => {
     const { id, title } = await openPost(page, info, baseURL, 'pendiente', undefined, 'editor');
     await withDb(async (db) => {
