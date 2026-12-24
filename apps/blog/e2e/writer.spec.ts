@@ -326,7 +326,8 @@ test.describe('the desk', () => {
       await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) values ($1, $2, $3, 'upload', 'ready', $4, 640, 480)", [mediaId, await userIdOf(email), id, JSON.stringify([{ key, width: 640, height: 480, format: 'webp', bytes: 1 }])]);
       const revision = randomUUID();
       await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, 'Un resumen.', body, format, draft_taxonomy from posts where id = $1", [id, revision]);
-      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now(), first_published_at = now(), cover_media_id = $4, cover_alt = 'Un camino' where id = $1", [id, slug, revision, mediaId]);
+      // Old, so it takes no other test's place among the newest posts that lists and related posts show
+      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now() - interval '10 years', first_published_at = now() - interval '10 years', cover_media_id = $4, cover_alt = 'Un camino' where id = $1", [id, slug, revision, mediaId]);
     });
     await page.goto('/es/blog/escritorio');
     const row = deskRow(page, title).filter({ has: page.locator('img') });
@@ -420,7 +421,8 @@ test.describe('the desk', () => {
     await withDb(async (db) => {
       const revision = randomUUID();
       await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, summary, body, format, draft_taxonomy from posts where id = $1", [id, revision]);
-      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now(), first_published_at = now() where id = $1", [id, `pendiente-${id}`, revision]);
+      // Old, so it takes no other test's place among the newest posts that lists and related posts show
+      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now() - interval '10 years', first_published_at = now() - interval '10 years' where id = $1", [id, `pendiente-${id}`, revision]);
     });
     const waits = deskRow(page, title).getByText(es.Desk.changed);
     await page.goto('/es/blog/escritorio');
