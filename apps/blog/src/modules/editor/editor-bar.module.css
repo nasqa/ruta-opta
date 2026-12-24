@@ -49,6 +49,7 @@
 /* A small square says the state by its fill; the word beside it says it to everyone */
 .status::before {
   content: '';
+  flex: none;
   width: var(--space-2);
   height: var(--space-2);
   border: var(--border-width-hairline) solid currentcolor;
@@ -105,6 +106,15 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0;
+  }
+
+  /* The words that say it is not saved are enough where the line is short */
+  .more {
+    display: none;
+  }
+
+  .status {
+    gap: var(--space-1);
   }
 
   .meta > * {

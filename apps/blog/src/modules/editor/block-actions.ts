@@ -20,6 +20,19 @@ export const blockAt = (doc: Node, pos: number): NodeRange | null => {
   return inside.blockRange(inside, holdsBlocks);
 };
 
+// What the labels call it
+export type What = 'paragraph' | 'heading' | 'blockquote' | 'callout' | 'table' | 'image' | 'horizontalRule' | 'list' | 'item' | 'task' | 'several';
+const named: What[] = ['heading', 'blockquote', 'callout', 'table', 'image', 'horizontalRule'];
+export const whatIs = (range: NodeRange | null): What => {
+  if (!range) return 'paragraph';
+  if (range.endIndex - range.startIndex > 1) return 'several';
+  const node = range.parent.child(range.startIndex);
+  if (isList(node)) return 'list';
+  if (isList(range.parent)) return node.type.name === 'taskItem' ? 'task' : 'item';
+
+  return named.find((name) => name === node.type.name) ?? 'paragraph';
+};
+
 export type Direction = 'up' | 'down';
 
 // The empty line the editor keeps at the end is a place to go on writing, not something to jump over

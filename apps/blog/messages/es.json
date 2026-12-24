@@ -453,7 +453,9 @@
       "clear": "Quitar formato",
       "add": "Añadir",
       "more": "Más herramientas",
-      "styleTitle": "Estilo del texto"
+      "styleTitle": "Estilo del texto",
+      "format": "Formato",
+      "place": "Mover y copiar"
     },
     "blocks": {
       "text": "Texto",
@@ -497,14 +499,28 @@
     "block": {
       "menu": "Mover o cambiar este bloque",
       "turnInto": "Convertir en",
-      "moveUp": "Subir",
-      "moveDown": "Bajar",
-      "duplicate": "Duplicar",
-      "delete": "Eliminar",
+      "moveUp": "Mover {what} arriba",
+      "moveDown": "Mover {what} abajo",
+      "duplicate": "Duplicar {what}",
+      "delete": "Eliminar {what}",
       "moved": "{direction, select, up {Subido} other {Bajado}}. Posición {at} de {total}.",
       "duplicated": "Duplicado.",
       "deleted": "Eliminado.",
-      "edge": "No se puede mover más."
+      "edge": "No se puede mover más.",
+      "what": {
+        "paragraph": "párrafo",
+        "heading": "subtítulo",
+        "blockquote": "cita",
+        "callout": "recuadro",
+        "table": "tabla",
+        "image": "foto",
+        "horizontalRule": "separador",
+        "list": "lista",
+        "item": "punto",
+        "several": "selección",
+        "task": "tarea",
+        "any": "bloque"
+      }
     },
     "keys": {
       "mac": {
@@ -663,7 +679,7 @@
       "saved": "Guardado",
       "saving": "Guardando…",
       "unsaved": "Guardando…",
-      "failed": "Sin guardar. Reintentando…",
+      "failed": "Sin guardar. <more>Reintentando…</more>",
       "conflict": "Sin guardar",
       "signedOut": "Sin guardar",
       "trashed": "Sin guardar"
@@ -688,7 +704,12 @@
       "trash": "Mover a la papelera",
       "more": "Más acciones",
       "illustrations": "Ilustraciones",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "short": {
+        "publish": "Publicar",
+        "submit": "Enviar",
+        "view": "Ver"
+      }
     },
     "publish": {
       "missingTitle": "Antes de seguir",
@@ -793,7 +814,12 @@
       "header": "Títulos en la primera fila",
       "deleteRow": "Eliminar fila",
       "deleteColumn": "Eliminar columna",
-      "deleteTable": "Eliminar tabla"
+      "deleteTable": "Eliminar tabla",
+      "groups": {
+        "row": "Fila",
+        "column": "Columna",
+        "table": "Tabla"
+      }
     }
   },
   "Byline": {

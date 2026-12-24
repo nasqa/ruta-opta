@@ -21,7 +21,7 @@ export const ShortcutsSheet = ({ opened, onClose }: { opened: boolean; onClose: 
   const block = useTranslations('Editor.block');
   const nameOf = (id: ShortcutId) => {
     if (id === 'text' || id === 'h2' || id === 'h3' || id === 'bullets' || id === 'numbers' || id === 'tasks' || id === 'quote') return blocks(id);
-    if (id === 'moveUp' || id === 'moveDown' || id === 'duplicate') return block(id);
+    if (id === 'moveUp' || id === 'moveDown' || id === 'duplicate') return block(id, { what: block('what.any') });
     if (id === 'block' || id === 'find' || id === 'toolbar' || id === 'help') return t(id);
 
     return tools(id);

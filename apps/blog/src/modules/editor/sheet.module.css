@@ -13,6 +13,16 @@
   gap: var(--space-2);
 }
 
+.group + .group {
+  margin-block-start: var(--space-4);
+}
+
+.heading {
+  margin: 0;
+  margin-block-end: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
 .list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

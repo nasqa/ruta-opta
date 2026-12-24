@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { insertable } from '../src/modules/editor/blocks';
 import { type ShortcutId, shortcuts } from '../src/modules/editor/shortcuts';
 import es from '../messages/es.json';
-import { addFromSheet, caretAfter, describe, expectOutline, fromMore, openPost, openProperties, paragraph } from './desk-support';
+import { blockLabel, addFromSheet, caretAfter, describe, expectOutline, fromMore, openPost, openProperties, paragraph } from './desk-support';
 import { bodyOf, dropFile, photo, serveMedia } from './support';
 
 // What a writer does to the text: the toolbar, the menus, the keys. What a whole post goes through is in editor.spec.ts
@@ -145,7 +145,7 @@ test.describe('blocks', () => {
     // The keys are the menu's once the focus has left the text
     await expect(bodyOf(page)).not.toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitem', { name: es.Editor.block.moveUp })).toBeFocused();
+    await expect(page.getByRole('menuitem', { name: blockLabel('moveUp', 'paragraph') })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(bodyOf(page)).toBeFocused();
     await page.keyboard.press('Alt+Enter');
@@ -153,7 +153,7 @@ test.describe('blocks', () => {
     await expect(bodyOf(page)).toBeFocused();
     await expectOutline(title, ['Uno', 'Tres', 'quote(Tres!)', 'Dos']);
     await page.keyboard.press('Alt+Enter');
-    await page.getByRole('menuitem', { name: es.Editor.block.delete }).click();
+    await page.getByRole('menuitem', { name: blockLabel('delete', 'blockquote') }).click();
     await expectOutline(title, ['Uno', 'Tres', 'Dos']);
   });
 
@@ -195,11 +195,11 @@ test.describe('blocks', () => {
       await expect(bodyOf(page)).toBeFocused();
     };
     await caretAfter(page, 'Dos');
-    await choose(es.Editor.block.moveUp);
+    await choose(blockLabel('moveUp', 'paragraph'));
     await choose(es.Editor.blocks.h2);
-    await choose(es.Editor.block.duplicate);
+    await choose(blockLabel('duplicate', 'heading'));
     await expectOutline(title, ['h2 Dos', 'h2 Dos', 'Uno']);
-    await choose(es.Editor.block.delete);
+    await choose(blockLabel('delete', 'heading'));
     // Typed at the edge of the screen, the "/" list is whole on it
     await caretAfter(page, 'Uno');
     await page.keyboard.type(' y otro texto más largo /');
@@ -265,6 +265,8 @@ test('every key on the list of shortcuts does what the list says', async ({ page
     done.add(id);
     await expect(opened, id).toBeVisible();
     await expect(bodyOf(page)).not.toBeFocused();
+    // Words, and never the key of a message or a value that was not given
+    await expect(opened, id).not.toContainText(/Editor\.|[{}]/);
     await page.keyboard.press('Escape');
     await expect(opened, id).toHaveCount(0);
     await expect(bodyOf(page), id).toBeFocused();
@@ -332,11 +334,11 @@ test('a photo goes up, is copied and is taken out from its own menu, with no dra
   };
   const start = await outlineNow();
   const at = start.indexOf('foto');
-  await menu(at === 0 ? es.Editor.block.moveDown : es.Editor.block.moveUp);
+  await menu(blockLabel(at === 0 ? 'moveDown' : 'moveUp', 'image'));
   await expect.poll(outlineNow).not.toEqual(start);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(outlineNow).toEqual(start);
-  await menu(es.Editor.block.duplicate);
+  await menu(blockLabel('duplicate', 'image'));
   await expect.poll(async () => (await outlineNow()).filter((block) => block === 'foto').length).toBe(2);
   await menu(es.Editor.photo.remove);
   await expectOutline(title, start.map((block) => (block === 'foto' ? 'image' : (block ?? ''))));

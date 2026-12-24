@@ -10,6 +10,7 @@ import { blockIcons } from './block-icons';
 import { type Insertable, insertBlock, insertable, textBlocks } from './blocks';
 import { iconSize } from './sheet';
 import { ShortcutKeys } from './shortcut-keys';
+import { tableGroups } from './table-actions';
 import { hasShortcut } from './shortcuts';
 import { ToolButton, keepFocus } from './tool-button';
 import styles from './toolbar.module.css';
@@ -78,11 +79,19 @@ export const DeskToolbar = ({ editor, onLink, onPhoto }: Props) => {
               </Menu.Target>
               <Menu.Dropdown>
                 {/* In a cell there are no styles to choose: what is useful there is the table's own */}
-                {table?.map(({ id, icon: Icon, danger, run }) => (
-                  <Menu.Item key={id} leftSection={<Icon size={iconSize} aria-hidden="true" />} color={danger ? 'red' : undefined} onClick={run}>
-                    {tableNames(id)}
-                  </Menu.Item>
-                ))}
+                {table &&
+                  tableGroups.map((group) => (
+                    <Fragment key={group}>
+                      <Menu.Label>{tableNames(`groups.${group}`)}</Menu.Label>
+                      {table
+                        .filter((action) => action.group === group)
+                        .map(({ id, icon: Icon, danger, off, run }) => (
+                          <Menu.Item key={id} leftSection={<Icon size={iconSize} aria-hidden="true" />} color={danger ? 'red' : undefined} disabled={off} onClick={run}>
+                            {tableNames(id)}
+                          </Menu.Item>
+                        ))}
+                    </Fragment>
+                  ))}
                 {!table && <Menu.RadioGroup value={block ?? ''}>
                   {textBlocks.map((kind) => (
                     <Menu.RadioItem key={kind} value={kind} closeMenuOnClick rightSection={hasShortcut(kind) && <ShortcutKeys id={kind} />} onClick={() => turnInto(kind)}>

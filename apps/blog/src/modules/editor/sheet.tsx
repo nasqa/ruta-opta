@@ -2,7 +2,7 @@
 
 import { Drawer, Modal } from '@mantine/core';
 import type { IconBold } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import styles from './sheet.module.css';
 import { useCompact } from './use-compact';
 
@@ -19,6 +19,22 @@ export const Sheet = ({ opened, onClose, title, children, returnFocus = true, si
   const shared = { opened, onClose, title, returnFocus, children };
 
   return compact ? <Drawer {...shared} position="bottom" classNames={{ content: styles.content }} /> : <Modal {...shared} centered size={size} />;
+};
+
+// Entries that go together, two to a row, under the name they share
+export const SheetGroup = ({ title, children }: { title?: string; children: ReactNode }) => {
+  const id = useId();
+
+  return (
+    <div role={title && 'group'} aria-labelledby={title && id} className={styles.group}>
+      {title && (
+        <h3 id={id} className={`${styles.heading} t-label`}>
+          {title}
+        </h3>
+      )}
+      <div className={styles.grid}>{children}</div>
+    </div>
+  );
 };
 
 type ItemProps = { icon: Icon; label: string; pressed?: boolean; off?: boolean; danger?: boolean; onClick: () => void };
