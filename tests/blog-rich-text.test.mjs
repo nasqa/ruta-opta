@@ -61,6 +61,13 @@ test('struck text is said to no longer hold, not only drawn with a line', () => 
   refused(doc(paragraph(text('x', { type: 'strike', attrs: { color: 'red' } }))), /unknown attribute on mark "strike"/);
 });
 
+test('highlighted text has one colour, so it carries nothing', () => {
+  const body = doc(paragraph(text('Son '), text('tres', { type: 'bold' }, { type: 'highlight' })));
+  assert.ok(parseRichText(body).ok);
+  assert.match(draw(body), /<mark>.*tres.*<\/mark>/);
+  refused(doc(paragraph(text('x', { type: 'highlight', attrs: { color: 'red' } }))), /unknown attribute on mark "highlight"/);
+});
+
 test('what the editor serializes for a link (target, rel and class declared) passes', () => {
   assert.ok(parseRichText(doc(paragraph(text('x', link('https://example.org', { target: null, rel: 'noopener noreferrer', class: null }))))).ok);
 });

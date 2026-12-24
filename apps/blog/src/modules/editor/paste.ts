@@ -85,6 +85,9 @@ const rebuildLists = (body: Element, asItem: (element: Element) => Item | null) 
   }
 };
 
+const highlighted = (style: string, fromDocs: boolean) =>
+  /mso-highlight:\s*(?!none)\w/i.test(style) || (fromDocs && /background-color:\s*(?!transparent|inherit|rgba\(0, ?0, ?0, ?0\)|#fff(?:fff)?\b|white)[^;]/i.test(style));
+
 const trackers = /^(utm_.+|fbclid|gclid|dclid|msclkid|mc_[ce]id|igsh|igshid)$/i;
 // Where a link really leads: out of Google's redirect, and without what follows a person from one site to the next
 const cleanAddress = (href: string) => {
@@ -144,6 +147,14 @@ export const cleanPaste = (html: string, isOwn: (image: Element) => boolean): { 
   // A reviewer's comments and the words a reviewer took out, in Word and in Google Docs
   all(body, '[class*="MsoComment" i], .msocomanchor, .msocomtxt, .msocomoff, [style*="mso-comment" i], del[cite], del[datetime], del.msoDel, span.msoDel, sup:has(> a[href^="#cmnt"]), a[href^="#cmnt"]').forEach((element) => element.remove());
 
+  // Highlighted in Word or in Google Docs, whatever the colour. A background from anywhere else is the look of its page
+  const fromDocs = body.querySelector('b[id^="docs-internal-guid"]') !== null;
+  all(body, 'span[style]').forEach((span) => {
+    if (!highlighted(styleOf(span), fromDocs)) return;
+    const mark = body.ownerDocument.createElement('mark');
+    mark.append(...span.childNodes);
+    span.append(mark);
+  });
   all(body, 'b[id^="docs-internal-guid"], ins').forEach(unwrap);
   rebuildLists(body, asWordItem);
   rebuildLists(body, asWebItem);

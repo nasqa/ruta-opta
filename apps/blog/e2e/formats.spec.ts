@@ -59,3 +59,24 @@ test('struck text', async ({ page, baseURL }, info) => {
     await expect(text.locator('s')).toHaveText(['tres', 'dos']);
   });
 });
+
+test('highlighted text', async ({ page, baseURL }, info) => {
+  const link = { type: 'text', text: 'un enlace', marks: [{ type: 'link', attrs: { href: 'https://example.org/' } }] };
+  const { id, title } = await openPost(page, info, baseURL, 'resaltado', [paragraph('Son tres veredas'), { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Una cita con ' }, link] }] }]);
+  await caretAfter(page, 'veredas');
+  await selectWord(page, 'tres');
+  await useTool(page, info, es.Editor.tools.highlight);
+  await selectWord(page, 'enlace');
+  await useTool(page, info, es.Editor.tools.highlight);
+  await expect.poll(async () => bodyOf(page).locator('mark').allTextContents()).toEqual(['tres', 'enlace']);
+  await caretAfter(page, 'veredas');
+  await page.keyboard.type(' y ==dos==');
+  await expect.poll(async () => bodyOf(page).locator('mark').allTextContents()).toEqual(['tres', 'dos', 'enlace']);
+  await caretAfter(page, 'veredas');
+  await selectWord(page, 'dos');
+  await useTool(page, info, es.Editor.tools.highlight);
+  await expectOutline(title, ['Son <highlight>tres</highlight> veredas y dos', 'quote(Una cita con <link>un </link><highlight><link>enlace</link></highlight>)']);
+  await asReader(page, id, async (text) => {
+    await expect(text.locator('mark')).toHaveText(['tres', 'enlace']);
+  });
+});

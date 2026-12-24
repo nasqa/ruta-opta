@@ -41,6 +41,16 @@
   outline-offset: var(--focus-offset);
 }
 
+.body mark {
+  background: var(--color-warning-el-active);
+  color: var(--color-text-primary);
+}
+
+/* A link stays the colour of a link */
+.body a mark {
+  color: inherit;
+}
+
 .body blockquote {
   display: grid;
   gap: var(--space-3);

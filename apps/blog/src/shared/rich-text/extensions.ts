@@ -1,3 +1,4 @@
+import { Mark, markInputRule, mergeAttributes } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import StarterKit from '@tiptap/starter-kit';
 import { isAllowedLinkHref } from './uri';
@@ -32,6 +33,25 @@ export const imageExtension = Image.extend({
   },
 }).configure({ inline: false, allowBase64: false });
 
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    highlight: { toggleHighlight: () => ReturnType };
+  }
+}
+
+// One colour, the design's, so there is nothing to store but the mark (Tiptap's own extension is for choosing among several)
+const highlight = Mark.create({
+  name: 'highlight',
+  parseHTML: () => [{ tag: 'mark' }],
+  renderHTML: ({ HTMLAttributes }) => ['mark', mergeAttributes(HTMLAttributes), 0],
+  addCommands() {
+    return { toggleHighlight: () => ({ commands }) => commands.toggleMark(this.name) };
+  },
+  addInputRules() {
+    return [markInputRule({ find: /(?:^|\s)(==(?!\s)([^=]+)(?<!\s)==)$/, type: this.type })];
+  },
+});
+
 export const richTextExtensions = [
   StarterKit.configure({
     // The post's title is the page's only h1
@@ -47,4 +67,5 @@ export const richTextExtensions = [
     },
   }),
   imageExtension,
+  highlight,
 ];

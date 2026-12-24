@@ -106,3 +106,19 @@ test('copied inside the editor it comes back as it was, and undo takes the whole
   await page.keyboard.press('ControlOrMeta+z');
   await expectOutline(title, ['h3 Un título', 'Un texto.']);
 });
+
+// The formats that say something come along; the colour of the page they were copied from does not
+test('struck and highlighted words come from Word, from Google Docs and from a page', async ({ page, baseURL }, info) => {
+  const { title } = await openPost(page, info, baseURL, 'marcas', []);
+  await paste(page, "<p class=MsoNormal>Eran <s>tres</s> <span style='background:yellow;mso-highlight:yellow'>cuatro</span> veredas</p>");
+  await expectOutline(title, ['Eran <strike>tres</strike> <highlight>cuatro</highlight> veredas']);
+  await page.keyboard.press('Enter');
+  await paste(
+    page,
+    '<b style="font-weight:normal;" id="docs-internal-guid-1"><p><span style="background-color:transparent;text-decoration:none">Son </span><span style="background-color:transparent;text-decoration:line-through">dos</span><span style="background-color:#ffff00;font-weight:700;"> seis</span></p></b>',
+  );
+  await expectOutline(title, ['Eran <strike>tres</strike> <highlight>cuatro</highlight> veredas', 'Son <strike>dos</strike><highlight><bold> seis</bold></highlight>']);
+  await page.keyboard.press('Enter');
+  await paste(page, '<p><span style="background-color:#000;color:#fff">De una página oscura</span> con <mark>algo marcado</mark></p>');
+  await expectOutline(title, ['Eran <strike>tres</strike> <highlight>cuatro</highlight> veredas', 'Son <strike>dos</strike><highlight><bold> seis</bold></highlight>', 'De una página oscura con <highlight>algo marcado</highlight>']);
+});

@@ -152,6 +152,16 @@
   text-underline-offset: var(--space-1);
 }
 
+.prose mark {
+  background: var(--color-warning-el-active);
+  color: var(--color-text-primary);
+}
+
+/* A link stays the colour of a link */
+.prose a mark {
+  color: inherit;
+}
+
 .prose blockquote {
   display: grid;
   gap: var(--space-3);
