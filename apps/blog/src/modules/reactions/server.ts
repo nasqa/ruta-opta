@@ -1,7 +1,7 @@
 import 'server-only';
 import { cacheLife, cacheTag, updateTag } from 'next/cache';
 import { tags } from '@/shared/cache-tags';
-import { clearBursts, countSupport, supportedPostIds } from './store';
+import { clearBursts, countSupport, countSupportOf, supportedPostIds } from './store';
 
 export type { MySupport, SupportResult } from './dto';
 
@@ -14,6 +14,9 @@ export const getSupportCount = async (postId: string): Promise<number> => {
 
   return countSupport(postId);
 };
+
+// The same counts for the desk's list of posts: fresh, because a list of them all has no tag of its own
+export const getSupportCounts = async (postIds: string[]): Promise<Map<string, number>> => new Map((await countSupportOf(postIds)).map(({ postId, total }) => [postId, total]));
 
 // For the account deletion, which the route composes (a module never imports another): read the posts this person supported BEFORE the user
 // row goes, because the foreign key's cascade then removes the reactions and with them the only record of which counts changed

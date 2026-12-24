@@ -5,9 +5,11 @@ import { Suspense } from 'react';
 import { Skeleton } from '@mantine/core';
 import { z } from 'zod';
 import { listDesk, listTrash } from '@/modules/editor/server';
+import { getSupportCounts } from '@/modules/reactions/server';
 import { paths } from '@/shared/paths';
 import { AskByline, deskActor } from '../_components/desk-access';
 import { PostTable } from './_components/post-table';
+import { parseView } from './_components/view';
 import styles from './page.module.css';
 
 export const generateMetadata = async (): Promise<Metadata> => {
@@ -20,7 +22,8 @@ const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale
   const locale = await getLocale();
   const actor = await deskActor(paths.desk(locale));
   if (!actor.authorId) return <AskByline />;
-  const [t, { Desk }, { deshacer }, items, trash] = await Promise.all([getTranslations('Desk'), getMessages(), searchParams, listDesk(), listTrash()]);
+  const [t, { Desk }, { deshacer, ...query }, items, trash] = await Promise.all([getTranslations('Desk'), getMessages(), searchParams, listDesk(), listTrash()]);
+  const counts = await getSupportCounts((items ?? []).flatMap((item) => (item.publishedAt ? [item.id] : [])));
   const undo = z.uuid().safeParse(deshacer);
 
   return (
@@ -28,7 +31,8 @@ const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale
       <h1 className="t-display-md">{t('posts')}</h1>
       <NextIntlClientProvider messages={{ Desk }}>
         <PostTable
-          items={items ?? []}
+          items={(items ?? []).map((item) => ({ ...item, support: item.publishedAt ? (counts.get(item.id) ?? 0) : null }))}
+          initialView={parseView(query)}
           trash={trash}
           links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder'), live: paths.post(locale, 'slug-placeholder') }}
           justTrashed={undo.success && trash.some((item) => item.id === undo.data) ? undo.data : null}

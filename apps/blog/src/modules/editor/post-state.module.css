@@ -1,0 +1,38 @@
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* Quiet by default: most of a list is published, and that asks nothing of anybody. Its icon says it, and only what waits for somebody has a colour under it */
+.name,
+.pending {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.name[data-status='published'] {
+  color: var(--color-text-primary);
+}
+
+.name[data-status='published'] svg {
+  color: var(--color-success-solid);
+}
+
+.name[data-status='in_review'],
+.pending {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--shape-item);
+  background: var(--color-warning-el);
+  color: var(--color-warning-text);
+}
+
+/* The icons of a list stay in one line, with a colour under them or not */
+.name[data-status='in_review'] {
+  margin-inline-start: calc(-1 * var(--space-2));
+}

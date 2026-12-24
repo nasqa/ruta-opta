@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { MouseEvent, ReactNode } from 'react';
 import type { DeskPost } from './dto';
 import styles from './editor-bar.module.css';
+import { PostState } from './post-state';
 import { iconSize } from './sheet';
 
 type Props = {
@@ -27,9 +28,7 @@ export const EditorBar = ({ back, onBack, status, children, actions }: Props) =>
         <span className={styles.backName}>{t('actions.back')}</span>
       </a>
       <div className={styles.meta}>
-        <span className={`${styles.status} t-body-sm`} data-status={status}>
-          {t(`status.${status}`)}
-        </span>
+        <PostState status={status}>{t(`status.${status}`)}</PostState>
         {children}
       </div>
       <span className={styles.end}>{actions}</span>

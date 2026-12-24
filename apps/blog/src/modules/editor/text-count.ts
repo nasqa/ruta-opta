@@ -5,4 +5,5 @@ import type { Node } from '@tiptap/pm/model';
 const wordsAMinute = 200;
 
 export const wordsBetween = (doc: Node, from = 0, to = doc.content.size) => doc.textBetween(from, to, ' ', ' ').split(/\s+/).filter(Boolean).length;
+export const charactersOf = (doc: Node) => doc.textBetween(0, doc.content.size, '', ' ').length;
 export const minutesFor = (words: number) => Math.max(1, Math.round(words / wordsAMinute));

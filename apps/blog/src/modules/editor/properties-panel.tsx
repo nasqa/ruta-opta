@@ -2,6 +2,7 @@
 
 import { Button, MultiSelect, Select, TagsInput, Textarea } from '@mantine/core';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { type Format, formats, limits } from './constants';
 import type { AuthorOption, DeskPost, TaxonomyOptions, TermOption } from './dto';
 import styles from './properties-panel.module.css';
@@ -15,6 +16,8 @@ type Props = {
   labels: TermOption[];
   options: TaxonomyOptions;
   viewer: DeskPost['viewer'];
+  // How long the text is
+  facts: ReactNode;
   summary: string;
   derivedSummary: string;
   disabled: boolean;
@@ -24,7 +27,7 @@ type Props = {
   onSummary: (summary: string) => void;
 };
 
-export const PropertiesPanel = ({ details, labels, options, viewer, summary, derivedSummary, disabled, labelProblem, onChange, onLabels, onSummary }: Props) => {
+export const PropertiesPanel = ({ details, labels, options, viewer, facts, summary, derivedSummary, disabled, labelProblem, onChange, onLabels, onSummary }: Props) => {
   const t = useTranslations('Editor.details');
   // On a phone the options belong to the sheet: over the page, their first frame is wider than the screen, and Chrome on Android would widen everything to fit it
   const comboboxProps = { withinPortal: !useCompact() };
@@ -39,6 +42,7 @@ export const PropertiesPanel = ({ details, labels, options, viewer, summary, der
 
   return (
     <div className={styles.panel}>
+      {facts}
       <TagsInput
         comboboxProps={comboboxProps}
         label={t('labels')}

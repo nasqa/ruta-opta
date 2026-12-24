@@ -1,0 +1,46 @@
+.open {
+  flex: none;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.panel > * {
+  margin: 0;
+}
+
+.sort {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.columns {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* For a screen reader: where a column went */
+.said {
+  position: absolute;
+  overflow: hidden;
+  width: var(--border-width-hairline);
+  height: var(--border-width-hairline);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

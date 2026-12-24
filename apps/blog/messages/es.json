@@ -83,6 +83,49 @@
       "published": "Publicada",
       "unpublished": "Despublicada"
     },
+    "changed": "Cambios sin publicar",
+    "words": "{words, number}<unit> {words, plural, one {palabra} other {palabras}}</unit>",
+    "minutes": "{minutes, number} min",
+    "support": "{support, number}<unit> {support, plural, one {apoyo} other {apoyos}}</unit>",
+    "publishedOn": "Publicada el",
+    "actions": "Opciones",
+    "look": {
+      "open": "Vista",
+      "title": "Vista de la lista",
+      "list": "Columnas",
+      "sort": "Ordenar por",
+      "columns": {
+        "title": "Título",
+        "status": "Estado",
+        "words": "Palabras",
+        "reading": "Lectura",
+        "updated": "Editada",
+        "author": "Autoría",
+        "label": "Etiqueta",
+        "published": "Publicada",
+        "support": "Apoyos"
+      },
+      "numbers": {
+        "ascending": "De menor a mayor",
+        "descending": "De mayor a menor"
+      },
+      "dates": {
+        "ascending": "Más antiguas primero",
+        "descending": "Más recientes primero"
+      },
+      "states": {
+        "ascending": "En revisión primero",
+        "descending": "Despublicadas primero"
+      },
+      "words": {
+        "ascending": "De la A a la Z",
+        "descending": "De la Z a la A"
+      },
+      "before": "Mover {name} antes",
+      "after": "Mover {name} después",
+      "moved": "{name}: columna {place} de {total}.",
+      "reset": "Restablecer la vista"
+    },
     "trash": "Borrar",
     "more": "Más opciones: {title}",
     "edit": "Editar",
@@ -600,6 +643,13 @@
       "apply": "Aplicar",
       "remove": "Quitar enlace",
       "edit": "Cambiar"
+    },
+    "facts": {
+      "title": "Extensión del texto",
+      "words": "Palabras",
+      "characters": "Caracteres",
+      "reading": "Lectura",
+      "minutes": "{minutes, number} min"
     },
     "details": {
       "labels": "Etiquetas",

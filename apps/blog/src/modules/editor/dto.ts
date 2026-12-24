@@ -10,7 +10,8 @@ export type TermOption = { id: string; name: string };
 export type AuthorOption = { id: string; handle: string; name: string };
 export type TaxonomyOptions = { labels: TermOption[]; territories: TermOption[]; authors: AuthorOption[] };
 
-// `thumbnail` is the cover's smallest variant at the desk's private address; `updatedAt` is the version an action on the post answers for
+// `thumbnail` is the cover's smallest variant at the desk's private address; `updatedAt` is the version an action on the post answers for. `words` counts the draft,
+// and `changed` says that a published post has something its readers do not see yet
 export type DeskItem = {
   id: string;
   title: string;
@@ -19,6 +20,9 @@ export type DeskItem = {
   label: string | null;
   bylines: string[];
   updatedAt: string;
+  publishedAt: string | null;
+  words: number;
+  changed: boolean;
   thumbnail: string | null;
   canUnpublish: boolean;
   canTrash: boolean;

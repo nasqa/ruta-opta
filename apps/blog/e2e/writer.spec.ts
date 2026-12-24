@@ -11,7 +11,7 @@ import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, pr
 // What the writing screen, the desk and the team page do on their own, one person per test (the way of a post from one end to the other is editor.spec.ts)
 const phone = (info: TestInfo) => info.project.name === 'editor-phone';
 const blank = '/es/blog/escritorio/nuevo';
-const deskRow = (page: Page, title: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+const deskRow = (page: Page, title: string) => page.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
 const userIdOf = async (email: string) => (await withDb((db) => db.query('select id from users where email = $1', [email]))).rows[0].id as string;
 const arrive = async (page: Page, info: TestInfo, person: Parameters<typeof address>[1], role: 'contributor' | 'editor' | 'admin', next = blank) => {
   const email = address(info, person);
@@ -352,6 +352,82 @@ test.describe('the desk', () => {
     expect((await postOf(title)).status).toBe('unpublished');
     await fromRow(page, `Borrador de ${title}`, es.Desk.edit);
     await page.waitForURL(`**/escritorio/${draft}`);
+  });
+
+  test('the list is a table: it says how long each text is, as the editor does, and its columns are sorted, moved and hidden, and stay so', async ({ page, baseURL }, info) => {
+    const text = (value: string, ...marks: string[]) => ({ type: 'text', text: value, ...(marks.length > 0 && { marks: marks.map((type) => ({ type })) }) });
+    const item = (type: string, ...words: string[]) => ({ type, content: words.map(paragraph) });
+    // Seventeen words, each where a count can go wrong: a word half in bold, a line break, a list in a list, a box, a table, a space that does not break, and a rule
+    const body = [
+      { type: 'paragraph', content: [text('Un rit'), text('mo', 'bold'), text(' propio'), { type: 'hardBreak' }, text('y otro')] },
+      { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('uno'), { type: 'bulletList', content: [item('listItem', 'dos', 'tres')] }] }] },
+      { type: 'horizontalRule' },
+      { type: 'callout', content: [paragraph('10\u00a0km   más')] },
+      { type: 'table', content: [{ type: 'tableRow', content: [item('tableHeader', 'Hora'), item('tableHeader', 'Lugar')] }, { type: 'tableRow', content: [item('tableCell', 'seis'), item('tableCell', 'la tienda')] }] },
+      paragraph('Fin.'),
+    ];
+    const { title, email } = await openPost(page, info, baseURL, 'cifras', body);
+    await expect(page.getByTestId('count')).toContainText('17 palabras');
+    await openProperties(page);
+    await expect(page.getByLabel(es.Editor.facts.title)).toContainText('17');
+    await addPost(email, `Corta de ${title}`, [paragraph('Dos palabras')]);
+
+    await page.goto('/es/blog/escritorio');
+    const row = deskRow(page, title).filter({ hasNotText: 'Corta de' });
+    await expect(row.locator('[data-column="words"]')).toContainText('17');
+    const titles = () => page.locator('td[data-column="title"]').allInnerTexts();
+    const options = page.getByRole('button', { name: es.Desk.look.open, exact: true });
+    const { columns, before } = es.Desk.look;
+    await options.click();
+    // Moved without a drag: the button keeps the focus, and where the column went is said
+    const earlier = page.getByRole('button', { name: before.replace('{name}', columns.reading) });
+    await earlier.focus();
+    await page.keyboard.press('Enter');
+    await expect(earlier).toBeFocused();
+    await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 8.`)).toBeAttached();
+    await page.getByRole('checkbox', { name: columns.author }).uncheck();
+    if (phone(info)) {
+      await page.getByRole('textbox', { name: es.Desk.look.sort }).click();
+      await page.getByRole('option', { name: columns.words }).click();
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await expect(options).toBeFocused();
+    if (!phone(info)) await page.getByRole('button', { name: columns.words, exact: true }).click();
+    await expect.poll(async () => (await titles())[0]).toBe(title);
+
+    // The same after a reload, from the server's first answer
+    await page.reload();
+    await expect(row.locator('[data-column="author"]')).toHaveCount(0);
+    expect((await titles())[0]).toBe(title);
+    expect(await row.locator('td[data-column]').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-column')))).toEqual(['title', 'status', 'reading', 'words', 'updated', 'actions']);
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => !key.includes('theme')))).toEqual([]);
+    if (phone(info)) return;
+
+    const header = (name: string) => page.getByRole('columnheader', { name, exact: true });
+    await expect(header(columns.words)).toHaveAttribute('aria-sort', 'descending');
+    await header(columns.words).getByRole('button').click();
+    await expect(header(columns.words)).toHaveAttribute('aria-sort', 'ascending');
+    expect((await titles())[0]).toBe(`Corta de ${title}`);
+    // And with a drag of the header
+    await header(columns.updated).dragTo(header(columns.status), { targetPosition: { x: 4, y: 8 } });
+    await expect(page.locator('th[data-column]').first()).toHaveAttribute('data-column', 'updated');
+  });
+
+  test('a published post says that it has something its readers do not see yet, and stops saying it when it has not', async ({ page, baseURL }, info) => {
+    const { id, title } = await openPost(page, info, baseURL, 'pendiente', undefined, 'editor');
+    await withDb(async (db) => {
+      const revision = randomUUID();
+      await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, summary, body, format, draft_taxonomy from posts where id = $1", [id, revision]);
+      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now(), first_published_at = now() where id = $1", [id, `pendiente-${id}`, revision]);
+    });
+    const waits = deskRow(page, title).getByText(es.Desk.changed);
+    await page.goto('/es/blog/escritorio');
+    await expect(deskRow(page, title).getByText(es.Desk.status.published)).toBeVisible();
+    await expect(waits).toHaveCount(0);
+    await withDb((db) => db.query('update posts set body = $2 where id = $1', [id, JSON.stringify({ type: 'doc', content: [paragraph('Otro texto.')] })]));
+    await page.reload();
+    await expect(waits).toBeVisible();
   });
 
   test('one list with tabs, counts and a search; an editor sees every post, a contributor their own; the trash can be undone and empties itself after 30 days', async ({ page, request }, info) => {

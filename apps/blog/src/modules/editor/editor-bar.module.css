@@ -30,38 +30,12 @@
   outline-offset: var(--focus-offset);
 }
 
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-}
-
 /* The state, and beside it whether the text is saved */
 .meta {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-width: 0;
-}
-
-/* A small square says the state by its fill; the word beside it says it to everyone */
-.status::before {
-  content: '';
-  width: var(--space-2);
-  height: var(--space-2);
-  border: var(--border-width-hairline) solid currentcolor;
-}
-
-.status[data-status='in_review']::before {
-  border-color: var(--color-warning-solid);
-  background: var(--color-warning-solid);
-}
-
-.status[data-status='published']::before {
-  border-color: var(--color-success-solid);
-  background: var(--color-success-solid);
 }
 
 .save {

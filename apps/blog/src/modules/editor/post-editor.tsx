@@ -45,6 +45,7 @@ import { SheetCover } from './sheet-cover';
 import { ShortcutsSheet } from './shortcuts-sheet';
 import { SidePanel } from './side-panel';
 import { deriveSummary } from './summary';
+import { TextFacts } from './text-facts';
 import { useAutosave } from './use-autosave';
 import { useBlockActions } from './use-block-actions';
 import { useCompact } from './use-compact';
@@ -402,6 +403,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
           labels={labels}
           options={options}
           viewer={post.viewer}
+          facts={editor && <TextFacts editor={editor} />}
           summary={summary}
           derivedSummary={derived}
           disabled={frozen}

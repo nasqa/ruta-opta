@@ -41,6 +41,17 @@ const thumbnailOf = (postId: string, mediaId: string | null, variants: readonly 
   return mediaId && smallest ? paths.deskMedia(routing.defaultLocale, postId, previewFile(mediaId, smallest)) : null;
 };
 
+// The words of a stored body, counted where it is stored: the list never downloads a text to say how long it is. The same count as the editor's (text-count.ts) and the
+// reader's (modules/reader/reading-time.ts): the pieces of a line join as they are written, and a line break and an image part two words
+const words = sql<number>`(
+  select count(*)
+  from jsonb_path_query(${posts.body}, 'strict $.** ? (@.content[*].type == "text")') as line,
+    lateral (select string_agg(coalesce(piece ->> 'text', ' '), '' order by place) as text from jsonb_array_elements(line -> 'content') with ordinality as pieces (piece, place)) as joined,
+    lateral regexp_matches(joined.text, '[^[:space:]\u00a0]+', 'g')
+)`.mapWith(Number);
+// Two versions with the same body are compared without it
+const noBody: JSONContent = { type: 'doc' };
+
 // The posts this person works with, newest change first: every one for editors and admins, their own for a contributor
 export const listDesk = async (): Promise<DeskItem[] | null> => {
   const actor = await getActor();
@@ -52,12 +63,18 @@ export const listDesk = async (): Promise<DeskItem[] | null> => {
       status: posts.status,
       slug: posts.slug,
       updatedAt: posts.updatedAt,
+      publishedAt: posts.firstPublishedAt,
       createdById: posts.createdById,
       taxonomy: posts.draftTaxonomy,
+      words,
+      draft: { title: posts.title, summary: posts.summary, format: posts.format, coverMediaId: posts.coverMediaId, coverAlt: sql<string | null>`coalesce(${posts.coverAlt}, (select ${mediaAssets.alt} from ${mediaAssets} where ${mediaAssets.id} = ${posts.coverMediaId}))` },
+      live: { title: postRevisions.title, summary: postRevisions.summary, format: postRevisions.format, coverMediaId: postRevisions.coverMediaId, coverAlt: postRevisions.coverAlt, taxonomy: postRevisions.taxonomy },
+      sameBody: sql<boolean | null>`${posts.body} = ${postRevisions.body}`,
       coverId: mediaAssets.id,
       variants: mediaAssets.variants,
     })
     .from(posts)
+    .leftJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
     // Only an upload has a private address on the desk
     .leftJoin(mediaAssets, and(eq(mediaAssets.id, posts.coverMediaId), eq(mediaAssets.kind, 'upload'), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
     .where(and(isNull(posts.deletedAt), isEditorial(actor) ? undefined : mine(actor)))
@@ -71,8 +88,10 @@ export const listDesk = async (): Promise<DeskItem[] | null> => {
   ]);
   const nameOf = new Map([...names, ...labels].map((row) => [row.id, row.name]));
 
-  return rows.map(({ taxonomy, createdById, updatedAt, coverId, variants, ...row }) => ({
+  return rows.map(({ taxonomy, createdById, updatedAt, publishedAt, coverId, variants, draft, live, sameBody, ...row }) => ({
     ...row,
+    publishedAt: publishedAt?.toISOString() ?? null,
+    changed: row.status === 'published' && live !== null && (!sameBody || differs({ ...draft, taxonomy, body: noBody }, { ...live, body: noBody })),
     thumbnail: thumbnailOf(row.id, coverId, variants ?? []),
     canUnpublish: can(actor, 'post:unpublish') && row.status === 'published',
     updatedAt: updatedAt.toISOString(),

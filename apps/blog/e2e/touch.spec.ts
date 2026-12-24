@@ -83,7 +83,7 @@ test('the desk and the team', async ({ page }, info) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.reload();
   await expect(page.getByRole('link', { name: /largo que ocupa dos líneas del teléfono 5/ }).first()).toBeVisible();
-  const whole = await page.getByRole('listitem').evaluateAll((rows) => rows.filter((row) => row.getBoundingClientRect().bottom <= window.innerHeight).length);
+  const whole = await page.getByRole('row').evaluateAll((rows) => rows.filter((row) => row.getBoundingClientRect().bottom <= window.innerHeight).length);
   expect(whole).toBeGreaterThanOrEqual(5);
   expect((await page.getByRole('group', { name: es.Desk.filter }).boundingBox())?.height).toBeLessThan(60);
   await fits(page, info, 'desk-full');
@@ -107,11 +107,11 @@ test('the desk and the team', async ({ page }, info) => {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.reload();
-    for (const name of names) await expect(page.getByRole('listitem').getByText(name, { exact: true }).first()).toBeVisible();
+    for (const name of names) await expect(page.getByRole('row').getByText(name, { exact: true }).first()).toBeVisible();
     const filters = await page.getByRole('group', { name: es.Desk.filter }).getByRole('button').evaluateAll(inside);
     expect(filters).toHaveLength(4);
     expect(filters.filter(({ whole }) => !whole), `filters at ${width}`).toEqual([]);
-    for (const name of names) expect((await page.getByRole('listitem').getByText(name, { exact: true }).evaluateAll(inside)).filter(({ whole, wide }) => !whole || !wide), `names at ${width}`).toEqual([]);
+    for (const name of names) expect((await page.getByRole('row').getByText(name, { exact: true }).evaluateAll(inside)).filter(({ whole, wide }) => !whole || !wide), `names at ${width}`).toEqual([]);
     await fits(page, info, `desk-${width}`);
   }
   if (size) await page.setViewportSize(size);
