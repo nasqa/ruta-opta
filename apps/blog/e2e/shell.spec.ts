@@ -20,7 +20,7 @@ test('the header logo links to the landing home and the Blog label to the blog l
   const header = page.getByRole('banner');
   const logo = header.getByRole('link', { name: es.SiteShell.home, exact: true });
   await expect(logo).toHaveAttribute('href', '/es');
-  await expect(logo.locator('picture img')).toBeVisible();
+  await expect(logo.locator('span')).toHaveCSS('background-image', /opta-horizontal/);
   await expect(header.getByRole('link', { name: es.Common.blog, exact: true })).toHaveAttribute('href', '/es/blog');
   await expect(header.getByRole('link')).toHaveCount(3);
 });
@@ -48,11 +48,19 @@ test('the paper horizon is shown in light and hidden in dark, where it would be 
   await (testInfo.project.name.endsWith('dark') ? expect(page.locator('footer > div').first()).toBeHidden() : expect(horizon).toBeVisible());
 });
 
-test('the header logo swaps to the paper wordmark in dark', async ({ page }, testInfo) => {
+test('the header logo swaps to the paper wordmark in dark, and a dark page never fetches the other', async ({ page }, testInfo) => {
+  const files: string[] = [];
+  page.on('response', (response) => response.ok() && /opta-horizontal/.test(response.url()) && files.push(response.url()));
   await page.goto('/es/blog');
-  const logo = page.locator('header picture img');
-  const dark = testInfo.project.name.endsWith('dark');
-  await expect.poll(() => logo.evaluate((element: HTMLImageElement) => element.currentSrc.includes('opta-horizontal-light'))).toBe(dark);
+  const drawn = testInfo.project.name.endsWith('dark') ? /opta-horizontal-light/ : /opta-horizontal-mono/;
+  const logo = page.getByRole('banner').getByRole('link', { name: es.SiteShell.home, exact: true }).locator('span');
+  await expect(logo).toHaveCSS('background-image', drawn);
+  // The box keeps the drawing's own proportions
+  const box = await logo.boundingBox();
+  expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(698.3 / 258.5, 1);
+  await expect.poll(() => files.some((file) => drawn.test(file))).toBe(true);
+  // The footer, dark in both schemes, draws the paper one in light too; nothing in a dark page draws the mono
+  if (testInfo.project.name.endsWith('dark')) expect(files.filter((file) => !drawn.test(file))).toEqual([]);
 });
 
 test('the secondary buttons keep their contrast in both schemes: the action link is outlined, not Mantine default', async ({ page }) => {

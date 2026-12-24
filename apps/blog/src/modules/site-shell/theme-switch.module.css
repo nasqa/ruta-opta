@@ -1,0 +1,109 @@
+/* Only where the script that applies a choice has run (theme-script.ts), and where the browser knows popovers */
+.switch {
+  display: none;
+}
+
+@supports selector(:popover-open) {
+  :global(html[data-theme-choice]) .switch {
+    display: block;
+  }
+}
+
+.toggle {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  /* It reaches into the header's padding, so the line is no taller with it */
+  margin-block: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-item);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.toggle:hover,
+.toggle:has(+ .menu:popover-open) {
+  background: var(--color-surface-element);
+  color: var(--color-text-primary);
+}
+
+.toggle:focus-visible,
+.option:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.toggle > * {
+  display: none;
+}
+
+:global(html[data-theme-choice='auto']) .toggle > [data-icon='auto'],
+:global(html[data-theme-choice='light']) .toggle > [data-icon='light'],
+:global(html[data-theme-choice='dark']) .toggle > [data-icon='dark'] {
+  display: grid;
+}
+
+.icon {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+/* Under its button, with their right sides in line. A browser with popovers but no anchors has it under the header, at the page's end */
+.menu {
+  inset: calc(var(--control-height-lg) + var(--space-5)) var(--space-inset-page) auto auto;
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--shape-container);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-overlay);
+}
+
+@supports (position-area: block-end span-inline-start) {
+  .menu {
+    inset: auto;
+    margin-block-start: var(--space-1);
+    position-area: block-end span-inline-start;
+  }
+}
+
+.menu:popover-open {
+  display: grid;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height-lg);
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--shape-item);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* The one that is on has a mark, not only a colour (aria-pressed says it in words); the others keep its room */
+.option::after {
+  content: '✓' / '';
+  visibility: hidden;
+  margin-inline-start: auto;
+}
+
+.option[aria-pressed='true']::after {
+  visibility: visible;
+}
+
+.option:hover {
+  background: var(--color-surface-element);
+}
+
+.option[aria-pressed='true'] {
+  background: var(--color-accent-el);
+  color: var(--color-accent-text);
+}

@@ -654,6 +654,16 @@
       "blocks": null,
       "status": "open",
       "workbook": "#7-retention-or-how-long-the-database-lasts"
+    },
+    {
+      "id": "blog-theme-choice-storage",
+      "title": "The blog's header has a switch for light or dark (Automático, Claro, Oscuro) that keeps the choice in the visitor's browser: one localStorage key, ruta-opta.theme, only \"light\" or \"dark\", never sent, removed on Automático. growth-opta rule 8 allows no storage without the owner's yes, so the owner approves it before the switch is published. The policy does not mention it: the next policy version should, in wording the owner approves.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#4-a-new-script-cookie-storage-embed-or-analytics-event"
     }
   ]
 }

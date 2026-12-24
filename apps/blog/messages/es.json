@@ -341,6 +341,13 @@
   "SiteShell": {
     "home": "Ruta Opta, inicio",
     "signIn": "Entrar",
+    "theme": {
+      "title": "Tema",
+      "state": "Tema: {choice}",
+      "auto": "Automático",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
     "footer": {
       "initiative": "Ruta Opta es una iniciativa de la Fundación Embajadores de la Paz.",
       "privacy": "Política de tratamiento de datos",

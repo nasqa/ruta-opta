@@ -37,10 +37,24 @@
   outline-offset: var(--focus-offset);
 }
 
+/* 120 px wide. The mono lockup's ink is fixed (#2B2521): on the dark canvas it vanishes, so dark gets the lockup with the paper-coloured wordmark. A
+   background follows data-theme, which the reader may have chosen against the system, and the browser fetches only the file it draws */
 .logo {
   display: block;
+  width: calc(var(--space-9) + var(--space-5));
+  aspect-ratio: 698 / 258;
+  background: url('./assets/opta-horizontal-mono.svg') center / contain no-repeat;
+}
+
+:global(html[data-theme='dark']) .logo {
+  background-image: url('./assets/opta-horizontal-light.svg');
+}
+
+.end {
+  display: flex;
   flex: none;
-  height: auto;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .divider {

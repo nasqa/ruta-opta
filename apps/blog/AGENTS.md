@@ -67,9 +67,10 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 
 ## Light and dark, no cookie
 
-- The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
+- The page follows `prefers-color-scheme` until the reader picks Claro or Oscuro in the header (`ThemeSwitch`, `modules/site-shell`). The choice is the one localStorage key of the blog, `ruta-opta.theme`: only `light` or `dark`, never sent, removed on Automático. Any other storage or cookie needs the owner's yes (`docs/privacy/workbook.md`, case 4).
+- `theme-script.ts`, inline in `[locale]/layout.tsx`, is the only code that decides and stores: while the HTML parses, before first paint, it writes `data-theme` (Trama's tokens), `data-mantine-color-scheme` and `data-theme-choice` on `<html>`, and again when the system, the switch or another tab changes them. The switch and `_components/theme-provider.tsx` (Mantine's context) read those attributes. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
 - `routing.localeCookie` is `false`: next-intl would otherwise write `NEXT_LOCALE`.
-- A logo or art with a fixed ink needs a dark counterpart: the header picks its file with `<picture><source media="(prefers-color-scheme: dark)">`. Check a new asset in both schemes.
+- Never style or pick a file with `prefers-color-scheme`: the page may be set against it. Use `html[data-theme='dark']`. A logo or art with a fixed ink needs a dark counterpart: the header's is a background per scheme. Check a new asset in both.
 
 ## Indexing
 

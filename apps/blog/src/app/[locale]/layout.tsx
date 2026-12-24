@@ -18,28 +18,26 @@ import { preload } from 'react-dom';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { routing } from '@/i18n/routing';
+import { themeScript } from '@/modules/site-shell';
 import { siteUrl } from '@/shared/env';
 import { ThemeProvider } from './_components/theme-provider';
 
 export const generateStaticParams = () => routing.locales.map((locale) => ({ locale }));
 
-// The browser's chrome takes the canvas of the scheme the page renders in; color-scheme lets form controls and scrollbars follow it
+const canvas = { light: resolved.light['color.surface.canvas'].hex, dark: resolved.dark['color.surface.canvas'].hex };
+
+// The browser's chrome takes the canvas of the scheme the page renders in (themeScript puts a choice made here before these two); color-scheme lets form
+// controls and scrollbars follow it, and data-theme narrows it to one (Trama's system.css)
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: resolved.light['color.surface.canvas'].hex },
-    { media: '(prefers-color-scheme: dark)', color: resolved.dark['color.surface.canvas'].hex },
+    { media: '(prefers-color-scheme: light)', color: canvas.light },
+    { media: '(prefers-color-scheme: dark)', color: canvas.dark },
   ],
   colorScheme: 'light dark',
 };
 
 // Netlify's free plan injects a comment wrapped in line breaks into <head>. React fails to hydrate a document whose <head> has text nodes and re-renders it all on the client
 const dropHeadWhitespace = 'for (const node of [...document.head.childNodes]) if (node.nodeType === 3 && !node.data.trim()) node.remove()';
-
-// Light or dark from the system preference, with no cookie and no storage. Trama's tokens switch on data-theme and Mantine's own styles on
-// data-mantine-color-scheme; both are set while the HTML parses, before first paint, and follow the preference when it changes. Without
-// JavaScript the server's light stays, which is a readable page
-const followColorScheme =
-  "const media = matchMedia('(prefers-color-scheme: dark)'); const set = () => { const scheme = media.matches ? 'dark' : 'light'; document.documentElement.dataset.theme = scheme; document.documentElement.dataset.mantineColorScheme = scheme; }; set(); media.addEventListener('change', set);";
 
 // A page sets only its own title and the template adds the site name; pages without one, such as the 404, get the default
 export const generateMetadata = async (): Promise<Metadata> => {
@@ -60,7 +58,7 @@ const LocaleLayout = async ({ children }: LayoutProps<'/[locale]'>) => {
       <head>
         {/* Run while the HTML parses, before React hydrates */}
         <script dangerouslySetInnerHTML={{ __html: dropHeadWhitespace }} />
-        <script dangerouslySetInnerHTML={{ __html: followColorScheme }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript(canvas) }} />
       </head>
       <body>
         {/* Client islands get only the namespaces they use */}
