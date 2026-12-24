@@ -8,6 +8,10 @@
   margin-block-start: var(--space-4);
 }
 
+section.section {
+  margin-block-start: var(--space-6);
+}
+
 .form > *,
 .section > * {
   margin: 0;
@@ -34,25 +38,25 @@
   min-width: calc(var(--space-9) * 2);
 }
 
+/* The space between two people is several times the one inside each, and what can be done stands in a column beside the names, not across the page from them */
 .list {
+  display: grid;
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3) var(--space-4);
-  padding-block: var(--space-3);
-  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
 .who {
   display: grid;
+  flex: 0 1 calc(var(--mantine-breakpoint-xs) * 0.75);
   gap: var(--space-1);
   min-width: 0;
   overflow-wrap: anywhere;

@@ -69,3 +69,26 @@ test('the secondary buttons keep their contrast in both schemes: the action link
   await expect(back).toBeVisible();
   expect(await back.evaluate((element) => getComputedStyle(element).borderTopWidth)).not.toBe('0px');
 });
+
+test('the header has an edge only while the page passes under it', async ({ page }) => {
+  await page.goto('/es/blog');
+  const opacity = () =>
+    page.getByRole('banner').evaluate((element) => {
+      const pixel = document.createElement('canvas').getContext('2d');
+      if (!pixel) return null;
+      pixel.fillStyle = getComputedStyle(element).borderBottomColor;
+      pixel.fillRect(0, 0, 1, 1);
+
+      return pixel.getImageData(0, 0, 1, 1).data[3];
+    });
+  expect(await opacity()).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(opacity).toBe(255);
+});
+
+test('the band that ends a post is against the footer, on a screen taller than the post too', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 2400 });
+  await page.goto('/es/blog/field-note-07');
+  const bandEnd = await page.locator('[data-band]').evaluate((element) => element.getBoundingClientRect().bottom + window.scrollY);
+  expect(bandEnd).toBeCloseTo(2400, 0);
+});

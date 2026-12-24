@@ -1,3 +1,4 @@
+/* Not part of the page under it, which is the post as it will be: a surface of its own says so. Forced colours drop it and paint the transparent edge */
 .bar {
   position: sticky;
   top: 0;
@@ -8,7 +9,12 @@
   gap: var(--space-4);
   min-height: var(--space-8);
   padding: var(--space-2) var(--space-inset-page);
-  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
-  background: var(--color-surface-canvas);
+  border-bottom: var(--border-width-hairline) solid transparent;
+  background: var(--color-surface-element);
   color: var(--color-text-secondary);
+}
+
+/* Whole on the narrowest phone: the words beside it break first */
+.bar > a {
+  flex: none;
 }

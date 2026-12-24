@@ -28,12 +28,6 @@
   white-space: nowrap;
 }
 
-/* The bar stands on what is under it, as the toolbar does */
-.place {
-  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
-  background: var(--color-surface-canvas);
-}
-
 .match {
   background: var(--color-warning-el);
 }

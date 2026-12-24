@@ -22,7 +22,6 @@ export const SiteHeader = () => {
         <a href={paths.landingHome(locale)} className={styles.home} aria-label={t('home')}>
           <span className={styles.logo} />
         </a>
-        <span className={styles.divider} />
         <Link href="/blog" prefetch={false} className={`${styles.product} t-label`}>
           {common('blog')}
         </Link>
