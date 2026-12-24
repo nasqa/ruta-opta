@@ -1,4 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
+import { fullBody } from '@/shared/rich-text/validate';
+import { withoutLastLines } from './body-images';
 import type { Format } from './constants';
 import { summaryOf } from './summary';
 import type { DraftTaxonomy } from './taxonomy';
@@ -18,8 +20,9 @@ export const revisionColumns = (draft: Draft, taxonomy: DraftTaxonomy, coverAlt:
 });
 
 type Kept = Draft & { taxonomy: DraftTaxonomy; coverAlt: string | null };
-// jsonb gives every object its keys in one order and jsonb is what both sides come from, so equal content is equal text
-const contentOf = ({ title, body, format, coverMediaId, coverAlt, taxonomy, ...rest }: Kept) => JSON.stringify([title, summaryOf({ ...rest, body }), body, format, coverMediaId, coverMediaId ? (coverAlt ?? '') : '', taxonomy.authorIds, [...taxonomy.termIds].sort(), taxonomy.primaryTopicId]);
+// jsonb gives every object its keys in one order and jsonb is what both sides come from, so equal content is equal text. The body is compared as the schema reads it: one saved by an older editor may
+// lack an attribute that has a default, or end in an empty line
+const contentOf = ({ title, body, format, coverMediaId, coverAlt, taxonomy, ...rest }: Kept) => JSON.stringify([title, summaryOf({ ...rest, body }), fullBody(withoutLastLines(body)), format, coverMediaId, coverMediaId ? (coverAlt ?? '') : '', taxonomy.authorIds, [...taxonomy.termIds].sort(), taxonomy.primaryTopicId]);
 
 // Whether a draft says something a revision of it does not. Compared by content, not by date: publishing what an editor reviewed does not touch the draft
 export const differs = (draft: Kept, revision: Kept) => contentOf(draft) !== contentOf(revision);

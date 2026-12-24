@@ -5,7 +5,7 @@ import { db } from '@/shared/db/client';
 import type { Transaction } from '@/shared/db/client';
 import { auditEvents, authors, mediaAssets, postAuthors, postRevisions, posts, terms, users } from '@/shared/db/schema';
 import { parseRichText } from '@/shared/rich-text/validate';
-import { type AssetFacts, mediaIdsOf, normalizeImages, textOf } from './body-images';
+import { type AssetFacts, mediaIdsOf, normalizeImages, textOf, withoutLastLines } from './body-images';
 import { type Format, limits, snapshotEveryMs } from './constants';
 import type { Conflict, EditorError, PostStatus, SaveResult, StepResult, VersionText } from './dto';
 import { type Missing, missingFor } from './readiness';
@@ -123,7 +123,7 @@ export const storedBody = async (actor: Actor, postId: string, sent: unknown): P
   const assets = await usableUploads(actor, postId, ids);
   try {
     const { body, dropped } = normalizeImages(loose, new Map(assets.map((asset) => [asset.id, asset])));
-    const parsed = parseRichText(body);
+    const parsed = parseRichText(withoutLastLines(body));
 
     return parsed.ok ? { ok: true, body: parsed.doc, mediaIds: mediaIdsOf(parsed.doc), dropped } : { ok: false, error: 'invalid' };
   } catch {

@@ -12,7 +12,7 @@ import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actio
 import { type Action, ActionsMenu } from './actions-menu';
 import { BlockHandle, type HandleKeys } from './block-handle';
 import { type TextBlock, clearFormatting, edgeNear, inText, itemAt, placeBlocks, toggleKind } from './blocks';
-import { plainBody } from './body-images';
+import { plainBody, withLastLine } from './body-images';
 import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
@@ -177,9 +177,10 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     toolbar: () => document.querySelector<HTMLElement>('[role="toolbar"] [data-tool][tabindex="0"]')?.focus(),
   })(view, event);
 
+  const [opening] = useState(() => withLastLine(post.body));
   const editor: Editor | null = useEditor({
     extensions,
-    content: post.body,
+    content: opening,
     editable: post.can.edit,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
