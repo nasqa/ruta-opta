@@ -8,24 +8,44 @@
 
 .item {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-4);
   padding-block-start: var(--space-5);
   border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
-.item > * {
+.text {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.text > * {
   margin: 0;
 }
 
-.item h2 a {
+/* One shape for every cover of a list, whatever the photo's own: a portrait one would take the whole screen of a phone */
+.item .cover {
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+@media (min-width: 48em) {
+  .item:has(.cover) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-5);
+  }
+}
+
+.text :is(h2, h3) a {
   color: var(--color-text-primary);
   text-decoration: none;
   text-decoration-thickness: var(--border-width-hairline);
   text-underline-offset: var(--space-1);
 }
 
-.item h2 a:hover,
-.item h2 a:focus-visible {
+.text :is(h2, h3) a:hover,
+.text :is(h2, h3) a:focus-visible {
   text-decoration-line: underline;
 }
 

@@ -1,7 +1,7 @@
 export { ActionLink } from './action-link';
 export { Breadcrumb, type Crumb } from './breadcrumb';
 export { CoverPicture } from './cover-picture';
-export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostFormat, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
+export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostFormat, PostListItem, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
 export { rssFeed, sitemapXml } from './feeds';
 export { JsonLd } from './json-ld';
 export { summaryLeads } from './lead';
