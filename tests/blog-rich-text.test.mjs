@@ -68,6 +68,17 @@ test('highlighted text has one colour, so it carries nothing', () => {
   refused(doc(paragraph(text('x', { type: 'highlight', attrs: { color: 'red' } }))), /unknown attribute on mark "highlight"/);
 });
 
+test('a callout is a note of paragraphs and lists, and nothing larger', () => {
+  const callout = (...content) => ({ type: 'callout', content });
+  const list = { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph(text('one'))] }] };
+  assert.ok(parseRichText(doc(callout(paragraph(text('x')), list))).ok);
+  assert.equal(draw(doc(callout(paragraph(text('x'))))), '<div data-callout="" role="note"><p>x</p></div>');
+  refused(doc(callout()));
+  refused(doc(callout({ type: 'heading', attrs: { level: 2 }, content: [text('x')] })));
+  refused(doc(callout(callout(paragraph(text('x'))))));
+  refused(doc({ ...callout(paragraph(text('x'))), attrs: { color: 'red' } }), /unknown attribute on node "callout"/);
+});
+
 test('what the editor serializes for a link (target, rel and class declared) passes', () => {
   assert.ok(parseRichText(doc(paragraph(text('x', link('https://example.org', { target: null, rel: 'noopener noreferrer', class: null }))))).ok);
 });

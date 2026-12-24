@@ -456,6 +456,7 @@
       "bullets": "Lista",
       "numbers": "Lista numerada",
       "quote": "Cita",
+      "callout": "Recuadro",
       "photo": "Foto",
       "divider": "Separador"
     },
@@ -466,6 +467,7 @@
       "bullets": "Puntos sin orden",
       "numbers": "Pasos en orden",
       "quote": "Palabras de alguien",
+      "callout": "Un aviso o un dato aparte",
       "photo": "De tu equipo o tu galería",
       "divider": "Una línea entre dos partes"
     },
@@ -476,6 +478,7 @@
       "bullets": "puntos, viñetas",
       "numbers": "numeros, pasos",
       "quote": "cita, comillas",
+      "callout": "nota, aviso, destacado, caja",
       "photo": "imagen, foto",
       "divider": "linea, division"
     },

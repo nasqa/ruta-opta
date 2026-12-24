@@ -68,7 +68,7 @@ export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
             <SheetItem key={kind} icon={blockIcons[kind]} label={names(kind)} pressed={kind === block} onClick={choose(() => turnInto(kind))} />
           ))}
         </div>
-        <div className={`${sheet.list} ${sheet.divided}`}>
+        <div className={`${sheet.grid} ${sheet.divided}`}>
           {inSheet.map((id) => (
             <SheetItem key={id} icon={tools[id].icon} label={t(id)} pressed={tools[id].pressed} off={tools[id].off} onClick={choose(tools[id].run)} />
           ))}

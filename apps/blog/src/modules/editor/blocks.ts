@@ -5,10 +5,10 @@ import { type EditorState, TextSelection } from '@tiptap/pm/state';
 
 // The kinds a stretch of text can have, in the order every list of them shows. The names writers read are in Editor.blocks, and never say a font or a size: the
 // writer chooses what a text is, the design decides how it looks
-export const textBlocks = ['text', 'h2', 'h3', 'bullets', 'numbers', 'quote'] as const;
+export const textBlocks = ['text', 'h2', 'h3', 'bullets', 'numbers', 'quote', 'callout'] as const;
 export type TextBlock = (typeof textBlocks)[number];
 // What can be added to the text: the kinds above, and what is not text
-export const insertable = ['h2', 'h3', 'bullets', 'numbers', 'quote', 'photo', 'divider', 'text'] as const;
+export const insertable = ['h2', 'h3', 'bullets', 'numbers', 'quote', 'callout', 'photo', 'divider', 'text'] as const;
 export type Insertable = (typeof insertable)[number];
 
 const lists: Partial<Record<TextBlock, true>> = { bullets: true, numbers: true };
@@ -21,6 +21,7 @@ export const textBlockAt = ({ selection: { $from } }: Pick<EditorState, 'selecti
     if (type.name === 'bulletList') return 'bullets';
     if (type.name === 'orderedList') return 'numbers';
     if (type.name === 'blockquote') return 'quote';
+    if (type.name === 'callout') return 'callout';
   }
 
   return $from.parent.isTextblock ? 'text' : null;
@@ -42,13 +43,18 @@ export const turnInto = (editor: Editor, to: TextBlock) => {
   const now = textBlockAt(editor.state);
   const chain = inText(editor);
   if (now === to) return chain.run();
-  const plain = now && lists[now] && lists[to] ? chain : chain.clearNodes();
-  if (to === 'h2' || to === 'h3') return plain.setHeading({ level: to === 'h2' ? 2 : 3 }).run();
-  if (to === 'bullets') return plain.toggleBulletList().run();
-  if (to === 'numbers') return plain.toggleOrderedList().run();
-  if (to === 'quote') return plain.toggleBlockquote().run();
+  // A callout holds lists, so one made in it stays in it
+  if (lists[to]) {
+    const ready = now === 'callout' || (now && lists[now]) ? chain : chain.clearNodes();
 
-  return plain.run();
+    return (to === 'bullets' ? ready.toggleBulletList() : ready.toggleOrderedList()).run();
+  }
+  if (to === 'text') return chain.clearNodes().run();
+  // Out of a list, and of what the list is in: each call goes one level up, and does nothing at the top
+  const plain = chain.clearNodes().clearNodes().clearNodes();
+  if (to === 'h2' || to === 'h3') return plain.setHeading({ level: to === 'h2' ? 2 : 3 }).run();
+
+  return plain.wrapIn(to === 'quote' ? 'blockquote' : 'callout').run();
 };
 
 // What a button that stays pressed and a key do: the same one again goes back to plain text
@@ -70,6 +76,7 @@ const shapes: Record<Exclude<Insertable, 'photo'>, JSONContent> = {
   bullets: { type: 'bulletList', content: [{ type: 'listItem', content: [line] }] },
   numbers: { type: 'orderedList', content: [{ type: 'listItem', content: [line] }] },
   quote: { type: 'blockquote', content: [line] },
+  callout: { type: 'callout', content: [line] },
   divider: { type: 'horizontalRule' },
 };
 

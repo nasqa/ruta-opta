@@ -14,6 +14,12 @@ const useTool = async (page: Page, info: TestInfo, name: string) => {
   await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 };
+// A kind of text, from the picker of the bar or the phone's sheet of styles
+const useStyle = async (page: Page, info: TestInfo, name: string) => {
+  await page.locator('[data-tool="style"]').click();
+  await (compact(info) ? page.getByRole('dialog').getByRole('button', { name, exact: true }) : page.getByRole('menuitemradio', { name })).first().click();
+  await expect(page.getByRole('dialog').or(page.getByRole('menu'))).toHaveCount(0);
+};
 const selectWord = async (page: Page, word: string) => {
   const box = await bodyOf(page).evaluate((body, wanted) => {
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
@@ -78,5 +84,29 @@ test('highlighted text', async ({ page, baseURL }, info) => {
   await expectOutline(title, ['Son <highlight>tres</highlight> veredas y dos', 'quote(Una cita con <link>un </link><highlight><link>enlace</link></highlight>)']);
   await asReader(page, id, async (text) => {
     await expect(text.locator('mark')).toHaveText(['tres', 'enlace']);
+  });
+});
+
+test('a callout holds paragraphs and lists, and is left with Enter on an empty line', async ({ page, baseURL }, info) => {
+  const { id, title } = await openPost(page, info, baseURL, 'recuadro', [paragraph('Antes'), paragraph('Trae agua.'), paragraph('Después')]);
+  await caretAfter(page, 'Trae agua.');
+  await useStyle(page, info, es.Editor.blocks.callout);
+  await expectOutline(title, ['Antes', 'callout(Trae agua.)', 'Después']);
+  await caretAfter(page, 'Trae agua.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Y botas');
+  await useStyle(page, info, es.Editor.blocks.bullets);
+  await expectOutline(title, ['Antes', 'callout(Trae agua., ul(Y botas))', 'Después']);
+  // Out of the list, and then out of the callout
+  for (const times of [1, 2]) await page.keyboard.press('Enter', { delay: times });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Fuera');
+  await expectOutline(title, ['Antes', 'callout(Trae agua., ul(Y botas))', 'Fuera', 'Después']);
+  // A heading does not fit in it: the line leaves
+  await caretAfter(page, 'Y botas');
+  await useStyle(page, info, es.Editor.blocks.h2);
+  await expectOutline(title, ['Antes', 'callout(Trae agua.)', 'h2 Y botas', 'Fuera', 'Después']);
+  await asReader(page, id, async (text) => {
+    await expect(text.getByRole('note')).toHaveText('Trae agua.');
   });
 });

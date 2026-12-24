@@ -1,4 +1,4 @@
-import { Mark, markInputRule, mergeAttributes } from '@tiptap/core';
+import { Mark, Node, markInputRule, mergeAttributes } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import StarterKit from '@tiptap/starter-kit';
 import { isAllowedLinkHref } from './uri';
@@ -52,6 +52,16 @@ const highlight = Mark.create({
   },
 });
 
+// Something said apart from the text: a notice, a date, an address. Paragraphs and lists, so it is never a page within the page
+const callout = Node.create({
+  name: 'callout',
+  group: 'block',
+  content: '(paragraph | bulletList | orderedList)+',
+  defining: true,
+  parseHTML: () => [{ tag: 'div[data-callout]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-callout': '', role: 'note' }), 0],
+});
+
 export const richTextExtensions = [
   StarterKit.configure({
     // The post's title is the page's only h1
@@ -68,4 +78,5 @@ export const richTextExtensions = [
   }),
   imageExtension,
   highlight,
+  callout,
 ];

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { insertable } from '../src/modules/editor/blocks';
 import { type ShortcutId, shortcuts } from '../src/modules/editor/shortcuts';
 import es from '../messages/es.json';
 import { addFromSheet, caretAfter, describe, expectOutline, fromMore, openPost, openProperties, paragraph } from './desk-support';
@@ -157,7 +158,7 @@ test.describe('blocks', () => {
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await page.keyboard.type(' /');
     const list = page.getByRole('listbox', { name: es.Editor.insert.label });
-    await expect(list.getByRole('option')).toHaveCount(8);
+    await expect(list.getByRole('option')).toHaveCount(insertable.length);
     await expect(list.getByRole('option', { name: es.Editor.blocks.photo })).toHaveAccessibleDescription(es.Editor.blockHints.photo);
     // Under the words being written, with the page where it was, and the last one within the list
     expect(await page.evaluate(() => window.scrollY)).toBe(0);

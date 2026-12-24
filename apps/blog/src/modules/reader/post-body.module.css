@@ -11,7 +11,8 @@
 }
 
 .body > *,
-.body li > * {
+.body li > *,
+.body [data-callout] > * {
   margin: 0;
 }
 
@@ -57,6 +58,15 @@
   padding-inline-start: var(--space-4);
   border-inline-start: var(--border-width-state) solid var(--post-rule);
   color: var(--color-text-secondary);
+}
+
+.body [data-callout] {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-accent-line);
+  border-radius: var(--shape-container);
+  background: var(--color-accent-bg-subtle);
 }
 
 .body ul,

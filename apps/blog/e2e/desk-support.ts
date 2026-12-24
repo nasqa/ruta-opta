@@ -98,7 +98,7 @@ export const outline = (node: Saved): string => {
   if (node.type === 'text') return (node.marks ?? []).reduce((text, mark) => `<${mark.type}>${text}</${mark.type}>`, node.text ?? '');
   if (node.type === 'paragraph') return words;
   if (node.type === 'heading') return `h${String(node.attrs?.level)} ${words}`;
-  const short: Record<string, string> = { bulletList: 'ul', orderedList: 'ol', blockquote: 'quote' };
+  const short: Record<string, string> = { bulletList: 'ul', orderedList: 'ol', blockquote: 'quote', callout: 'callout' };
 
   return inside.length > 0 && node.type !== 'listItem' ? `${short[node.type] ?? node.type}(${inside.join(', ')})` : node.type === 'listItem' ? inside.join(' ') : node.type;
 };
