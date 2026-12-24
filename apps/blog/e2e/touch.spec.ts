@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
-import { addPost, describe, fromMore, fromRow, openPost, sendBack } from './desk-support';
+import { addPost, describe, fromMore, fromRow, openPost, paragraph, sendBack } from './desk-support';
 import { bodyOf, dropFile, fixtures, grantRole, makeWriter, photo, primaryOf, requestCode, saved, serveMedia, signIn, signInOnThisPage, titleOf, withDb } from './support';
 
 // What a phone needs that no other project sees: every field at 16 px or more (iOS zooms the page into a smaller one and leaves it off the edge, which
@@ -276,4 +276,32 @@ test('the bar over the text says its state, its save and what is next, whole, on
     await expect(primaryOf(page)).toHaveAccessibleName(role === 'editor' ? es.Editor.actions.publish : /^Enviar/);
     await page.context().clearCookies();
   }
+});
+
+test('the sheets of the text and of a table have names, and room for a thumb', async ({ page, baseURL }, info) => {
+  await openPost(page, info, baseURL, 'hojas', [paragraph('Antes'), { type: 'table', content: [{ type: 'tableRow', content: ['Hora', 'Lugar'].map((words) => ({ type: 'tableCell', content: [paragraph(words)] })) }] }]);
+  const failures: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && /FORMATTING_ERROR|MISSING_MESSAGE/.test(message.text()) && failures.push(message.text()));
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const [words, name] of [['Antes', es.Editor.tools.styleTitle], ['Lugar', es.Editor.table.label]] as const) {
+      await bodyOf(page).getByText(words).click();
+      await page.locator('[data-tool="style"]').click();
+      await expect(page.getByRole('dialog', { name })).toBeVisible();
+      await fits(page, info, `sheet-${words}-${width}`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  }
+  // A save that does not arrive says so, in words
+  await page.route('**/*', (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
+  await bodyOf(page).getByText('Antes').click();
+  await page.keyboard.type('x');
+  await expect(page.getByTestId('save-state')).toHaveAttribute('data-state', 'failed', { timeout: 15_000 });
+  await expect(page.getByTestId('save-state')).toContainText('Sin guardar');
+  await expect(page.getByTestId('save-state')).not.toContainText(/Editor\.|</);
+  await page.screenshot({ path: info.outputPath('failed.png') });
+  expect(failures).toEqual([]);
+  await page.unrouteAll();
+  await saved(page);
 });

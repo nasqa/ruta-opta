@@ -1,7 +1,12 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
+import sharp from 'sharp';
 import es from '../messages/es.json';
-import { addFromSheet, caretAfter, expectOutline, openPost, paragraph } from './desk-support';
-import { bodyOf, wcagViolations } from './support';
+import { autosaveDelayMs } from '../src/modules/editor/constants';
+import { addFromSheet, caretAfter, expectOutline, openPost, paragraph, postOf } from './desk-support';
+import { bodyOf, photo, primaryOf, saved, standInDir, wcagViolations, withDb } from './support';
 
 // The formats that came after the first ones: each is made with the toolbar a writer has at hand, read back from the database (so it passed the server's validator), and
 // looked at as a reader gets it
@@ -188,4 +193,96 @@ test('a table: written with Tab, changed from the toolbar, and read on a phone w
   }
   await option(es.Editor.table.deleteTable);
   await expectOutline(title, ['Antes', 'Después']);
+});
+
+// Every kind of block a text can end in, and a draft that an earlier version of the editor left with its own empty line at the end
+const endings: Record<string, (mediaId: string) => object> = {
+  paragraph: () => paragraph('Fin'),
+  h2: () => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Fin' }] }),
+  h3: () => ({ type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'Fin' }] }),
+  bullets: () => ({ type: 'bulletList', content: [{ type: 'listItem', content: [paragraph('Fin')] }] }),
+  numbers: () => ({ type: 'orderedList', attrs: { start: 1 }, content: [{ type: 'listItem', content: [paragraph('Fin')] }] }),
+  tasks: () => ({ type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: true }, content: [paragraph('Fin')] }] }),
+  quote: () => ({ type: 'blockquote', content: [paragraph('Fin')] }),
+  callout: () => ({ type: 'callout', content: [paragraph('Fin')] }),
+  table: () => ({ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [paragraph('Fin')] }] }] }),
+  divider: () => ({ type: 'horizontalRule' }),
+  photo: (mediaId) => ({ type: 'image', attrs: { mediaId, alt: 'Un camino', width: 640, height: 480 } }),
+};
+
+for (const [ending, last] of [...Object.entries(endings), ['quote-and-old-line', endings.quote]] as [string, (mediaId: string) => object][])
+  test(`opening a published post is not a change: one that ends in ${ending}`, async ({ page, baseURL }, info) => {
+    const mediaId = randomUUID();
+    const key = `staged/${mediaId}/640.webp`;
+    mkdirSync(join(standInDir, 'storage', 'staged', mediaId), { recursive: true });
+    writeFileSync(join(standInDir, 'storage', key), await sharp(await photo()).webp().toBuffer());
+    // A link as an older editor or a seed left it: with none of the attributes that have a default
+    const link = { type: 'paragraph', content: [{ type: 'text', text: 'Un camino', marks: [{ type: 'link', attrs: { href: 'https://example.org' } }] }] };
+    const blocks = [link, last(mediaId)];
+    const { id, title, email } = await openPost(page, info, baseURL, `abrir-${ending}`, blocks, 'editor');
+    await withDb(async (db) => {
+      const revision = randomUUID();
+      await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) select $1, id, $2, 'upload', 'ready', $4, 640, 480 from users where email = $3", [mediaId, id, email, JSON.stringify([{ key, width: 640, height: 480, format: 'webp', bytes: 1 }])]);
+      await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, summary, $3, format, draft_taxonomy from posts where id = $1", [id, revision, JSON.stringify({ type: 'doc', content: blocks })]);
+      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now(), first_published_at = now(), body = $4 where id = $1", [id, `abrir-${id}`, revision, JSON.stringify({ type: 'doc', content: ending.includes('old-line') ? [...blocks, { type: 'paragraph' }] : blocks })]);
+    });
+    const versionNow = () => withDb(async (db) => String((await db.query('select updated_at::text as at from posts where id = $1', [id])).rows[0].at));
+    const before = await versionNow();
+    const sent: string[] = [];
+    page.on('request', (request) => request.method() === 'POST' && request.headers()['next-action'] && sent.push(request.url()));
+    await page.reload();
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
+    if (ending === 'photo') await expect.poll(() => bodyOf(page).locator('img').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    // Looking around the text is not writing in it
+    await bodyOf(page).getByText('Un camino').first().click();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(autosaveDelayMs + 1000);
+    expect(sent).toEqual([]);
+    expect(await versionNow()).toBe(before);
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
+
+    // There is a line to go on writing after the last block, and what is written is saved
+    const end = bodyOf(page).locator('> p').last();
+    await end.click();
+    if (ending === 'paragraph') await caretAfter(page, 'Fin');
+    await page.keyboard.type('a');
+    const stored = async () => ((await postOf(title))?.body as { content: { type: string }[] }).content;
+    await expect.poll(async () => JSON.stringify((await stored()).at(-1))).toMatch(/"text":\s*"(Fin)?a"/);
+    await saved(page);
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.republish);
+    expect(await versionNow()).not.toBe(before);
+    // Taken back, the text is the published one again, with no empty line at its end, and the next visit finds nothing to publish
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => (await stored()).map(({ type }) => type)).toEqual(blocks.map((block) => (block as { type: string }).type));
+    await expect.poll(async () => JSON.stringify(await stored())).not.toMatch(/"(Fin)?a"/);
+    await saved(page);
+    await page.reload();
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
+  });
+
+test('a line breaks in the editor where it breaks for a reader', async ({ page, baseURL }, info) => {
+  test.skip(compact(info), 'a column with room at its sides');
+  const words = 'Cada mañana, antes de que suba la niebla, un grupo de estudiantes baja por la ladera con las botas en la mano. Son dos kilómetros hasta la escuela, y los recorren juntos. ';
+  const { id } = await openPost(page, info, baseURL, 'renglones', [paragraph(words.repeat(4))]);
+  // Where each line starts, by the letter
+  const linesIn = (text: Locator) =>
+    text.locator('p').first().evaluate((element) => {
+      const node = element.firstChild as Text;
+      const range = document.createRange();
+      const tops = Array.from({ length: node.length }, (_, at) => {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        return Math.round(range.getBoundingClientRect().top);
+      });
+
+      return tops.flatMap((top, at) => (at === 0 || top > (tops[at - 1] ?? 0) + 4 ? [at] : []));
+    });
+  expect(Math.round((await bodyOf(page).boundingBox())?.width ?? 0)).toBe(648);
+  const written = await linesIn(bodyOf(page));
+  expect(written.length).toBeGreaterThan(6);
+  await page.goto(`/es/blog/escritorio/${id}/vista-previa`);
+  const read = page.getByRole('article').filter({ hasText: 'Cada mañana' }).locator('div', { has: page.locator('> p', { hasText: 'Cada mañana' }) }).last();
+  // The page evens out the last lines of a paragraph (text-wrap: pretty). In the editor they would jump with every letter
+  const settled = (lines: number[]) => lines.slice(0, -4);
+  expect(settled(await linesIn(read))).toEqual(settled(written));
 });

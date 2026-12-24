@@ -95,3 +95,12 @@ export const parseRichText = (input: unknown): RichTextResult => {
 
   return { ok: true, doc: input as JSONContent };
 };
+
+// The body with every attribute the schema gives a default, so two that say the same are the same text. One the schema refuses stays as it is
+export const fullBody = (doc: JSONContent): JSONContent => {
+  try {
+    return ProseNode.fromJSON(schemaOf(), doc).toJSON() as JSONContent;
+  } catch {
+    return doc;
+  }
+};
