@@ -1,7 +1,9 @@
 /* The reading column: as wide as the pages' text container, centred, on the canvas */
 .main {
   display: grid;
+  flex: 1 0 auto;
   gap: var(--space-7);
+  width: 100%;
   max-width: var(--mantine-breakpoint-md);
   margin-inline: auto;
   padding: var(--space-7) var(--space-inset-page);
@@ -14,11 +16,15 @@
   max-width: var(--mantine-breakpoint-lg);
 }
 
-/* A post ends in a band as wide as the screen: the page's children keep their own margins then ([slug]/_components/view.module.css) */
+/* A post ends in a band as wide as the screen: the page's children keep their own margins then ([slug]/_components/view.module.css), and
+   the band is always at the foot, against the footer, even when the post is shorter than the screen */
 .main:has(> [data-band]) {
   gap: var(--space-8);
+  grid-template-rows: 1fr auto;
+  align-content: stretch;
   max-width: none;
   padding-inline: 0;
+  padding-block-end: 0;
 }
 
 /* A phone's first screen is short: the header takes some of it already */

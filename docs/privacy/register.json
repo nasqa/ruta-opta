@@ -657,7 +657,7 @@
     },
     {
       "id": "blog-theme-choice-storage",
-      "title": "The blog's header has a switch for light or dark (Automático, Claro, Oscuro) that keeps the choice in the visitor's browser: one localStorage key, ruta-opta.theme, only \"light\" or \"dark\", never sent, removed on Automático. growth-opta rule 8 allows no storage without the owner's yes, so the owner approves it before the switch is published. The policy does not mention it: the next policy version should, in wording the owner approves.",
+      "title": "The blog's header has a switch for light or dark (Automático, Claro, Oscuro) that keeps the choice in the visitor's browser: one localStorage key, ruta-opta.theme, only \"light\" or \"dark\", never sent, removed on Automático. growth-opta rule 8 allows no storage without the owner's yes: the owner approved this one on 2026-12-24. What remains: the policy does not mention it, so the next policy version should, in wording the owner approves.",
       "owner": "Santiago",
       "due": null,
       "repeat": null,
