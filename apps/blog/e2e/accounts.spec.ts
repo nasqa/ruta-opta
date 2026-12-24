@@ -41,7 +41,9 @@ test.describe('sign-in', () => {
     await signIn(page, reader);
     await expect(page).toHaveURL(/\/es\/blog\/cuenta$/);
     await page.goto('/es/blog');
-    await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).click();
+    // The header knows who is in: it leads there itself and no longer offers a way in (account-link.tsx)
+    await expect(page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true })).toHaveCount(0);
+    await page.getByRole('banner').getByRole('link', { name: es.Account.title, exact: true }).click();
     await page.waitForURL('**/es/blog/cuenta');
     await expect(page.getByRole('main').getByText(reader)).toBeVisible();
     // The account page is never listed either
