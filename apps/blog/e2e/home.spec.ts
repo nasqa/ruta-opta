@@ -1,5 +1,8 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Page } from '@playwright/test';
 import es from '../messages/es.json';
-import { expect, fixtures, test } from './support';
+import { expect, fixtures, origin, test } from './support';
 
 const { posts, authors } = fixtures;
 const size = (element: Element) => Number.parseFloat(getComputedStyle(element).fontSize);
@@ -87,26 +90,33 @@ test('a post is fetched when the pointer rests on its card, with nothing of it r
   expect(await page.evaluate(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming & { deliveryType: string }).deliveryType)).toBe('navigational-prefetch');
 });
 
+// What the browser moves from one page to the next, written down as each page is revealed
+const watchTravel = async (page: Page) => {
+  await page.addInitScript(() => {
+    window.addEventListener('pagereveal', (event) => {
+      const transition = (event as Event & { viewTransition: { ready: Promise<void> } | null }).viewTransition;
+      const seen = { transition: transition !== null, moved: [] as string[], fits: [] as string[] };
+      Object.assign(window, { seen });
+      void transition?.ready.then(() => {
+        seen.moved = document.getAnimations().map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? '');
+        const name = document.querySelector('[data-cover]')?.getAttribute('data-cover');
+        seen.fits = ['old', 'new'].map((side) => getComputedStyle(document.documentElement, `::view-transition-${side}(${name})`).objectFit);
+      });
+    });
+  });
+
+  return () => page.evaluate(() => (window as unknown as { seen: { transition: boolean; moved: string[]; fits: string[] } }).seen);
+};
+const listedCover = (page: Page) => page.locator('main li').filter({ has: page.locator(`a[href="/es/blog/${posts.cover}"]`) }).locator('[data-cover]').getAttribute('data-cover');
+
 for (const motion of ['no-preference', 'reduce'] as const) {
   test(`with motion "${motion}", the cover ${motion === 'reduce' ? 'does not travel' : 'travels to the post and back, never stretched'}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
-    await page.addInitScript(() => {
-      window.addEventListener('pagereveal', (event) => {
-        const transition = (event as Event & { viewTransition: { ready: Promise<void> } | null }).viewTransition;
-        const seen = { transition: transition !== null, moved: [] as string[], fits: [] as string[] };
-        Object.assign(window, { seen });
-        void transition?.ready.then(() => {
-          seen.moved = document.getAnimations().map((animation) => (animation.effect as KeyframeEffect).pseudoElement ?? '');
-          const name = document.querySelector('[data-cover]')?.getAttribute('data-cover');
-          seen.fits = ['old', 'new'].map((side) => getComputedStyle(document.documentElement, `::view-transition-${side}(${name})`).objectFit);
-        });
-      });
-    });
-    const seen = () => page.evaluate(() => (window as unknown as { seen: { transition: boolean; moved: string[]; fits: string[] } }).seen);
+    const seen = await watchTravel(page);
     await page.goto('/es/blog');
     const link = page.locator(`main li a[href="/es/blog/${posts.cover}"]`);
     await link.scrollIntoViewIfNeeded();
-    const name = await page.locator('main li').filter({ has: page.locator(`a[href="/es/blog/${posts.cover}"]`) }).locator('[data-cover]').getAttribute('data-cover');
+    const name = await listedCover(page);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await link.click();
@@ -119,5 +129,44 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     await expect.poll(async () => (await seen()).transition).toBe(true);
     await expect(link).toBeInViewport();
     expect(errors).toEqual([]);
+  });
+}
+
+// The app behind a line that stops for a second in the middle of the post: right before `cut` arrives
+const slowLine = async (cut: string) => {
+  const line = createServer((request, response) => {
+    void fetch(`${origin}${request.url}`, { headers: { accept: request.headers.accept ?? '*/*' } }).then(async (answer) => {
+      const body = Buffer.from(await answer.arrayBuffer());
+      const at = request.url === `/es/blog/${posts.cover}` ? body.indexOf(cut) : -1;
+      response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' });
+      if (at < 0) return response.end(body);
+      response.write(body.subarray(0, at));
+
+      return setTimeout(() => response.end(body.subarray(at)), 1000);
+    });
+  });
+  await new Promise<void>((ready) => line.listen(0, ready));
+
+  return { line, base: `http://localhost:${(line.address() as AddressInfo).port}` };
+};
+
+for (const [where, cut] of [['before anything to see', '<header'], ['just before the cover', '<picture']] as const) {
+  test(`the cover travels too when the post stops arriving ${where}`, async ({ page }) => {
+    const { line, base } = await slowLine(cut);
+    try {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const seen = await watchTravel(page);
+      await page.goto(`${base}/es/blog`);
+      const link = page.locator(`main li a[href="/es/blog/${posts.cover}"]`);
+      await link.scrollIntoViewIfNeeded();
+      const name = await listedCover(page);
+      await link.click();
+      await page.waitForURL(`**/es/blog/${posts.cover}`);
+      await expect.poll(async () => (await seen()).moved).toContain(`::view-transition-group(${name})`);
+      expect((await seen()).moved).toContain(`::view-transition-new(${name})`);
+    } finally {
+      line.closeAllConnections();
+      line.close();
+    }
   });
 }
