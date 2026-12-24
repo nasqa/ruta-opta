@@ -1,0 +1,324 @@
+/* The headers and the rows are two boxes, one over the other. A column is as wide in both because its width is its own (columns.ts) and never what it holds */
+.head {
+  display: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  background: var(--color-surface-canvas);
+}
+
+.cell {
+  flex: none;
+  min-width: 0;
+  color: var(--color-text-secondary);
+}
+
+/* Figures line up by their last digit */
+.cell[data-end] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table time {
+  white-space: nowrap;
+}
+
+.author {
+  overflow-wrap: anywhere;
+}
+
+/* What the header says, where there is none */
+.unit {
+  display: none;
+}
+
+/* The cover and the title are one link. The cover leads: a post is found by its photo before its words */
+.title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.title:hover .lines {
+  text-decoration: underline;
+}
+
+.title:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.lines {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cover {
+  width: calc(var(--space-8) + var(--space-2));
+  aspect-ratio: 3 / 2;
+  border-radius: var(--shape-item);
+  object-fit: cover;
+}
+
+/* No cover yet: its place, drawn as something still to be filled, like the outline of a draft's circle */
+.cover[data-none] {
+  display: grid;
+  place-items: center;
+  border: var(--border-width-hairline) dashed var(--color-border-interactive);
+  color: var(--color-border-focus);
+}
+
+/* For a screen reader: where a column went */
+.said {
+  position: absolute;
+  overflow: hidden;
+  width: var(--border-width-hairline);
+  height: var(--border-width-hairline);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width > 48em) {
+  /* In sight under the desk's bar (layout.module.css) while the page goes by */
+  .head {
+    position: sticky;
+    top: var(--space-8);
+    z-index: var(--mantine-z-index-app);
+    display: block;
+    overflow: hidden;
+    border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+    background: var(--color-surface-canvas);
+  }
+
+  /* More columns than fit: the rows go sideways under the title, which stays, and the headers follow them (post-table.tsx) */
+  .body {
+    overflow-x: auto;
+    isolation: isolate;
+  }
+
+  /* As wide as its columns, and never narrower than the list: the title takes what is left over */
+  .row {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .body .row:hover {
+    background: var(--color-surface-subtle);
+  }
+
+  .cell {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .cell[data-width='narrow'] {
+    width: calc(var(--space-9) + var(--space-5));
+  }
+
+  .cell[data-width='medium'] {
+    width: calc(var(--space-9) * 1.5);
+  }
+
+  .cell[data-width='wide'] {
+    width: calc(var(--space-9) * 2);
+  }
+
+  /* A figure ends under the arrows of its header, which has the grip after them */
+  .cell[data-end] {
+    text-align: end;
+  }
+
+  .body .cell[data-end] {
+    padding-inline-end: calc(var(--space-3) + var(--space-5));
+  }
+
+  /* The name of the row and what can be done with it stay at either edge when the rest goes sideways */
+  .cell[data-column='title'],
+  .cell[data-column='end'] {
+    position: sticky;
+    z-index: var(--mantine-z-index-app);
+    background: inherit;
+  }
+
+  /* A width of its own, like the rest, so that every row measures the same whatever its title says; it takes what the list has left over */
+  .cell[data-column='title'] {
+    flex: 1 0 auto;
+    width: calc(var(--space-9) * 2.75);
+    inset-inline-start: 0;
+    padding-inline-start: 0;
+  }
+
+  .cell[data-column='end'] {
+    inset-inline-end: 0;
+    display: flex;
+    justify-content: flex-end;
+    width: calc(var(--space-7) + var(--space-3));
+    padding-inline: var(--space-1) 0;
+  }
+
+  /* A header: what sorts, and after it the grip. Over figures both are at the end, where the figures are */
+  .header {
+    display: flex;
+    align-items: center;
+    padding-block: var(--space-1);
+    user-select: none;
+  }
+
+  .header[data-end] {
+    justify-content: flex-end;
+  }
+
+  .header[data-movable] {
+    cursor: grab;
+  }
+
+  /* The arrows are always there: two of them where the list could be sorted, one where it is, with the name in the ink of the text */
+  .sort {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--control-height-sm);
+    margin-inline-start: calc(-1 * var(--space-2));
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--shape-item);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+
+  .sort svg {
+    flex: none;
+  }
+
+  .sort:hover {
+    background: var(--color-surface-element-hover);
+    color: var(--color-text-primary);
+  }
+
+  .sort[data-active] {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .sort[data-active] svg {
+    color: var(--color-action-solid);
+  }
+
+  .sort:focus-visible {
+    outline: var(--focus-width-normal) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--focus-offset));
+  }
+
+  .grip {
+    flex: none;
+    width: var(--space-5);
+    min-width: var(--space-5);
+    color: var(--color-text-secondary);
+    cursor: grab;
+  }
+
+  /* How many are hidden, beside the "+" that brings them back */
+  .more {
+    gap: var(--space-1);
+    width: auto;
+    padding-inline: var(--space-1);
+    color: var(--color-text-secondary);
+  }
+
+  /* A header on its way, and the edge it would land on */
+  .row[data-dragging],
+  .row[data-dragging] * {
+    cursor: grabbing;
+  }
+
+  .header[data-dragged] {
+    opacity: 0.4;
+  }
+
+  .header[data-target='before'] {
+    box-shadow: inset calc(var(--border-width-state) * 2) 0 0 var(--color-focus-ring);
+  }
+
+  .header[data-target='after'] {
+    box-shadow: inset calc(-2 * var(--border-width-state)) 0 0 var(--color-focus-ring);
+  }
+}
+
+@media (max-width: 48em) {
+  /* A row is a card: the cover and the title, and under them everything that was a column, in the same order */
+  /* Close lines, so that five posts are in sight at once: the weight of each title is what tells one card from the next */
+  .row {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    padding-block: var(--space-1);
+  }
+
+  .cell[data-column='title'] {
+    flex: 1 0 100%;
+    padding-inline-end: calc(var(--control-height-lg) + var(--space-2));
+  }
+
+  /* No cover: the title takes its place, as a phone has no width to give to an empty one. A table keeps it, so that every title starts at the same edge */
+  .cover[data-none] {
+    display: none;
+  }
+
+  .title:has([data-none]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cell:empty,
+  .cell[data-same] {
+    display: none;
+  }
+
+  .cell[data-column='end'] {
+    position: absolute;
+    inset-block-start: var(--space-1);
+    inset-inline-end: 0;
+  }
+
+  .unit {
+    display: inline;
+  }
+}
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .title {
+    min-height: var(--control-height-lg);
+  }
+}
+
+/* A table under a finger: the arrows and the grip are each a thumb wide, so the columns that hold them are wider, and a figure still ends under its arrows */
+@media (width > 48em) and (pointer: coarse) {
+  .sort {
+    min-height: var(--control-height-lg);
+  }
+
+  .grip {
+    width: var(--control-height-lg);
+  }
+
+  .cell[data-width='narrow'] {
+    width: calc(var(--space-9) * 1.5);
+  }
+
+  .cell[data-width='medium'] {
+    width: calc(var(--space-9) * 1.75);
+  }
+
+  .body .cell[data-end] {
+    padding-inline-end: calc(var(--space-3) + var(--control-height-lg));
+  }
+}

@@ -9,7 +9,7 @@ import { getSupportCounts } from '@/modules/reactions/server';
 import { paths } from '@/shared/paths';
 import { AskByline, deskActor } from '../_components/desk-access';
 import { PostTable } from './_components/post-table';
-import { parseView } from './_components/view';
+import { parseView, saysView } from './_components/view';
 import styles from './page.module.css';
 
 export const generateMetadata = async (): Promise<Metadata> => {
@@ -33,6 +33,7 @@ const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale
         <PostTable
           items={(items ?? []).map((item) => ({ ...item, support: item.publishedAt ? (counts.get(item.id) ?? 0) : null }))}
           initialView={parseView(query)}
+          addressed={saysView(query)}
           trash={trash}
           links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder'), live: paths.post(locale, 'slug-placeholder') }}
           justTrashed={undo.success && trash.some((item) => item.id === undo.data) ? undo.data : null}

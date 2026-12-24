@@ -355,7 +355,7 @@ test.describe('the desk', () => {
     await page.waitForURL(`**/escritorio/${draft}`);
   });
 
-  test('the list is a table: it says how long each text is, as the editor does, and its columns are sorted, moved and hidden, and stay so', async ({ page, baseURL }, info) => {
+  test('the list is a table: it says how long each text is, as the editor does; its headers sort, move and hide its columns, and the browser remembers how it was left', async ({ page, baseURL }, info) => {
     const text = (value: string, ...marks: string[]) => ({ type: 'text', text: value, ...(marks.length > 0 && { marks: marks.map((type) => ({ type })) }) });
     const item = (type: string, ...words: string[]) => ({ type, content: words.map(paragraph) });
     // Seventeen words, each where a count can go wrong: a word half in bold, a line break, a list in a list, a box, a table, a space that does not break, and a rule
@@ -376,44 +376,151 @@ test.describe('the desk', () => {
     await page.goto('/es/blog/escritorio');
     const row = deskRow(page, title).filter({ hasNotText: 'Corta de' });
     await expect(row.locator('[data-column="words"]')).toContainText('17');
-    const titles = () => page.locator('td[data-column="title"]').allInnerTexts();
-    const options = page.getByRole('button', { name: es.Desk.look.open, exact: true });
-    const { columns, before } = es.Desk.look;
-    await options.click();
-    // Moved without a drag: the button keeps the focus, and where the column went is said
-    const earlier = page.getByRole('button', { name: before.replace('{name}', columns.reading) });
-    await earlier.focus();
-    await page.keyboard.press('Enter');
-    await expect(earlier).toBeFocused();
-    await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 8.`)).toBeAttached();
-    await page.getByRole('checkbox', { name: columns.author }).uncheck();
+    const titles = () => page.locator('[role="cell"][data-column="title"]').allInnerTexts();
+    const cells = () => row.locator('[role="cell"]').evaluateAll((all) => all.map((cell) => cell.getAttribute('data-column')));
+    const { columns } = es.Desk.look;
+    const key = 'ruta-opta.desk-view';
+    const kept = () => page.evaluate((name) => localStorage.getItem(name), key);
+    // What the browser keeps: one key, with the columns and the sort and not a word of any post
+    const keptAsLeft = async () => {
+      expect(await page.evaluate(() => Object.keys(localStorage).filter((name) => !name.includes('theme')))).toEqual([key]);
+      const text = (await kept()) ?? '';
+      expect(Object.keys(JSON.parse(text) as object).toSorted()).toEqual(['columns', 'descending', 'sort', 'v']);
+      expect(text).not.toContain(title);
+      expect(text).toMatch(/^[\x20-\x7e]+$/);
+    };
+
     if (phone(info)) {
+      // No headers on a phone: one button says what the list is sorted by and opens the order and the fields
+      const open = page.getByRole('button', { name: new RegExp(`^${es.Desk.look.title}`) });
+      await expect(page.getByRole('columnheader').first()).toBeHidden();
+      await open.click();
+      await page.getByRole('checkbox', { name: columns.author }).uncheck();
       await page.getByRole('combobox', { name: es.Desk.look.sort }).click();
       await page.getByRole('option', { name: columns.words }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('checkbox')).toHaveCount(0);
+      await expect(open).toBeFocused();
+      await expect(open).toContainText(columns.words);
+      await expect.poll(async () => (await titles())[0]).toBe(title);
+      // The address says it, so a reload has it from the server's first answer; and an address that says nothing shows what the browser kept
+      for (const address of [page.url(), '/es/blog/escritorio']) {
+        await page.goto(address);
+        await expect(row).toBeVisible();
+        await expect(page).toHaveURL(/orden=-palabras/);
+        expect(await cells()).toEqual(['title', 'status', 'words', 'reading', 'updated', 'end']);
+        expect((await titles())[0]).toBe(title);
+      }
+      await keptAsLeft();
+      await open.click();
+      await page.getByRole('button', { name: es.Desk.look.reset }).click();
+      await expect(page).not.toHaveURL(/orden|columnas/);
+      expect(await kept()).toBeNull();
+      return;
     }
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('checkbox')).toHaveCount(0);
-    await expect(options).toBeFocused();
-    if (!phone(info)) await page.getByRole('button', { name: columns.words, exact: true }).click();
+
+    const header = (name: string) => page.getByRole('columnheader', { name, exact: true });
+    const headers = () => page.getByRole('columnheader').evaluateAll((all) => all.map((each) => each.getAttribute('data-column')));
+    const grip = (name: string) => page.getByRole('button', { name: es.Desk.look.column.replace('{name}', name), exact: true });
+    const more = page.getByRole('button', { name: new RegExp(`^${es.Desk.look.add.split(':')[0]}:`) });
+    // An entry of a header's menu: open and still before it is pressed, and gone before anything else is opened, as a menu that is leaving still has its entries
+    const choose = async (open: () => Promise<void>, name: string) => {
+      await open();
+      await expect(page.getByRole('menuitem', { name })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState !== 'finished').length)).toBe(0);
+      await page.getByRole('menuitem', { name }).click();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    };
+    // Nothing to learn: every header that sorts shows it, before the pointer is anywhere near
+    for (const name of Object.values(columns).slice(0, 6)) await expect(header(name).getByRole('button', { name, exact: true }).locator('svg')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Vista', exact: true })).toHaveCount(0);
+    // Moved without a drag, from the header's own menu: the focus stays on the column, and where it went is said
+    await grip(columns.reading).focus();
+    await choose(() => page.keyboard.press('Enter'), es.Desk.look.left);
+    await expect(grip(columns.reading)).toBeFocused();
+    await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 5.`)).toBeAttached();
+    // Hidden from the same menu: the focus goes to where it comes back from, which says how many are hidden
+    await choose(() => grip(columns.author).click(), es.Desk.look.hide);
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAccessibleName(/4/);
+    await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
+    await expect(header(columns.words)).toHaveAttribute('aria-sort', 'descending');
     await expect.poll(async () => (await titles())[0]).toBe(title);
 
     // The same after a reload, from the server's first answer
     await page.reload();
     await expect(row).toBeVisible();
-    await expect(row.locator('[data-column="author"]')).toHaveCount(0);
     expect((await titles())[0]).toBe(title);
-    expect(await row.locator('td[data-column]').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-column')))).toEqual(['title', 'status', 'reading', 'words', 'updated', 'actions']);
-    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => !key.includes('theme')))).toEqual([]);
-    if (phone(info)) return;
+    expect(await cells()).toEqual(['title', 'status', 'reading', 'words', 'updated', 'end']);
+    await keptAsLeft();
 
-    const header = (name: string) => page.getByRole('columnheader', { name, exact: true });
-    await expect(header(columns.words)).toHaveAttribute('aria-sort', 'descending');
-    await header(columns.words).getByRole('button').click();
+    // An address that says nothing about the view shows the one the browser kept, and never the list as it comes first: every table that was in sight is
+    // written down, frame by frame, from before the page's own scripts run
+    await page.addInitScript(() => {
+      const seen = new Set<string>();
+      const look = () => {
+        const table = document.querySelector('[role="table"]');
+        if (table && getComputedStyle(table).visibility !== 'hidden') seen.add([...table.querySelectorAll('[role="columnheader"]')].map((each) => `${each.getAttribute('data-column')}${each.getAttribute('aria-sort') ?? ''}`).join(' '));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+      Object.assign(window, { seen });
+    });
+    await page.goto('/es/blog/escritorio');
+    await expect(row).toBeVisible();
+    await expect(page).toHaveURL(/orden=-palabras/);
+    expect((await titles())[0]).toBe(title);
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(['title status reading wordsdescending updated end']);
+    // The address wins: a link shows what it says, and what the browser kept stays as it was
+    const before = await kept();
+    await page.goto('/es/blog/escritorio?orden=titulo');
+    await expect(header(columns.title)).toHaveAttribute('aria-sort', 'ascending');
+    expect(await headers()).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'end']);
+    expect(await kept()).toBe(before);
+
+    await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
+    await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
     await expect(header(columns.words)).toHaveAttribute('aria-sort', 'ascending');
     expect((await titles())[0]).toBe(`Corta de ${title}`);
-    // And with a drag of the header
+    // And with a drag of the header, which lands where the mark says
     await header(columns.updated).dragTo(header(columns.status), { targetPosition: { x: 4, y: 8 } });
-    await expect(page.locator('th[data-column]').first()).toHaveAttribute('data-column', 'updated');
+    await expect.poll(headers).toEqual(['title', 'updated', 'status', 'words', 'reading', 'author', 'end']);
+    // A hidden column comes back from the end of the header row, and the same menu leaves the list as it comes and the browser with nothing
+    await choose(() => grip(columns.status).click(), es.Desk.look.hide);
+    await choose(() => more.click(), es.Desk.look.show.replace('{name}', columns.status));
+    await expect.poll(headers).toEqual(['title', 'updated', 'words', 'reading', 'author', 'status', 'end']);
+    await choose(() => more.click(), es.Desk.look.reset);
+    await expect.poll(headers).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'end']);
+    await expect(page).not.toHaveURL(/orden|columnas/);
+    expect(await kept()).toBeNull();
+
+    // What was kept is not trusted: a broken text, or a browser that refuses its storage, is the list as it comes
+    await page.evaluate((name) => localStorage.setItem(name, '{"v":1,"columns":[["nada",true],'), key);
+    await page.goto('/es/blog/escritorio');
+    await expect(row).toBeVisible();
+    expect(await headers()).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'end']);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      const refuse = () => {
+        throw new DOMException('refused', 'SecurityError');
+      };
+      Object.assign(Storage.prototype, { getItem: refuse, setItem: refuse, removeItem: refuse });
+    });
+    await page.goto('/es/blog/escritorio');
+    await expect(row).toBeVisible();
+    await header(columns.title).getByRole('button', { name: columns.title, exact: true }).click();
+    await expect(header(columns.title)).toHaveAttribute('aria-sort', 'ascending');
+    await expect(page).toHaveURL(/orden=titulo/);
+    expect(errors).toEqual([]);
+  });
+
+  test('a kept view never leaves the list hidden: without the page\'s scripts it is shown as the server drew it', async ({ page, baseURL }, info) => {
+    const { title } = await openPost(page, info, baseURL, 'sin-scripts');
+    await page.evaluate(() => localStorage.setItem('ruta-opta.desk-view', '{}'));
+    await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+    await page.goto('/es/blog/escritorio');
+    await expect(deskRow(page, title).getByRole('link', { name: title })).toBeVisible({ timeout: 10_000 });
   });
 
   test('a published post says that it has something its readers do not see yet, and stops saying it when it has not', async ({ page, baseURL }, info) => {

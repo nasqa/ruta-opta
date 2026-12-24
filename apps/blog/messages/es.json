@@ -90,9 +90,9 @@
     "publishedOn": "Publicada el",
     "actions": "Opciones",
     "look": {
-      "open": "Vista",
-      "title": "Vista de la lista",
-      "list": "Columnas",
+      "open": "Orden y campos: {sort}, {way}",
+      "title": "Orden y campos",
+      "list": "Mostrar en cada entrada",
       "sort": "Ordenar por",
       "columns": {
         "title": "Título",
@@ -121,9 +121,16 @@
         "ascending": "De la A a la Z",
         "descending": "De la Z a la A"
       },
-      "before": "Mover {name} antes",
-      "after": "Mover {name} después",
+      "column": "Columna {name}: mover u ocultar",
+      "left": "Mover a la izquierda",
+      "right": "Mover a la derecha",
+      "hide": "Ocultar columna",
+      "add": "Columnas: {count, plural, =0 {todas a la vista} one {# oculta} other {# ocultas}}",
+      "show": "Mostrar {name}",
+      "all": "Todas las columnas están a la vista.",
       "moved": "{name}: columna {place} de {total}.",
+      "hid": "{name}: columna oculta.",
+      "showed": "{name}: columna a la vista.",
       "reset": "Restablecer la vista"
     },
     "trash": "Borrar",

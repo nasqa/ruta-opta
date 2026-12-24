@@ -1,19 +1,21 @@
 'use client';
 
 import { ActionIcon, Menu } from '@mantine/core';
-import { IconDots } from '@tabler/icons-react';
+import { IconCheck, IconDots } from '@tabler/icons-react';
 import { type ReactNode, useRef, useState } from 'react';
-import { type Icon, Sheet, SheetItem, iconSize } from './sheet';
+import { type Icon, Sheet, SheetItem, iconSize, smallIcon } from './sheet';
 import sheet from './sheet.module.css';
 import { ShortcutKeys } from './shortcut-keys';
 import type { ShortcutId } from './shortcuts';
 import { useCompact } from './use-compact';
 
-export type Action = { id: string; icon: Icon; label: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; run: () => void };
+// `current` is the choice in force among the ones beside it (how a list is sorted)
+export type Action = { id: string; icon: Icon; label: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; current?: boolean; run: () => void };
+type Props = { name: string; groups: Action[][]; about?: ReactNode; variant?: 'subtle' | 'default'; icon?: Icon; small?: boolean; className?: string; children?: ReactNode };
 
-// Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by space; `about` is
-// something to read under them
-export const ActionsMenu = ({ name, groups, about, variant = 'subtle' }: { name: string; groups: Action[][]; about?: ReactNode; variant?: 'subtle' | 'default' }) => {
+// Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by space, never a line; `about` is
+// something to read under them. Another `icon` opens it where the dots would say too little (a column's grip), with `children` beside it (how many are hidden)
+export const ActionsMenu = ({ name, groups, about, variant = 'subtle', icon: Opener = IconDots, small, className, children }: Props) => {
   const compact = useCompact();
   const [opened, setOpened] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -29,8 +31,9 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle' }: { name:
   };
   const shown = groups.filter((group) => group.length > 0);
   const button = (
-    <ActionIcon ref={opener} type="button" variant={variant} color="gray" aria-label={name} title={name} aria-haspopup={compact ? 'dialog' : undefined} onClick={compact ? () => setOpened(true) : undefined}>
-      <IconDots size={iconSize} aria-hidden="true" />
+    <ActionIcon ref={opener} className={className} type="button" variant={variant} color="gray" aria-label={name} title={name} aria-haspopup={compact ? 'dialog' : undefined} onClick={compact ? () => setOpened(true) : undefined}>
+      <Opener size={small ? smallIcon : iconSize} aria-hidden="true" />
+      {children}
     </ActionIcon>
   );
 
@@ -40,13 +43,14 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle' }: { name:
       <Sheet opened={opened} onClose={close} title={name} returnFocus={false}>
         {shown.map((group, index) => (
           <div key={group[0]?.id} className={index > 0 ? `${sheet.list} ${sheet.divided}` : sheet.list}>
-            {group.map(({ id, icon, label, off, danger, run }) => (
+            {group.map(({ id, icon, label, off, danger, current, run }) => (
               <SheetItem
                 key={id}
                 icon={icon}
                 label={label}
                 off={off}
                 danger={danger}
+                pressed={current}
                 onClick={choose(run)}
               />
             ))}
@@ -61,14 +65,23 @@ export const ActionsMenu = ({ name, groups, about, variant = 'subtle' }: { name:
       <Menu.Dropdown>
         {shown.map((group, index) => (
           <div key={group[0]?.id} role="group" className={index > 0 ? sheet.apart : undefined}>
-            {group.map(({ id, icon: Icon, label, shortcut, off, danger, run }) => (
-              <Menu.Item key={id} leftSection={<Icon size={iconSize} aria-hidden="true" />} rightSection={shortcut && <ShortcutKeys id={shortcut} />} disabled={off} color={danger ? 'red' : undefined} closeMenuOnClick={false} onClick={choose(run)}>
+            {group.map(({ id, icon: Icon, label, shortcut, off, danger, current, run }) => (
+              <Menu.Item
+                key={id}
+                leftSection={<Icon size={iconSize} aria-hidden="true" />}
+                rightSection={current ? <IconCheck size={smallIcon} aria-hidden="true" /> : shortcut && <ShortcutKeys id={shortcut} />}
+                aria-current={current || undefined}
+                disabled={off}
+                color={danger ? 'red' : undefined}
+                closeMenuOnClick={false}
+                onClick={choose(run)}
+              >
                 {label}
               </Menu.Item>
             ))}
           </div>
         ))}
-        {about && <Menu.Label className={sheet.apart}>{about}</Menu.Label>}
+        {about && <Menu.Label className={shown.length > 0 ? sheet.apart : undefined}>{about}</Menu.Label>}
       </Menu.Dropdown>
     </Menu>
   );
