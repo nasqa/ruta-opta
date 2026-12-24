@@ -305,10 +305,15 @@ test('the desk brings a bounded list and the true total, by the same rule of who
     const desk = await selectDesk(author, limit);
     assert.deepEqual([titles(desk), desk.beyond], [['Entrada 5', 'Entrada 4', 'Entrada 3', 'Entrada 2', 'Entrada 1'], []], `limit ${limit}`);
   }
-  // Over it: the last ones edited, and how many more of each state, of their own only
-  const cut = await selectDesk(author, 1);
-  assert.deepEqual(titles(cut), ['Entrada 5']);
-  assert.deepEqual(cut.beyond.toSorted((a, b) => a.count - b.count), [{ status: 'in_review', count: 1 }, { status: 'draft', count: 3 }]);
+  // Over it: what waits for a review whatever its age, then the last ones edited, in the order of the list, and how many more of each state, of their own only
+  assert.deepEqual(titles(await selectDesk(author, 1)), ['Entrada 4']);
+  const oldest = await write(author, 0, { status: 'in_review' });
+  const cut = await selectDesk(author, 3);
+  assert.deepEqual(titles(cut), ['Entrada 5', 'Entrada 4', 'Entrada 0']);
+  assert.deepEqual(cut.beyond, [{ status: 'draft', count: 3 }]);
+  // More of them than the limit: the last ones edited, and the rest is counted
+  assert.deepEqual((await selectDesk(author, 1)).beyond.toSorted((a, b) => a.count - b.count), [{ status: 'in_review', count: 1 }, { status: 'draft', count: 4 }]);
+  await db.delete(schema.posts).where(eq(schema.posts.id, oldest));
   assert.deepEqual((await selectDesk(other, 1)).beyond, [{ status: 'draft', count: 1 }]);
   // An editor's total is everybody's
   const all = await db.$count(schema.posts, isNull(schema.posts.deletedAt));

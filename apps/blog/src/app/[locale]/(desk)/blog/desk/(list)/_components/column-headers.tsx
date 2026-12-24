@@ -37,23 +37,33 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
   const start = useColumnDrag((id, to) => place(placeAt(view, id, to), id));
 
   const tableOf = () => row.current?.closest<HTMLElement>('[role="table"]') ?? null;
-  const { start: size, step, free } = useColumnWidth(view, (id, width) => onChange(setWidth(view, id, width)));
+  const { start: size, step, free, ends } = useColumnWidth(view, (id, width) => onChange(setWidth(view, id, width)));
   // Before anything is painted, and again when a column comes, goes or moves
   useLayoutEffect(() => {
     const table = tableOf();
     if (table) layOut(table, view);
   }, [view]);
+  // What the open menu of a column cannot do, measured as it opens and after each step
+  const [stuck, setStuck] = useState<{ id: SortId; wider: boolean; narrower: boolean } | null>(null);
+  const look = (id: SortId) => {
+    const table = tableOf();
+    if (table) setStuck({ id, ...ends(table, id) });
+  };
   const adjust = (id: SortId, by: number | null) => {
     const table = tableOf();
     if (!table) return;
     const name = t(`columns.${id}`);
-    if (by === null) free(table, id);
-    setSaid(by === null ? t('freed', { name }) : t('sized', { name, width: step(table, id, by) }));
+    if (by === null) {
+      free(table, id);
+      return setSaid(t('freed', { name }));
+    }
+    const { width, left } = step(table, id, by);
+    setStuck({ id, ...left });
+    setSaid(t('sized', { name, width }));
   };
   const widthsOf = (id: SortId) => [
-    { id: 'wider', icon: IconViewportWide, label: t('wider'), stays: true, run: () => adjust(id, stride) },
-    // What the others leave is the least the title has
-    { id: 'narrower', icon: IconViewportNarrow, label: t('narrower'), stays: true, off: id === 'title' && !view.widths.title, run: () => adjust(id, -stride) },
+    { id: 'wider', icon: IconViewportWide, label: t('wider'), stays: true, off: stuck?.id === id && stuck.wider, run: () => adjust(id, stride) },
+    { id: 'narrower', icon: IconViewportNarrow, label: t('narrower'), stays: true, off: stuck?.id === id && stuck.narrower, run: () => adjust(id, -stride) },
     { id: 'free', icon: IconArrowAutofitWidth, label: t('free'), off: !view.widths[id], run: () => adjust(id, null) },
   ];
   const edge = (id: SortId) => (
@@ -95,7 +105,7 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
       {/* A header is named by its column alone: with the grip's name in it, a screen reader would say that too before every cell under it */}
       <div role="columnheader" aria-label={t('columns.title')} aria-sort={orderOf('title')} className={`${cell} ${styles.header}`} data-column="title">
         {sort('title')}
-        <ActionsMenu small icon={IconDotsVertical} className={styles.grip} name={t('titleColumn')} groups={[ways('title'), widthsOf('title')]} />
+        <ActionsMenu small icon={IconDotsVertical} className={styles.grip} name={t('titleColumn')} onOpen={() => look('title')} groups={[ways('title'), widthsOf('title')]} />
         {edge('title')}
       </div>
       {shown.map((id, index) => {
@@ -119,6 +129,7 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
               icon={IconGripVertical}
               className={styles.grip}
               name={t('column', { name })}
+              onOpen={() => look(id)}
               groups={[
                 ways(id),
                 [

@@ -76,6 +76,9 @@
     "search": "Buscar entradas",
     "empty": "Todavía no hay entradas.",
     "nothing": "Ninguna entrada coincide.",
+    "notHere": "{count, plural, one {Hay # entrada así, pero se editó hace más tiempo y no está} other {Hay # entradas así, pero se editaron hace más tiempo y no están}} en esta lista.",
+    "notSearched": "Ninguna de las {shown, number} entradas de esta lista coincide. {count, plural, one {Hay # más, que se editó} other {Hay # más, que se editaron}} hace más tiempo, y ahí no buscamos.",
+    "whole": "{name}: {date}",
     "untitled": "Sin título",
     "status": {
       "draft": "Borrador",
@@ -150,7 +153,7 @@
     "trashed": "Entrada en la papelera",
     "undo": "Deshacer",
     "failed": "No pudimos hacerlo. Inténtalo de nuevo.",
-    "beyond": "Hay {total, number} entradas. Aquí están las {shown, number} editadas más recientemente: la búsqueda y el orden solo abarcan esas.",
+    "beyond": "Hay {total, number} entradas. Aquí hay {shown, number}, las que esperan revisión y las últimas editadas: la búsqueda y el orden solo abarcan esas.",
     "beyondTrash": "Hay {total, number} entradas en la papelera. Aquí están las {shown, number} borradas más recientemente.",
     "bin": "Papelera {count}",
     "pages": {

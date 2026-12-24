@@ -32,6 +32,15 @@ export const withSpot = (search: string, { filter, page }: Spot) => {
   return text ? `?${text}` : '';
 };
 
+// The address without the offer to undo (`deshacer`, editor-links.ts), for when it has been taken
+export const withoutUndo = (search: string) => {
+  const query = new URLSearchParams(search);
+  query.delete('deshacer');
+  const text = query.toString().replaceAll('%2C', ',');
+
+  return text ? `?${text}` : '';
+};
+
 // Another order or another size of page is another list, read from its start; the same posts with their columns elsewhere are not
 export const startsOver = (one: View, other: View) => one.sort !== other.sort || one.descending !== other.descending || one.size !== other.size;
 
@@ -47,3 +56,10 @@ export const pageOf = <Row>(all: readonly Row[], page: number, size: number) => 
 
 // How many posts of a filter there are among the ones the list did not bring
 export const countOf = (groups: DeskList['beyond'], filter: Filter) => groups.filter((group) => passes(group, filter)).reduce((sum, { count }) => sum + count, 0);
+
+// Why there is no row: there are no posts, none matches, or the ones there are did not come and nobody looked in them
+export const silence = ({ loaded, beyond, filter, searched }: { loaded: number; beyond: DeskList['beyond']; filter: Filter; searched: boolean }) => {
+  if (countOf(beyond, filter) > 0) return searched ? 'notSearched' : 'notHere';
+
+  return loaded === 0 ? 'empty' : 'nothing';
+};

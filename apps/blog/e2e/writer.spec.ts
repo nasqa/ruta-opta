@@ -656,6 +656,34 @@ test.describe('the desk', () => {
     await expect.poll(headers).toEqual(['title', 'status', 'reading', 'words', ...came.slice(4)]);
     await expect(page.locator('[role="cell"][style*="translate"]')).toHaveCount(0);
 
+    // The other button of a Mac's one-button mouse opens a menu: it lifts nothing. A pointer that comes back with no button pressed was let go somewhere else
+    const after = await headers();
+    await page.keyboard.down('Control');
+    await lift(columns.words, past);
+    await expect(page.locator('[data-moving]')).toHaveCount(0);
+    await page.mouse.up();
+    await page.keyboard.up('Control');
+    await page.keyboard.press('Escape');
+    await lift(columns.words, -past);
+    await expect(page.locator('[data-moving]')).toHaveCount(1);
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, buttons: 0 })));
+    await expect(page.locator('[data-moving]')).toHaveCount(0);
+    await page.mouse.up();
+    expect(await headers()).toEqual(after);
+    // The header's menu is not the header: a press that slips on an entry is still a press on it
+    await page.getByRole('button', { name: es.Desk.look.column.replace('{name}', columns.words) }).click();
+    const entry = page.getByRole('menuitem', { name: es.Desk.look.numbers.ascending });
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState !== 'finished').length)).toBe(0);
+    const place = await entry.boundingBox();
+    if (!place) throw new Error('no entry');
+    await page.mouse.move(place.x + 40, place.y + place.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(place.x + 52, place.y + place.height / 2, { steps: 4 });
+    await expect(page.locator('[data-moving]')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(header(columns.words)).toHaveAttribute('aria-sort', 'ascending');
+    expect(await headers()).toEqual(after);
+
     // Reduced motion: the others are in their new place at once
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await page.getByRole('table').evaluate((table) => {
@@ -799,6 +827,10 @@ test.describe('the desk', () => {
       await page.mouse.up();
     }
     await expect.poll(() => wrongHeaders(page)).toEqual([]);
+    // They were as narrow as that already: what changes nothing is not kept
+    expect(await kept()).toEqual({ author: usual.author + 80 });
+    await hold(look.columns.label, 40);
+    await page.mouse.up();
     const own = await boxes();
 
     // A reload finds the widths, and so does a link with its own columns, which does not carry them: seen once, already so
@@ -820,7 +852,7 @@ test.describe('the desk', () => {
     }
     await page.goto('/es/blog/escritorio');
     await edge(look.columns.author).dblclick();
-    await expect.poll(async () => Object.keys((await kept()) ?? {}).toSorted()).toEqual(['status', 'words']);
+    await expect.poll(async () => Object.keys((await kept()) ?? {}).toSorted()).toEqual(['label']);
 
     // Without a pointer: the menu stays open while it is pressed, and says the width
     const menuOf = (name: string) => page.getByRole('button', { name: look.column.replace('{name}', name) });
@@ -834,7 +866,7 @@ test.describe('the desk', () => {
     await expect(page.getByText(look.sized.replace('{name}', look.columns.label).replace('{width}', String(before + 48)))).toBeAttached();
     await page.getByRole('menuitem', { name: look.free }).press('Enter');
     await expect(menuOf(look.columns.label)).toBeFocused();
-    expect(Object.keys((await kept()) as object)).not.toContain('label');
+    expect(await kept()).toBeUndefined();
     // The title has it too
     await page.getByRole('button', { name: look.titleColumn }).click();
     const titleMenu = page.getByRole('menu', { name: look.titleColumn });
@@ -847,6 +879,32 @@ test.describe('the desk', () => {
     await page.getByRole('menuitem', { name: look.reset }).click();
     expect(await boxes()).toEqual(usual);
     expect(await page.evaluate(() => localStorage.getItem('ruta-opta.desk-view'))).toBeNull();
+
+    // A column grows up to half the list. There the menu says so, and the focus stays where it was
+    const half = await page.getByRole('table').evaluate((table) => Math.floor((table.parentElement as HTMLElement).clientWidth / 2));
+    await hold(look.columns.author, half - usual.author - 10);
+    await page.mouse.up();
+    await menuOf(look.columns.author).focus();
+    await page.keyboard.press('Enter');
+    await expect(wider).toBeEnabled();
+    await wider.press('Enter');
+    expect(Math.abs((await boxes()).author - half)).toBeLessThanOrEqual(1);
+    await expect(wider).toBeDisabled();
+    await expect(wider).toBeFocused();
+    await page.keyboard.press('Escape');
+    // A title that has more than that already, with few columns beside it, does not jump, and what changes nothing is not kept
+    await page.evaluate(() => localStorage.clear());
+    await page.goto('/es/blog/escritorio?columnas=estado');
+    await expect(deskRow(page, title).first()).toBeVisible();
+    const alone = await boxes();
+    expect(alone.title).toBeGreaterThan(half);
+    await hold(look.columns.title, 6);
+    expect((await boxes()).title).toBe(alone.title);
+    await page.mouse.up();
+    expect(await boxes()).toEqual(alone);
+    expect(await kept()).toBeUndefined();
+    await page.getByRole('button', { name: look.titleColumn }).click();
+    for (const name of [look.wider, look.narrower]) await expect(titleMenu.getByRole('menuitem', { name })).toBeDisabled();
   });
 
   test('on a desktop the desk is the window: only the rows scroll, and what is over and under them stays; the widths do not depend on the page, the filter, the search or the order', async ({ page, baseURL }, info) => {
@@ -875,7 +933,8 @@ test.describe('the desk', () => {
       // The focus that goes back up stops under the headers, never behind them (WCAG 2.4.11)
       const links = page.getByRole('cell').getByRole('link');
       await links.last().focus();
-      for (let index = 0; index < 60; index += 1) await page.keyboard.press('Shift+Tab');
+      // Two stops in each row, its title and its menu: fifteen rows up, which is past the first in sight
+      for (let index = 0; index < 30; index += 1) await page.keyboard.press('Shift+Tab');
       const hidden = await page.evaluate(() => {
         const box = (document.activeElement as Element).getBoundingClientRect();
         const head = (document.querySelector('[role="columnheader"]') as Element).getBoundingClientRect();
@@ -926,7 +985,7 @@ test.describe('the desk', () => {
     }
   });
 
-  test('a date is said the way it is read, in the zone of the blog and the same in the server and the browser; what is cut or short says the whole by pointer and by keyboard, and only then', async ({ page, baseURL, browser }, info) => {
+  test('a date is said the way it is read, in the zone of the blog and the same in the server and the browser; what is cut or short says the whole by pointer and by keyboard, and no date is a stop of the Tab key', async ({ page, baseURL, browser }, info) => {
     const { title, email } = await openPost(page, info, baseURL, 'fechas');
     const long = `${title}: ${'una historia que no cabe en dos líneas de ninguna columna '.repeat(4)}`.trim();
     const near = await addPost(email, long);
@@ -953,13 +1012,22 @@ test.describe('the desk', () => {
     const date = row(`Antigua de ${title}`).locator('[data-column="updated"] time');
     await row(`Antigua de ${title}`).getByRole('link').focus();
     await expect(tip).toHaveCount(0);
-    for (let index = 0; index < 5 && !(await date.evaluate((element) => element === document.activeElement)); index += 1) await other.keyboard.press('Tab');
-    await expect(date).toBeFocused();
-    await expect(tip).toContainText('31 de diciembre de 2016');
-    await expect(tip).toContainText('21:00');
+    // From the title to the row's menu, which says the dates whole
+    await other.keyboard.press('Tab');
+    const more = row(`Antigua de ${title}`).getByRole('button', { name: es.Desk.more.replace('{title}', `Antigua de ${title}`) });
+    await expect(more).toBeFocused();
+    await other.keyboard.press('Enter');
+    const menu = other.getByRole(phone(info) ? 'dialog' : 'menu', { name: es.Desk.more.replace('{title}', `Antigua de ${title}`) });
+    for (const name of [es.Desk.look.columns.updated, es.Desk.look.columns.published]) await expect(menu.getByText(new RegExp(`${name}: .*31 de diciembre de 2016.*21:00`))).toBeVisible();
+    if (!phone(info)) await expect(menu).toHaveAccessibleDescription(/31 de diciembre de 2016/);
     await other.keyboard.press('Escape');
-    await expect(tip).toHaveCount(0);
+    await expect(menu).toHaveCount(0);
     if (!phone(info)) {
+      await date.hover();
+      await expect(tip).toContainText('31 de diciembre de 2016');
+      await expect(tip).toContainText('21:00');
+      await other.mouse.move(0, 0);
+      await expect(tip).toHaveCount(0);
       await row(long).getByRole('link').hover();
       await expect(tip).toHaveText(long);
       await other.mouse.move(0, 0);
@@ -1026,10 +1094,17 @@ test.describe('the desk', () => {
     await expect(page.getByRole('status').getByRole('button', { name: es.Desk.undo })).toBeFocused();
     await page.getByRole('status').getByRole('button', { name: es.Desk.undo }).click();
     await expect(deskRow(page, mine)).toBeVisible();
+    // Back in the same list, not in the first page of everything
+    await expect(page).toHaveURL(/[?&]mostrar=borradores/);
+    await expect(page.getByRole('button', { name: /^Borradores 1$/ })).toHaveAttribute('aria-pressed', 'true');
     // From the post's own screen: the desk offers the same
     await page.goto(`/es/blog/escritorio/${id}`);
     await fromMore(page, es.Editor.actions.trash);
     await page.waitForURL('**/es/blog/escritorio?deshacer=*');
+    await page.getByRole('status').getByRole('button', { name: es.Desk.undo }).click();
+    await expect(deskRow(page, mine)).toBeVisible();
+    await expect(page).not.toHaveURL(/deshacer/);
+    await fromRow(page, mine, es.Desk.trash);
     await expect(page.getByRole('status').getByRole('button', { name: es.Desk.undo })).toBeVisible();
     await page.getByRole('button', { name: /^Papelera 1$/ }).click();
     await expect(page.getByRole('button', { name: es.Desk.restoreLabel.replace('{title}', mine) })).toBeVisible();
@@ -1089,6 +1164,7 @@ test.describe('the team', () => {
     // Forced colours paint what is transparent: only the section one is in has a line
     await page.emulateMedia({ forcedColors: 'active' });
     const sections = page.getByRole('navigation', { name: es.Desk.title }).getByRole('link');
+    await expect(sections).toHaveCount(2);
     const lines = await sections.evaluateAll((links) => links.map((link) => ({ current: link.hasAttribute('aria-current'), line: Number.parseFloat(getComputedStyle(link).borderBlockEndWidth) > 0 })));
     expect(lines).toEqual([{ current: false, line: false }, { current: true, line: true }]);
     await page.emulateMedia({ forcedColors: 'none' });

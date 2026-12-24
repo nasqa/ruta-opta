@@ -1,7 +1,7 @@
 import type { PointerEvent as Press } from 'react';
 import { flushSync } from 'react-dom';
 import type { SortId } from './columns';
-import { shownIn, type View } from './view';
+import { setWidth, shownIn, type View, widthFor } from './view';
 
 // As many as table.module.css has between the title and the end of the row
 const spare = 24;
@@ -26,6 +26,15 @@ export const layOut = (table: HTMLElement, view: View) => {
     header.style.minWidth = width ? `min(${width}px, 50vw)` : '';
   });
 };
+
+// What a column has and what it may have. The title takes whatever the others leave, so it is no narrower than that: only what was set by hand over it can be given back
+const measure = (table: HTMLElement, id: SortId, view: View) => {
+  const own = headerOf(table, id)?.getBoundingClientRect().width ?? 0;
+  const byItself = id === 'title' && own > Math.min(view.widths.title ?? 0, window.innerWidth / 2) + 1;
+
+  return { own, least: byItself ? own : 0, cap: (table.parentElement?.clientWidth ?? Infinity) / 2 };
+};
+const same = (one: number, other: number) => Math.abs(one - other) < 1;
 
 // Whatever changes the widths, the columns that end up elsewhere slide there
 const settle = (table: HTMLElement, change: () => void) => {
@@ -52,18 +61,20 @@ export const useColumnWidth = (view: View, resize: (id: SortId, width: number | 
     const table = edge.closest<HTMLElement>('[role="table"]');
     const header = edge.parentElement;
     const scroller = table?.parentElement;
-    if (!table || !header || !scroller || press.button !== 0 || press.pointerType === 'touch') return;
-    const [from, scrolled, own] = [press.clientX, scroller.scrollLeft, header.getBoundingClientRect().width];
-    const least = id === 'title' && !view.widths.title ? own : 0;
+    if (!table || !header || !scroller || press.button !== 0 || press.ctrlKey || press.pointerType === 'touch') return;
+    const [from, scrolled] = [press.clientX, scroller.scrollLeft];
+    const limits = measure(table, id, view);
     let widths: number[] | null = null;
     const at = headersOf(table).indexOf(header);
     const room = table.querySelector<HTMLElement>(`[data-room="${id}"]`);
 
     const move = (event: PointerEvent) => {
+      // Let go where nobody could tell
+      if (event.buttons === 0) return end(false);
       const by = event.clientX - from + scroller.scrollLeft - scrolled;
       if (!widths && Math.abs(by) < slack) return;
       widths ??= headersOf(table).map((each) => each.getBoundingClientRect().width);
-      const width = Math.round(Math.min(Math.max(own + by, least, 1), scroller.clientWidth / 2));
+      const width = Math.round(widthFor({ ...limits, by }));
       const all = widths.map((each, index) => (index === at ? byHand(width) : `${each}px`));
       table.dataset.sizing = id;
       if (room) room.dataset.sized = '';
@@ -82,7 +93,7 @@ export const useColumnWidth = (view: View, resize: (id: SortId, width: number | 
         delete table.dataset.sizing;
         if (room && !view.widths[id]) delete room.dataset.sized;
         layOut(table, view);
-        if (done) resize(id, width);
+        if (done && !same(width, limits.own)) resize(id, width);
       });
     };
     const release = () => end(true);
@@ -99,16 +110,29 @@ export const useColumnWidth = (view: View, resize: (id: SortId, width: number | 
     window.addEventListener('keydown', escape, true);
   };
 
-  // From the menu: a step wider or narrower than it is now, and what is kept is the width it could take
+  // Which way a step would do nothing
+  const ends = (table: HTMLElement, id: SortId, now = view) => {
+    const limits = measure(table, id, now);
+
+    return { wider: same(widthFor({ ...limits, by: stride }), limits.own), narrower: same(widthFor({ ...limits, by: -stride }), limits.own) };
+  };
+  // From the menu: a step wider or narrower than it is now. What is kept is the width it could take, and nothing when it took none
   const step = (table: HTMLElement, id: SortId, by: number) => {
     const width = () => headerOf(table, id)?.getBoundingClientRect().width ?? 0;
-    const wanted = Math.min(width() + by, table.parentElement ? table.parentElement.clientWidth / 2 : Infinity);
-    settle(table, () => resize(id, wanted));
-    if (id !== 'title' && Math.abs(width() - wanted) >= 1) flushSync(() => resize(id, width()));
+    const limits = measure(table, id, view);
+    const wanted = widthFor({ ...limits, by });
+    let kept: number | null = wanted;
+    const keep = (width: number | null) => {
+      kept = width;
+      resize(id, width);
+    };
+    settle(table, () => keep(wanted));
+    if (same(width(), limits.own)) flushSync(() => keep(view.widths[id] ?? null));
+    else if (id !== 'title' && !same(width(), wanted)) flushSync(() => keep(width()));
 
-    return Math.round(width());
+    return { width: Math.round(width()), left: ends(table, id, setWidth(view, id, kept)) };
   };
   const free = (table: HTMLElement, id: SortId) => settle(table, () => resize(id, null));
 
-  return { start, step, free };
+  return { start, step, free, ends };
 };

@@ -5,7 +5,7 @@ import { type ReactElement, type ReactNode, useCallback, useState } from 'react'
 import { type Said, spans } from './dates';
 import table from './table.module.css';
 
-// What a cell says in short, in full: by the pointer, by the keyboard and, on a date, by a finger
+// What a cell says in short, in full
 const Tip = ({ label, off = false, children }: { label: string; off?: boolean; children: ReactElement }) => (
   <Tooltip className={table.tip} label={label} disabled={off} events={{ hover: true, focus: true, touch: true }} openDelay={300} interactive multiline>
     {children}
@@ -62,7 +62,8 @@ export const PostLink = ({ href, name, thumbnail }: { href: string; name: string
   );
 };
 
-// A date in the words of dates.ts, and the whole of it, with the hour, on hover and on focus
+// A date in the words of dates.ts, and the whole of it, with the hour, by a pointer or a finger. It is no stop of the Tab key, as two in each row would be fifty in a page:
+// the row's menu says the dates whole (post-table.tsx)
 export const When = ({ at, said, now }: { at: string; said: Said; now: Date }) => {
   const format = useFormatter();
   // next-intl says the number of the days, and nobody says "1 day ago"
@@ -71,7 +72,7 @@ export const When = ({ at, said, now }: { at: string; said: Said; now: Date }) =
 
   return (
     <Tip label={format.dateTime(date, { dateStyle: 'full', timeStyle: 'short' })}>
-      <time dateTime={at} tabIndex={0} className={table.when}>
+      <time dateTime={at} className={table.when}>
         {'unit' in said
           ? said.unit === 'day'
             ? days.format(-said.ago, 'day')
