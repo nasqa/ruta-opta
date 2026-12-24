@@ -6,14 +6,15 @@ import styles from './cover-picture.module.css';
 // it draws its own, and which one is at the top. It fills its place, as a card's does, unless `fill` is off: then it is as large as its width and height
 // say, or as its place when that is smaller (the post's own page, article-opening.tsx)
 // `name` is the post's id: the same picture on a list and on the post, which the browser moves from one to the other (blog/transitions.css)
-type CoverPictureProps = { cover: Cover; name?: string; sizes: string; eager?: boolean; fill?: boolean; className?: string };
+type CoverPictureProps = { cover: Cover; id?: string; name?: string; sizes: string; eager?: boolean; fill?: boolean; className?: string };
 
-export const CoverPicture = ({ cover, name, sizes, eager = true, fill = true, className = '' }: CoverPictureProps) => (
+export const CoverPicture = ({ cover, id, name, sizes, eager = true, fill = true, className = '' }: CoverPictureProps) => (
   <picture>
     {cover.sources.map(({ type, srcSet }) => (
       <source key={type} type={type} srcSet={srcSet} sizes={sizes} />
     ))}
     <img
+      id={id}
       src={cover.fallback.src}
       srcSet={cover.fallback.srcSet}
       sizes={sizes}
