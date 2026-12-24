@@ -252,3 +252,30 @@ for (const [ending, last] of [...Object.entries(endings), ['quote-and-old-line',
     await page.reload();
     await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
   });
+
+test('a line breaks in the editor where it breaks for a reader', async ({ page, baseURL }, info) => {
+  test.skip(compact(info), 'a column with room at its sides');
+  const words = 'Cada mañana, antes de que suba la niebla, un grupo de estudiantes baja por la ladera con las botas en la mano. Son dos kilómetros hasta la escuela, y los recorren juntos. ';
+  const { id } = await openPost(page, info, baseURL, 'renglones', [paragraph(words.repeat(4))]);
+  // Where each line starts, by the letter
+  const linesIn = (text: Locator) =>
+    text.locator('p').first().evaluate((element) => {
+      const node = element.firstChild as Text;
+      const range = document.createRange();
+      const tops = Array.from({ length: node.length }, (_, at) => {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        return Math.round(range.getBoundingClientRect().top);
+      });
+
+      return tops.flatMap((top, at) => (at === 0 || top > (tops[at - 1] ?? 0) + 4 ? [at] : []));
+    });
+  expect(Math.round((await bodyOf(page).boundingBox())?.width ?? 0)).toBe(648);
+  const written = await linesIn(bodyOf(page));
+  expect(written.length).toBeGreaterThan(6);
+  await page.goto(`/es/blog/escritorio/${id}/vista-previa`);
+  const read = page.getByRole('article').filter({ hasText: 'Cada mañana' }).locator('div', { has: page.locator('> p', { hasText: 'Cada mañana' }) }).last();
+  // The page evens out the last lines of a paragraph (text-wrap: pretty). In the editor they would jump with every letter
+  const settled = (lines: number[]) => lines.slice(0, -4);
+  expect(settled(await linesIn(read))).toEqual(settled(written));
+});

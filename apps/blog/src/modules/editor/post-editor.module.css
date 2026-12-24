@@ -9,12 +9,13 @@
   z-index: var(--mantine-z-index-app);
 }
 
-/* The writing column is the reading column of a published post (one measure for the text), on a sheet with margins of its own */
+/* The writing column is the reading column of a published post, 36 times the size of its text, so a line breaks here where it will break there. The sheet has margins of its
+   own */
 .sheet {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: calc(var(--mantine-breakpoint-xs) + var(--space-7) * 2);
+  max-width: calc(var(--text-body-lg-font-size) * 36 + var(--space-7) * 2);
   margin-inline: auto;
   padding: var(--space-7) var(--space-7) var(--space-9);
 }
@@ -29,7 +30,7 @@
 }
 
 .page[data-panel] .sheet {
-  margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6 + max(0 * var(--space-1), (100% - var(--mantine-breakpoint-xs) * 1.6 - var(--space-7) * 2) / 2));
+  margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6 + max(0 * var(--space-1), (100% - var(--mantine-breakpoint-xs) * 0.6 - var(--text-body-lg-font-size) * 36 - var(--space-7) * 2) / 2));
 }
 
 .label {
