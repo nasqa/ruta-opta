@@ -140,7 +140,8 @@ export const PostTable = ({ items: initial, initialView, trash: initialTrash, li
       </PostState>
     ),
     words: ({ words }) => t.rich('words', { words, unit: (text) => <span className={styles.unit}>{text}</span> }),
-    reading: ({ words }) => t('minutes', { minutes: minutesFor(words) }),
+    // Nothing written is nothing to read, whatever the least a reader is told
+    reading: ({ words }) => words > 0 && t('minutes', { minutes: minutesFor(words) }),
     updated: (item) => day(item.updatedAt),
     // A name never breaks in two: the line does between one and the next
     author: ({ bylines }) =>

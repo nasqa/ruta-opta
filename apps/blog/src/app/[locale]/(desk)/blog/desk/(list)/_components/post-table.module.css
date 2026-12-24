@@ -314,8 +314,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-1) var(--space-3);
-    padding-block: var(--space-2);
+    gap: 0 var(--space-3);
+    padding-block: var(--space-1);
   }
 
   .table td {
@@ -334,7 +334,7 @@
 
   .table td[data-column='actions'] {
     position: absolute;
-    inset-block-start: var(--space-2);
+    inset-block-start: var(--space-1);
     inset-inline-end: 0;
   }
 

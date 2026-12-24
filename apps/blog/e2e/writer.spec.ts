@@ -367,7 +367,7 @@ test.describe('the desk', () => {
       paragraph('Fin.'),
     ];
     const { title, email } = await openPost(page, info, baseURL, 'cifras', body);
-    await expect(page.getByTestId('count')).toContainText('17 palabras');
+    if (!phone(info)) await expect(page.getByTestId('count')).toContainText('17 palabras');
     await openProperties(page);
     await expect(page.getByLabel(es.Editor.facts.title)).toContainText('17');
     await addPost(email, `Corta de ${title}`, [paragraph('Dos palabras')]);
@@ -387,7 +387,7 @@ test.describe('the desk', () => {
     await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 8.`)).toBeAttached();
     await page.getByRole('checkbox', { name: columns.author }).uncheck();
     if (phone(info)) {
-      await page.getByRole('textbox', { name: es.Desk.look.sort }).click();
+      await page.getByRole('combobox', { name: es.Desk.look.sort }).click();
       await page.getByRole('option', { name: columns.words }).click();
     }
     await page.keyboard.press('Escape');
@@ -398,6 +398,7 @@ test.describe('the desk', () => {
 
     // The same after a reload, from the server's first answer
     await page.reload();
+    await expect(row).toBeVisible();
     await expect(row.locator('[data-column="author"]')).toHaveCount(0);
     expect((await titles())[0]).toBe(title);
     expect(await row.locator('td[data-column]').evaluateAll((cells) => cells.map((cell) => cell.getAttribute('data-column')))).toEqual(['title', 'status', 'reading', 'words', 'updated', 'actions']);

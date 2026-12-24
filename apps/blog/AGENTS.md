@@ -65,6 +65,13 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - A post's needs are `modules/editor/readiness.ts`, used by the screen and the server. Never ask who appears in a photo.
 - An editor-only extension may not change the schema: the picture's node view is in `editor-extensions.ts`, the node itself in `shared/rich-text`.
 
+### The desk's list
+
+- A table (`(list)/_components/post-table.tsx`), and on a phone the same table laid out as cards: its roles are written because `display` takes them away. `view.ts` holds the columns, their order and the sort, and is tested in `tests/blog-desk-view.test.mjs`. A new column is a name there, a cell in the table and a text in `Desk.look.columns`.
+- The view lives in the address and is stored nowhere. Remembering it in the browser or on the account is a new storage: `docs/privacy/workbook.md`, case 4.
+- Words are counted in SQL (`words` in `modules/editor/server.ts`), so the list never downloads a text. It must equal the editor's count (`text-count.ts`) and the reader's (`modules/reader/reading-time.ts`): `e2e/writer.spec.ts` compares them on a text made of the hard cases.
+- The state of a post is `PostState` everywhere: an icon as full as the post is far along, its name, and a colour under it only when it waits for somebody.
+
 ### The page of a post
 
 - `app/[locale]/reading-grid.css` is its layout, on the public page and in the desk's preview: one axis. The text has a measure of 36 times the body's size (648 px, some 75 characters) in the middle of the page; what needs more room (a landscape cover, the related posts) says `data-measure="wide"` and grows the same on both sides. Nothing is ever against one edge with a hole at the other.
