@@ -26,6 +26,8 @@ const purgedUrls = () => {
 };
 const alt = 'Niñas y niños caminando por la ladera hacia la escuela';
 const publicOf = (key: string) => key.replace('staged/', 'media/');
+// A sample post each project borrows for "Sigue leyendo"
+const neighbourOf = (info: TestInfo) => (info.project.name === 'editor-phone' ? 'field-note-03' : 'field-note-02');
 
 test.describe('writing, publishing and unpublishing a post', () => {
   test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -385,6 +387,9 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await withDb(async (db) => expect((await db.query('select status from posts where id = $1', [postId])).rows[0].status).toBe('unpublished'));
     await look(page, info, '8-publish-blocked-by-review');
 
+    // A neighbour on the same topic, so its "Sigue leyendo" lists this post first: the withdrawal below is checked there too. The publish drops the cached pages
+    await withDb((db) => db.query('update posts set primary_topic_id = (select primary_topic_id from posts where id = $1) where slug = $2', [postId, neighbourOf(info)]));
+
     // An editor reviews it (what the illustrations flow does on its own screen): the same click now publishes, at the same address
     await withDb((db) => db.query('update generations set reviewed_at = now(), reviewed_by_id = (select id from users where email = $1) where id = $2', [chief, generationId]));
     await dialog.getByRole('button', { name: es.Editor.publish.confirm.publish }).click();
@@ -398,6 +403,16 @@ test.describe('writing, publishing and unpublishing a post', () => {
     const chief = address(info, 'chief');
     const card = await withDb(async (db) => (await db.query('select og_image_key from posts where id = $1', [postId])).rows[0].og_image_key as string | null);
     expect(card).not.toBeNull();
+    // Every kind of page that lists the post shows its cover, and is in the cache by now
+    const terms = await withDb(async (db) => (await db.query("select t.kind, tt.slug from post_terms pt join terms t on t.id = pt.term_id join term_translations tt on tt.term_id = t.id and tt.locale = 'es' where pt.post_id = $1", [postId])).rows);
+    expect(terms.map((term) => term.kind).sort()).toEqual(['territory', 'topic']);
+    const lists = ['/es/blog', `/es/blog/@${state.handle}`, `/es/blog/${neighbourOf(info)}`, ...terms.map((term) => `/es/blog/${term.kind === 'topic' ? 'tema' : 'territorio'}/${term.slug}`)];
+    const visitor = await newVisitor(browser, info, origin);
+    const listed = visitor.page.locator('li > article').filter({ has: visitor.page.locator(`a[href="/es/blog/${slug}"]`) });
+    for (const path of lists) {
+      await visitor.page.goto(path);
+      await expect(listed.locator('picture'), `${path} shows the cover`).toHaveCount(1);
+    }
     await serveMedia(page.context(), origin);
     await signIn(page, chief, `/es/blog/escritorio/${postId}`);
     await page.getByRole('button', { name: es.Editor.actions.properties }).click();
@@ -414,7 +429,13 @@ test.describe('writing, publishing and unpublishing a post', () => {
     expect((state.keys ?? []).every((key) => !existsSync(stored(key)) && !existsSync(stored(publicOf(key))))).toBe(true);
     expect(existsSync(stored(card ?? '-'))).toBe(false);
     expect(purgedUrls()).toEqual(expect.arrayContaining([...(state.keys ?? []).map((key) => `${mediaBase}${publicOf(key)}`), `${mediaBase}${card}`]));
-    const visitor = await newVisitor(browser, info, origin);
+    // The first visit after the withdrawal, on each of them: the post is still listed, without the picture
+    for (const path of lists) {
+      await visitor.page.goto(path);
+      await expect(listed, `${path} lists the post`).toHaveCount(1);
+      await expect(listed.locator('picture'), `${path} let the cover go`).toHaveCount(0);
+      expect(await visitor.page.content(), path).not.toContain(mediaId);
+    }
     for (const key of state.keys ?? []) expect((await visitor.context.request.get(`${origin}/blog-static/standin-media/${publicOf(key)}`)).status()).toBe(404);
     // The page that is still published draws no picture, neither its cover nor the one in its body
     expect((await visitor.page.goto(`/es/blog/${slug}`))?.status()).toBe(200);
