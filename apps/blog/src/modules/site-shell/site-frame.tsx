@@ -9,7 +9,8 @@ import styles from './site-frame.module.css';
 // DUPLICATED from apps/landing/src/modules/site-shell (site-frame.tsx and its CSS): the footer and its reveal. Promoting it to packages/ so
 // both apps share one copy needs Santiago's approval (AGENTS.md); until then a change to the landing's footer is made here too.
 // Differences from the landing's: no language switch or mobile menu (one locale, a one-line header), no floating WhatsApp button, no
-// analytics attributes (the blog measures nothing), no hairlines (a tone in dark, space over the rights), and the links to the landing are literal paths because the two apps do not share routing
+// analytics attributes (the blog measures nothing), no hairlines (a tone in dark, space over the rights), the dark tokens on the band and
+// not on the whole footer (the sky fades into the end of a post), and the links to the landing are literal paths because the two apps do not share routing
 
 // The same mark as the header's, with the wordmark in the paper colour for the dark band. Below the fold on every page, so lazy
 const { props: logoProps } = getImageProps({ src: logo, alt: '', width: 176, loading: 'lazy' });
