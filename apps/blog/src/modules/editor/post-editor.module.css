@@ -187,6 +187,46 @@
   padding-inline-start: var(--space-5);
 }
 
+/* As the reader draws it, with a box that can be pressed */
+.prose ul[data-type='taskList'] {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.prose li[data-checked] {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.prose li[data-checked] > label {
+  display: grid;
+  place-items: center;
+  height: calc(var(--text-body-lg-font-size) * var(--text-body-lg-line-height));
+}
+
+.prose li[data-checked] input {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  accent-color: var(--color-accent-text);
+}
+
+.prose li[data-checked] input:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.prose li[data-checked] > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.prose li[data-checked] > div > * {
+  margin: 0;
+}
+
 .prose hr {
   width: 100%;
   margin: var(--space-3) 0;
@@ -212,5 +252,29 @@
 @media (max-width: 48em), (pointer: coarse) {
   .sheet textarea.title {
     min-height: var(--control-height-lg);
+  }
+
+  /* The box is pressed with a thumb, and its line is as tall as that */
+  .prose ul[data-type='taskList'] {
+    gap: 0;
+  }
+
+  .prose li[data-checked] {
+    grid-template-columns: var(--control-height-lg) minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .prose li[data-checked] > label {
+    justify-items: start;
+    height: var(--control-height-lg);
+  }
+
+  .prose li[data-checked] input {
+    width: var(--space-5);
+    height: var(--space-5);
+  }
+
+  .prose li[data-checked] > div {
+    padding-block: calc((var(--control-height-lg) - var(--text-body-lg-font-size) * var(--text-body-lg-line-height)) / 2);
   }
 }

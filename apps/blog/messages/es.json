@@ -28,7 +28,11 @@
       "guide": "Guía"
     },
     "publisher": "Fundación Embajadores de la Paz",
-    "related": "Sigue leyendo"
+    "related": "Sigue leyendo",
+    "task": {
+      "done": "Hecho",
+      "pending": "Pendiente"
+    }
   },
   "Author": {
     "overline": "Autoría",
@@ -441,6 +445,7 @@
       "link": "Enlace",
       "bullets": "Lista",
       "numbers": "Lista numerada",
+      "tasks": "Lista de tareas",
       "outdent": "Quitar sangría",
       "indent": "Añadir sangría",
       "photo": "Foto",
@@ -455,6 +460,7 @@
       "h3": "Subtítulo menor",
       "bullets": "Lista",
       "numbers": "Lista numerada",
+      "tasks": "Lista de tareas",
       "quote": "Cita",
       "callout": "Recuadro",
       "photo": "Foto",
@@ -466,6 +472,7 @@
       "h3": "Divide una parte",
       "bullets": "Puntos sin orden",
       "numbers": "Pasos en orden",
+      "tasks": "Cosas por hacer o ya hechas",
       "quote": "Palabras de alguien",
       "callout": "Un aviso o un dato aparte",
       "photo": "De tu equipo o tu galería",
@@ -477,6 +484,7 @@
       "h3": "titulo, encabezado, h3",
       "bullets": "puntos, viñetas",
       "numbers": "numeros, pasos",
+      "tasks": "casillas, pendientes, checklist",
       "quote": "cita, comillas",
       "callout": "nota, aviso, destacado, caja",
       "photo": "imagen, foto",
@@ -770,7 +778,8 @@
     "trashed": {
       "text": "Alguien movió esta entrada a la papelera. Tu texto sigue aquí.",
       "recover": "Recuperarla y guardar"
-    }
+    },
+    "emptyTask": "Tarea sin texto"
   },
   "Byline": {
     "question": "¿Cómo firmas?",

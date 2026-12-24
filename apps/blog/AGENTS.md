@@ -89,6 +89,7 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 
 ### What the editor's packages cost and why they are here
 
+- `@tiptap/extension-list` 3.35.3 (MIT): the checklist. StarterKit already brought it for the other lists; it is declared because the code names it now, and nothing new is downloaded. The reader draws an item with a picture that says "Hecho" or "Pendiente", and nothing to press.
 - The highlight is a mark of ours (`shared/rich-text/extensions.ts`, 15 lines) and not `@tiptap/extension-highlight`: that one is for choosing among colours, and here there is one, the design's.
 - `@tabler/icons-react` 3.61.0 (MIT): an editor needs icons, and neither Trama nor Mantine has them. Import each by name; only the ones named reach a chunk (22 of them weigh 2.2 KB gzip), and only the desk's. It replaces text buttons, and hand-drawn SVG that someone would have to maintain.
 - Find and replace is ours (`find.ts`, about 100 lines) and not `prosemirror-search` 1.1.2 (MIT, 2.8 KB gzip): that one reads "$5.000" in the replacement as a group of a regular expression and writes ".000", takes the marks of what follows (a word that is a whole link loses it), and has no "3 de 12".

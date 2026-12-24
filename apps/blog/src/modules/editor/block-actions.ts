@@ -4,7 +4,7 @@ import { closeHistory } from '@tiptap/pm/history';
 
 // What moves, duplicates and goes as one thing: a paragraph, a heading, a quote or a photo of the text, and an item inside a list of several. A list of one item is the
 // item. Everything here is a plain function over the document, one transaction and one step of undo each, so tests/blog-blocks.test.mjs runs it with no browser
-const isList = (node: Node) => ['bulletList', 'orderedList'].includes(node.type.name);
+const isList = (node: Node) => ['bulletList', 'orderedList', 'taskList'].includes(node.type.name);
 const holdsBlocks = (node: Node) => node.type.name === 'doc' || (isList(node) && node.childCount > 1);
 
 // The block the selection is in, or the neighbours it covers

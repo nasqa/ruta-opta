@@ -131,6 +131,18 @@ test('"/" opens where a word can begin, in a paragraph, and nowhere else', () =>
   assert.deepEqual([find('subti'), find('imagen'), find('zzz'), find('')], [['h2'], ['photo'], [], items]);
 });
 
+test('an item of a checklist moves and is copied with its tick, and one that leaves its list stays an item of a checklist', () => {
+  const task = (checked, words) => ({ type: 'taskItem', attrs: { checked }, content: [p(words)] });
+  const list = { type: 'taskList', content: [task(true, 'uno'), task(false, 'dos')] };
+  const state = stateAt([p('antes'), list], 'uno');
+  const ticks = (doc) => Array.from(doc.child(1).children, (item) => `${item.attrs.checked ? 'x' : '-'}${item.textContent}`);
+  assert.deepEqual(ticks(moveBlocks(state, blocksOf(state.selection), 'down').doc), ['-dos', 'xuno']);
+  assert.deepEqual(ticks(duplicateBlocks(state, blocksOf(state.selection)).doc), ['xuno', 'xuno', '-dos']);
+  const out = moveBlocksTo(state, blocksOf(state.selection), 0).doc;
+  assert.deepEqual([out.child(0).type.name, out.child(0).firstChild.attrs.checked], ['taskList', true]);
+  stored(out);
+});
+
 test('the count agrees with the reader: 200 words a minute, never less than one, words joined across bold and apart across blocks', () => {
   const doc = (content) => schema.nodeFromJSON({ type: 'doc', content });
   const bold = { type: 'text', text: 'mos', marks: [{ type: 'bold' }] };

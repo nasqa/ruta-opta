@@ -98,9 +98,9 @@ export const outline = (node: Saved): string => {
   if (node.type === 'text') return (node.marks ?? []).reduce((text, mark) => `<${mark.type}>${text}</${mark.type}>`, node.text ?? '');
   if (node.type === 'paragraph') return words;
   if (node.type === 'heading') return `h${String(node.attrs?.level)} ${words}`;
-  const short: Record<string, string> = { bulletList: 'ul', orderedList: 'ol', blockquote: 'quote', callout: 'callout' };
+  const short: Record<string, string> = { bulletList: 'ul', orderedList: 'ol', blockquote: 'quote', callout: 'callout', taskList: 'tasks' };
 
-  return inside.length > 0 && node.type !== 'listItem' ? `${short[node.type] ?? node.type}(${inside.join(', ')})` : node.type === 'listItem' ? inside.join(' ') : node.type;
+  return inside.length > 0 && !['listItem', 'taskItem'].includes(node.type) ? `${short[node.type] ?? node.type}(${inside.join(', ')})` : node.type === 'listItem' ? inside.join(' ') : node.type === 'taskItem' ? `${node.attrs?.checked ? '☑' : '☐'} ${inside.join(' ')}` : node.type;
 };
 // The text as it ends up stored. "Guardado" may still be about the change before, so what is waited for is the text itself
 export const expectOutline = (title: string, wanted: string[]) =>

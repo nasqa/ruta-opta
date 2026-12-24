@@ -3,10 +3,10 @@
 import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconClearFormatting, IconHighlight, IconIndentDecrease, IconIndentIncrease, IconItalic, IconLink, IconPhoto, IconStrikethrough } from '@tabler/icons-react';
 import { type Editor, useEditorState } from '@tiptap/react';
 import { blockIcons } from './block-icons';
-import { type TextBlock, clearFormatting, inText, textBlockAt, toggleKind, turnInto } from './blocks';
+import { type TextBlock, clearFormatting, inText, itemAt, textBlockAt, toggleKind, turnInto } from './blocks';
 
 // Something a toolbar does. `pressed` is there only for what is on or off in the text; `off` is a button that would do nothing now
-export type ToolId = 'undo' | 'redo' | 'bold' | 'italic' | 'strike' | 'highlight' | 'link' | 'bullets' | 'numbers' | 'outdent' | 'indent' | 'photo' | 'clear';
+export type ToolId = 'undo' | 'redo' | 'bold' | 'italic' | 'strike' | 'highlight' | 'link' | 'bullets' | 'numbers' | 'tasks' | 'outdent' | 'indent' | 'photo' | 'clear';
 export type Tool = { id: ToolId; icon: typeof IconBold; pressed?: boolean; off?: boolean; run: () => void };
 
 type Props = { editor: Editor; onLink: () => void; onPhoto: () => void };
@@ -23,8 +23,8 @@ export const useTools = ({ editor, onLink, onPhoto }: Props) => {
       highlight: current.isActive('highlight'),
       link: current.isActive('link'),
       marks: current.can().toggleBold(),
-      indent: current.can().sinkListItem('listItem'),
-      outdent: current.can().liftListItem('listItem'),
+      indent: current.can().sinkListItem(itemAt(current.state)),
+      outdent: current.can().liftListItem(itemAt(current.state)),
       undo: current.can().undo(),
       redo: current.can().redo(),
     }),
@@ -41,8 +41,9 @@ export const useTools = ({ editor, onLink, onPhoto }: Props) => {
     link: { id: 'link', icon: IconLink, pressed: now.link, off: !now.marks, run: onLink },
     bullets: { id: 'bullets', icon: blockIcons.bullets, pressed: now.block === 'bullets', off: !now.block, run: () => toggleKind(editor, 'bullets') },
     numbers: { id: 'numbers', icon: blockIcons.numbers, pressed: now.block === 'numbers', off: !now.block, run: () => toggleKind(editor, 'numbers') },
-    outdent: { id: 'outdent', icon: IconIndentDecrease, off: !now.outdent, run: () => run().liftListItem('listItem').run() },
-    indent: { id: 'indent', icon: IconIndentIncrease, off: !now.indent, run: () => run().sinkListItem('listItem').run() },
+    tasks: { id: 'tasks', icon: blockIcons.tasks, pressed: now.block === 'tasks', off: !now.block, run: () => toggleKind(editor, 'tasks') },
+    outdent: { id: 'outdent', icon: IconIndentDecrease, off: !now.outdent, run: () => run().liftListItem(itemAt(editor.state)).run() },
+    indent: { id: 'indent', icon: IconIndentIncrease, off: !now.indent, run: () => run().sinkListItem(itemAt(editor.state)).run() },
     photo: { id: 'photo', icon: IconPhoto, run: onPhoto },
     clear: { id: 'clear', icon: IconClearFormatting, off: !now.block, run: () => clearFormatting(editor) },
   };

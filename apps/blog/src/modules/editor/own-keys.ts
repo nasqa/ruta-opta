@@ -11,6 +11,7 @@ const own = {
   h3: shortcuts.h3,
   bullets: shortcuts.bullets,
   numbers: shortcuts.numbers,
+  tasks: shortcuts.tasks,
   quote: shortcuts.quote,
   strike: shortcuts.strike,
   link: shortcuts.link,

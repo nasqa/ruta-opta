@@ -76,6 +76,47 @@
   padding-inline-start: var(--space-5);
 }
 
+.body .tasks {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.tasks > li {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.box {
+  width: var(--space-5);
+  /* As tall as a line of the text, so the box is in the middle of the first one */
+  height: calc(var(--text-body-lg-font-size) * var(--text-body-lg-line-height));
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.box[data-done] {
+  stroke: var(--color-surface-canvas);
+  stroke-width: 2;
+}
+
+.box[data-done] rect {
+  fill: var(--color-accent-text);
+}
+
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.task > * {
+  margin: 0;
+}
+
 .body hr {
   width: 100%;
   margin: var(--space-3) 0;

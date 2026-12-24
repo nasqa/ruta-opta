@@ -79,6 +79,15 @@ test('a callout is a note of paragraphs and lists, and nothing larger', () => {
   refused(doc({ ...callout(paragraph(text('x'))), attrs: { color: 'red' } }), /unknown attribute on node "callout"/);
 });
 
+test('an item of a checklist is done or not, and nothing else', () => {
+  const task = (checked, ...content) => ({ type: 'taskItem', attrs: { checked }, content });
+  const list = (...content) => ({ type: 'taskList', content });
+  assert.ok(parseRichText(doc(list(task(true, paragraph(text('x'))), task(false, paragraph(text('y')), list(task(false, paragraph(text('z')))))))).ok);
+  refused(doc(list(task('yes', paragraph(text('x'))))), /neither true nor false/);
+  refused(doc(list({ type: 'listItem', content: [paragraph(text('x'))] })));
+  refused(doc({ type: 'bulletList', content: [task(true, paragraph(text('x')))] }));
+});
+
 test('what the editor serializes for a link (target, rel and class declared) passes', () => {
   assert.ok(parseRichText(doc(paragraph(text('x', link('https://example.org', { target: null, rel: 'noopener noreferrer', class: null }))))).ok);
 });

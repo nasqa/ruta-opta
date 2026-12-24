@@ -1,5 +1,6 @@
 import { Mark, Node, markInputRule, mergeAttributes } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
 import StarterKit from '@tiptap/starter-kit';
 import { isAllowedLinkHref } from './uri';
 
@@ -56,11 +57,14 @@ const highlight = Mark.create({
 const callout = Node.create({
   name: 'callout',
   group: 'block',
-  content: '(paragraph | bulletList | orderedList)+',
+  content: '(paragraph | bulletList | orderedList | taskList)+',
   defining: true,
   parseHTML: () => [{ tag: 'div[data-callout]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-callout': '', role: 'note' }), 0],
 });
+
+// On its own as well: the editor gives its box a name in the writer's language
+export const taskItemExtension = TaskItem.configure({ nested: true });
 
 export const richTextExtensions = [
   StarterKit.configure({
@@ -79,4 +83,6 @@ export const richTextExtensions = [
   imageExtension,
   highlight,
   callout,
+  TaskList,
+  taskItemExtension,
 ];

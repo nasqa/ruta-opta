@@ -13,6 +13,7 @@ export const shortcuts = {
   h3: 'Mod-Alt-3',
   bullets: 'Mod-Shift-8',
   numbers: 'Mod-Shift-7',
+  tasks: 'Mod-Shift-9',
   quote: 'Mod-Shift-b',
   indent: 'Tab',
   outdent: 'Shift-Tab',

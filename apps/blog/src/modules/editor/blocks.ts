@@ -1,17 +1,20 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import type { Node } from '@tiptap/pm/model';
-import { type EditorState, TextSelection } from '@tiptap/pm/state';
+import { type EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 
 // The kinds a stretch of text can have, in the order every list of them shows. The names writers read are in Editor.blocks, and never say a font or a size: the
 // writer chooses what a text is, the design decides how it looks
-export const textBlocks = ['text', 'h2', 'h3', 'bullets', 'numbers', 'quote', 'callout'] as const;
+export const textBlocks = ['text', 'h2', 'h3', 'bullets', 'numbers', 'tasks', 'quote', 'callout'] as const;
 export type TextBlock = (typeof textBlocks)[number];
 // What can be added to the text: the kinds above, and what is not text
-export const insertable = ['h2', 'h3', 'bullets', 'numbers', 'quote', 'callout', 'photo', 'divider', 'text'] as const;
+export const insertable = ['h2', 'h3', 'bullets', 'numbers', 'tasks', 'quote', 'callout', 'photo', 'divider', 'text'] as const;
 export type Insertable = (typeof insertable)[number];
 
-const lists: Partial<Record<TextBlock, true>> = { bullets: true, numbers: true };
+// A list and what it is made of: a checklist's items are of a kind of their own, because each is done or not
+const lists = { bullets: ['bulletList', 'listItem'], numbers: ['orderedList', 'listItem'], tasks: ['taskList', 'taskItem'] } as const;
+type ListKind = keyof typeof lists;
+const isListKind = (kind: TextBlock | null): kind is ListKind => kind !== null && kind in lists;
 
 // What the text at the caret is. The innermost list wins, so an item of a numbered list inside a bulleted one is numbered
 export const textBlockAt = ({ selection: { $from } }: Pick<EditorState, 'selection'>): TextBlock | null => {
@@ -20,6 +23,7 @@ export const textBlockAt = ({ selection: { $from } }: Pick<EditorState, 'selecti
     if (type.name === 'heading') return attrs.level === 2 ? 'h2' : 'h3';
     if (type.name === 'bulletList') return 'bullets';
     if (type.name === 'orderedList') return 'numbers';
+    if (type.name === 'taskList') return 'tasks';
     if (type.name === 'blockquote') return 'quote';
     if (type.name === 'callout') return 'callout';
   }
@@ -38,16 +42,38 @@ export const inText = (editor: Editor) => {
     .command(({ tr }) => Boolean(closeHistory(tr)));
 };
 
+// The innermost list at the caret with its items as another kind. Both kinds of item take the same room, so every place in the text stays where it was
+const changeList = (tr: Transaction, to: ListKind) => {
+  const { $from, anchor, head } = tr.selection;
+  const depth = Array.from({ length: $from.depth }, (_, index) => $from.depth - index).find((at) => Object.values(lists).some(([list]) => list === $from.node(at).type.name));
+  if (!depth) return false;
+  const [list, item] = lists[to].map((name) => tr.doc.type.schema.nodes[name]);
+  if (!list || !item) return false;
+  const items = Array.from({ length: $from.node(depth).childCount }, (_, index) => item.create(null, $from.node(depth).child(index).content));
+  tr.replaceWith($from.before(depth), $from.after(depth), list.create(null, items));
+  tr.setSelection(TextSelection.create(tr.doc, anchor, head));
+
+  return true;
+};
+
+// The kind of item the caret is in, for the commands that move one a level in or out
+export const itemAt = ({ selection: { $from } }: Pick<EditorState, 'selection'>) => {
+  for (let depth = $from.depth; depth > 0; depth--) if (['listItem', 'taskItem'].includes($from.node(depth).type.name)) return $from.node(depth).type.name;
+
+  return 'listItem';
+};
+
 // One transaction, so one undo gives back what was there. A list becomes the other kind of list whole; anything else leaves its list or its quote first
 export const turnInto = (editor: Editor, to: TextBlock) => {
   const now = textBlockAt(editor.state);
   const chain = inText(editor);
   if (now === to) return chain.run();
   // A callout holds lists, so one made in it stays in it
-  if (lists[to]) {
-    const ready = now === 'callout' || (now && lists[now]) ? chain : chain.clearNodes();
+  if (isListKind(to)) {
+    if (isListKind(now)) return chain.command(({ tr }) => changeList(tr, to)).run();
+    const ready = now === 'callout' ? chain : chain.clearNodes();
 
-    return (to === 'bullets' ? ready.toggleBulletList() : ready.toggleOrderedList()).run();
+    return ready.toggleList(lists[to][0], lists[to][1]).run();
   }
   if (to === 'text') return chain.clearNodes().run();
   // Out of a list, and of what the list is in: each call goes one level up, and does nothing at the top
@@ -75,6 +101,7 @@ const shapes: Record<Exclude<Insertable, 'photo'>, JSONContent> = {
   h3: { type: 'heading', attrs: { level: 3 } },
   bullets: { type: 'bulletList', content: [{ type: 'listItem', content: [line] }] },
   numbers: { type: 'orderedList', content: [{ type: 'listItem', content: [line] }] },
+  tasks: { type: 'taskList', content: [{ type: 'taskItem', content: [line] }] },
   quote: { type: 'blockquote', content: [line] },
   callout: { type: 'callout', content: [line] },
   divider: { type: 'horizontalRule' },

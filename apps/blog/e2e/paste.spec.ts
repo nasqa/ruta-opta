@@ -122,3 +122,21 @@ test('struck and highlighted words come from Word, from Google Docs and from a p
   await paste(page, '<p><span style="background-color:#000;color:#fff">De una página oscura</span> con <mark>algo marcado</mark></p>');
   await expectOutline(title, ['Eran <strike>tres</strike> <highlight>cuatro</highlight> veredas', 'Son <strike>dos</strike><highlight><bold> seis</bold></highlight>', 'De una página oscura con <highlight>algo marcado</highlight>']);
 });
+
+test('a checklist comes from Google Docs and from the web with what was done', async ({ page, baseURL }, info) => {
+  const { title } = await openPost(page, info, baseURL, 'casillas', []);
+  const box = '<img src="data:image/png;base64,iVBORw0KGgo=" width="18" height="18" alt="unchecked" role="presentation"/>';
+  await paste(
+    page,
+    `<b style="font-weight:normal;" id="docs-internal-guid-2"><ul style="margin:0"><li dir="ltr" role="checkbox" aria-checked="true" style="list-style-type:none" aria-level="1">${box}<p style="display:inline-block"><span>Botas</span></p></li><li dir="ltr" role="checkbox" aria-checked="false" aria-level="1">${box}<p><span>Agua</span></p></li><ul><li role="checkbox" aria-checked="true" aria-level="2">${box}<p><span>Dos botellas</span></p></li></ul></ul></b>`,
+  );
+  await expectOutline(title, ['tasks(☑ Botas, ☐ Agua tasks(☑ Dos botellas))']);
+  // The boxes were pictures: none of them is a photo that was lost
+  await expect(page.getByRole('status').filter({ hasText: 'no se pudo traer' })).toHaveCount(0);
+});
+
+test('a checklist of a page', async ({ page, baseURL }, info) => {
+  const { title } = await openPost(page, info, baseURL, 'casillas-web', []);
+  await paste(page, '<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" checked disabled> Uno</li><li class="task-list-item"><input type="checkbox" disabled> Dos</li></ul>');
+  await expectOutline(title, ['tasks(☑ Uno, ☐ Dos)']);
+});

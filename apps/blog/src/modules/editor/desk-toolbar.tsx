@@ -22,7 +22,7 @@ type Props = { editor: Editor; onLink: () => void; onPhoto: () => void };
 const groups: { id: string; tools: ToolId[] }[] = [
   { id: 'history', tools: ['undo', 'redo'] },
   { id: 'marks', tools: ['bold', 'italic', 'strike', 'highlight', 'link'] },
-  { id: 'lists', tools: ['bullets', 'numbers', 'outdent', 'indent'] },
+  { id: 'lists', tools: ['bullets', 'numbers', 'tasks', 'outdent', 'indent'] },
   { id: 'extras', tools: ['photo', 'clear'] },
 ];
 

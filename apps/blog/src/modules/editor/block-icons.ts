@@ -1,4 +1,4 @@
-import { IconBlockquote, IconH2, IconH3, IconInfoSquare, IconLetterT, IconList, IconListNumbers, IconPhoto, IconSeparatorHorizontal } from '@tabler/icons-react';
+import { IconBlockquote, IconH2, IconH3, IconInfoSquare, IconLetterT, IconList, IconListCheck, IconListNumbers, IconPhoto, IconSeparatorHorizontal } from '@tabler/icons-react';
 import type { Insertable } from './blocks';
 
 export const blockIcons: Record<Insertable, typeof IconList> = {
@@ -7,6 +7,7 @@ export const blockIcons: Record<Insertable, typeof IconList> = {
   h3: IconH3,
   bullets: IconList,
   numbers: IconListNumbers,
+  tasks: IconListCheck,
   quote: IconBlockquote,
   callout: IconInfoSquare,
   photo: IconPhoto,

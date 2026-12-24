@@ -110,3 +110,31 @@ test('a callout holds paragraphs and lists, and is left with Enter on an empty l
     await expect(text.getByRole('note')).toHaveText('Trae agua.');
   });
 });
+
+test('a checklist: ticked while it is written, read as done or not done, and never ticked by a reader', async ({ page, baseURL }, info) => {
+  const bullets = { type: 'bulletList', content: ['Botas', 'Agua', 'Pan'].map((words) => ({ type: 'listItem', content: [paragraph(words)] })) };
+  const { id, title } = await openPost(page, info, baseURL, 'tareas', [bullets, paragraph('Después')]);
+  // The whole list becomes the other kind, whichever item the caret is in
+  await caretAfter(page, 'Agua');
+  await useStyle(page, info, es.Editor.blocks.tasks);
+  await expectOutline(title, ['tasks(☐ Botas, ☐ Agua, ☐ Pan)', 'Después']);
+  await bodyOf(page).getByRole('checkbox', { name: 'Agua' }).click();
+  await expect(bodyOf(page).getByRole('checkbox', { name: 'Agua' })).toBeChecked();
+  await expectOutline(title, ['tasks(☐ Botas, ☑ Agua, ☐ Pan)', 'Después']);
+  await caretAfter(page, 'Pan');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Panela');
+  if (!compact(info)) await page.keyboard.press('Tab');
+  else await useTool(page, info, es.Editor.tools.indent);
+  await expectOutline(title, ['tasks(☐ Botas, ☑ Agua, ☐ Pan tasks(☐ Panela))', 'Después']);
+  if (info.project.name === 'iphone') {
+    const target = await bodyOf(page).locator('label').first().boundingBox();
+    expect(Math.min(target?.width ?? 0, target?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  await asReader(page, id, async (text) => {
+    await expect(text.getByRole('checkbox')).toHaveCount(0);
+    await expect(text.getByRole('list').first().getByRole('listitem')).toHaveCount(4);
+    await expect(text.getByRole('listitem').filter({ hasText: 'Agua' }).getByRole('img')).toHaveAccessibleName(es.Post.task.done);
+    await expect(text.getByRole('listitem').filter({ hasText: 'Botas' }).getByRole('img')).toHaveAccessibleName(es.Post.task.pending);
+  });
+});

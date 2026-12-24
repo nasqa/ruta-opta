@@ -11,7 +11,7 @@ import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useE
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
 import { type Action, ActionsMenu } from './actions-menu';
 import { BlockHandle, type HandleKeys } from './block-handle';
-import { type TextBlock, clearFormatting, edgeNear, inText, placeBlocks, toggleKind } from './blocks';
+import { type TextBlock, clearFormatting, edgeNear, inText, itemAt, placeBlocks, toggleKind } from './blocks';
 import { plainBody } from './body-images';
 import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
@@ -140,7 +140,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   // Heard and not seen: what a command did to the text
   const [said, setSaid] = useState('');
   const titleInput = useRef<HTMLTextAreaElement>(null);
-  const [extensions] = useState(() => editorExtensions(t('body.placeholder')));
+  const [extensions] = useState(() => editorExtensions({ placeholder: t('body.placeholder'), emptyTask: t('emptyTask') }));
 
   const draftOf = (body: JSONContent): Draft => {
     const { labels: chosen, territoryIds, authorIds, ...rest } = fields.current;
@@ -161,12 +161,13 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     h3: kind('h3'),
     bullets: kind('bullets'),
     numbers: kind('numbers'),
+    tasks: kind('tasks'),
     quote: kind('quote'),
     strike: () => editor && inText(editor).toggleStrike().run(),
     link: () => setOpen('link'),
     clear: () => editor && clearFormatting(editor),
-    indent: () => editor?.chain().sinkListItem('listItem').run(),
-    outdent: () => editor?.chain().liftListItem('listItem').run(),
+    indent: () => editor?.chain().sinkListItem(itemAt(editor.state)).run(),
+    outdent: () => editor?.chain().liftListItem(itemAt(editor.state)).run(),
     moveUp: () => blocks.move('up'),
     moveDown: () => blocks.move('down'),
     duplicate: () => blocks.duplicate(),

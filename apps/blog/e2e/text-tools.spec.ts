@@ -67,14 +67,21 @@ test.describe('the desktop toolbar', () => {
     const bar = page.getByRole('toolbar', { name: tools.label });
     expect(await bar.locator('[data-tool][tabindex="0"]').count()).toBe(1);
 
-    const all = ['undo', 'redo', 'bold', 'italic', 'link', 'bullets', 'numbers', 'outdent', 'indent', 'photo', 'clear'] as const;
+    const all = ['undo', 'redo', 'bold', 'italic', 'strike', 'highlight', 'link', 'bullets', 'numbers', 'tasks', 'outdent', 'indent', 'photo', 'clear'] as const;
     for (const [width, withPanel] of [[1440, true], [1280, true], [1024, true], [1024, false], [800, false]] as const) {
       await page.setViewportSize({ width, height: 800 });
       const properties = page.getByRole('button', { name: es.Editor.actions.properties });
       // Under 62em the panel goes over the text and its button into the bar's menu
       if (width > 992 && (await properties.getAttribute('aria-expanded')) !== String(withPanel)) await properties.click();
       await expect.poll(() => bar.evaluate((element) => element.scrollWidth <= element.clientWidth), { message: `${width} fits` }).toBe(true);
-      const shown = await bar.locator('[data-tool]').evaluateAll((each) => each.map((element) => element.getAttribute('data-tool')));
+      // The bar follows its own width a moment after it changes: two readings apart that agree
+      let shown: (string | null)[] = [];
+      await expect(async () => {
+        const read = () => bar.locator('[data-tool]').evaluateAll((each) => each.map((element) => element.getAttribute('data-tool')));
+        shown = await read();
+        await page.waitForTimeout(250);
+        expect(await read()).toEqual(shown);
+      }).toPass();
       const rest = all.filter((id) => !shown.includes(id));
       if (rest.length === 0) continue;
       await bar.locator('[data-tool="more"]').click();
@@ -217,7 +224,7 @@ test('every key on the list of shortcuts does what the list says', async ({ page
         .join('+'),
     );
   await caretAfter(page, 'Dos');
-  const kinds = { h2: 'h2 Dos', h3: 'h3 Dos', text: 'Dos', quote: 'quote(Dos)', bullets: 'ul(Dos)', numbers: 'ol(Dos)' };
+  const kinds = { h2: 'h2 Dos', h3: 'h3 Dos', text: 'Dos', quote: 'quote(Dos)', bullets: 'ul(Dos)', tasks: 'tasks(☐ Dos)', numbers: 'ol(Dos)' };
   // Each takes the place of the one before, and none ends up inside another
   const done = new Set<string>();
   for (const [id, block] of Object.entries(kinds) as [ShortcutId, string][]) {

@@ -85,6 +85,33 @@ const rebuildLists = (body: Element, asItem: (element: Element) => Item | null) 
   }
 };
 
+// The checklists of Google Docs, and the ones of the web, whose items have a box: each as the item of ours that is done or not. The box is a picture in Google Docs
+const boxes = ':scope > input[type="checkbox"], :scope > p > input[type="checkbox"], :scope > label > input[type="checkbox"]';
+const rebuildTasks = (body: Element) => {
+  const items = all(body, 'li').flatMap((item) => {
+    const box = item.querySelector(boxes);
+    const done = item.matches('[role="checkbox"]') ? item.getAttribute('aria-checked') === 'true' : box?.hasAttribute('checked');
+
+    return done === undefined ? [] : [{ item, box, done }];
+  });
+  items.forEach(({ item, box, done }) => {
+    box?.remove();
+    all(item, ':scope > img').forEach((image) => image.remove());
+    const content = body.ownerDocument.createElement('div');
+    content.append(...item.childNodes);
+    item.append(content);
+    item.setAttribute('data-type', 'taskItem');
+    item.setAttribute('data-checked', String(done));
+  });
+  new Set(items.map(({ item }) => item.parentElement)).forEach((parent) => {
+    if (!parent?.matches('ul, ol')) return;
+    const list = parent.tagName === 'UL' ? parent : rename(parent, 'ul');
+    list.setAttribute('data-type', 'taskList');
+    // Google Docs writes a level inside the list and not inside the item it belongs to
+    all(list, ':scope > ul, :scope > ol').forEach((inner) => inner.previousElementSibling?.querySelector(':scope > div')?.append(inner));
+  });
+};
+
 const highlighted = (style: string, fromDocs: boolean) =>
   /mso-highlight:\s*(?!none)\w/i.test(style) || (fromDocs && /background-color:\s*(?!transparent|inherit|rgba\(0, ?0, ?0, ?0\)|#fff(?:fff)?\b|white)[^;]/i.test(style));
 
@@ -130,6 +157,7 @@ const splitAtBreaks = (paragraph: Element) => {
 // answered, because the writer has to know
 export const cleanPaste = (html: string, isOwn: (image: Element) => boolean): { html: string; lostPhotos: number } => {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
+  rebuildTasks(body);
   const foreign = all(body, 'img').filter((image) => !isOwn(image));
   // A dot that counts visits is not a photo
   const lostPhotos = foreign.filter((image) => !['width', 'height'].some((side) => Number(image.getAttribute(side) ?? 100) <= 2)).length;
