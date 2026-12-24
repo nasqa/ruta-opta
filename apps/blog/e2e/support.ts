@@ -112,7 +112,8 @@ export const signInOnThisPage = async (page: Page, to: string) => {
 export const signIn = async (page: Page, to: string, next?: string) => {
   await page.goto(next ? `/es/blog/entrar?next=${encodeURIComponent(next)}` : '/es/blog/entrar');
   await signInOnThisPage(page, to);
-  await page.waitForURL(`**${next ?? '/es/blog'}`);
+  // Without a next, the role decides: the account page for a reader, the desk for anyone who writes
+  await page.waitForURL(next ? `**${next}` : /\/es\/blog\/(cuenta|escritorio)$/);
 };
 
 export const withDb = async <T>(run: (client: pg.Client) => Promise<T>) => {

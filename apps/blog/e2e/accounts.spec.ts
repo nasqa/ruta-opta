@@ -36,9 +36,11 @@ test.describe('sign-in', () => {
     expect(session).toMatchObject({ httpOnly: true, path: '/', sameSite: 'Lax' });
   });
 
-  test('someone already in who opens "Entrar" lands on their own page: a reader on the account, a contributor on the desk', async ({ page }, info) => {
+  test('"Entrar" leads to a person\'s own page, on signing in and when already in: a reader to the account, a contributor to the desk', async ({ page }, info) => {
     const reader = address(info, 'returner');
     await signIn(page, reader);
+    await expect(page).toHaveURL(/\/es\/blog\/cuenta$/);
+    await page.goto('/es/blog');
     await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).click();
     await page.waitForURL('**/es/blog/cuenta');
     await expect(page.getByRole('main').getByText(reader)).toBeVisible();
@@ -52,6 +54,7 @@ test.describe('sign-in', () => {
     await makeWriter(writer, 'contributor', `Columnist ${info.project.name}`);
     await page.context().clearCookies();
     await signIn(page, writer);
+    await expect(page).toHaveURL(/\/es\/blog\/escritorio$/);
     await page.goto('/es/blog/entrar');
     await page.waitForURL('**/es/blog/escritorio');
     await expect(page.getByRole('heading', { level: 1, name: es.Desk.posts })).toBeVisible();
@@ -63,7 +66,7 @@ test.describe('sign-in', () => {
     const email = address(info, 'capitals');
     await page.goto('/es/blog/entrar');
     await signInOnThisPage(page, email.replace(/^[a-z]/, (letter) => letter.toUpperCase()).replace('@example', '@Example'));
-    await page.waitForURL('**/es/blog');
+    await page.waitForURL('**/es/blog/cuenta');
     await withDb(async (db) => {
       const user = await db.query('select id, email, name, image, role, email_verified from users where email = $1', [email]);
       expect(user.rows).toEqual([expect.objectContaining({ email, name: '', image: null, role: 'reader', email_verified: true })]);
