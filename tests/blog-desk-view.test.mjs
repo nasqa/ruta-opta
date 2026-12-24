@@ -6,7 +6,9 @@ import './support/next-resolution.mjs';
 import es from '../apps/blog/messages/es.json' with { type: 'json' };
 
 const list = join(import.meta.dirname, '../apps/blog/src/app/[locale]/(desk)/blog/desk/(list)/_components');
-const { defaultView, hiddenIn, hideColumn, moveColumn, parseView, placeColumn, saysView, shiftColumn, showColumn, shownIn, sortBy, sorted, toggleColumn, withView } = await import(join(list, 'view.ts'));
+const { cardFields, defaultView, hiddenIn, hideColumn, landing, moveColumn, parseView, placeAt, placeColumn, saysView, shiftColumn, showColumn, shownIn, sizes, sortBy, sorted, toggleColumn, withView } = await import(join(list, 'view.ts'));
+const { filters, pageOf, spotOf, startsOver, withSpot } = await import(join(list, 'spot.ts'));
+const { sayer } = await import(join(list, 'dates.ts'));
 const { columns, title } = await import(join(list, 'columns.ts'));
 const { browserPlace, viewFrom, viewKey, viewText } = await import(join(list, 'view-store.ts'));
 
@@ -16,9 +18,10 @@ const shown = shownIn;
 
 test('the list as it comes writes nothing in the address, and any other view comes back from it as it was', () => {
   assert.equal(withView('', defaultView), '');
-  const view = sortBy(moveColumn(toggleColumn(defaultView, 'support'), 'words', 0), 'words');
+  const view = { ...sortBy(moveColumn(toggleColumn(defaultView, 'support'), 'words', 0), 'words'), size: 50 };
   const search = withView('?deshacer=1', view);
   assert.match(search, /deshacer=1/);
+  assert.match(search, /filas=50/);
   assert.deepEqual(parseView(Object.fromEntries(new URLSearchParams(search))), view);
   assert.equal(withView(search, defaultView), '?deshacer=1');
 });
@@ -81,8 +84,8 @@ test('a hidden column comes back as the last one in sight, and hiding the one th
   assert.deepEqual([hidden.sort, hidden.descending], [defaultView.sort, defaultView.descending]);
   assert.equal(hideColumn(sortBy(defaultView, 'words'), 'author').sort, 'words');
   const back = showColumn(hidden, 'words');
-  assert.deepEqual(shown(back), ['status', 'reading', 'updated', 'author', 'words']);
-  assert.deepEqual(shown(showColumn(defaultView, 'support')), [...shown(defaultView), 'support']);
+  assert.deepEqual(shown(back), ['status', 'reading', 'updated', 'author', 'label', 'published', 'support', 'words']);
+  assert.deepEqual(shown(showColumn(hideColumn(defaultView, 'status'), 'status')).at(-1), 'status');
   const none = defaultView.columns.reduce((view, { id }) => hideColumn(view, id), defaultView);
   assert.deepEqual(shown(showColumn(none, 'label')), ['label']);
   assert.equal(new Set(back.columns.map(({ id }) => id)).size, defaultView.columns.length);
@@ -95,12 +98,12 @@ test('three hundred posts are sorted in a few milliseconds', () => {
   assert.ok(performance.now() - started < 50, 'four sorts of 300 posts took over 50 ms');
 });
 
-test('what the browser keeps is the columns, their order, which are in sight and the sort, and nothing else; the list as it comes keeps nothing', () => {
+test('what the browser keeps is the columns, their order, which are in sight, the sort and the rows of a page, and nothing else; the list as it comes keeps nothing', () => {
   assert.equal(viewText(defaultView), null);
   const view = sortBy(moveColumn(toggleColumn(defaultView, 'support'), 'words', 0), 'words');
   const kept = JSON.parse(viewText(view));
-  assert.deepEqual(Object.keys(kept).toSorted(), ['columns', 'descending', 'sort', 'v']);
-  assert.equal(kept.v, 1);
+  assert.deepEqual(Object.keys(kept).toSorted(), ['columns', 'descending', 'size', 'sort', 'v']);
+  assert.equal(kept.v, 2);
   assert.deepEqual(kept.columns.map(([id]) => id).toSorted(), columns.map(({ id }) => id).toSorted());
   assert.ok(kept.columns.every((entry) => entry.length === 2 && typeof entry[1] === 'boolean'));
   assert.deepEqual(viewFrom(viewText(view)), view);
@@ -111,7 +114,7 @@ test('what was kept is read with care: a column the list no longer has is left o
   // Kept before "reading" and "label" existed, with a column that is gone and one named twice
   const old = viewFrom(text({ columns: [['words', true], ['gone', true], ['status', false], ['words', false], ['updated', true], ['author', true], ['published', true], ['support', false]], sort: 'words', descending: false }));
   assert.deepEqual(old.columns.map(({ id }) => id), ['words', 'reading', 'status', 'updated', 'author', 'label', 'published', 'support']);
-  assert.deepEqual(shown(old), ['words', 'reading', 'updated', 'author', 'published']);
+  assert.deepEqual(shown(old), ['words', 'reading', 'updated', 'author', 'label', 'published']);
   assert.equal(old.sort, 'words');
   // A sort the list does not know leaves it sorted as it comes, with the columns as they were kept
   const lost = viewFrom(text({ columns: [['support', true]], sort: 'gone', descending: false }));
@@ -121,8 +124,8 @@ test('what was kept is read with care: a column the list no longer has is left o
   // The title is not a column to place or hide, though the list can be sorted by it
   assert.ok(!viewFrom(text({ columns: [['title', false]], sort: 'title' })).columns.some(({ id }) => id === 'title'));
   assert.equal(viewFrom(text({ columns: [], sort: 'title' })).sort, 'title');
-  for (const broken of [null, '', 'nada', '{', '[]', 'null', '7', '{"v":2,"columns":[]}', '{"v":1}', '{"v":1,"columns":"status"}', '{"columns":[]}']) assert.equal(viewFrom(broken), null, String(broken));
-  assert.deepEqual(viewFrom(text({ columns: [7, null, {}, ['status'], [null, true]], sort: 5, descending: 'yes' })), { ...defaultView, columns: defaultView.columns.map((column) => (column.id === 'status' ? { ...column, shown: false } : column)) });
+  for (const broken of [null, '', 'nada', '{', '[]', 'null', '7', '{"v":3,"columns":[]}', '{"v":2,"columns":"status"}', '{"v":1}', '{"v":1,"columns":"status"}', '{"columns":[]}']) assert.equal(viewFrom(broken), null, String(broken));
+  assert.deepEqual(viewFrom(text({ columns: [7, null, {}, ['status'], [null, true]], sort: 5, descending: 'yes' })), { ...defaultView, usual: false, columns: defaultView.columns.map((column) => (column.id === 'status' ? { ...column, shown: false } : column)) });
 });
 
 test('a browser that refuses its storage, or throws, remembers nothing and breaks nothing; the one key is written, and deleted for the list as it comes', (t) => {
@@ -141,7 +144,7 @@ test('a browser that refuses its storage, or throws, remembers nothing and break
   globalThis.window = { localStorage: { getItem: (key) => held.get(key) ?? null, setItem: (key, value) => held.set(key, value), removeItem: (key) => held.delete(key) } };
   browserPlace.write(viewText(toggleColumn(defaultView, 'support')));
   assert.deepEqual([...held.keys()], [viewKey]);
-  assert.ok(shown(viewFrom(browserPlace.read())).includes('support'));
+  assert.ok(!shown(viewFrom(browserPlace.read())).includes('support'));
   browserPlace.write(viewText(defaultView));
   assert.equal(held.size, 0);
 });
@@ -151,4 +154,121 @@ test('the address wins when it says anything about the view, right or wrong', ()
   assert.equal(saysView({ deshacer: '1' }), false);
   assert.equal(saysView({ orden: 'nada' }), true);
   assert.equal(saysView({ columnas: '' }), true);
+});
+
+test('every column is in sight until somebody hides one, and a link or a view saved when some came hidden still says what it said', () => {
+  assert.deepEqual(shown(defaultView), columns.map(({ id }) => id));
+  assert.deepEqual(hiddenIn(defaultView), []);
+  const before = '{"v":1,"columns":[["status",true],["reading",true],["words",true],["updated",true],["author",false],["label",false],["published",false],["support",false]],"sort":"words","descending":true}';
+  assert.deepEqual(shown(viewFrom(before)), ['status', 'reading', 'words', 'updated']);
+  assert.deepEqual([viewFrom(before).sort, viewFrom(before).size], ['words', defaultView.size]);
+  assert.deepEqual(shown(parseView({ columnas: 'estado,palabras,-apoyos' })), ['status', 'words']);
+  assert.deepEqual(shown(parseView({ orden: 'titulo' })), shown(defaultView));
+});
+
+test('a dragged column passes another when its leading edge is over the middle of it, and before that it lands where it was', () => {
+  const boxes = [192, 120, 120, 150].reduce((all, width) => [...all, { left: all.reduce((sum, box) => sum + box.width, 300), width }], []);
+  // The case the owner saw: 80 px to the left, onto the right half of a wide neighbour, is still its own place
+  assert.equal(landing(boxes, 1, -80), 1);
+  assert.equal(landing(boxes, 1, -97), 0);
+  assert.equal(landing(boxes, 1, 0), 1);
+  assert.equal(landing(boxes, 1, 59), 1);
+  assert.equal(landing(boxes, 1, 61), 2);
+  assert.equal(landing(boxes, 1, 5000), 3);
+  assert.equal(landing(boxes, 3, -5000), 0);
+  const view = parseView({ columnas: 'estado,-etiqueta,palabras,-apoyos,editada' });
+  assert.deepEqual(shown(placeAt(view, 'updated', 0)), ['updated', 'status', 'words']);
+  assert.deepEqual(shown(placeAt(view, 'status', 1)), ['words', 'status', 'updated']);
+  assert.deepEqual(shown(placeAt(view, 'status', 2)), ['words', 'updated', 'status']);
+});
+
+test('the rows of a page are one of the sizes offered, whatever an address or a browser says', () => {
+  for (const size of sizes) assert.equal(parseView({ filas: String(size) }).size, size);
+  for (const wrong of ['0', '-25', '26', '1e9', 'nada', '', ['25', '50']]) assert.equal(parseView({ filas: wrong }).size, defaultView.size);
+  assert.equal(saysView({ filas: '50' }), true);
+  assert.equal(viewFrom('{"v":1,"columns":[],"sort":"title","size":50}').size, 50);
+  assert.equal(viewFrom('{"v":1,"columns":[],"sort":"title","size":7}').size, defaultView.size);
+});
+
+test('a page says which posts it shows and of how many, and one past the end is the last', () => {
+  const posts = Array.from({ length: 132 }, (_, index) => index + 1);
+  const seen = ({ from, to, total, page, pages }) => [from, to, total, page, pages];
+  assert.deepEqual(seen(pageOf(posts, 1, 25)), [1, 25, 132, 1, 6]);
+  assert.deepEqual(seen(pageOf(posts, 6, 25)), [126, 132, 132, 6, 6]);
+  assert.deepEqual(pageOf(posts, 6, 25).rows, [126, 127, 128, 129, 130, 131, 132]);
+  assert.deepEqual(seen(pageOf(posts, 99, 25)), [126, 132, 132, 6, 6]);
+  assert.deepEqual(seen(pageOf(posts.slice(0, 25), 2, 25)), [1, 25, 25, 1, 1]);
+  assert.deepEqual(seen(pageOf([], 3, 25)), [0, 0, 0, 1, 1]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].flatMap((page) => pageOf(posts, page, 25).rows), posts);
+});
+
+test('the filter and the page are in the address, a first page is not written, and what is wrong is the first page of everything', () => {
+  assert.equal(withSpot('?orden=titulo', { filter: 'drafts', page: 3 }), '?orden=titulo&mostrar=borradores&pagina=3');
+  assert.equal(withSpot('?orden=titulo&mostrar=borradores&pagina=3', { filter: 'all', page: 1 }), '?orden=titulo');
+  assert.equal(withSpot('?columnas=estado,palabras', { filter: 'all', page: 2 }), '?columnas=estado,palabras&pagina=2');
+  for (const filter of Object.keys(filters)) assert.deepEqual(spotOf(Object.fromEntries(new URLSearchParams(withSpot('', { filter, page: 2 })))), { filter, page: 2 });
+  for (const pagina of ['0', '-1', '1.5', 'nada', '1e3', '', ['2', '3'], undefined]) assert.equal(spotOf({ pagina }).page, 1);
+  assert.equal(spotOf({ mostrar: 'nada' }).filter, 'all');
+});
+
+test('another order or another size of page starts over; a column that moves or hides leaves the page where it is', () => {
+  assert.equal(startsOver(defaultView, sortBy(defaultView, 'words')), true);
+  assert.equal(startsOver(defaultView, { ...defaultView, descending: false }), true);
+  assert.equal(startsOver(defaultView, { ...defaultView, size: 50 }), true);
+  assert.equal(startsOver(defaultView, moveColumn(defaultView, 'words', 0)), false);
+  assert.equal(startsOver(defaultView, hideColumn(defaultView, 'words')), false);
+});
+
+test('a date is said in relative words while it is recent, then by its day, and with its year only when it is another one, in Bogota whatever the clock of the machine', (t) => {
+  const zone = 'America/Bogota';
+  const say = (now, at) => sayer(new Date(now), zone)(new Date(at));
+  const noon = '2026-12-24T12:00:00-05:00';
+  assert.deepEqual(say(noon, '2026-12-24T11:59:40-05:00'), { unit: 'second', ago: 0 });
+  assert.deepEqual(say(noon, '2026-12-24T11:55:00-05:00'), { unit: 'minute', ago: 5 });
+  assert.deepEqual(say(noon, '2026-12-24T08:30:00-05:00'), { unit: 'hour', ago: 3 });
+  assert.deepEqual(say(noon, '2026-12-23T00:05:00-05:00'), { unit: 'day', ago: 1 });
+  assert.deepEqual(say(noon, '2026-12-22T23:59:00-05:00'), { year: false });
+  assert.deepEqual(say(noon, '2026-01-01T00:00:00-05:00'), { year: false });
+  assert.deepEqual(say(noon, '2025-12-31T23:59:00-05:00'), { year: true });
+  // When a post was published is a day, however near
+  assert.deepEqual(sayer(new Date(noon), zone)(new Date('2026-12-24T11:59:40-05:00'), true), { year: false });
+  // Twenty minutes ago is that, though midnight went by
+  assert.deepEqual(say('2026-12-24T00:10:00-05:00', '2026-12-23T23:50:00-05:00'), { unit: 'minute', ago: 20 });
+  // A clock that is a little behind the server's
+  assert.deepEqual(say(noon, '2026-12-24T12:00:30-05:00'), { unit: 'second', ago: 0 });
+  // 31 December, 21:00 in Bogota, is already the next year in UTC and in most of the world
+  const eve = '2026-12-31T21:00:00-05:00';
+  const before = process.env.TZ;
+  t.after(() => (before === undefined ? delete process.env.TZ : (process.env.TZ = before)));
+  for (const machine of ['UTC', 'Asia/Tokyo', 'America/Los_Angeles', 'America/Bogota']) {
+    process.env.TZ = machine;
+    assert.deepEqual(say(eve, '2026-03-05T10:00:00-05:00'), { year: false }, machine);
+    assert.deepEqual(say(eve, '2026-12-31T18:00:00-05:00'), { unit: 'hour', ago: 3 }, machine);
+    assert.deepEqual(say('2027-01-01T00:30:00-05:00', eve), { unit: 'day', ago: 1 }, machine);
+    assert.deepEqual(say('2027-01-02T09:00:00-05:00', eve), { year: true }, machine);
+  }
+});
+
+test('columns nobody chose are not kept nor written, whatever else is, so the list goes on coming with all of them', () => {
+  const view = { ...sortBy(defaultView, 'words'), size: 50 };
+  assert.deepEqual(JSON.parse(viewText(view)), { v: 2, sort: 'words', descending: true, size: 50 });
+  assert.deepEqual(viewFrom(viewText(view)), view);
+  assert.doesNotMatch(withView('', view), /columnas/);
+  // Moved there and back, they are chosen: the same list, that says so until the view is put back as it comes
+  const chosen = shiftColumn(shiftColumn(defaultView, 'words', 1), 'words', -1);
+  assert.deepEqual(shown(chosen), shown(defaultView));
+  assert.match(withView('', chosen), /columnas=/);
+  assert.deepEqual(viewFrom(viewText(chosen)), chosen);
+  // The first version kept them always. As the list came then, they were nobody's choice; any other way, they were
+  const first = (...columns) => viewFrom(JSON.stringify({ v: 1, columns, sort: 'title', descending: false }));
+  const came = [['status', true], ['words', true], ['reading', true], ['updated', true], ['author', true], ['label', false], ['published', false], ['support', false]];
+  assert.deepEqual(first(...came), { ...defaultView, sort: 'title', descending: false });
+  assert.deepEqual(shown(first(came[1], came[0], ...came.slice(2))), ['words', 'status', 'reading', 'updated', 'author']);
+  assert.deepEqual(shown(viewFrom(JSON.stringify({ v: 2, columns: came, sort: 'title' }))), ['status', 'words', 'reading', 'updated', 'author']);
+});
+
+test('a phone\'s card starts without the extra fields, and shows all of them to whoever asks for them', () => {
+  assert.deepEqual(shown(cardFields(defaultView)), ['status', 'words', 'reading', 'updated', 'author']);
+  const all = ['label', 'published', 'support'].reduce((view, id) => toggleColumn(cardFields(view), id), defaultView);
+  assert.deepEqual(shown(cardFields(all)), columns.map(({ id }) => id));
 });

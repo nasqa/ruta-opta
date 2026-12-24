@@ -7,7 +7,7 @@ import { useId, useState } from 'react';
 import { Sheet } from '@/modules/editor';
 import { byId, columns, type SortId, title } from './columns';
 import styles from './phone-view.module.css';
-import { defaultView, sameView, sortBy, toggleColumn, type View } from './view';
+import { cardFields, defaultView, sameView, sortBy, toggleColumn, type View } from './view';
 
 type Props = { view: View; onChange: (view: View) => void };
 
@@ -20,6 +20,7 @@ export const PhoneView = ({ view, onChange }: Props) => {
   const Arrow = view.descending ? IconArrowDown : IconArrowUp;
   const way = t(`${byId[view.sort].order}.${view.descending ? 'descending' : 'ascending'}`);
   const sort = t(`columns.${view.sort}`);
+  const card = cardFields(view);
 
   return (
     <>
@@ -45,9 +46,9 @@ export const PhoneView = ({ view, onChange }: Props) => {
             {t('list')}
           </p>
           <ul className={styles.fields} aria-labelledby={fields}>
-            {view.columns.map(({ id, shown }) => (
+            {card.columns.map(({ id, shown }) => (
               <li key={id}>
-                <Checkbox classNames={{ body: styles.field, label: styles.name }} label={t(`columns.${id}`)} checked={shown} onChange={() => onChange(toggleColumn(view, id))} />
+                <Checkbox classNames={{ body: styles.field, label: styles.name }} label={t(`columns.${id}`)} checked={shown} onChange={() => onChange(toggleColumn(card, id))} />
               </li>
             ))}
           </ul>

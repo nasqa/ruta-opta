@@ -5,15 +5,21 @@
 
 /* What depends on the view is out of sight, in its place, until the view this browser kept is known (post-table.tsx) */
 .desk[data-waits] .look,
-.desk[data-waits] .posts {
+.desk[data-waits] .posts,
+.desk[data-waits] .foot {
   visibility: hidden;
 }
 
 .tools {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-4);
+}
+
+.heading {
+  margin: 0;
 }
 
 .tabs {
@@ -52,8 +58,12 @@
   outline-offset: var(--focus-offset);
 }
 
-.bin {
-  justify-self: start;
+/* The trash, and which posts are in sight */
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .list {
@@ -61,7 +71,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
 /* The trash */
@@ -130,18 +139,57 @@
   margin: 0;
 }
 
-/* A desktop has the headers for it */
+/* A desktop has the headers for the view, and its title is one more word of the line, as the height is for the rows */
 @media (width > 48em) {
   .look {
     display: none;
   }
+
+  .tools .heading {
+    font-size: var(--text-heading-md-font-size);
+    line-height: var(--text-heading-md-line-height);
+    letter-spacing: var(--text-heading-md-letter-spacing);
+  }
+
+  .search {
+    max-width: calc(var(--space-9) * 4);
+  }
+
+  .write {
+    margin-inline-start: auto;
+  }
+
+  /* Over the paginator */
+  .toast {
+    inset-block-end: calc(var(--space-8) + var(--space-3));
+  }
+}
+
+/* What is scrolled in the window of layout.module.css, whatever is shown: the paginator is always in the same place */
+@media (width > 48em) and (height > 30em) {
+  .posts,
+  .list,
+  .empty {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .list {
+    align-content: start;
+    overflow: auto;
+  }
 }
 
 @media (max-width: 48em) {
-  /* The search and how the list is ordered are the first line, and the filters the second */
+  /* The title, then the search and how the list is ordered, and then the filters */
+  .heading,
   .search,
   .look {
     order: -1;
+  }
+
+  .heading {
+    flex: 1 0 100%;
   }
 
   /* The button says what the list is sorted by, in as many letters as that takes: the search gives it the room, down to the narrowest phone */

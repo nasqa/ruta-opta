@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
+import { type Browser, chromium, expect, type Page, test, type TestInfo, webkit } from '@playwright/test';
 import sharp from 'sharp';
 import es from '../messages/es.json';
 import { cleanupToken } from '../scripts/e2e-data.mjs';
@@ -385,7 +385,7 @@ test.describe('the desk', () => {
     const keptAsLeft = async () => {
       expect(await page.evaluate(() => Object.keys(localStorage).filter((name) => !name.includes('theme')))).toEqual([key]);
       const text = (await kept()) ?? '';
-      expect(Object.keys(JSON.parse(text) as object).toSorted()).toEqual(['columns', 'descending', 'sort', 'v']);
+      expect(Object.keys(JSON.parse(text) as object).toSorted()).toEqual(['columns', 'descending', 'size', 'sort', 'v']);
       expect(text).not.toContain(title);
       expect(text).toMatch(/^[\x20-\x7e]+$/);
     };
@@ -438,11 +438,11 @@ test.describe('the desk', () => {
     await grip(columns.reading).focus();
     await choose(() => page.keyboard.press('Enter'), es.Desk.look.left);
     await expect(grip(columns.reading)).toBeFocused();
-    await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 5.`)).toBeAttached();
+    await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 8.`)).toBeAttached();
     // Hidden from the same menu: the focus goes to where it comes back from, which says how many are hidden
     await choose(() => grip(columns.author).click(), es.Desk.look.hide);
     await expect(more).toBeFocused();
-    await expect(more).toHaveAccessibleName(/4/);
+    await expect(more).toHaveAccessibleName(/1 oculta/);
     await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
     await expect(header(columns.words)).toHaveAttribute('aria-sort', 'descending');
     await expect.poll(async () => (await titles())[0]).toBe(title);
@@ -451,7 +451,7 @@ test.describe('the desk', () => {
     await page.reload();
     await expect(row).toBeVisible();
     expect((await titles())[0]).toBe(title);
-    expect(await cells()).toEqual(['title', 'status', 'reading', 'words', 'updated', 'end']);
+    expect(await cells()).toEqual(['title', 'status', 'reading', 'words', 'updated', 'label', 'published', 'support', 'end']);
     await keptAsLeft();
 
     // An address that says nothing about the view shows the one the browser kept, and never the list as it comes first: every table that was in sight is
@@ -470,27 +470,27 @@ test.describe('the desk', () => {
     await expect(row).toBeVisible();
     await expect(page).toHaveURL(/orden=-palabras/);
     expect((await titles())[0]).toBe(title);
-    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(['title status reading wordsdescending updated end']);
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(['title status reading wordsdescending updated label published support end']);
     // The address wins: a link shows what it says, and what the browser kept stays as it was
     const before = await kept();
     await page.goto('/es/blog/escritorio?orden=titulo');
     await expect(header(columns.title)).toHaveAttribute('aria-sort', 'ascending');
-    expect(await headers()).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'end']);
+    expect(await headers()).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'label', 'published', 'support', 'end']);
     expect(await kept()).toBe(before);
 
     await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
     await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
     await expect(header(columns.words)).toHaveAttribute('aria-sort', 'ascending');
     expect((await titles())[0]).toBe(`Corta de ${title}`);
-    // And with a drag of the header, which lands where the mark says
+    // And with a drag of the header, which lands where its column has made itself room
     await header(columns.updated).dragTo(header(columns.status), { targetPosition: { x: 4, y: 8 } });
-    await expect.poll(headers).toEqual(['title', 'updated', 'status', 'words', 'reading', 'author', 'end']);
+    await expect.poll(headers).toEqual(['title', 'updated', 'status', 'words', 'reading', 'author', 'label', 'published', 'support', 'end']);
     // A hidden column comes back from the end of the header row, and the same menu leaves the list as it comes and the browser with nothing
     await choose(() => grip(columns.status).click(), es.Desk.look.hide);
     await choose(() => more.click(), es.Desk.look.show.replace('{name}', columns.status));
-    await expect.poll(headers).toEqual(['title', 'updated', 'words', 'reading', 'author', 'status', 'end']);
+    await expect.poll(headers).toEqual(['title', 'updated', 'words', 'reading', 'author', 'label', 'published', 'support', 'status', 'end']);
     await choose(() => more.click(), es.Desk.look.reset);
-    await expect.poll(headers).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'end']);
+    await expect.poll(headers).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'label', 'published', 'support', 'end']);
     await expect(page).not.toHaveURL(/orden|columnas/);
     expect(await kept()).toBeNull();
 
@@ -498,7 +498,7 @@ test.describe('the desk', () => {
     await page.evaluate((name) => localStorage.setItem(name, '{"v":1,"columns":[["nada",true],'), key);
     await page.goto('/es/blog/escritorio');
     await expect(row).toBeVisible();
-    expect(await headers()).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'end']);
+    expect(await headers()).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'label', 'published', 'support', 'end']);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.addInitScript(() => {
@@ -513,6 +513,331 @@ test.describe('the desk', () => {
     await expect(header(columns.title)).toHaveAttribute('aria-sort', 'ascending');
     await expect(page).toHaveURL(/orden=titulo/);
     expect(errors).toEqual([]);
+  });
+
+  // Many posts at once, for whoever reads them alone. `n` is 1 for the last one edited, an hour before now, and each of the others is an hour older
+  const fill = (email: string, name: string, many: number) =>
+    withDb((db) =>
+      db.query(
+        "insert into posts (id, title, body, created_by_id, updated_at, status, draft_taxonomy) select gen_random_uuid(), $2 || ' ' || n, '{\"type\":\"doc\",\"content\":[]}', u.id, now() - n * interval '1 hour', (case when n % 5 = 0 then 'in_review' else 'draft' end)::post_status, jsonb_build_object('authorIds', jsonb_build_array(a.id::text), 'termIds', '[]'::jsonb, 'primaryTopicId', null) from generate_series(1, $3::int) n, users u join authors a on a.user_id = u.id where u.email = $1",
+        [email, name, many],
+      ),
+    );
+  const publishAt = (id: string, at: string) =>
+    withDb(async (db) => {
+      const revision = randomUUID();
+      await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, summary, body, format, draft_taxonomy from posts where id = $1", [id, revision]);
+      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = $4, first_published_at = $4, updated_at = $4 where id = $1", [id, `mesa-${id}`, revision, at]);
+    });
+  // What is wrong with the headers: one that is not whole in its own cell, that touches the next, or whose name does not share an edge with what is under it
+  const wrongHeaders = (page: Page) =>
+    page.getByRole('table').evaluate((table) => {
+      const headers = [...table.querySelectorAll<HTMLElement>('[role="columnheader"][data-movable]')].map((header) => {
+        const controls = [...header.querySelectorAll('button')].map((button) => button.getBoundingClientRect());
+        const name = header.querySelector('button > span') as HTMLElement;
+
+        return { id: header.dataset.column, end: 'end' in header.dataset, cell: header.getBoundingClientRect(), left: Math.min(...controls.map((box) => box.left)), right: Math.max(...controls.map((box) => box.right)), name: name.getBoundingClientRect(), cut: name.scrollWidth > name.clientWidth + 1 && getComputedStyle(name).display !== 'inline' };
+      });
+      const under = (id?: string) => [...table.querySelectorAll(`[role="cell"][data-column="${id}"]`)].filter((cell) => cell.textContent);
+      const wordsOf = (cell: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+
+        return { left: Math.min(...boxes.map((box) => box.left)), right: Math.max(...boxes.map((box) => box.right)) };
+      };
+
+      return headers.flatMap(({ id, end, cell, left, right, name, cut }, index) => [
+        ...(left < cell.left - 0.5 || right > cell.right + 0.5 ? [`${id}: ${left}-${right} is out of ${cell.left}-${cell.right}`] : []),
+        ...(cut ? [`${id} is cut`] : []),
+        ...(headers[index + 1] && right >= headers[index + 1].left ? [`${id} touches ${headers[index + 1].id}`] : []),
+        ...under(id).flatMap((each) => (Math.abs(each.getBoundingClientRect().left - cell.left) > 0.5 || Math.abs(each.getBoundingClientRect().width - cell.width) > 0.5 ? [`${id}: a cell is not under its header`] : [])),
+        ...under(id).flatMap((each) => (Math.abs(end ? wordsOf(each).right - name.right : wordsOf(each).left - name.left) > 1.5 ? [`${id}: ${end ? 'right' : 'left'} edges, ${JSON.stringify(wordsOf(each))} and ${name.left}-${name.right}`] : [])),
+      ]);
+    });
+
+  test('every header is whole in its own column and shares an edge with what is under it: in two engines, three widths, larger text and after any move', async ({ page, baseURL }, info) => {
+    test.skip(phone(info), 'a phone has no headers');
+    test.slow();
+    const { title, email, id } = await openPost(page, info, baseURL, 'cabeceras', [paragraph('Unas palabras que contar')], 'contributor');
+    await fill(email, `Con un nombre largo de ${title}`, 6);
+    // Something waits to be published too: the widest state there is
+    await publishAt(id, '2016-11-30T10:00:00-05:00');
+    await withDb((db) => db.query("update posts set summary = 'Otro resumen.' where id = $1", [id]));
+    for (const engine of [chromium, webkit]) {
+      const browser = await engine.launch();
+      const other = await (await browser.newContext({ baseURL, colorScheme: 'light' })).newPage();
+      await enterAs(other, email, baseURL ?? '');
+      for (const width of [1024, 1440, 1920]) {
+        await other.setViewportSize({ width, height: 900 });
+        for (const view of ['', '?columnas=publicada,apoyos,lectura,palabras,editada,estado,etiqueta,autoria', '?columnas=apoyos,-estado,palabras,editada']) {
+          await other.goto(`/es/blog/escritorio${view}`);
+          await expect(deskRow(other, title).first()).toBeVisible();
+          const where = `${engine.name()} at ${width} ${view}`;
+          expect(await wrongHeaders(other), where).toEqual([]);
+          // The page itself is never wider than the window: what does not fit is reached in the list
+          expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), where).toBe(true);
+        }
+        // Text twice as large, with nothing else changed
+        await other.goto('/es/blog/escritorio');
+        await expect(deskRow(other, title).first()).toBeVisible();
+        await other.addStyleTag({ content: '[role="table"] * { font-size: 28px !important; line-height: 1.5 !important; }' });
+        expect(await wrongHeaders(other), `${engine.name()} at ${width}, larger text`).toEqual([]);
+      }
+      const place = (name: string) => other.getByRole('columnheader', { name, exact: true });
+      const { columns } = es.Desk.look;
+      await other.setViewportSize({ width: 1440, height: 900 });
+      await other.goto('/es/blog/escritorio');
+      for (const [from, to] of [[columns.words, columns.published], [columns.support, columns.status], [columns.author, columns.words], [columns.status, columns.label]]) {
+        await place(from).dragTo(place(to));
+        expect(await wrongHeaders(other), `${engine.name()}, ${from} to ${to}`).toEqual([]);
+      }
+      // All of them on a laptop's screen, with no scroll sideways
+      await expect(other.getByRole('columnheader')).toHaveCount(10);
+      expect(await other.getByRole('table').evaluate((table) => (table.parentElement as HTMLElement).scrollWidth - (table.parentElement as HTMLElement).clientWidth)).toBe(0);
+      await browser.close();
+    }
+  });
+
+  test('a dragged column moves as one block while the others make it room, lands there, and stays where it was if it had not passed another or with Escape', async ({ page, baseURL }, info) => {
+    test.skip(phone(info), 'a phone has no headers');
+    const { title, email } = await openPost(page, info, baseURL, 'arrastre');
+    await fill(email, title, 40);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/es/blog/escritorio?filas=50');
+    await expect(page.getByRole('row')).toHaveCount(42);
+    const { columns } = es.Desk.look;
+    const header = (name: string) => page.getByRole('columnheader', { name, exact: true });
+    const headers = () => page.getByRole('columnheader').evaluateAll((all) => all.map((each) => each.getAttribute('data-column')));
+    const came = await headers();
+    // Only what is drawn: while the page arrives, React keeps a copy of it that is not
+    const lefts = (column: string) => page.locator(`[role="row"]:visible > [data-column="${column}"]`).evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().left)));
+    const boxOf = async (name: string) => {
+      const box = await header(name).boundingBox();
+      if (!box) throw new Error(`no header ${name}`);
+
+      return box;
+    };
+    const lift = async (name: string, by: number) => {
+      const { x, y, width } = await boxOf(name);
+      await page.mouse.move(x + width / 2, y + 12);
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2 + by, y + 30, { steps: 12 });
+    };
+    const from = await boxOf(columns.words);
+    const [status, reading] = [await lefts('status'), await lefts('reading')];
+    // Over the near half of its neighbour, it is still where it is: nothing makes room, and nothing changes
+    const near = Math.round((await boxOf(columns.status)).width / 2) - 6;
+    await lift(columns.words, -near);
+    await expect.poll(async () => (await lefts('words')).every((left) => Math.abs(left - (from.x - near)) <= 1)).toBe(true);
+    expect(await lefts('status')).toEqual(status);
+    await expect(page.locator('[data-dragged]')).toHaveCount(42);
+    await page.mouse.up();
+    expect(await headers()).toEqual(came);
+    await expect(page).not.toHaveURL(/columnas/);
+
+    // Past the middle of the next one, that one slides into its place, header and cells alike. React draws nothing meanwhile: only attributes change
+    const past = Math.round((await boxOf(columns.reading)).width / 2) + 6;
+    await page.getByRole('table').evaluate((table) => {
+      const kinds = new Set<string>();
+      new MutationObserver((all) => all.forEach(({ type, attributeName }) => kinds.add(attributeName ?? type))).observe(table, { subtree: true, childList: true, characterData: true, attributes: true });
+      Object.assign(window, { kinds });
+    });
+    await lift(columns.words, past);
+    await expect.poll(async () => (await lefts('reading')).every((left) => Math.abs(left - from.x) <= 1)).toBe(true);
+    expect(await page.evaluate(() => [...(window as unknown as { kinds: Set<string> }).kinds].toSorted())).toEqual(['data-dragged', 'data-moving', 'style']);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => lefts('reading')).toEqual(reading);
+    await page.mouse.up();
+    expect(await headers()).toEqual(came);
+    await expect(page.locator('[data-dragged], [data-moving]')).toHaveCount(0);
+    await lift(columns.words, past);
+    await page.mouse.up();
+    await expect.poll(headers).toEqual(['title', 'status', 'reading', 'words', ...came.slice(4)]);
+    await expect(page.locator('[role="cell"][style*="translate"]')).toHaveCount(0);
+
+    // Reduced motion: the others are in their new place at once
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await page.getByRole('table').evaluate((table) => {
+      table.setAttribute('data-moving', '');
+      const time = getComputedStyle(table.querySelector('[role="cell"]') as Element).transitionDuration;
+      table.removeAttribute('data-moving');
+
+      return time;
+    })).toBe('0s');
+
+    // In a window with less room, the columns beyond the edge come to the pointer that waits there
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const { x, y, width } = await boxOf(columns.reading);
+    await page.mouse.move(x + width / 2, y + 12);
+    await page.mouse.down();
+    await page.mouse.move(960, y + 12, { steps: 6 });
+    await expect.poll(() => page.getByRole('table').evaluate((table) => { const box = table.parentElement as HTMLElement; return Math.round(box.scrollWidth - box.clientWidth - box.scrollLeft); })).toBe(0);
+    await page.mouse.up();
+    await expect.poll(async () => (await headers()).at(-2)).toBe('reading');
+  });
+
+  test('the list says which posts it shows and of how many; its page and its filter are in the address, and the back button goes through them', async ({ page, baseURL }, info) => {
+    const { title, email } = await openPost(page, info, baseURL, 'paginas');
+    await fill(email, title, 59);
+    await page.goto('/es/blog/escritorio');
+    const foot = page.getByText(/^\d+–\d+ de \d+$/).filter({ visible: true });
+    const [previous, next] = [es.Desk.pages.previous, es.Desk.pages.next].map((name) => page.getByRole('button', { name, exact: true }));
+    const rows = page.getByRole('row').filter({ has: page.getByRole('link') });
+    await expect(foot).toHaveText('1–25 de 60');
+    await expect(rows).toHaveCount(25);
+    await expect(previous).toHaveAttribute('aria-disabled', 'true');
+    await next.click();
+    await expect(foot).toHaveText('26–50 de 60');
+    await next.click();
+    await expect(foot).toHaveText('51–60 de 60');
+    await expect(rows).toHaveCount(10);
+    // At the end the button keeps the focus and does nothing
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
+    await expect(next).toBeFocused();
+    await expect(page).toHaveURL(/[?&]pagina=3/);
+    await page.reload();
+    await expect(foot).toHaveText('51–60 de 60');
+    await page.goBack();
+    await expect(foot).toHaveText('26–50 de 60');
+    await expect(rows).toHaveCount(25);
+    // Another filter, search or order starts from the first page
+    await page.getByRole('button', { name: /^En revisión 11$/ }).click();
+    await expect(foot).toHaveText('1–11 de 11');
+    await expect(page).toHaveURL(/mostrar=en-revision/);
+    await expect(page).not.toHaveURL(/pagina/);
+    await expect(next).toHaveCount(0);
+    await page.reload();
+    await expect(foot).toHaveText('1–11 de 11');
+    await expect(page.getByRole('button', { name: /^En revisión 11$/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.goBack();
+    await expect(foot).toHaveText('26–50 de 60');
+    const search = page.getByRole('searchbox', { name: es.Desk.search });
+    await search.fill(`${title} 1`);
+    await expect(foot).toHaveText('1–11 de 11');
+    // What is searched may be a name: the address does not say it, nor a page of it
+    expect(new URL(page.url()).search).toBe('');
+    await search.fill('');
+    await next.click();
+    await expect(foot).toHaveText('26–50 de 60');
+
+    if (phone(info)) {
+      // The figures and the two arrows, thumb-sized, and the next page is read from its first post
+      await expect(page.getByRole('combobox', { name: es.Desk.pages.size })).toBeHidden();
+      for (const button of [previous, next]) expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await expect(rows.first()).toBeInViewport();
+      return;
+    }
+    await page.getByRole('columnheader', { name: es.Desk.look.columns.title, exact: true }).getByRole('button').click();
+    await expect(foot).toHaveText('1–25 de 60');
+    await expect(page).not.toHaveURL(/pagina/);
+    await next.click();
+    await page.getByRole('combobox', { name: es.Desk.pages.size }).click();
+    await page.getByRole('option', { name: '50' }).click();
+    await expect(foot).toHaveText('1–50 de 60');
+    // The size is a way of looking at the list: it is remembered, and the columns nobody chose are not said
+    await page.goto('/es/blog/escritorio');
+    await expect(foot).toHaveText('1–50 de 60');
+    await expect(page).toHaveURL(/filas=50/);
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem('ruta-opta.desk-view') ?? ''))).toEqual({ v: 2, sort: 'title', descending: false, size: 50 });
+  });
+
+  test('on a desktop the desk is the window: only the rows scroll, and what is over and under them stays; the widths do not depend on the page, the filter, the search or the order', async ({ page, baseURL }, info) => {
+    test.skip(phone(info), 'a phone scrolls its page');
+    const { title, email } = await openPost(page, info, baseURL, 'ventana');
+    await fill(email, title, 59);
+    await withDb(async (db) => {
+      const { rows } = await db.query("insert into authors (id, handle, display_name) values (gen_random_uuid(), 'v' || substr(md5(random()::text), 1, 12), 'María Fernanda Castiblanco Rodríguez de la Hoz') returning id");
+      // The widest of everything is on the last page alone
+      await db.query("update posts set draft_taxonomy = jsonb_set(draft_taxonomy, '{authorIds}', draft_taxonomy -> 'authorIds' || jsonb_build_array($2::text)) where title = $1", [`${title} 59`, rows[0].id]);
+    });
+    for (const [width, height] of [[1024, 768], [1440, 900], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/es/blog/escritorio');
+      const foot = page.getByText(/^\d+–\d+ de \d+$/).filter({ visible: true });
+      await expect(foot).toHaveText('1–25 de 60');
+      const list = page.getByRole('table').locator('..');
+      const box = await list.boundingBox();
+      expect(box?.width, 'the width of the window').toBeGreaterThan(width - 2 * 24 - 1);
+      expect(box?.height, 'most of its height').toBeGreaterThan(height * 0.72);
+      const over = () => Promise.all([page.getByRole('navigation', { name: es.Desk.title }), page.getByRole('searchbox'), page.getByRole('columnheader').first(), foot].map(async (each) => Math.round((await each.boundingBox())?.y ?? -1)));
+      const before = await over();
+      await list.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      expect(await over()).toEqual(before);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+      // The focus that goes back up stops under the headers, never behind them (WCAG 2.4.11)
+      const links = page.getByRole('cell').getByRole('link');
+      await links.last().focus();
+      for (let index = 0; index < 60; index += 1) await page.keyboard.press('Shift+Tab');
+      const hidden = await page.evaluate(() => {
+        const box = (document.activeElement as Element).getBoundingClientRect();
+        const head = (document.querySelector('[role="columnheader"]') as Element).getBoundingClientRect();
+
+        return { inRow: document.activeElement?.closest('[role="cell"]') !== null, under: box.top < head.bottom - 1 };
+      });
+      expect(hidden).toEqual({ inRow: true, under: false });
+
+      const widths = () => page.getByRole('columnheader').evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().width)));
+      const steady = await widths();
+      const next = page.getByRole('button', { name: es.Desk.pages.next, exact: true });
+      await next.click();
+      expect(await widths()).toEqual(steady);
+      await next.click();
+      await expect(foot).toHaveText('51–60 de 60');
+      expect(await widths()).toEqual(steady);
+      await page.getByRole('button', { name: /^En revisión/ }).click();
+      expect(await widths()).toEqual(steady);
+      await page.getByRole('searchbox').fill(`${title} 5`);
+      expect(await widths()).toEqual(steady);
+    }
+    // A window too short for that, as a phone on its side: the page scrolls
+    await page.setViewportSize({ width: 852, height: 393 });
+    await page.goto('/es/blog/escritorio');
+    await expect(page.getByRole('table')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+  });
+
+  test('a date is said the way it is read, in the zone of the blog and the same in the server and the browser; what is cut or short says the whole by pointer and by keyboard, and only then', async ({ page, baseURL, browser }, info) => {
+    const { title, email } = await openPost(page, info, baseURL, 'fechas');
+    const long = `${title}: ${'una historia que no cabe en dos líneas de ninguna columna '.repeat(4)}`.trim();
+    const near = await addPost(email, long);
+    const old = await addPost(email, `Antigua de ${title}`);
+    await withDb((db) => db.query("update posts set updated_at = now() - interval '5 minutes 10 seconds' where id = $1", [near]));
+    await publishAt(old, '2016-12-31T21:00:00-05:00');
+    // A machine that is on another day: its own zone changes nothing, and React finds what the server drew
+    const other = await (await browser.newContext({ ...info.project.use, baseURL, timezoneId: 'Asia/Tokyo' })).newPage();
+    const errors: string[] = [];
+    other.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+    other.on('pageerror', (error) => errors.push(error.message));
+    await enterAs(other, email, baseURL ?? '');
+    await other.goto('/es/blog/escritorio');
+    const row = (name: string) => deskRow(other, name);
+    await expect(row(long).locator('[data-column="updated"]')).toHaveText('hace 5 min');
+    await expect(row(`Antigua de ${title}`).locator('[data-column="updated"]')).toHaveText('31 dic 2016');
+    await expect(row(`Antigua de ${title}`).locator('[data-column="published"] time')).toHaveText('31 dic 2016');
+    expect(errors).toEqual([]);
+
+    const tip = other.getByRole('tooltip');
+    const date = row(`Antigua de ${title}`).locator('[data-column="updated"] time');
+    await row(`Antigua de ${title}`).getByRole('link').focus();
+    await expect(tip).toHaveCount(0);
+    for (let index = 0; index < 5 && !(await date.evaluate((element) => element === document.activeElement)); index += 1) await other.keyboard.press('Tab');
+    await expect(date).toBeFocused();
+    await expect(tip).toContainText('31 de diciembre de 2016');
+    await expect(tip).toContainText('21:00');
+    await other.keyboard.press('Escape');
+    await expect(tip).toHaveCount(0);
+    if (!phone(info)) {
+      await row(long).getByRole('link').hover();
+      await expect(tip).toHaveText(long);
+      await other.mouse.move(0, 0);
+      await expect(tip).toHaveCount(0);
+      // Whole, it is no stop of the Tab key and has nothing more to say
+      const author = row(long).locator('[data-column="author"] span').first();
+      await expect(author).toHaveText('Persona de Prueba');
+      expect(await author.evaluate((element) => ({ cut: element.scrollWidth > element.clientWidth + 1, stop: (element as HTMLElement).tabIndex >= 0 }))).toEqual({ cut: false, stop: false });
+    }
+    await other.context().close();
   });
 
   test('a kept view never leaves the list hidden: without the page\'s scripts it is shown as the server drew it', async ({ page, baseURL }, info) => {
@@ -533,7 +858,7 @@ test.describe('the desk', () => {
     });
     const waits = deskRow(page, title).getByText(es.Desk.changed);
     await page.goto('/es/blog/escritorio');
-    await expect(deskRow(page, title).getByText(es.Desk.status.published)).toBeVisible();
+    await expect(deskRow(page, title).getByText(es.Desk.status.published, { exact: true })).toBeVisible();
     await expect(waits).toHaveCount(0);
     await withDb((db) => db.query('update posts set body = $2 where id = $1', [id, JSON.stringify({ type: 'doc', content: [paragraph('Otro texto.')] })]));
     await page.reload();

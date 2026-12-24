@@ -1,11 +1,13 @@
 import { byId, type ColumnId, type SortId } from './columns';
-import { defaultView, sameView, type View } from './view';
+import { defaultView, isSize, sameView, type View } from './view';
 
 // The view a writer left the list in is remembered in their browser (the owner's yes of 2026-12-24; docs/privacy/workbook.md, "What we hold and where"): one key,
-// never sent, that holds which columns, in what order, which are in sight and what the list is sorted by. Never what was searched, a filter, a title or a name
+// never sent, that holds which columns, in what order, which are in sight, what the list is sorted by and how many posts a page has. Never what was searched, a filter, a title or a name
 export const viewKey = 'ruta-opta.desk-view';
-// The shape of what the key holds: another number is read as nothing
-const version = 1;
+// The shape of what the key holds: another number is read as nothing. The second one says the columns only when somebody chose them, and the size of a page. The first
+// one always said them, so one that says them as the list came then (`before`) is of somebody who chose none
+const version = 2;
+const before = 'status,words,reading,updated,author,-label,-published,-support';
 
 // Where the text is kept. The table knows only `useView` (use-view.ts), which knows only this: another place (a cookie, the account) is another one of these
 export type ViewPlace = {
@@ -45,7 +47,7 @@ export const browserPlace: ViewPlace = {
 
 // The list as it comes is not kept: the key is gone, which is also what "Restablecer la vista" does
 export const viewText = (view: View) =>
-  sameView(view, defaultView) ? null : JSON.stringify({ v: version, columns: view.columns.map(({ id, shown }) => [id, shown]), sort: view.sort, descending: view.descending });
+  sameView(view, defaultView) ? null : JSON.stringify({ v: version, ...(!view.usual && { columns: view.columns.map(({ id, shown }) => [id, shown]) }), sort: view.sort, descending: view.descending, size: view.size });
 
 const isColumn = (id: unknown): id is ColumnId => typeof id === 'string' && id !== 'title' && Object.hasOwn(byId, id);
 const isSort = (id: unknown): id is SortId => typeof id === 'string' && Object.hasOwn(byId, id);
@@ -56,10 +58,13 @@ export const viewFrom = (text: string | null): View | null => {
   if (!text) return null;
   try {
     const kept: unknown = JSON.parse(text);
-    if (typeof kept !== 'object' || kept === null || !('v' in kept) || kept.v !== version || !('columns' in kept) || !Array.isArray(kept.columns)) return null;
-    const named = kept.columns.flatMap((entry: unknown) => (Array.isArray(entry) && isColumn(entry[0]) ? [{ id: entry[0], shown: entry[1] === true }] : []));
+    if (typeof kept !== 'object' || kept === null || !('v' in kept) || (kept.v !== 1 && kept.v !== version)) return null;
+    const said: unknown = 'columns' in kept ? kept.columns : undefined;
+    if (!Array.isArray(said) && (said !== undefined || kept.v === 1)) return null;
+    const named = (said ?? []).flatMap((entry: unknown) => (Array.isArray(entry) && isColumn(entry[0]) ? [{ id: entry[0], shown: entry[1] === true }] : []));
     const once = named.filter(({ id }, index) => named.findIndex((other) => other.id === id) === index);
-    const columns = defaultView.columns.reduce((all, column, index) => {
+    const usual = said === undefined || (kept.v === 1 && once.map(({ id, shown }) => `${shown ? '' : '-'}${id}`).join() === before);
+    const columns = usual ? defaultView.columns : defaultView.columns.reduce((all, column, index) => {
       if (all.some(({ id }) => id === column.id)) return all;
       const before = all.findIndex(({ id }) => id === defaultView.columns[index - 1]?.id) + 1;
 
@@ -67,7 +72,9 @@ export const viewFrom = (text: string | null): View | null => {
     }, once);
     const sort = 'sort' in kept && isSort(kept.sort) ? kept.sort : null;
 
-    return sort ? { columns, sort, descending: 'descending' in kept && kept.descending === true } : { ...defaultView, columns };
+    const size = 'size' in kept && isSize(kept.size) ? kept.size : defaultView.size;
+
+    return { ...defaultView, usual, columns, size, ...(sort && { sort, descending: 'descending' in kept && kept.descending === true }) };
   } catch {
     return null;
   }

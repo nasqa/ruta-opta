@@ -27,8 +27,6 @@ export type { MediaPort } from './media-port';
 
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
 const locale = 'es';
-// More than the blog will hold for years; the list is filtered in the browser
-const listLimit = 500;
 
 const mine = (actor: Actor) =>
   actor.authorId
@@ -78,8 +76,7 @@ export const listDesk = async (): Promise<DeskItem[] | null> => {
     // Only an upload has a private address on the desk
     .leftJoin(mediaAssets, and(eq(mediaAssets.id, posts.coverMediaId), eq(mediaAssets.kind, 'upload'), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
     .where(and(isNull(posts.deletedAt), isEditorial(actor) ? undefined : mine(actor)))
-    .orderBy(desc(posts.updatedAt))
-    .limit(listLimit);
+    .orderBy(desc(posts.updatedAt));
   const authorIds = [...new Set(rows.flatMap((row) => row.taxonomy.authorIds))];
   const labelIds = [...new Set(rows.flatMap((row) => row.taxonomy.primaryTopicId ?? []))];
   const [names, labels] = await Promise.all([
@@ -109,8 +106,7 @@ export const listTrash = async (): Promise<TrashItem[]> => {
     .select({ id: posts.id, title: posts.title, deletedAt: posts.deletedAt })
     .from(posts)
     .where(and(isNotNull(posts.deletedAt), isEditorial(actor) ? undefined : eq(posts.createdById, actor.userId)))
-    .orderBy(desc(posts.deletedAt))
-    .limit(listLimit);
+    .orderBy(desc(posts.deletedAt));
 
   return rows.flatMap(({ deletedAt, ...row }) => (deletedAt ? [{ ...row, deletedAt: deletedAt.toISOString() }] : []));
 };

@@ -1,11 +1,35 @@
 .page {
   display: grid;
+  flex: none;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 
 .page > * {
   margin: 0;
+}
+
+/* The people of the team are a short list of words and controls: it keeps a width to read, in the middle of the window */
+.reads {
+  width: 100%;
+  max-width: calc(var(--mantine-breakpoint-lg) * 0.9);
+  margin-inline: auto;
+}
+
+/* The list of posts */
+.fills {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* What is over the rows and under them stays, and they take the height that is left (layout.module.css has the same window) */
+@media (width > 48em) and (height > 30em) {
+  .fills {
+    flex: 1;
+    min-height: 0;
+    gap: var(--space-3);
+  }
 }
 
 /* A phone keeps its height for the list */

@@ -39,7 +39,7 @@ const TeamContent = async () => {
 };
 
 const TeamSkeleton = () => (
-  <div className={styles.page} aria-hidden="true">
+  <div className={`${styles.page} ${styles.reads}`} aria-hidden="true">
     <Skeleton height="var(--space-7)" />
     <Skeleton height="var(--control-height-md)" />
     <Skeleton height="var(--space-9)" />
@@ -48,7 +48,7 @@ const TeamSkeleton = () => (
 
 // Reads the session, so it renders per request behind a Suspense boundary. The rule (editor or admin) is checked in the data layer, here and in the actions
 const TeamPage = () => (
-  <div className={styles.page}>
+  <div className={`${styles.page} ${styles.reads}`}>
     <Suspense fallback={<TeamSkeleton />}>
       <TeamContent />
     </Suspense>

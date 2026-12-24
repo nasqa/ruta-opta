@@ -1,0 +1,41 @@
+.pages {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-inline-start: auto;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.size,
+.arrows {
+  display: flex;
+  align-items: center;
+}
+
+.size {
+  gap: var(--space-2);
+}
+
+.arrows {
+  gap: var(--space-1);
+}
+
+.arrow[data-disabled] {
+  background: transparent;
+}
+
+.select {
+  width: calc(var(--space-8) + var(--space-3));
+}
+
+.range {
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 48em) {
+  .size {
+    display: none;
+  }
+}

@@ -25,14 +25,14 @@ const Bar = async () => {
 
 // The desk has no public header and no footer: it lives outside blog/layout.tsx, in its own route group
 const ListLayout = ({ children }: { children: React.ReactNode }) => (
-  <>
+  <div className={styles.shell}>
     <header className={styles.bar}>
       <Suspense fallback={<Skeleton className={styles.waiting} />}>
         <Bar />
       </Suspense>
     </header>
     <main className={styles.main}>{children}</main>
-  </>
+  </div>
 );
 
 export default ListLayout;

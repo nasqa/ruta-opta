@@ -7,12 +7,12 @@ import { ActionsMenu } from '@/modules/editor';
 import styles from './table.module.css';
 import { byId, type ColumnId, type SortId } from './columns';
 import { useColumnDrag } from './use-column-drag';
-import { defaultView, hiddenIn, hideColumn, type Place, placeColumn, sameView, shiftColumn, showColumn, shownIn, sortBy, type View } from './view';
+import { defaultView, hiddenIn, hideColumn, placeAt, sameView, shiftColumn, showColumn, shownIn, sortBy, type View } from './view';
 
 type Props = { view: View; onChange: (view: View) => void; cell: string };
 
 // Everything about a column is in its own header and in sight: the arrows say that it sorts and which way, the grip that it moves (drag it) and that there is more to
-// do with it (press it: sort either way, one place to the left or to the right, hide). The title has no grip, as it stays where it is. A hidden column comes back from
+// do with it (press it: sort either way, one place to the left or to the right, hide). Over figures the two change sides, so that the name ends where the figures do. The title has no grip, as it stays where it is. A hidden column comes back from
 // the "+" that ends the row, which also puts the list back as it comes
 export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
   const t = useTranslations('Desk.look');
@@ -32,7 +32,7 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
     setFocus({ on: id });
     setSaid(t('moved', { name: t(`columns.${id}`), place: shownIn(next).indexOf(id) + 1, total: shown.length }));
   };
-  const { drag, start } = useColumnDrag((id: ColumnId, to: Place) => place(placeColumn(view, id, to), id));
+  const start = useColumnDrag((id, to) => place(placeAt(view, id, to), id));
 
   const sort = (id: SortId) => {
     const active = view.sort === id;
@@ -40,7 +40,7 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
 
     return (
       <button type="button" className={`${styles.sort} t-label`} data-active={active || undefined} onClick={() => onChange(sortBy(view, id))}>
-        {t(`columns.${id}`)}
+        <span className={styles.name}>{t(`columns.${id}`)}</span>
         <Arrow size={16} aria-hidden="true" />
       </button>
     );
@@ -56,7 +56,7 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
   const orderOf = (id: SortId) => (view.sort === id ? (view.descending ? 'descending' : 'ascending') : undefined);
 
   return (
-    <div ref={row} role="row" className={styles.row} data-dragging={drag ? '' : undefined}>
+    <div ref={row} role="row" className={styles.row}>
       {/* A header is named by its column alone: with the grip's name in it, a screen reader would say that too before every cell under it */}
       <div role="columnheader" aria-label={t('columns.title')} aria-sort={orderOf('title')} className={`${cell} ${styles.header}`} data-column="title">
         {sort('title')}
@@ -72,11 +72,8 @@ export const ColumnHeaders = ({ view, onChange, cell }: Props) => {
             aria-sort={orderOf(id)}
             className={`${cell} ${styles.header}`}
             data-column={id}
-            data-width={byId[id].width}
             data-end={byId[id].order === 'numbers' || undefined}
             data-movable=""
-            data-dragged={drag?.id === id || undefined}
-            data-target={drag?.to?.id === id && drag.id !== id ? (drag.to.after ? 'after' : 'before') : undefined}
             onPointerDown={start(id)}
           >
             {sort(id)}

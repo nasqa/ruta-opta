@@ -145,6 +145,13 @@
     "undo": "Deshacer",
     "failed": "No pudimos hacerlo. Inténtalo de nuevo.",
     "bin": "Papelera {count}",
+    "pages": {
+      "label": "Páginas",
+      "range": "{from, number}–{to, number} de {total, number}",
+      "size": "Entradas por página",
+      "previous": "Página anterior",
+      "next": "Página siguiente"
+    },
     "trashedOn": "Borrada el {date}. Se elimina a los 30 días.",
     "restore": "Recuperar",
     "restoreLabel": "Recuperar: {title}",

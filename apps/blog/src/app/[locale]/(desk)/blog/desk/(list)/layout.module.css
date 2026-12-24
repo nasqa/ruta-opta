@@ -5,8 +5,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-5);
-  min-height: var(--space-8);
-  padding-inline: max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg) * 0.9) / 2));
+  min-height: var(--space-7);
+  padding-inline: var(--space-inset-page);
   border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);
 }
@@ -52,12 +52,32 @@
 }
 
 .main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-5);
-  max-width: calc(var(--mantine-breakpoint-lg) * 0.9 + var(--space-inset-page) * 2);
-  margin-inline: auto;
-  padding: var(--space-6) var(--space-inset-page) var(--space-9);
+  padding: var(--space-4) var(--space-inset-page) var(--space-9);
+}
+
+/* A desktop's desk is as tall and as wide as the window: the bar stays, and what is under it is scrolled in its own box. The list of posts scrolls only its rows
+   (page.module.css). A window too short for that, as a phone on its side, scrolls the page */
+@media (width > 48em) and (height > 30em) {
+  .shell {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    timeline-scope: --desk;
+  }
+
+  .bar {
+    animation-timeline: --desk;
+  }
+
+  .main {
+    overflow: auto;
+    padding-block-end: var(--space-3);
+    scroll-timeline: --desk;
+  }
 }
 
 /* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
