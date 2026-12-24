@@ -1,0 +1,8 @@
+/* Phones and tablets, for every field of every screen. iOS zooms the page into a focused field set under 16 px and leaves it off the right edge, so
+   no field is smaller than body text there, whatever its size prop. :where() has no specificity: it beats Mantine's layered sizes, and a field
+   with a text style of its own (the title, the text) keeps it. The other half of the query is a phone on its side */
+@media (max-width: 48em), (pointer: coarse) {
+  :where(input, textarea, select, [contenteditable='true']) {
+    font-size: var(--text-body-md-font-size);
+  }
+}

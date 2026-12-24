@@ -1,10 +1,12 @@
-// Theme CSS, in this order: Mantine's layered base, then Opta's tokens, type and fonts, then Trama's scopes and skin
+// Theme CSS, in this order: Mantine's layered base, then Opta's tokens, type and fonts, then Trama's scopes and skin, then what a touch
+// screen needs of them
 import '@mantine/core/styles.layer.css';
 import '@nasqa/trama-theme-opta/tokens.css';
 import '@nasqa/trama-theme-opta/type.css';
 import '@nasqa/trama-theme-opta/fonts.css';
 import '@nasqa/trama-react/scopes.css';
 import '@nasqa/trama-react/system.css';
+import './touch.css';
 import { mantineHtmlProps } from '@mantine/core';
 import { theme } from '@nasqa/trama-theme-opta';
 import resolved from '@nasqa/trama-theme-opta/tokens.resolved.json' with { type: 'json' };
