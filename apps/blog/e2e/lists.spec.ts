@@ -10,8 +10,19 @@ const withCover = [
   { list: 'the related posts', path: `/es/blog/${posts.broken}` },
 ];
 
+// How wide a picture is drawn, and how wide its `sizes` says it is
+const widthsOf = (element: HTMLImageElement) => {
+  const probe = document.createElement('div');
+  const size = element.sizes.split(',').map((part) => part.trim()).find((part) => !part.startsWith('(') || matchMedia(part.slice(0, part.indexOf(')') + 1)).matches) ?? '';
+  probe.style.width = size.replace(/^\([^)]*\)\s*/, '');
+  document.body.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return { box: element.getBoundingClientRect().width, declared: width };
+};
+
 for (const { list, path } of withCover) {
-  test(`${list} shows a post's cover as decoration, sized before it loads, and a post without one as text alone`, async ({ page }, info) => {
+  test(`${list} shows a post's cover as decoration, sized before it loads${list === 'the related posts' ? '' : ', and a post without one as text alone'}`, async ({ page }, info) => {
     await page.goto(path);
     const items = page.locator('main li > article');
     const item = items.filter({ has: page.locator(`a[href="/es/blog/${posts.cover}"]`) });
@@ -25,15 +36,7 @@ for (const { list, path } of withCover) {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBeGreaterThan(0);
     // sizes tells the truth about the box, so the browser neither blurs it nor downloads a bigger file than it needs
-    const { box, declared } = await image.evaluate((element: HTMLImageElement) => {
-      const probe = document.createElement('div');
-      const size = element.sizes.split(',').map((part) => part.trim()).find((part) => !part.startsWith('(') || matchMedia(part.slice(0, part.indexOf(')') + 1)).matches) ?? '';
-      probe.style.width = size.replace(/^\([^)]*\)\s*/, '');
-      document.body.append(probe);
-      const width = probe.getBoundingClientRect().width;
-      probe.remove();
-      return { box: element.getBoundingClientRect().width, declared: width };
-    });
+    const { box, declared } = await image.evaluate(widthsOf);
     expect(Math.abs(box - declared)).toBeLessThanOrEqual(16);
     // Only a picture at the top of its page is fetched before the reader gets to it
     const first = await items.first().evaluate((element, slug) => element.querySelector(`a[href="/es/blog/${slug}"]`) !== null, posts.cover);
@@ -65,7 +68,7 @@ test('the related posts are made alike, with a photo or without one, at every wi
     // Decoration, and no two alike beside each other
     expect(await marks.evaluateAll((all) => all.every((mark) => mark.getAttribute('aria-hidden') === 'true' && !mark.querySelector('title, text')))).toBe(true);
     expect(new Set(await marks.evaluateAll((all) => all.map((mark) => mark.getAttribute('viewBox')))).size).toBe(3 - photos);
-    for (const width of info.project.name.startsWith('phone') ? [390, 320] : [1280, 1024, 768]) {
+    for (const width of info.project.name.startsWith('phone') ? [390, 320] : [1280, 1024, 990, 768]) {
       await page.setViewportSize({ width, height: 800 });
       const made = await cards.evaluateAll((all) =>
         all.map((card) => {
@@ -82,6 +85,10 @@ test('the related posts are made alike, with a photo or without one, at every wi
       );
       expect(made[1], `${slug} at ${width}`).toEqual(made[0]);
       expect(made[2], `${slug} at ${width}`).toEqual(made[0]);
+      for (const image of await cards.locator('picture img').all()) {
+        const { box, declared } = await image.evaluate(widthsOf);
+        expect(Math.abs(box - declared), `sizes at ${width}`).toBeLessThanOrEqual(16);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
   }
