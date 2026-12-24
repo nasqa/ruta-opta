@@ -249,8 +249,8 @@
   }
 
   /* While it is there, the foot of the list can be scrolled clear of it */
-  .desk:has(.toast) {
-    padding-block-end: var(--space-8);
+  .foot:has(~ .toast) {
+    margin-block-end: var(--space-8);
   }
 
   :global(html):has(.desk .toast) {
