@@ -7,3 +7,10 @@
 .page > * {
   margin: 0;
 }
+
+/* A phone keeps its height for the list */
+@media (max-width: 48em) {
+  .page {
+    gap: var(--space-4);
+  }
+}

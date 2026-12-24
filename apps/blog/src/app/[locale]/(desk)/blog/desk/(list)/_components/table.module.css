@@ -255,16 +255,17 @@
 
 @media (max-width: 48em) {
   /* A row is a card: the cover and the title, and under them everything that was a column, in the same order */
-  /* Close lines, so that five posts are in sight at once: the weight of each title is what tells one card from the next */
+  /* Five posts are in sight at once, and there is far more room between two of them than between a title and its figures: that is what tells one card from the next */
   .row {
     position: relative;
     flex-wrap: wrap;
     gap: 0 var(--space-3);
-    padding-block: var(--space-1);
+    padding-block: var(--space-2);
   }
 
   .cell[data-column='title'] {
     flex: 1 0 100%;
+    margin-block-end: var(--space-1);
     padding-inline-end: calc(var(--control-height-lg) + var(--space-2));
   }
 
@@ -277,6 +278,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Two lines of a title are as tall as its cover */
+  .lines {
+    font-size: var(--text-body-md-font-size);
+    line-height: var(--text-body-md-line-height);
+  }
+
   .cell:empty,
   .cell[data-same] {
     display: none;
@@ -284,7 +291,7 @@
 
   .cell[data-column='end'] {
     position: absolute;
-    inset-block-start: var(--space-1);
+    inset-block-start: var(--space-2);
     inset-inline-end: 0;
   }
 

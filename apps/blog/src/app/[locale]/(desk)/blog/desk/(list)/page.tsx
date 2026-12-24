@@ -28,7 +28,7 @@ const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale
 
   return (
     <>
-      <h1 className="t-display-md">{t('posts')}</h1>
+      <h1 className="story-title">{t('posts')}</h1>
       <NextIntlClientProvider messages={{ Desk }}>
         <PostTable
           items={(items ?? []).map((item) => ({ ...item, support: item.publishedAt ? (counts.get(item.id) ?? 0) : null }))}

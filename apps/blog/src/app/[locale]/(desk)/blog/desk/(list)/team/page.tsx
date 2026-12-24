@@ -29,7 +29,7 @@ const TeamContent = async () => {
 
   return (
     <>
-      <h1 className="t-display-md">{t('title')}</h1>
+      <h1 className="story-title">{t('title')}</h1>
       <NextIntlClientProvider messages={{ Team }}>
         <InviteForm roles={inviteRoles.filter((role) => can(actor, 'invite:create', { role }))} delivery={inviteDelivery()} />
         <TeamList members={team.members} invites={team.invites} manages={can(actor, 'member:manage')} />
