@@ -120,3 +120,13 @@ export const closePublished = async (page: Page) => {
   await page.keyboard.press('Escape');
   await expect(done).toHaveCount(0);
 };
+
+// The badge on a picture opens the field of its description: the cover's, or the first photo of the text without one
+export const describe = async (page: Page, what: 'cover' | 'photo', text: string) => {
+  const badge = page.locator(`[data-missing="${what}"]`).first();
+  await expect(badge).toBeVisible({ timeout: 30_000 });
+  await badge.click();
+  const field = page.getByRole('textbox', { name: es.Editor[what].alt });
+  await expect(field).toBeFocused();
+  await field.fill(text);
+};

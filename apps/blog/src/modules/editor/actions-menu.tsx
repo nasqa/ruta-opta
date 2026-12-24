@@ -13,7 +13,7 @@ export type Action = { id: string; icon: Icon; label: string; shortcut?: Shortcu
 
 // Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by a line; `about` is
 // something to read under them
-export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Action[][]; about?: ReactNode }) => {
+export const ActionsMenu = ({ name, groups, about, variant = 'subtle' }: { name: string; groups: Action[][]; about?: ReactNode; variant?: 'subtle' | 'default' }) => {
   const compact = useCompact();
   const [opened, setOpened] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -23,9 +23,13 @@ export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Act
     setOpened(false);
     opener.current?.focus();
   };
+  const choose = (run: () => void) => () => {
+    close();
+    run();
+  };
   const shown = groups.filter((group) => group.length > 0);
   const button = (
-    <ActionIcon ref={opener} type="button" variant="subtle" color="gray" aria-label={name} title={name} aria-haspopup={compact ? 'dialog' : undefined} onClick={compact ? () => setOpened(true) : undefined}>
+    <ActionIcon ref={opener} type="button" variant={variant} color="gray" aria-label={name} title={name} aria-haspopup={compact ? 'dialog' : undefined} onClick={compact ? () => setOpened(true) : undefined}>
       <IconDots size={iconSize} aria-hidden="true" />
     </ActionIcon>
   );
@@ -43,10 +47,7 @@ export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Act
                 label={label}
                 off={off}
                 danger={danger}
-                onClick={() => {
-                  close();
-                  run();
-                }}
+                onClick={choose(run)}
               />
             ))}
           </div>
@@ -62,7 +63,7 @@ export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Act
           <Fragment key={group[0]?.id}>
             {index > 0 && <Menu.Divider />}
             {group.map(({ id, icon: Icon, label, shortcut, off, danger, run }) => (
-              <Menu.Item key={id} leftSection={<Icon size={iconSize} aria-hidden="true" />} rightSection={shortcut && <ShortcutKeys id={shortcut} />} disabled={off} color={danger ? 'red' : undefined} onClick={run}>
+              <Menu.Item key={id} leftSection={<Icon size={iconSize} aria-hidden="true" />} rightSection={shortcut && <ShortcutKeys id={shortcut} />} disabled={off} color={danger ? 'red' : undefined} closeMenuOnClick={false} onClick={choose(run)}>
                 {label}
               </Menu.Item>
             ))}

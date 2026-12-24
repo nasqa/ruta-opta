@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
-import { fromMore, sendBack } from './desk-support';
+import { describe, fromMore, sendBack } from './desk-support';
 import { bodyOf, dropFile, fixtures, grantRole, makeWriter, photo, primaryOf, requestCode, saved, serveMedia, signIn, signInOnThisPage, titleOf, withDb } from './support';
 
 // What a phone needs that no other project sees: every field at 16 px or more (iOS zooms the page into a smaller one and leaves it off the edge, which
@@ -108,11 +108,10 @@ test('writing: the photo, the link, the drawer and the publish dialog', async ({
   await page.keyboard.press('Enter');
   const file = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await photo() };
   await dropFile(bodyOf(page), file);
-  const alt = page.locator('[data-photo-alt]').first();
-  await expect(alt).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-missing="photo"]')).toBeVisible({ timeout: 30_000 });
   await fits(page, info, 'photo');
-  await dropFile(page.getByRole('button', { name: es.Editor.cover.add }), file);
-  await expect(page.getByRole('textbox', { name: es.Editor.cover.alt })).toBeVisible({ timeout: 30_000 });
+  await dropFile(page.getByRole('button', { name: es.Editor.cover.addPhone }), file);
+  await expect(page.locator('[data-missing="cover"]')).toBeVisible({ timeout: 30_000 });
   await fits(page, info, 'cover');
   await saved(page);
 
@@ -123,8 +122,15 @@ test('writing: the photo, the link, the drawer and the publish dialog', async ({
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await alt.fill('Un camino de montaña');
-  await page.getByRole('textbox', { name: es.Editor.cover.alt }).fill('Un camino de montaña');
+  await describe(page, 'photo', 'Un camino de montaña');
+  await fits(page, info, 'photo-chosen');
+  await bodyOf(page).getByRole('button', { name: es.Editor.photo.more }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await fits(page, info, 'photo-more');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await describe(page, 'cover', 'Un camino de montaña');
+  await fits(page, info, 'cover-chosen');
   await bodyOf(page).getByText('Un párrafo').click();
   await page.getByRole('toolbar').getByRole('button', { name: es.Editor.tools.link }).click();
   await expect(page.getByRole('textbox', { name: es.Editor.link.label })).toBeVisible();

@@ -131,6 +131,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await text.getByRole('option').first().click();
     await text.keyboard.press('Escape');
     if (info.project.name === 'editor-phone') await text.getByRole('dialog', { name: es.Editor.actions.properties }).getByRole('button', { name: es.Common.close }).click();
+    await body(text).locator('img[data-media-id]').click();
     await body(text).getByRole('button', { name: es.Editor.photo.useAsCover }).click();
     await expect(text.getByTestId('cover')).toBeVisible();
     await saved(text);

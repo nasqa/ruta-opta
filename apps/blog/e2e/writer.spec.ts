@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
 import { cleanupToken } from '../scripts/e2e-data.mjs';
-import { closePublished, addPost, enterAs, fromMore, openProperties, paragraph, postOf, sendBack } from './desk-support';
+import { addPost, closePublished, describe, enterAs, fromMore, openProperties, paragraph, postOf, sendBack } from './desk-support';
 import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, wcagViolations, withDb } from './support';
 
 // What the writing screen, the desk and the team page do on their own, one person per test (the way of a post from one end to the other is editor.spec.ts)
@@ -209,9 +209,9 @@ test.describe('photos', () => {
     const title = `Fotos ${info.project.name}`;
     const file = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await photo() };
     // Before a single word: the post is made by the photo
-    await dropFile(page.getByRole('button', { name: es.Editor.cover.add }), file);
+    await dropFile(page.getByRole('button', { name: /^Añadir portada/ }), file);
     await expect(page.getByTestId('cover')).toBeVisible();
-    await page.getByRole('textbox', { name: es.Editor.cover.alt }).fill('Una ladera');
+    await describe(page, 'cover', 'Una ladera');
     await titleOf(page).fill(title);
     await saved(page);
 
@@ -220,9 +220,15 @@ test.describe('photos', () => {
     await dropFile(bodyOf(page), file);
     const pictures = bodyOf(page).locator('img[data-media-id]');
     await expect(pictures).toHaveCount(1, { timeout: 30_000 });
-    await bodyOf(page).getByRole('textbox', { name: es.Editor.photo.alt }).fill('Un camino');
+    // At rest a photo is the photo: its fields come with the choice
+    await expect(bodyOf(page).locator('input')).toHaveCount(0);
+    await describe(page, 'photo', 'Un camino');
     await bodyOf(page).getByRole('textbox', { name: es.Editor.photo.caption }).fill('El camino, en marzo');
     await saved(page);
+    await titleOf(page).click();
+    await expect(bodyOf(page).locator('input')).toHaveCount(0);
+    await expect(bodyOf(page).getByText(es.Editor.photo.described)).toBeVisible();
+    await expect(bodyOf(page).getByText('El camino, en marzo')).toBeVisible();
 
     // A photo on the clipboard is a file; a text copied from a page brings its words, and says its pictures stayed behind
     const paste = (data: { html?: string; text?: string; image?: string }) =>
@@ -276,7 +282,7 @@ test.describe('a cover taken away while it goes up', () => {
     const settled = (mediaCount: number) =>
       expect.poll(async () => (await withDb((db) => db.query("select count(*)::int as n from media_assets m join users u on u.id = m.owner_user_id where u.email = $1 and m.status = 'ready'", [email]))).rows[0].n, { timeout: 30_000 }).toBe(mediaCount);
     const coverOf = async () => (await withDb((db) => db.query('select cover_media_id from posts where title = $1', [title]))).rows[0].cover_media_id as string | null;
-    const add = page.getByRole('button', { name: es.Editor.cover.add });
+    const add = page.getByRole('button', { name: /^Añadir portada/ });
 
     await dropFile(add, file);
     await expect.poll(() => held.length).toBe(1);
@@ -293,14 +299,14 @@ test.describe('a cover taken away while it goes up', () => {
     await expect.poll(() => held.length).toBe(2);
     await page.getByRole('button', { name: es.Editor.cover.remove }).click();
     await dropFile(add, file);
-    await page.getByRole('textbox', { name: es.Editor.cover.alt }).fill('La que se queda');
+    await describe(page, 'cover', 'La que se queda');
     await saved(page);
     const kept = await coverOf();
     expect(kept).not.toBeNull();
     held[1]();
     await settled(3);
     await saved(page);
-    await expect(page.getByRole('textbox', { name: es.Editor.cover.alt })).toHaveValue('La que se queda');
+    await expect(page.getByRole('img', { name: 'La que se queda' })).toBeVisible();
     expect(await coverOf()).toBe(kept);
   });
 });
@@ -504,8 +510,8 @@ test.describe('without a mouse, and for everyone', () => {
       await check('blank-sheet');
       await page.goto(`/es/blog/escritorio/${draft}`);
       await expect(bodyOf(page)).toBeVisible();
-      await dropFile(page.getByRole('button', { name: es.Editor.cover.add }), { name: 'portada.jpg', mimeType: 'image/jpeg', buffer: await photo() });
-      await expect(page.getByRole('textbox', { name: es.Editor.cover.alt })).toBeVisible({ timeout: 30_000 });
+      await dropFile(page.getByRole('button', { name: /^Añadir portada/ }), { name: 'portada.jpg', mimeType: 'image/jpeg', buffer: await photo() });
+      await expect(page.locator('[data-missing="cover"]')).toBeVisible({ timeout: 30_000 });
       await saved(page);
       await check('sheet');
       await openProperties(page);

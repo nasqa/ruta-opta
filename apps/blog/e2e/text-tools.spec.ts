@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { type ShortcutId, shortcuts } from '../src/modules/editor/shortcuts';
 import es from '../messages/es.json';
-import { addFromSheet, caretAfter, expectOutline, fromMore, openPost, openProperties, paragraph } from './desk-support';
-import { bodyOf } from './support';
+import { addFromSheet, caretAfter, describe, expectOutline, fromMore, openPost, openProperties, paragraph } from './desk-support';
+import { bodyOf, dropFile, photo, serveMedia } from './support';
 
 // What a writer does to the text: the toolbar, the menus, the keys. What a whole post goes through is in editor.spec.ts
 const { tools, blocks } = es.Editor;
@@ -305,4 +305,30 @@ test('find and replace: it counts, goes round, changes one or all, and one undo 
   await expect(bodyOf(page)).toBeFocused();
   await page.locator('[data-tool="undo"]').click();
   await expectOutline(title, ['El sendero largo', 'Otro <link>camino</link>', 'Caminos']);
+});
+
+test('a photo goes up, is copied and is taken out from its own menu, with no dragging, and undo brings it back', async ({ page, baseURL }, info) => {
+  await serveMedia(page.context(), baseURL ?? '');
+  const { title } = await openPost(page, info, baseURL, 'foto', [paragraph('Uno'), paragraph('Dos')]);
+  await dropFile(bodyOf(page), { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await photo() });
+  await expect(page.locator('[data-missing="photo"]')).toBeVisible({ timeout: 30_000 });
+  await describe(page, 'photo', 'Un camino');
+  await caretAfter(page, 'Uno');
+  const outlineNow = () => bodyOf(page).evaluate((text) => [...text.children].map((block) => (block.querySelector('img') ? 'foto' : block.textContent)).filter(Boolean));
+  const menu = async (name: string) => {
+    if ((await bodyOf(page).getByRole('button', { name: es.Editor.photo.more }).count()) === 0) await bodyOf(page).locator('img').first().click();
+    await bodyOf(page).getByRole('button', { name: es.Editor.photo.more }).click();
+    await page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first().click();
+    await expect(page.getByRole('menu').or(page.getByRole('dialog'))).toHaveCount(0);
+  };
+  const start = await outlineNow();
+  const at = start.indexOf('foto');
+  await menu(at === 0 ? es.Editor.block.moveDown : es.Editor.block.moveUp);
+  await expect.poll(outlineNow).not.toEqual(start);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(outlineNow).toEqual(start);
+  await menu(es.Editor.block.duplicate);
+  await expect.poll(async () => (await outlineNow()).filter((block) => block === 'foto').length).toBe(2);
+  await menu(es.Editor.photo.remove);
+  await expectOutline(title, start.map((block) => (block === 'foto' ? 'image' : (block ?? ''))));
 });

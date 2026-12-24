@@ -394,6 +394,7 @@
     "addLabel": "Añadir etiqueta",
     "cover": {
       "add": "Añadir portada, o suéltala aquí",
+      "addPhone": "Añadir portada",
       "uploading": "Subiendo la portada",
       "alt": "Descripción de la portada",
       "altPlaceholder": "Describe la foto para quien no puede verla",
@@ -409,7 +410,10 @@
       "captionPlaceholder": "Pie de foto (opcional)",
       "useAsCover": "Usar como portada",
       "isCover": "Es la portada",
-      "remove": "Quitar foto"
+      "remove": "Quitar foto",
+      "described": "Con descripción",
+      "undescribed": "Falta la descripción",
+      "more": "Más opciones de la foto"
     },
     "pastedPhotos": "{count, plural, one {La foto que venía con el texto no se pudo traer. Arrástrala o cópiala aparte.} other {Las # fotos que venían con el texto no se pudieron traer. Arrástralas o cópialas aparte.}}",
     "droppedPhotos": "{count, plural, one {Una foto ya no está disponible y no se guardó.} other {# fotos ya no están disponibles y no se guardaron.}}",

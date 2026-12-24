@@ -339,11 +339,11 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     if (item === 'authors') openPanel('properties');
     // After the dialog has let go of the focus
     setTimeout(() => {
-      const empty = (selector: string) => [...document.querySelectorAll<HTMLInputElement>(selector)].find((input) => !input.value.trim());
       if (item === 'title') titleInput.current?.focus();
       if (item === 'body') editor?.commands.focus('end');
-      if (item === 'alt') empty('[data-photo-alt]')?.focus();
-      if (item === 'coverAlt') empty('[data-cover-alt]')?.focus();
+      // The badge of the first picture without one opens its field
+      if (item === 'alt') document.querySelector<HTMLElement>('[data-missing="photo"]')?.click();
+      if (item === 'coverAlt') document.querySelector<HTMLElement>('[data-missing="cover"]')?.click();
       if (item === 'authors') document.querySelector<HTMLElement>('[data-authors] input, [data-authors] button')?.focus();
     }, 250);
   };
@@ -383,8 +383,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const primaryLabel = { publish: live ? t('actions.republish') : t('actions.publish'), submit: status === 'in_review' ? t('actions.submitAgain') : t('actions.submit'), view: t('actions.viewLive') }[primary];
 
   const tools = useMemo(
-    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover }),
-    // setCover only touches refs and setters
+    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover, actions: blocks.actions }),
+    // setCover and the actions only touch refs, setters and the editor
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [photos, post, cover?.mediaId, editor],
   );
