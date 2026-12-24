@@ -255,11 +255,12 @@
 
 @media (max-width: 48em) {
   /* A row is a card: the cover and the title, and under them everything that was a column, in the same order */
+  /* Close lines, so that five posts are in sight at once: the weight of each title is what tells one card from the next */
   .row {
     position: relative;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-    padding-block: var(--space-2);
+    gap: 0 var(--space-3);
+    padding-block: var(--space-1);
   }
 
   .cell[data-column='title'] {
@@ -283,7 +284,7 @@
 
   .cell[data-column='end'] {
     position: absolute;
-    inset-block-start: var(--space-2);
+    inset-block-start: var(--space-1);
     inset-inline-end: 0;
   }
 

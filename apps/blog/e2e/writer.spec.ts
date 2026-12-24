@@ -423,18 +423,24 @@ test.describe('the desk', () => {
     const headers = () => page.getByRole('columnheader').evaluateAll((all) => all.map((each) => each.getAttribute('data-column')));
     const grip = (name: string) => page.getByRole('button', { name: es.Desk.look.column.replace('{name}', name), exact: true });
     const more = page.getByRole('button', { name: new RegExp(`^${es.Desk.look.add.split(':')[0]}:`) });
+    // An entry of a header's menu: open and still before it is pressed, and gone before anything else is opened, as a menu that is leaving still has its entries
+    const choose = async (open: () => Promise<void>, name: string) => {
+      await open();
+      await expect(page.getByRole('menuitem', { name })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState !== 'finished').length)).toBe(0);
+      await page.getByRole('menuitem', { name }).click();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    };
     // Nothing to learn: every header that sorts shows it, before the pointer is anywhere near
     for (const name of Object.values(columns).slice(0, 6)) await expect(header(name).getByRole('button', { name, exact: true }).locator('svg')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Vista', exact: true })).toHaveCount(0);
     // Moved without a drag, from the header's own menu: the focus stays on the column, and where it went is said
     await grip(columns.reading).focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('menuitem', { name: es.Desk.look.left }).click();
+    await choose(() => page.keyboard.press('Enter'), es.Desk.look.left);
     await expect(grip(columns.reading)).toBeFocused();
     await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 5.`)).toBeAttached();
     // Hidden from the same menu: the focus goes to where it comes back from, which says how many are hidden
-    await grip(columns.author).click();
-    await page.getByRole('menuitem', { name: es.Desk.look.hide }).click();
+    await choose(() => grip(columns.author).click(), es.Desk.look.hide);
     await expect(more).toBeFocused();
     await expect(more).toHaveAccessibleName(/4/);
     await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
@@ -480,13 +486,10 @@ test.describe('the desk', () => {
     await header(columns.updated).dragTo(header(columns.status), { targetPosition: { x: 4, y: 8 } });
     await expect.poll(headers).toEqual(['title', 'updated', 'status', 'words', 'reading', 'author', 'end']);
     // A hidden column comes back from the end of the header row, and the same menu leaves the list as it comes and the browser with nothing
-    await grip(columns.status).click();
-    await page.getByRole('menuitem', { name: es.Desk.look.hide }).click();
-    await more.click();
-    await page.getByRole('menuitem', { name: es.Desk.look.show.replace('{name}', columns.status) }).click();
+    await choose(() => grip(columns.status).click(), es.Desk.look.hide);
+    await choose(() => more.click(), es.Desk.look.show.replace('{name}', columns.status));
     await expect.poll(headers).toEqual(['title', 'updated', 'words', 'reading', 'author', 'status', 'end']);
-    await more.click();
-    await page.getByRole('menuitem', { name: es.Desk.look.reset }).click();
+    await choose(() => more.click(), es.Desk.look.reset);
     await expect.poll(headers).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'end']);
     await expect(page).not.toHaveURL(/orden|columnas/);
     expect(await kept()).toBeNull();

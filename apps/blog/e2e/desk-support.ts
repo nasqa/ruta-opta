@@ -141,7 +141,12 @@ export const describe = async (page: Page, what: 'cover' | 'photo', text: string
 // An entry of the "…" of a post in the desk's list
 export const fromRow = async (page: Page, title: string, name: string) => {
   const more = es.Desk.more.replace('{title}', title);
+  const entry = page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first();
   await page.getByRole('button', { name: more, exact: true }).click();
-  await page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first().click();
+  // Open and still, as in `fromMore`. The menu does not close by itself (left open after a reload, a scroll, a wheel and a resize, it stayed): a click that is tried
+  // again while it grows is what loses it
+  await expect(entry).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState !== 'finished').length)).toBe(0);
+  await entry.click();
   await expect(page.getByRole('menu').or(page.getByRole('dialog', { name: more }))).toHaveCount(0);
 };

@@ -5,6 +5,8 @@
   align-items: center;
   gap: var(--space-1);
   max-width: 100%;
+  /* No room under it for the tails of letters it does not have */
+  vertical-align: middle;
 }
 
 /* One anatomy for every state: an icon, a word, a soft surface, the same height. Calm by default, as most of a list is published and that asks nothing of anybody */
@@ -38,4 +40,11 @@
 .badge[data-pending] {
   background: var(--color-warning-el);
   color: var(--color-warning-text);
+}
+
+/* Where every line counts (a phone's list shows five posts at once, and the writing screen's bar is one row), the surface is as tall as the words */
+@media (max-width: 48em) {
+  .badge {
+    padding-block: 0;
+  }
 }
