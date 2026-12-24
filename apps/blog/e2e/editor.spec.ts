@@ -404,7 +404,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await look(page, info, '8-publish-blocked-by-review');
 
     // A neighbour on the same topic, so its "Sigue leyendo" lists this post first: the withdrawal below is checked there too. The publish drops the cached pages
-    await withDb((db) => db.query('update posts set primary_topic_id = (select primary_topic_id from posts where id = $1) where slug = $2', [postId, neighbourOf(info)]));
+    await withDb((db) => db.query("update posts set primary_topic_id = (select (draft_taxonomy->>'primaryTopicId')::uuid from posts where id = $1) where slug = $2", [postId, neighbourOf(info)]));
 
     // An editor reviews it (what the illustrations flow does on its own screen): the same click now publishes, at the same address
     await withDb((db) => db.query('update generations set reviewed_at = now(), reviewed_by_id = (select id from users where email = $1) where id = $2', [chief, generationId]));
