@@ -38,13 +38,15 @@ for (const { list, path } of withCover) {
     // Only a picture at the top of its page is fetched before the reader gets to it
     const first = await items.first().evaluate((element, slug) => element.querySelector(`a[href="/es/blog/${slug}"]`) !== null, posts.cover);
     await expect(image).toHaveAttribute('loading', first && list !== 'the related posts' ? 'eager' : 'lazy');
-    // On a phone the cover is above the words, on a wider screen beside them
+    // On a phone, and in any list but the home's, a row: the words first and the picture at their right. On the home's grid, the picture over the words
     const words = await item.getByRole('heading').boundingBox();
     const picture = await image.boundingBox();
-    if (info.project.name.startsWith('phone')) expect(words?.y ?? 0).toBeGreaterThan((picture?.y ?? 0) + (picture?.height ?? 0));
-    else expect(words?.x ?? 0).toBeGreaterThan((picture?.x ?? 0) + (picture?.width ?? 0));
+    if (!info.project.name.startsWith('phone') && list === 'the index') expect(words?.y ?? 0).toBeGreaterThan((picture?.y ?? 0) + (picture?.height ?? 0));
+    else expect(picture?.x ?? 0).toBeGreaterThanOrEqual((words?.x ?? 0) + (words?.width ?? 0));
+    // One without a photo is a surface with words, never an empty box
     const plain = items.filter({ hasNot: page.locator('picture') }).first();
-    expect((await plain.getByRole('heading').boundingBox())?.x).toBe((await plain.boundingBox())?.x);
+    expect(await plain.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(plain.locator('img, svg')).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('list.png'), fullPage: true, animations: 'disabled' });
   });
 }
@@ -74,9 +76,7 @@ test('a card is one stop of the keyboard for the post and one for each author, w
   expect(await page.locator('a a').count()).toBe(0);
   const card = page.getByRole('article').filter({ has: page.locator(`a[href="/es/blog/${posts.cover}"]`) });
   await expect(card.locator('a, button, [tabindex]')).toHaveCount(2);
-  // The cue is for the eyes: the link is announced by the title alone
   await expect(card.getByRole('link', { name: 'Stories from the river', exact: true })).toHaveCount(1);
-  await expect(card.getByText(es.Post.read)).toBeVisible();
 
   const ring = () =>
     card.getByRole('heading').getByRole('link').evaluate((link) => {
@@ -103,18 +103,18 @@ test('the card answers the pointer and the press', async ({ page }, info) => {
   await page.goto('/es/blog');
   const card = page.getByRole('article').filter({ has: page.locator(`a[href="/es/blog/${posts.cover}"]`) });
   const title = card.getByRole('heading').getByRole('link');
-  const look = () => title.evaluate((link) => [getComputedStyle(link).textDecorationLine, getComputedStyle(link.closest('article') as Element).backgroundColor]);
-  const [rest, still] = await look();
-  expect(rest).toBe('none');
+  const look = () => title.evaluate((link) => ({ line: getComputedStyle(link).textDecorationLine, lineColour: getComputedStyle(link).textDecorationColor, colour: getComputedStyle(link).color }));
+  const rest = await look();
+  // A link says it is one before anything touches it
+  expect(rest.line).toBe('underline');
   // The pointer over the picture is over the link that covers it
   await card.scrollIntoViewIfNeeded();
   const over = await card.locator('picture img').boundingBox();
   await page.mouse.move((over?.x ?? 0) + 40, (over?.y ?? 0) + 40);
-  const [hovered] = await look();
-  expect(hovered).toBe('underline');
+  const hovered = await look();
+  expect(hovered.lineColour).not.toBe(rest.lineColour);
   await page.mouse.down();
-  const [, pressed] = await look();
-  expect(pressed).not.toBe(still);
+  expect((await look()).colour).not.toBe(hovered.colour);
   await page.mouse.move(0, 0);
   await page.mouse.up();
 });

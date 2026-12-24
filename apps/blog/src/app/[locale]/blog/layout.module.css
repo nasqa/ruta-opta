@@ -7,3 +7,16 @@
   padding: var(--space-7) var(--space-inset-page);
   align-content: start;
 }
+
+/* The home is as wide as the header: its first post and its cards need the room */
+.main:has(> [data-wide]) {
+  gap: var(--space-5);
+  max-width: var(--mantine-breakpoint-lg);
+}
+
+/* A phone's first screen is short: the header takes some of it already */
+@media (max-width: 47.99em) {
+  .main {
+    padding-block-start: var(--space-5);
+  }
+}

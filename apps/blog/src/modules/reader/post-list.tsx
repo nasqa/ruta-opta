@@ -5,41 +5,65 @@ import type { PostListItem } from './dto';
 import { PostMeta } from './post-meta';
 import styles from './post-list.module.css';
 
-// The whole card opens the post, with one link: the title's, whose ::after covers the card (post-list.module.css). The authors' links lie over it and
-// lead to their own pages. The cue at the end is for the eyes: the title already names the link.
-// Headings are plain h2 with Trama's classes and every link a plain anchor built by paths: no client JS on a list of posts. The format
-// (story, report, guide…) leads each item as its overline. A list under a section's own h2 (the posts at the end of a post) takes h3.
-// A post with a cover shows it above its text on a phone and beside it on a wider screen (post-list.module.css has the widths); one without is
-// text alone, with no hole where a picture would go. The first item of a page's own list is at the top of the page, so its cover does not wait
-const coverSizes = '(min-width: 62em) 304px, (min-width: 48em) 32vw, calc(100vw - 48px)';
+// How wide each cover is drawn (post-list.module.css), so the browser takes the right file: the home's first post, its cards, and a list's rows
+const phoneRow = 'calc(33vw - 21px)';
+const sizes = {
+  lead: '(min-width: 75em) 644px, (min-width: 62em) calc(58vw - 56px), 100vw',
+  half: `(min-width: 75em) 564px, (min-width: 48em) calc(50vw - 36px), ${phoneRow}`,
+  card: `(min-width: 75em) 368px, (min-width: 62em) calc(33vw - 32px), (min-width: 48em) calc(50vw - 36px), ${phoneRow}`,
+  row: `(min-width: 62em) 307px, (min-width: 48em) calc(33vw - 24px), ${phoneRow}`,
+};
 
-export const PostList = ({ posts, headingLevel = 2 }: { posts: PostListItem[]; headingLevel?: 2 | 3 }) => {
+// The home's cards fill their grid whatever their number, so its shape depends on it: on a wide screen lines of three, after two halves when two are left
+// over and four when one is; a single card is a row (`wide`). On a tablet lines of two, and an odd first card is a row (`odd`)
+const shapeOf = (index: number, cards: number) => {
+  const half = index < [0, cards > 1 ? 4 : 0, 2][cards % 3];
+  return { wide: cards === 1, odd: cards % 2 === 1 && index === 0, half };
+};
+
+type PostListProps = { posts: PostListItem[]; headingLevel?: 2 | 3; layout?: 'rows' | 'home'; lead?: boolean };
+
+// The whole card opens the post, with one link: the title's, whose ::after covers the card. The authors' links lie over it and lead to their own pages.
+// Headings are plain and every link a plain anchor built by paths: no client JS on a list of posts.
+// `home` is the blog's front page: with `lead` the newest post comes first, large, and the rest are cards that fill their grid whatever their number.
+// `rows` is any other list. A post without a cover is a text set to be one, not a card with a hole. Only a cover at the top of the page does not wait
+export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = false }: PostListProps) => {
   const locale = useLocale();
   const t = useTranslations('Post');
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   return (
-    <ul role="list" className={styles.list}>
-      {posts.map((post, index) => (
-        <li key={post.id}>
-          <article className={styles.item}>
-            {post.cover && <CoverPicture cover={post.cover} sizes={coverSizes} eager={index === 0 && headingLevel === 2} className={styles.cover} />}
-            <div className={styles.text}>
-              <p className={`${styles.format} t-overline`}>{t(`formats.${post.format}`)}</p>
-              <Heading className={headingLevel === 2 ? 't-heading-md' : 't-heading-sm'}>
-                <a href={paths.post(locale, post.slug)} className={styles.open}>
-                  {post.title}
-                </a>
-              </Heading>
-              <p className="t-body-md">{post.summary}</p>
-              <PostMeta authors={post.authors} publishedAt={post.publishedAt} />
-              <span aria-hidden="true" className={`${styles.cue} t-label`}>
-                {t('read')}
-              </span>
-            </div>
-          </article>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul role="list" className={`${styles.list} ${layout === 'home' ? styles.home : styles.rows}`}>
+        {posts.map((post, index) => {
+          const leads = lead && index === 0;
+          const { wide, odd, half } = shapeOf(index - Number(lead), posts.length - Number(lead));
+          const shape = leads ? styles.lead : [wide && styles.wide, odd && styles.odd, half && styles.half].filter(Boolean).join(' ');
+          return (
+            <li key={post.id} className={layout === 'home' ? shape : undefined}>
+              <article className={`${styles.item} ${post.cover ? '' : styles.plain}`}>
+                {post.cover && <CoverPicture cover={post.cover} sizes={leads ? sizes.lead : layout === 'rows' || wide ? sizes.row : half ? sizes.half : sizes.card} eager={index === 0 && headingLevel === 2} className={styles.cover} />}
+                <div className={styles.text}>
+                  <p className={`${styles.format} t-overline`}>{t(`formats.${post.format}`)}</p>
+                  <Heading className={`${styles.title} ${leads ? 'story-title' : 't-heading-sm'}`}>
+                    <a href={paths.post(locale, post.slug)} className={styles.open}>
+                      {post.title}
+                    </a>
+                  </Heading>
+                  <p className={`${styles.summary} ${leads ? 't-body-lg' : 't-body-md'}`}>{post.summary}</p>
+                  <PostMeta authors={post.authors} publishedAt={post.publishedAt} minutes={post.minutes} compact />
+                  {/* For the eyes: the title already names the link */}
+                  {leads && (
+                    <span aria-hidden="true" className={`${styles.cue} t-label`}>
+                      {t('read')}
+                    </span>
+                  )}
+                </div>
+              </article>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 };

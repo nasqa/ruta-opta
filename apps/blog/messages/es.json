@@ -29,7 +29,9 @@
     },
     "publisher": "Fundación Embajadores de la Paz",
     "related": "Sigue leyendo",
-    "read": "Leer la entrada"
+    "read": "Leer la entrada",
+    "minutes": "{minutes, number} min de lectura",
+    "minutesSpoken": "{minutes, plural, one {# minuto} other {# minutos}} de lectura"
   },
   "Author": {
     "overline": "Autoría",

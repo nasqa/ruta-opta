@@ -1,8 +1,9 @@
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-1) var(--space-4);
   margin: 0;
+  overflow-x: clip;
   color: var(--color-text-secondary);
 }
 
@@ -10,19 +11,37 @@
   color: inherit;
 }
 
-/* The dot between the byline and the date is decoration: it is not text a reader or a screen reader needs */
-.meta > * + *::before {
-  content: '·';
-  margin-inline-end: var(--space-2);
+/* Room for a finger over a name, without moving the line */
+.meta a {
+  padding-block: var(--space-1);
 }
 
-/* On a phone the byline and the dates stack, so the dot never starts a wrapped line */
-@media (max-width: 30em) {
-  .meta {
-    flex-direction: column;
-  }
+/* The dot between them is decoration: it is not text a reader or a screen reader needs. Every part has one in the gap before it, and the one that would
+   start a line falls outside the box, which clips it */
+.meta > * {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
 
-  .meta > * + *::before {
-    content: none;
+.meta > *::before {
+  content: '·' / '';
+  display: inline-block;
+  width: var(--space-4);
+  text-align: center;
+}
+
+/* Heard, not seen: "4 minutos de lectura" for the "4 min" on the screen */
+.spoken {
+  position: absolute;
+  width: var(--border-width-hairline);
+  height: var(--border-width-hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On a phone the post's own, longer dates take a line each */
+@media (max-width: 30em) {
+  .labelled {
+    flex-direction: column;
   }
 }

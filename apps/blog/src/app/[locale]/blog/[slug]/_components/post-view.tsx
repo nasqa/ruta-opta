@@ -74,7 +74,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
         <p className={`${styles.meta} t-overline`}>{t(`formats.${post.format}`)}</p>
         <h1 className="story-title">{post.title}</h1>
         {summaryLeads(post.summary, post.body) && <p className={`${styles.summary} t-body-lg`}>{post.summary}</p>}
-        <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} labelled />
+        <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} minutes={post.minutes} labelled />
         <TermChips terms={post.terms} />
       </header>
       {post.cover && <CoverPicture cover={post.cover} {...(post.cover.height > post.cover.width && tall)} />}

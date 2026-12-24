@@ -35,6 +35,8 @@ export type Cover = {
 // `body` is null when the stored body failed the closed schema (or points an image outside the media origin): the page then says so and
 // shows no content, instead of a repaired or half-checked one
 export type PostDetail = PostSummary & {
+  // Minutes of reading, worked out from the body's words; the same on a list
+  minutes: number;
   updatedAt: Date;
   terms: PostTerm[];
   body: JSONContent | null;
@@ -51,7 +53,7 @@ export type AuthorProfile = { id: string; handle: string; displayName: string; b
 export type TermPage = { id: string; kind: 'topic' | 'territory'; name: string; slug: string; description: string; postCount: number; indexable: boolean };
 
 // An item of a list: the cover is decoration there (alt is empty), because the title beside it already names the post
-export type PostListItem = PostSummary & { cover: Cover | null };
+export type PostListItem = PostSummary & { cover: Cover | null; minutes: number };
 export type PostPage = { posts: PostListItem[]; page: number; pageCount: number };
 
 export type FeedEntry = PostSummary & { updatedAt: Date };

@@ -1,5 +1,6 @@
 .list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   margin: 0;
   padding: 0;
@@ -7,11 +8,11 @@
 }
 
 .item {
-  display: grid;
-  gap: var(--space-4);
   position: relative;
-  padding-block-start: var(--space-5);
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
+  display: grid;
+  align-content: start;
+  gap: var(--space-2) var(--space-4);
+  height: 100%;
 }
 
 .text {
@@ -25,27 +26,44 @@
   margin: 0;
 }
 
-/* One shape for every cover of a list, whatever the photo's own: a portrait one would take the whole screen of a phone */
+.format,
+.summary {
+  color: var(--color-text-secondary);
+}
+
+.summary {
+  text-wrap: pretty;
+}
+
+.title {
+  text-wrap: balance;
+}
+
+/* The picture clips its image, which comes a little closer under the pointer. A photo of a person usually has the face in its upper part, so a portrait
+   one is cropped near its top, not around its middle */
+.item > picture {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--shape-container);
+}
+
 .item .cover {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 3 / 2;
   object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 0;
+  transition: scale var(--motion-brand-duration) var(--motion-brand-easing);
 }
 
-@media (min-width: 48em) {
-  .item:has(.cover) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: var(--space-5);
-  }
-}
-
+/* The title's link, over the whole card: the cover and the words open the post too. A hairline under the title says it is a link without a pointer; the
+   home's first post says it with a line of its own */
 .text .open {
   color: var(--color-text-primary);
-  text-decoration: none;
+  text-decoration: underline var(--color-border-subtle);
   text-decoration-thickness: var(--border-width-hairline);
   text-underline-offset: var(--space-1);
 }
 
-/* The title's link, over the whole card: the cover and the words under it open the post too */
 .open::after {
   content: '';
   position: absolute;
@@ -58,14 +76,22 @@
   position: relative;
 }
 
-.text .open:hover,
-.text .open:focus-visible,
-.item:has(.open:is(:hover, :focus-visible)) .cue {
-  text-decoration-line: underline;
+.lead .open {
+  text-decoration-line: none;
 }
 
-.item:has(.open:active) {
-  background: var(--color-surface-element-hover);
+.list .open:hover,
+.list .open:focus-visible {
+  text-decoration: underline currentcolor;
+  text-decoration-thickness: var(--border-width-hairline);
+}
+
+.item:has(.open:hover) .cover {
+  scale: 1.03;
+}
+
+.text .open:active {
+  color: var(--color-action-text-low);
 }
 
 .item .text .open:focus-visible {
@@ -78,11 +104,169 @@
 }
 
 .cue {
+  margin-block-start: var(--space-2);
   color: var(--color-action-text-low);
-  text-decoration-thickness: var(--border-width-hairline);
-  text-underline-offset: var(--space-1);
 }
 
-.format {
-  color: var(--color-text-secondary);
+.cue::after {
+  content: ' →';
+}
+
+/* With no photo the words are the picture: the theme's sage under them and the title a size up (more on the home's grid, below) */
+li:not(.lead) > .plain .title {
+  font: var(--text-heading-md-font-weight) var(--text-heading-md-font-size) / var(--text-heading-md-line-height) var(--text-heading-md-font-family);
+  letter-spacing: var(--text-heading-md-letter-spacing);
+}
+
+.plain {
+  padding: var(--space-5);
+  border-radius: var(--shape-container);
+  background: var(--color-accent-el);
+}
+
+.plain .open::after {
+  border-radius: var(--shape-container);
+}
+
+.plain:has(.open:hover) {
+  background: var(--color-accent-el-hover);
+}
+
+.plain:has(.open:active) {
+  background: var(--color-accent-el-active);
+}
+
+.plain .format {
+  color: var(--color-accent-text-low);
+}
+
+/* A phone: a row of words with the photo at their right, and the summary under both. Only the first post of the home has the whole width */
+@media (max-width: 47.99em) {
+  li:not(.lead) > .item:not(.plain) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  li:not(.lead) > .item:not(.plain) > picture {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: start;
+  }
+
+  li:not(.lead) > .item:not(.plain) .cover {
+    aspect-ratio: 1;
+  }
+
+  li:not(.lead) > .item:not(.plain) > .text {
+    display: contents;
+  }
+
+  li:not(.lead) > .item:not(.plain) .summary,
+  li:not(.lead) > .item:not(.plain) .summary ~ * {
+    grid-column: 1 / -1;
+  }
+
+  /* From edge to edge */
+  .lead > .item:not(.plain) > picture {
+    margin-inline: calc(-1 * var(--space-inset-page));
+    border-radius: 0;
+  }
+
+  .lead .text {
+    padding-block-start: var(--space-3);
+  }
+}
+
+@media (min-width: 48em) {
+  .rows .item:not(.plain) {
+    padding-block-start: var(--space-5);
+    border-top: var(--border-width-hairline) solid var(--color-border-subtle);
+  }
+
+  .rows .item:not(.plain):has(.cover),
+  .wide > .item:has(.cover) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+  }
+
+  .rows .item > picture,
+  .wide > .item > picture {
+    grid-area: 1 / 2;
+  }
+
+  /* Six columns and no hole in them: two cards a line on a tablet, and on a wide screen three, after a line or two of halves when they do not divide by
+     three. An odd one out takes the whole line, as a row */
+  .home {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-7) var(--space-5);
+  }
+
+  .home > li {
+    grid-column: span 3;
+  }
+
+  .home > .lead,
+  .home > .wide,
+  .home > .odd {
+    grid-column: 1 / -1;
+  }
+
+  .home .text {
+    padding-block-start: var(--space-2);
+  }
+
+  .home .plain .text,
+  .wide .text {
+    padding-block-start: 0;
+  }
+
+  /* The words of a card with no photo fill it like a poster: what it is at the top, and the title over the last lines at the bottom */
+  .home .plain {
+    align-content: stretch;
+  }
+
+  .home .plain .text {
+    grid-template-rows: 1fr;
+    align-content: stretch;
+  }
+
+  .home > li:not(.lead) > .plain .title {
+    font: var(--text-heading-lg-font-weight) var(--text-heading-lg-font-size) / var(--text-heading-lg-line-height) var(--text-heading-lg-font-family);
+    letter-spacing: var(--text-heading-lg-letter-spacing);
+  }
+
+  .lead > .plain {
+    padding: var(--space-7);
+  }
+
+  .home .lead > .plain .title {
+    font: var(--text-display-lg-font-weight) var(--text-display-lg-font-size) / var(--text-display-lg-line-height) var(--text-display-lg-font-family);
+    letter-spacing: var(--text-display-lg-letter-spacing);
+  }
+
+  .lead .text {
+    gap: var(--space-3);
+  }
+}
+
+@media (min-width: 48em) and (max-width: 61.99em) {
+  .odd:not(.lead) > .item:has(.cover) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+  }
+}
+
+@media (min-width: 62em) {
+  .home > li:not(.lead, .wide) {
+    grid-column: span 2;
+  }
+
+  .home > .half:not(.lead) {
+    grid-column: span 3;
+  }
+
+  .lead > .item:has(.cover) {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    column-gap: var(--space-7);
+    align-items: center;
+  }
 }

@@ -7,6 +7,8 @@ const blog = join(import.meta.dirname, '../apps/blog');
 const { rssFeed, sitemapXml } = await import(join(blog, 'src/modules/reader/feeds.ts'));
 const { toCover } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
+const { readingMinutes } = await import(join(blog, 'src/modules/reader/reading-time.ts'));
+
 const absolute = (path) => `https://blog.example.org${path}`;
 const entry = (overrides = {}) => ({
   id: '1',
@@ -121,4 +123,21 @@ test('a format the page does not know never reaches it, and no address means no 
   assert.equal(toCover({ alt: '', variants: [variant('a.jxl', 960, 'jxl')] }, urlOf), null);
   assert.equal(toCover({ alt: '', variants: [] }, urlOf), null);
   assert.equal(toCover({ alt: '', variants: [variant('a.jpg', 960, 'jpeg')] }, () => null), null);
+});
+
+const text = (value, marks) => ({ type: 'text', text: value, ...(marks && { marks }) });
+const block = (type, ...content) => ({ type, content });
+const words = (count) => Array.from({ length: count }, () => 'camino').join(' ');
+
+test('the minutes of reading come from the words of the body, at 200 a minute, and are never less than one', () => {
+  const doc = (...content) => block('doc', ...content);
+  assert.equal(readingMinutes(doc()), 1);
+  assert.equal(readingMinutes(doc(block('paragraph', text('Hola')))), 1);
+  assert.equal(readingMinutes(doc(block('paragraph', text(words(400))))), 2);
+  // Lists, quotes and headings count too; a word split by a mark is one word, and blocks do not run into each other
+  assert.equal(readingMinutes(doc(block('heading', text(words(100))), block('blockquote', block('paragraph', text(words(100)))), block('bulletList', block('listItem', block('paragraph', text(words(100))))))), 2);
+  const split = doc(...Array.from({ length: 300 }, () => block('paragraph', text('ca'), text('mino', [{ type: 'bold' }]))));
+  assert.equal(readingMinutes(split), 2);
+  // A stored body is read as it is: what is not text, or not a body, is no words
+  for (const odd of [null, undefined, 'text', 7, [], { type: 'doc', content: 'x' }, { type: 'doc', content: [null, { type: 'image', attrs: { alt: words(900) } }] }]) assert.equal(readingMinutes(odd), 1);
 });
