@@ -86,6 +86,7 @@ const actionPins = {
   'blog-media-withdrawal': null,
   'blog-staged-expiry': null,
   'blog-theme-choice-storage': null,
+  'blog-desk-view-storage': null,
 };
 
 const sortKeys = (value) =>

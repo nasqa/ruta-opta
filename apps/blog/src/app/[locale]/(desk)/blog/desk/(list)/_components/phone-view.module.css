@@ -20,27 +20,23 @@
   width: 100%;
 }
 
-.columns {
+/* Two to a row: eight fields are four lines, and the sheet leaves the list in sight over it */
+.fields {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-4);
   width: 100%;
   padding: 0;
   list-style: none;
 }
 
-.column {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+/* A finger's worth of height for each one: the name is what is pressed */
+.field {
   align-items: center;
-  gap: var(--space-1);
 }
 
-/* For a screen reader: where a column went */
-.said {
-  position: absolute;
-  overflow: hidden;
-  width: var(--border-width-hairline);
-  height: var(--border-width-hairline);
-  clip-path: inset(50%);
-  white-space: nowrap;
+.name {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height-lg);
 }

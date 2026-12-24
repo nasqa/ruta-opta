@@ -1,0 +1,4 @@
+/* One group of a menu from the one over it: room, and no line */
+.apart {
+  margin-block-start: var(--space-2);
+}
