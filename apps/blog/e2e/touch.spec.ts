@@ -1,0 +1,176 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page, test, type TestInfo } from '@playwright/test';
+import es from '../messages/es.json';
+import { bodyOf, dropFile, fixtures, grantRole, makeWriter, photo, primaryOf, requestCode, saved, serveMedia, signIn, signInOnThisPage, titleOf, withDb } from './support';
+
+// What a phone needs that no other project sees: every field at 16 px or more (iOS zooms the page into a smaller one and leaves it off the edge, which
+// neither Playwright's WebKit nor Chromium imitates, so the size is what can be held) and every control 44 px high. axe's target-size asks for 24
+const blank = '/es/blog/escritorio/nuevo';
+const emailOf = (info: TestInfo, person: string) => `${info.project.name}-${person}@example.test`;
+
+const fits = async (page: Page, info: TestInfo, screen: string) => {
+  // Settled first: a dialog and the drawer grow into place, and a box measured on the way is smaller than it is
+  await expect
+    .poll(async () => {
+      await page.waitForTimeout(100);
+      return page.evaluate(() => document.getAnimations().filter((animation) => animation.playState !== 'finished').length);
+    })
+    .toBe(0);
+  await page.screenshot({ path: info.outputPath(`${screen}.png`) });
+  const { fields, targets, width } = await page.evaluate(() => {
+    const root = document.querySelector('main') ?? document.body;
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+    // The site's header and footer are the reader's pages', not a screen's; the desk's bars are the desk's
+    const mine = (element: Element) => root.contains(element) || dialogs.some((dialog) => dialog.contains(element)) || (location.pathname.includes('/escritorio') && document.body.contains(element));
+    const seen = (element: Element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && element.getBoundingClientRect().width > 1 && !element.closest('[aria-hidden="true"]');
+    const nameOf = (element: Element) => (element.getAttribute('aria-label') ?? (element.textContent?.trim() || element.id)).slice(0, 40);
+    const all = (selector: string) => [...document.querySelectorAll(selector)].filter((element) => mine(element) && seen(element));
+    const fields = all('input:not([type="radio"], [type="checkbox"], [type="file"]), textarea, select, [contenteditable="true"]').map((element) => ({ name: nameOf(element), size: Number.parseFloat(getComputedStyle(element).fontSize) }));
+    const targets = all('button, a[href], [role="option"], input:not([type="file"]), textarea, select')
+      // A link in the middle of a sentence is as tall as the sentence's line
+      .filter((element) => !element.matches('p a, [contenteditable="true"] a, article a'))
+      .map((element) => {
+        // A radio is pressed on its words too
+        const box = (element.matches('[type="radio"], [type="checkbox"]') ? ((element as HTMLInputElement).labels?.[0] ?? element) : element).getBoundingClientRect();
+        return { name: nameOf(element), height: Math.round(box.height), width: Math.round(box.width) };
+      });
+
+    return { fields, targets, width: document.documentElement.scrollWidth - window.innerWidth };
+  });
+  expect(fields.filter(({ size }) => size < 16), `${screen}: fields under 16 px`).toEqual([]);
+  // A digit of the code is one of six in a row: as tall as the rest, and as wide as the row lets it be
+  expect(targets.filter(({ name, height, width: across }) => height < 44 || (across < 44 && !/^Dígito/.test(name))), `${screen}: controls under 44 px`).toEqual([]);
+  expect(targets.length, `${screen} has controls`).toBeGreaterThan(0);
+  expect(width, `${screen} fits the width`).toBeLessThanOrEqual(0);
+
+  return { fields: fields.length, targets: targets.length };
+};
+
+test('signing in, the byline and the account', async ({ page }, info) => {
+  const email = emailOf(info, 'account');
+  grantRole(email, 'contributor');
+  await page.goto('/es/blog/entrar?next=%2Fes%2Fblog%2Fescritorio');
+  await requestCode(page, email);
+  await expect(page.getByRole('textbox', { name: 'Dígito 6 de 6' })).toBeVisible();
+  await fits(page, info, 'code');
+  await page.goto('/es/blog/entrar?next=%2Fes%2Fblog%2Fescritorio');
+  await expect(page.getByRole('button', { name: es.SignIn.sendCode })).toBeEnabled({ timeout: 15_000 });
+  await fits(page, info, 'sign-in');
+  await signInOnThisPage(page, email);
+  await expect(page.getByRole('textbox', { name: es.Byline.label })).toBeVisible();
+  await fits(page, info, 'byline');
+  await page.goto('/es/blog/cuenta');
+  await expect(page.getByRole('main').getByText(email)).toBeVisible();
+  await fits(page, info, 'account');
+  await page.getByRole('main').getByRole('button', { name: es.Account.delete.open }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await fits(page, info, 'delete-account');
+});
+
+test('the desk and the team', async ({ page }, info) => {
+  const email = emailOf(info, 'desk');
+  await makeWriter(email, 'admin', 'Dana Ríos');
+  await makeWriter(emailOf(info, 'mate'), 'contributor', 'Mateo Sol');
+  const { rows } = await withDb((db) => db.query("insert into posts (id, title, created_by_id) select gen_random_uuid(), 'Un borrador para la papelera', id from users where email = $1 returning id", [email]));
+  expect(rows).toHaveLength(1);
+  await signIn(page, email, '/es/blog/escritorio');
+  await expect(page.getByRole('link', { name: 'Un borrador para la papelera' })).toBeVisible();
+  await fits(page, info, 'desk');
+  await page.getByRole('button', { name: es.Desk.trashLabel.replace('{title}', 'Un borrador para la papelera') }).click();
+  await expect(page.getByRole('button', { name: es.Desk.undo })).toBeVisible();
+  await page.getByRole('button', { name: /Papelera/ }).click();
+  await fits(page, info, 'desk-bin');
+  await page.goto('/es/blog/escritorio/equipo');
+  await expect(page.getByText('Mateo Sol')).toBeVisible();
+  await fits(page, info, 'team');
+});
+
+test('writing: the photo, the link, the drawer and the publish dialog', async ({ page, baseURL }, info) => {
+  test.slow();
+  const email = emailOf(info, 'writer');
+  await serveMedia(page.context(), baseURL ?? '');
+  await makeWriter(email, 'admin', 'Vera Luna');
+  await signIn(page, email, blank);
+  await titleOf(page).fill('La foto que no cabía');
+  await fits(page, info, 'sheet');
+  await bodyOf(page).click();
+  await page.keyboard.type('Un párrafo antes de la foto.');
+  await page.keyboard.press('Enter');
+  const file = { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await photo() };
+  await dropFile(bodyOf(page), file);
+  const alt = page.locator('[data-photo-alt]').first();
+  await expect(alt).toBeVisible({ timeout: 30_000 });
+  await fits(page, info, 'photo');
+  await dropFile(page.getByRole('button', { name: es.Editor.cover.add }), file);
+  await expect(page.getByRole('textbox', { name: es.Editor.cover.alt })).toBeVisible({ timeout: 30_000 });
+  await fits(page, info, 'cover');
+  await saved(page);
+
+  // What is missing comes with a way to it, in the same dialog
+  await primaryOf(page).click();
+  await expect(page.getByRole('dialog').getByText(es.Editor.publish.missing.coverAlt)).toBeVisible();
+  await fits(page, info, 'missing');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await alt.fill('Un camino de montaña');
+  await page.getByRole('textbox', { name: es.Editor.cover.alt }).fill('Un camino de montaña');
+  await bodyOf(page).getByText('Un párrafo').click();
+  await page.getByRole('toolbar').getByRole('button', { name: es.Editor.toolbar.link }).click();
+  await expect(page.getByRole('textbox', { name: es.Editor.link.label })).toBeVisible();
+  await fits(page, info, 'link');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+  const labels = page.getByRole('combobox', { name: es.Editor.details.labels });
+  await labels.fill('memoria');
+  await labels.press('Enter');
+  await labels.blur();
+  await fits(page, info, 'drawer');
+  await page.getByRole('combobox', { name: es.Editor.details.territories }).click();
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await fits(page, info, 'drawer-options');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: es.Editor.actions.properties }).getByRole('button', { name: es.Common.close }).click();
+  await saved(page);
+
+  await primaryOf(page).click();
+  const dialog = page.getByRole('dialog', { name: es.Editor.publish.titles.publish });
+  await expect(dialog.locator('img')).toBeVisible({ timeout: 30_000 });
+  await fits(page, info, 'publish');
+});
+
+test('what an editor opens: a post sent to review, its illustrations, and the withdrawal of a photo from a published one', async ({ page, baseURL }, info) => {
+  const email = emailOf(info, 'editor');
+  await serveMedia(page.context(), baseURL ?? '');
+  await makeWriter(email, 'admin', 'Edda Mar');
+  const sent = randomUUID();
+  await withDb(async (db) => {
+    const media = (await db.query("select cover_media_id as id from post_revisions where cover_media_id is not null limit 1")).rows[0].id;
+    await db.query(
+      `insert into posts (id, title, summary, body, cover_media_id, created_by_id, status, draft_taxonomy)
+       select $1, 'Una entrada en revisión', 'Un resumen.', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Un texto."}]}]}', $2, u.id, 'in_review',
+         jsonb_build_object('authorIds', jsonb_build_array(a.id::text), 'termIds', '[]'::jsonb, 'primaryTopicId', null) from users u join authors a on a.user_id = u.id where u.email = $3`,
+      [sent, media, email],
+    );
+    for (const kind of ['snapshot', 'submitted']) {
+      await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select gen_random_uuid(), id, $2, title, summary, body, format, draft_taxonomy from posts where id = $1", [sent, kind]);
+    }
+  });
+  await signIn(page, email, `/es/blog/escritorio/${sent}`);
+  await expect(page.getByRole('button', { name: es.Editor.review.return })).toBeVisible();
+  await fits(page, info, 'review');
+  await page.goto(`/es/blog/escritorio/${sent}/vista-previa`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await fits(page, info, 'preview');
+  await page.goto(`/es/blog/escritorio/${sent}/ilustraciones`);
+  await page.getByRole('button', { name: es.Illustrations.purposes.cover.request }).click();
+  await expect(page.getByRole('img', { name: /^Propuesta \d$/ })).toHaveCount(3, { timeout: 30_000 });
+  await fits(page, info, 'illustrations');
+  const cover = (await withDb((db) => db.query("select p.id from posts p join post_revisions r on r.id = p.published_revision_id where p.slug = $1", [fixtures.posts.cover]))).rows[0].id;
+  await page.goto(`/es/blog/escritorio/${cover}`);
+  await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+  await page.getByRole('button', { name: new RegExp(`^${es.Editor.withdraw.openLabel.replace('{alt}', '')}`) }).first().click();
+  await expect(page.getByRole('radio', { name: es.Editor.withdraw.reason.other })).toBeVisible();
+  await fits(page, info, 'withdraw');
+});

@@ -16,12 +16,15 @@ const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 // publish posts, which every list and feed the other specs read would then show: they run on their own two projects, once the four above have finished
 const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts', '**/illustrations.spec.ts'];
 const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts'];
+// touch.spec.ts holds the sizes a finger and iOS need, on WebKit with an iPhone's screen, and leaves drafts behind: a project of its own, after the four too
+const touchSpec = '**/touch.spec.ts';
+const iphone = { ...devices['iPhone 15'], colorScheme: 'light' as const };
 const projects: Project[] = [
   { name: 'desktop-light', use: { ...desktop, colorScheme: 'light' } },
   { name: 'desktop-dark', use: { ...desktop, colorScheme: 'dark' } },
   { name: 'phone-light', use: { ...phone, colorScheme: 'light' } },
   { name: 'phone-dark', use: { ...phone, colorScheme: 'dark' } },
-].map((entry) => ({ ...entry, testIgnore: [...editorSpecs, ...(lightProjects.some((name) => name === entry.name) ? [] : colourBlind)] }));
+].map((entry) => ({ ...entry, testIgnore: [...editorSpecs, touchSpec, ...(lightProjects.some((name) => name === entry.name) ? [] : colourBlind)] }));
 const afterThose = projects.map((project) => project.name).filter((name): name is string => Boolean(name));
 const editorProjects: Project[] = [
   { name: 'editor-desktop', use: { ...desktop, colorScheme: 'light' } },
@@ -35,7 +38,7 @@ export default defineConfig({
   // CI uploads the report and the failure traces (test-results/) when a run fails; open: 'never' keeps a local failure from blocking
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL, trace: 'retain-on-failure' },
-  projects: [...projects, ...editorProjects],
+  projects: [...projects, ...editorProjects, { name: 'iphone', use: iphone, testMatch: touchSpec, dependencies: afterThose }],
   webServer: {
     command: 'node scripts/test-server.mjs',
     url: `${baseURL}/es/blog`,
