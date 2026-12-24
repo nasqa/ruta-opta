@@ -59,6 +59,19 @@ test('next.config.ts inlines the address of the deploy context as SITE_URL', asy
   assert.equal(await siteUrl({ CONTEXT: undefined, WAITLIST_ADAPTER: undefined, URL: undefined, DEPLOY_PRIME_URL: undefined }), undefined);
 });
 
+test('next.config.ts answers noindex on a branch deploy and nowhere else', async () => {
+  const headers = async (env) => {
+    let value;
+    await withEnv(env, async () => {
+      value = await (await load()).default.headers();
+    });
+    return value;
+  };
+  assert.deepEqual(await headers({ CONTEXT: 'branch-deploy', WAITLIST_ADAPTER: undefined }), [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]);
+  assert.deepEqual(await headers({ CONTEXT: 'production', WAITLIST_ADAPTER: 'live' }), []);
+  assert.deepEqual(await headers({ CONTEXT: undefined, WAITLIST_ADAPTER: undefined }), []);
+});
+
 test('next.config.ts inlines ANALYTICS_SCRIPT_SRC for production only, and an empty string everywhere else', async () => {
   const scriptSrc = async (env) => {
     let value;

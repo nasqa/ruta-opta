@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
     // Analytics runs in production only. Never undefined: skipped by Next, the runtime environment of a Function would answer instead
     ANALYTICS_SCRIPT_SRC: context === 'production' ? (process.env.ANALYTICS_SCRIPT_SRC ?? '') : '',
   },
+  // Staging (the branch deploy of dev) is never a page to list, and Netlify does not say so by itself on a branch's newest deploy
+  headers: async () => (context === 'branch-deploy' ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }] : []),
   experimental: { agentFeedback: false },
 };
 

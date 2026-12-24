@@ -23,3 +23,6 @@ apps/blog/public/blog-static/
 
 # The Next app tests/blog-storage-next.test.mjs builds and removes
 .storage-probe-*/
+
+# Written by the landing's branch deploy on Netlify (apps/landing/scripts/staging-redirects.mjs)
+apps/landing/public/_redirects

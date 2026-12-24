@@ -48,6 +48,18 @@ test('the blog origin is the blog\'s own Netlify site', () => {
   for (const { from, writtenTo } of blogRewrites) assert.match(writtenTo ?? '', /^"[^"]*"$/, from);
 });
 
+// Staging answers through the same four paths, on another host, and only in a branch deploy: production keeps its own command
+test('the staging redirects are the blog rewrites with the staging host, and only a branch deploy writes them', async () => {
+  const { rules, stagingBlog } = await import(join(landing, 'scripts/staging-redirects.mjs'));
+  assert.notEqual(stagingBlog, blogOrigin);
+  assert.deepEqual(rules, blogPaths.map(({ from, target }) => `${from} ${stagingBlog}${target} 200!`));
+  const commands = [...toml.matchAll(/^\[(build|context\.[\w-]+)\]\n(?:\s*#.*\n)*\s*command = "(.+)"$/gm)].map(([, table, command]) => [table, command.includes('staging-redirects')]);
+  assert.deepEqual(commands, [
+    ['build', false],
+    ['context.branch-deploy', true],
+  ]);
+});
+
 // The session cookie lives on www.rutaopta.org, so the headers map the analytics rewrites use to blank it must never be copied here
 test('every blog rewrite is a forced 200 that passes the browser\'s headers on', () => {
   for (const { from, status, force, headers } of blogRewrites) assert.deepEqual({ status, force, headers }, { status: '200', force: 'true', headers: undefined }, from);

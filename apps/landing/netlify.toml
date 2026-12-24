@@ -7,6 +7,11 @@
   # netlify/edge-functions would name a folder at the root
   edge_functions = "apps/landing/netlify/edge-functions"
 
+# Staging: the only branch this site deploys besides main is `dev`, and there the blog's paths go to the staging blog (scripts/staging-redirects.mjs).
+# Not [context.dev]: Netlify keeps that name for `netlify dev` on a laptop
+[context.branch-deploy]
+  command = "node apps/landing/scripts/staging-redirects.mjs && npm run build -w apps/landing"
+
 # Netlify's default hostname keeps serving the site after a custom domain is added; send it to the primary domain so there is one public address
 [[redirects]]
   from = "https://rutaopta.netlify.app/*"
