@@ -1,33 +1,43 @@
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-height-lg);
-  padding-inline: var(--space-5);
-  border: var(--border-width-hairline) solid var(--button-secondary-border-rest);
-  border-radius: var(--shape-item);
-  background: var(--button-secondary-bg-rest);
-  color: var(--button-secondary-fg-rest);
-  cursor: pointer;
+.button:not([data-does]) {
+  visibility: hidden;
 }
 
-.button[hidden] {
+.words {
+  display: grid;
+}
+
+.words > * {
+  grid-area: 1 / 1;
+  text-align: start;
+}
+
+.words > [hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+/* The room is kept for the words this device will show, before its script says which: a pointer copies and a finger shares */
+.words > [data-word='share'] {
   display: none;
 }
 
-.button:hover {
-  border-color: var(--button-secondary-border-hover);
-  background: var(--button-secondary-bg-hover);
-  color: var(--button-secondary-fg-hover);
+@media (pointer: coarse) {
+  .button:not([data-does='copy']) .words > [data-word='share'] {
+    display: block;
+  }
+
+  .button:not([data-does='copy']) .words > :not([data-word='share']) {
+    display: none;
+  }
 }
 
-.button:active {
-  border-color: var(--button-secondary-border-active);
-  background: var(--button-secondary-bg-active);
-  color: var(--button-secondary-fg-active);
-}
-
-.button:focus-visible {
-  outline: var(--focus-width-normal) solid var(--color-focus-ring);
-  outline-offset: var(--focus-offset);
+/* The narrowest phones: the icon alone, so the line holds whatever the number beside the heart is. The words are still there to be heard */
+@media (max-width: 22.5em) {
+  .words {
+    position: absolute;
+    overflow: hidden;
+    width: var(--border-width-hairline);
+    height: var(--border-width-hairline);
+    clip-path: inset(50%);
+  }
 }

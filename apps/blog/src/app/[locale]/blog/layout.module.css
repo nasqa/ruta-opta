@@ -14,6 +14,13 @@
   max-width: var(--mantine-breakpoint-lg);
 }
 
+/* A post ends in a band as wide as the screen: the page's children keep their own margins then ([slug]/_components/view.module.css) */
+.main:has(> [data-band]) {
+  gap: var(--space-8);
+  max-width: none;
+  padding-inline: 0;
+}
+
 /* A phone's first screen is short: the header takes some of it already */
 @media (max-width: 47.99em) {
   .main {

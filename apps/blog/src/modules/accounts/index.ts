@@ -8,4 +8,5 @@ export type { SignInErrorKey } from './sign-in-panel';
 export { SignInPanel } from './sign-in-panel';
 export type { SignInOptions } from './sign-in-options';
 export { SignOutButton } from './sign-out-button';
-export { SignInSheet } from './sign-in-sheet';
+export { loadSignInSheet, SignInSheet } from './sign-in-sheet';
+export type { SheetProps } from './sign-in-sheet';

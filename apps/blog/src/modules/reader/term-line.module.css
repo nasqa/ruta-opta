@@ -1,0 +1,42 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  overflow-x: clip;
+  color: var(--color-text-secondary);
+}
+
+.group {
+  display: contents;
+  list-style: none;
+}
+
+/* The dot is decoration, in the gap before each part; the one that would start a line falls outside the box, which clips it (as in post-meta.module.css) */
+.part {
+  margin-inline-start: calc(-1 * var(--space-4));
+  padding-inline-end: var(--space-4);
+}
+
+.part::before {
+  content: '·' / '';
+  display: inline-block;
+  width: var(--space-4);
+  text-align: center;
+}
+
+.line a {
+  padding-block: var(--space-1);
+  color: inherit;
+  text-decoration-color: var(--color-border-subtle);
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+.line a:hover {
+  text-decoration-color: currentcolor;
+  color: var(--color-text-primary);
+}
+
+.line a:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}

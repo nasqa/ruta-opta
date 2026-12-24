@@ -270,3 +270,39 @@ li:not(.lead) > .plain .title {
     align-items: center;
   }
 }
+
+/* Under a post: every title is the same size, no line is under it until it is pointed at, and a card with no photo stands on the band's colour */
+.related .text .open:not(:hover, :focus-visible) {
+  text-decoration-line: none;
+}
+
+.related > li > .plain {
+  height: auto;
+  background: var(--card-bg-rest);
+}
+
+.related > li > .plain:has(.open:hover) {
+  background: var(--card-bg-hover);
+}
+
+.related > li > .plain:has(.open:active) {
+  background: var(--card-bg-active);
+}
+
+/* As tall as its words: beside photos, an empty one would look like a photo that did not arrive */
+.related > li > .plain .text {
+  grid-template-rows: auto;
+}
+
+.related > li:not(.lead) > .plain .title {
+  font: var(--text-heading-sm-font-weight) var(--text-heading-sm-font-size) / var(--text-heading-sm-line-height) var(--text-heading-sm-font-family);
+  letter-spacing: var(--text-heading-sm-letter-spacing);
+}
+
+/* With no summary under both, everything a card says is beside its photo */
+@media (max-width: 47.99em) {
+  .related > li:not(.lead) > .item:not(.plain) > .text {
+    display: grid;
+    grid-area: 1 / 1 / 3 / 2;
+  }
+}

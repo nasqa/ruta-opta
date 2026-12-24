@@ -259,16 +259,21 @@
   },
   "Reactions": {
     "label": "Apoyo",
-    "count": "{count, plural, =0 {Sé la primera persona en apoyar esta entrada} one {# persona apoya esta entrada} other {# personas apoyan esta entrada}}",
+    "number": "{count, number}",
+    "count": "{count, plural, =0 {Nadie apoya esta entrada todavía} one {# persona apoya esta entrada} other {# personas apoyan esta entrada}}",
     "errors": {
       "tooFast": "Vas muy rápido. Espera un minuto e inténtalo de nuevo.",
       "failed": "No pudimos guardar tu apoyo. Inténtalo de nuevo."
     }
   },
   "Share": {
-    "heading": "Compartir esta entrada",
-    "whatsapp": "Compartir por WhatsApp",
-    "more": "Más formas de compartir"
+    "group": "Apoyar y compartir esta entrada",
+    "whatsapp": "WhatsApp",
+    "whatsappName": "Compartir por WhatsApp (se abre en otra pestaña)",
+    "share": "Compartir",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado",
+    "failed": "No se copió"
   },
   "Illustrations": {
     "title": "Ilustraciones",

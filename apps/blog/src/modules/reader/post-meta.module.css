@@ -39,9 +39,9 @@
   white-space: nowrap;
 }
 
-/* On a phone the post's own, longer dates take a line each */
+/* On a phone the names have a line of their own, and the dates the next */
 @media (max-width: 30em) {
-  .labelled {
-    flex-direction: column;
+  .labelled > :first-child {
+    flex-basis: calc(100% + var(--space-4));
   }
 }
