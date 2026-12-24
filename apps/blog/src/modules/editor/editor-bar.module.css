@@ -6,13 +6,17 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: var(--space-8);
+  min-height: calc(var(--space-8) + var(--border-width-hairline));
   padding: var(--space-2) var(--space-inset-page);
   border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);
 }
 
 .back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--color-text-primary);
   text-decoration: none;
 }
@@ -34,6 +38,14 @@
   white-space: nowrap;
 }
 
+/* The state, and beside it whether the text is saved */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 /* A small square says the state by its fill; the word beside it says it to everyone */
 .status::before {
   content: '';
@@ -53,6 +65,19 @@
 }
 
 .save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* Not saved: the words say it, and the colour makes them seen */
+.save:is([data-state='failed'], [data-state='conflict'], [data-state='signedOut'], [data-state='trashed']) {
+  color: var(--color-danger-text-low);
+}
+
+.count {
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
@@ -64,27 +89,41 @@
   margin-inline-start: auto;
 }
 
+/* One row on a phone too: the arrow alone goes back, and the state and the save are two short lines */
 @media (max-width: 48em) {
   .bar {
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-    padding-inline: var(--space-4);
+    gap: var(--space-1);
+    padding-inline: var(--space-1) var(--space-3);
+  }
+
+  .backName {
+    display: none;
+  }
+
+  .meta {
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .meta > * {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .end {
-    flex: 1 0 100%;
-    justify-content: flex-end;
-  }
-
-  .end > :first-child {
-    margin-inline-end: auto;
+    flex: none;
+    gap: var(--space-1);
   }
 }
 
 /* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
 @media (max-width: 48em), (pointer: coarse) {
   .back {
+    justify-content: center;
+    min-width: var(--control-height-lg);
     min-height: var(--control-height-lg);
-    align-content: center;
   }
 }

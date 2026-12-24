@@ -65,12 +65,43 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - A post's needs are `modules/editor/readiness.ts`, used by the screen and the server. Never ask who appears in a photo.
 - An editor-only extension may not change the schema: the picture's node view is in `editor-extensions.ts`, the node itself in `shared/rich-text`.
 
+### The writing screen
+
+- On a phone (`useCompact`, 48em) everything but the text is one row at the top, seven icons over the keyboard and labelled sheets from the bottom. A new command goes into a sheet (`sheet.tsx`, `actions-menu.tsx`), never into the row: seven at 44 px is what a 320 px screen holds. On a desktop the same `ActionsMenu` is a menu.
+- Work around the text (properties, versions, illustrations, taking a photo out) opens in one `SidePanel`: beside the sheet, over it, or from the bottom, by width.
+- What the writer sees is what the reader gets: the title is the shared `.story-title` (`app/[locale]/reading-type.css`), and `.prose` in `post-editor.module.css` repeats `modules/reader/post-body.module.css`. Change both.
+- An options list inside a sheet is not in a portal (`comboboxProps.withinPortal`): its first frame is wider than a phone, and Chrome on Android widens the page to fit it.
+- A kind of text is a name the writer chooses (Texto, Subtítulo, Cita), never a font, a size or a colour. `modules/editor/blocks.ts` lists the kinds and holds every change to them; the toolbars, the menus and the keys call it, so all of them do the same.
+- A command starts with `inText(editor)`: the focus goes back to the text in the same event (iOS opens its keyboard only then), and the command is one step of undo.
+- A toolbar's tool that would do nothing is `aria-disabled`, not `disabled`: a disabled button drops the focus. Its keys are `toolbar-keys.ts` (one tab stop, arrows, Escape to the text; Alt+F10 comes back).
+- A block is a piece of the text or an item of a list of several (`block-actions.ts`: plain functions over the document, tested in `tests/blog-blocks.test.mjs`). Moving, duplicating and deleting are one transaction each, and are said in a live region. The handle (`block-handle.tsx`) lies over the text, never in it; whatever it does also has a key and a place in the phone's text sheet.
+- What can be added is `insertable` in `blocks.ts`. The "/" list, the toolbar and the phone's sheet read it, with its icon, its hint and the other words people search it by (`Editor.blockHints`, `Editor.blockWords`).
+- Every shortcut is declared once, in `shortcuts.ts`: tooltips, menus, `aria-keyshortcuts` and the list of shortcuts read it, and `e2e/text-tools.spec.ts` presses each. The keys of a kind of text are ours (`own-keys.ts`), so they convert as the toolbar does.
+- `ActionsMenu` gives the focus back to its button before the action runs, with Mantine's `returnFocus` off: Mantine's comes 10 ms later and takes it from whatever the action opened.
+- The minutes under a text (`text-count.ts`) are worked out as the reader's are (`modules/reader`): change both.
+- Pasted HTML goes through `paste.ts` before the schema reads it: Word's paragraphs become lists, comments, deleted words, trackers and styles go. It keeps no picture of another place and fetches none; the count goes to the writer in a notice. A new source gets a sample in `e2e/paste.spec.ts`, written by hand, never a real document.
+- A picture at rest is the picture, its caption and a badge that says whether it has a description. Its fields and what can be done with it come with the choice (`photo-node.tsx`; the cover does the same). A button that opens a field carries `data-opens`, so that the press that focuses it does not take it away; the ones over the picture keep the focus where it is, because Safari gives none to a pressed button.
+- A module's `index.ts` can export the whole editor beside a menu because `package.json` declares `sideEffects`: only what a page uses reaches it (without it, the list of posts carried 200 KB of Tiptap). A file imported only for what it does when loaded, other than a stylesheet, would have to be named there.
+- What must outlive the editor ("Tu entrada está publicada") waits in a store outside it (`published-news.ts`): a Server Action that refreshes the route draws another editor when the post was born on the blank sheet or was published from its review.
+- What the screen has to say (`notices.tsx`) hangs under the bars, in sight from any line of a long post.
+- A format of the text is in one place for everybody (`shared/rich-text/extensions.ts`): the editor writes it, `validate.ts` lets it through and `post-body.tsx` draws it. Taking one out later breaks the posts that use it. `tests/blog-rich-text.test.mjs` holds how a body of the first schema is drawn, letter by letter, and `e2e/formats.spec.ts` follows each later format from the toolbar to the reader.
+- `e2e/desk-support.ts` opens a post in one call and waits for what the server stored, as an outline (`expectOutline`). The controls are tested in `e2e/text-tools.spec.ts`, a post's life in `editor.spec.ts`.
+
+### What the editor's packages cost and why they are here
+
+- `@tiptap/extension-list` 3.35.3 (MIT): the checklist. StarterKit already brought it for the other lists; it is declared because the code names it now, and nothing new is downloaded. The reader draws an item with a picture that says "Hecho" or "Pendiente", and nothing to press.
+- The highlight is a mark of ours (`shared/rich-text/extensions.ts`, 15 lines) and not `@tiptap/extension-highlight`: that one is for choosing among colours, and here there is one, the design's.
+- `@tabler/icons-react` 3.61.0 (MIT): an editor needs icons, and neither Trama nor Mantine has them. Import each by name; only the ones named reach a chunk (22 of them weigh 2.2 KB gzip), and only the desk's. It replaces text buttons, and hand-drawn SVG that someone would have to maintain.
+- Find and replace is ours (`find.ts`, about 100 lines) and not `prosemirror-search` 1.1.2 (MIT, 2.8 KB gzip): that one reads "$5.000" in the replacement as a group of a regular expression and writes ".000", takes the marks of what follows (a word that is a whole link loses it), and has no "3 de 12".
+
 ## Light and dark, no cookie
 
 - The page follows `prefers-color-scheme` until the reader picks Claro or Oscuro in the header (`ThemeSwitch`, `modules/site-shell`). The choice is the one localStorage key of the blog, `ruta-opta.theme`: only `light` or `dark`, never sent, removed on Automático. Any other storage or cookie needs the owner's yes (`docs/privacy/workbook.md`, case 4).
 - `theme-script.ts`, inline in `[locale]/layout.tsx`, is the only code that decides and stores: while the HTML parses, before first paint, it writes `data-theme` (Trama's tokens), `data-mantine-color-scheme` and `data-theme-choice` on `<html>`, and again when the system, the switch or another tab changes them. The switch and `_components/theme-provider.tsx` (Mantine's context) read those attributes. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
 - `routing.localeCookie` is `false`: next-intl would otherwise write `NEXT_LOCALE`.
 - Never style or pick a file with `prefers-color-scheme`: the page may be set against it. Use `html[data-theme='dark']`. A logo or art with a fixed ink needs a dark counterpart: the header's is a background per scheme. Check a new asset in both.
+- Styles follow `data-theme`, never a `prefers-color-scheme` media query of their own. The light/dark/automatic switch of the public header has its place in the desk too: the end of the list's bar, with the profile (`(list)/layout.tsx`), not in the writing bar.
+- A logo or art with a fixed ink needs a dark counterpart: the header picks its file with `<picture><source media="(prefers-color-scheme: dark)">`. Check a new asset in both schemes.
 
 ## Indexing
 

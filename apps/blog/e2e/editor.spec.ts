@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import es from '../messages/es.json';
+import { closePublished, fromMore } from './desk-support';
 import { address, bodyOf, countingClicks, mailsAfter, makeWriter, newVisitor, outboxMark, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, waitForMail, withDb } from './support';
 import { cleanupToken, mediaBase } from '../scripts/e2e-data.mjs';
 
@@ -90,10 +91,12 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await text.keyboard.press('Enter');
     await text.keyboard.press('ControlOrMeta+b');
     const chooser = text.waitForEvent('filechooser');
-    if (info.project.name === 'editor-phone') await writing.click(text.getByRole('button', { name: es.Editor.toolbar.photo, exact: true }));
-    else {
+    if (info.project.name === 'editor-phone') {
+      await writing.click(text.locator('[data-tool="add"]'));
+      await writing.click(text.getByRole('dialog', { name: es.Editor.tools.add }).getByRole('button', { name: es.Editor.blocks.photo }));
+    } else {
       await writing.click(text.getByRole('button', { name: es.Editor.insert.open }));
-      await writing.click(text.getByRole('option', { name: es.Editor.insert.photo }));
+      await writing.click(text.getByRole('option', { name: es.Editor.blocks.photo }));
     }
     await (await chooser).setFiles({ name: 'ladera.jpg', mimeType: 'image/jpeg', buffer: await photo() });
     const picture = body(text).locator('img[data-media-id]');
@@ -124,10 +127,13 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await text.getByRole('combobox', { name: es.Editor.details.labels }).fill(label);
     await text.keyboard.press('Enter');
     await expect(text.getByRole('button', { name: label }).first()).toBeAttached();
+    // The list of labels is still open over the next field
+    await text.keyboard.press('Escape');
     await text.getByRole('combobox', { name: es.Editor.details.territories }).click();
     await text.getByRole('option').first().click();
     await text.keyboard.press('Escape');
     if (info.project.name === 'editor-phone') await text.getByRole('dialog', { name: es.Editor.actions.properties }).getByRole('button', { name: es.Common.close }).click();
+    await body(text).locator('img[data-media-id]').click();
     await body(text).getByRole('button', { name: es.Editor.photo.useAsCover }).click();
     await expect(text.getByTestId('cover')).toBeVisible();
     await saved(text);
@@ -204,8 +210,18 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await expect(publishing.getByText(`/es/blog/${state.slug}`)).toBeVisible();
     await look(page, info, '6-publish-dialog');
     await reviewing.click(publishing.getByRole('button', { name: es.Editor.publish.confirm.publish }));
-    await page.waitForURL(`**/es/blog/${state.slug}`, { timeout: 30_000 });
+    // The same dialog says it is done and offers what comes next; the address it copies is the public one
+    const done = page.getByRole('dialog', { name: es.Editor.publish.done.title });
+    await expect(done).toBeVisible({ timeout: 30_000 });
     expect(reviewing.count()).toBeLessThanOrEqual(3);
+    await expect(done.getByText(es.Editor.publish.done.text)).toBeFocused();
+    await look(page, info, '6-published');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await done.getByRole('button', { name: es.Editor.publish.done.copy }).click();
+    await expect(done.getByText(es.Editor.publish.done.copied)).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(page.url()).origin}/es/blog/${state.slug}`);
+    await done.getByRole('link', { name: es.Editor.publish.done.view }).click();
+    await page.waitForURL(`**/es/blog/${state.slug}`);
     await expect(page.getByText(later)).toHaveCount(0);
     expect(mailsAfter(writer, mark).every((mail) => !mail.text.includes(state.slug ?? ''))).toBe(true);
     // Published: the public copies exist now, next to the private variants
@@ -324,7 +340,8 @@ test.describe('writing, publishing and unpublishing a post', () => {
 
     await primaryOf(page).click();
     await page.getByRole('dialog', { name: es.Editor.publish.titles.republish }).getByRole('button', { name: es.Editor.publish.confirm.republish }).click();
-    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive, { timeout: 30_000 });
+    await closePublished(page);
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
     await visitor.page.reload();
     // The summary is the text's first sentences here, so it says it too
     await expect(own(edited).last()).toBeVisible();
@@ -339,8 +356,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     });
 
     // Unpublish: a 404 on the address, and gone from the lists, the author page and the feed
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
-    await page.getByRole('button', { name: es.Editor.actions.unpublish, exact: true }).click();
+    await fromMore(page, es.Editor.actions.unpublish);
     await page.getByRole('dialog', { name: es.Editor.unpublishDialog.title }).getByRole('button', { name: es.Editor.unpublishDialog.confirm }).click();
     await expect(page.locator('header').getByText(es.Editor.status.unpublished, { exact: true })).toBeVisible({ timeout: 30_000 });
     await look(page, info, '7-unpublished');
@@ -393,7 +409,8 @@ test.describe('writing, publishing and unpublishing a post', () => {
     // An editor reviews it (what the illustrations flow does on its own screen): the same click now publishes, at the same address
     await withDb((db) => db.query('update generations set reviewed_at = now(), reviewed_by_id = (select id from users where email = $1) where id = $2', [chief, generationId]));
     await dialog.getByRole('button', { name: es.Editor.publish.confirm.publish }).click();
-    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive, { timeout: 30_000 });
+    await closePublished(page);
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
     await withDb(async (db) => expect((await db.query('select status, slug from posts where id = $1', [postId])).rows[0]).toEqual({ status: 'published', slug }));
   });
 
@@ -415,7 +432,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     }
     await serveMedia(page.context(), origin);
     await signIn(page, chief, `/es/blog/escritorio/${postId}`);
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+    await fromMore(page, es.Editor.withdraw.title);
     await page.getByRole('button', { name: es.Editor.withdraw.openLabel.replace('{alt}', alt) }).click();
     const drawer = page.getByRole('dialog', { name: es.Editor.withdraw.dialogTitle });
     await drawer.getByRole('radio', { name: es.Editor.withdraw.reason.other }).check();
@@ -454,7 +471,8 @@ test.describe('writing, publishing and unpublishing a post', () => {
     // Publishing it again writes a revision without the picture
     await primaryOf(page).click();
     await page.getByRole('dialog', { name: es.Editor.publish.titles.republish }).getByRole('button', { name: es.Editor.publish.confirm.republish }).click();
-    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive, { timeout: 30_000 });
+    await closePublished(page);
+    await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
     await visitor.page.reload();
     await expect(visitor.page.getByRole('main').getByRole('img', { name: alt })).toHaveCount(0);
     await visitor.context.close();
@@ -471,7 +489,7 @@ test.describe('the illustrations panel on the editor screen', () => {
       db.query(`insert into posts (id, title, summary, created_by_id) values ($1, 'A path through the coffee hills', 'How a family learns the route by walking it together.', $2)`, [postId, userId]),
     );
     await signIn(page, writer, `/es/blog/escritorio/${postId}`);
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+    await fromMore(page, es.Editor.actions.illustrations);
     const cover = page.getByRole('region', { name: es.Illustrations.purposes.cover.title });
     await cover.getByRole('button', { name: es.Illustrations.purposes.cover.request }).click();
     await expect(page.getByRole('img', { name: /^Propuesta \d$/ })).toHaveCount(3, { timeout: 30_000 });
@@ -480,7 +498,7 @@ test.describe('the illustrations panel on the editor screen', () => {
     await card.getByRole('button', { name: es.Illustrations.actions.choose }).click();
     await expect(page.getByRole('status').filter({ hasText: es.Illustrations.notices.chosen })).toBeVisible();
     // Choosing moves the post's own timestamp, which the editor's autosave uses as its version: the writer goes on typing and the save must be accepted
-    if (info.project.name === 'editor-phone') await page.getByRole('dialog', { name: es.Editor.actions.properties }).getByRole('button', { name: es.Common.close }).click();
+    if (info.project.name === 'editor-phone') await page.getByRole('dialog', { name: es.Editor.actions.illustrations }).getByRole('button', { name: es.Common.close }).click();
     await body(page).click();
     await page.keyboard.type('Un párrafo escrito después de elegir la portada.');
     await saved(page);

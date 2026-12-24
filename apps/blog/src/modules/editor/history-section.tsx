@@ -1,8 +1,8 @@
 'use client';
 
-import { Button, Skeleton } from '@mantine/core';
+import { Skeleton } from '@mantine/core';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { listVersions, readVersion, restoreVersion } from './actions';
 import { CompareDialog } from './compare-dialog';
 import type { RevisionItem, VersionText } from './dto';
@@ -15,24 +15,34 @@ type Props = {
   onRestored: () => void;
 };
 
+// The versions of a post, read when the panel opens: each is compared with what is there now before anything is restored
 export const HistorySection = ({ postId, settle, onRestored }: Props) => {
   const t = useTranslations('Editor.history');
   const errors = useTranslations('Editor.errors');
   const format = useFormatter();
-  const [revisions, setRevisions] = useState<RevisionItem[] | 'loading' | null>(null);
+  const [revisions, setRevisions] = useState<RevisionItem[] | null>(null);
   const [chosen, setChosen] = useState<{ id: string; revision: VersionText; current: VersionText } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const load = async () => {
-    setProblem(null);
-    setRevisions('loading');
+  // Once, when the panel opens: what is typed is saved first, so it is in the list
+  const read = useEffectEvent(async () => {
     await settle();
-    const result = await listVersions({ id: postId }).catch(() => null);
-    if (result?.status === 'ok') return setRevisions(result.revisions);
-    setRevisions(null);
-    setProblem(errors(result?.error ?? 'unavailable'));
-  };
+
+    return listVersions({ id: postId }).catch(() => null);
+  });
+  useEffect(() => {
+    let current = true;
+    void read().then((result) => {
+      if (!current) return;
+      if (result?.status === 'ok') setRevisions(result.revisions);
+      else setProblem(errors(result?.error ?? 'unavailable'));
+    });
+
+    return () => {
+      current = false;
+    };
+  }, [errors]);
   const open = async (id: string) => {
     setProblem(null);
     const result = await readVersion({ id: postId, revisionId: id }).catch(() => null);
@@ -49,18 +59,10 @@ export const HistorySection = ({ postId, settle, onRestored }: Props) => {
   };
 
   return (
-    <section className={styles.section} aria-labelledby="history-title">
-      <h2 id="history-title" className="t-title">
-        {t('title')}
-      </h2>
-      {revisions === null && (
-        <Button type="button" size="sm" variant="default" onClick={() => void load()}>
-          {t('show')}
-        </Button>
-      )}
-      {revisions === 'loading' && <Skeleton height="var(--space-8)" />}
-      {Array.isArray(revisions) && revisions.length === 0 && <p className="t-body-sm">{t('empty')}</p>}
-      {Array.isArray(revisions) && revisions.length > 0 && (
+    <div className={styles.panel}>
+      {revisions === null && !problem && <Skeleton height="var(--space-8)" />}
+      {revisions?.length === 0 && <p className="t-body-sm">{t('empty')}</p>}
+      {revisions && revisions.length > 0 && (
         <ul className={styles.list}>
           {revisions.map(({ id, kind, at, by }) => (
             <li key={id}>
@@ -85,6 +87,6 @@ export const HistorySection = ({ postId, settle, onRestored }: Props) => {
         onClose={() => setChosen(null)}
         sides={chosen && [{ name: t('this'), text: chosen.revision, action: { label: t('restore'), onClick: () => void restore(chosen.id) } }, { name: t('current'), text: chosen.current }]}
       />
-    </section>
+    </div>
   );
 };

@@ -11,7 +11,8 @@
 }
 
 .body > *,
-.body li > * {
+.body li > *,
+.body [data-callout] > * {
   margin: 0;
 }
 
@@ -51,6 +52,16 @@
   outline-offset: var(--focus-offset);
 }
 
+.body mark {
+  background: var(--color-warning-el-active);
+  color: var(--color-text-primary);
+}
+
+/* A link stays the colour of a link */
+.body a mark {
+  color: inherit;
+}
+
 .body blockquote {
   display: grid;
   gap: var(--space-3);
@@ -59,11 +70,61 @@
   color: var(--color-text-secondary);
 }
 
+.body [data-callout] {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-accent-line);
+  border-radius: var(--shape-container);
+  background: var(--color-accent-bg-subtle);
+}
+
 .body ul,
 .body ol {
   display: grid;
   gap: var(--space-2);
   padding-inline-start: var(--space-5);
+}
+
+.body .tasks {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.tasks > li {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.box {
+  width: var(--space-5);
+  /* As tall as a line of the text, so the box is in the middle of the first one */
+  height: calc(var(--text-body-lg-font-size) * var(--text-body-lg-line-height));
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.box[data-done] {
+  stroke: var(--color-surface-canvas);
+  stroke-width: 2;
+}
+
+.box[data-done] rect {
+  fill: var(--color-accent-text);
+}
+
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.task > * {
+  margin: 0;
 }
 
 .body hr {

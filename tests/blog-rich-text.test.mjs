@@ -7,6 +7,10 @@ const blog = join(import.meta.dirname, '../apps/blog');
 const { parseRichText } = await import(join(blog, 'src/shared/rich-text/validate.ts'));
 const { isAllowedImageSrc, isAllowedLinkHref } = await import(join(blog, 'src/shared/rich-text/uri.ts'));
 
+const { richTextExtensions } = await import(join(blog, 'src/shared/rich-text/extensions.ts'));
+const { renderToHTMLString } = await import(join(blog, '../../node_modules/@tiptap/static-renderer/dist/pm/html-string/index.js'));
+const draw = (content) => renderToHTMLString({ extensions: richTextExtensions, content });
+
 const text = (value, ...marks) => ({ type: 'text', text: value, ...(marks.length > 0 && { marks }) });
 const paragraph = (...content) => ({ type: 'paragraph', content });
 const doc = (...content) => ({ type: 'doc', content });
@@ -35,6 +39,55 @@ test('a document of the schema passes and comes back as it was', () => {
   assert.deepEqual(result.doc, body);
 });
 
+// A post is stored once and drawn for years: what the schema makes of a body written before a format was added must stay letter by letter
+test('a body of the first schema is drawn as it always was', () => {
+  const body = doc(
+    { type: 'heading', attrs: { level: 2 }, content: [text('Title')] },
+    paragraph(text('Hello '), text('world', { type: 'bold' }), text(' and '), text('more', { type: 'italic' }), { type: 'hardBreak' }, text('here')),
+    { type: 'blockquote', content: [paragraph(text('quoted'))] },
+    { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph(text('one')), { type: 'orderedList', attrs: { start: 3 }, content: [{ type: 'listItem', content: [paragraph(text('two'))] }] }] }] },
+    { type: 'horizontalRule' },
+  );
+  assert.equal(
+    draw(body),
+    '<h2>Title</h2><p>Hello <strong>world</strong> and <em>more</em><br/>here</p><blockquote><p>quoted</p></blockquote><ul><li><p>one</p><ol start="3"><li><p>two</p></li></ol></li></ul><hr/>',
+  );
+});
+
+test('struck text is said to no longer hold, not only drawn with a line', () => {
+  const body = doc(paragraph(text('Son '), text('tres', { type: 'strike' }), text(' cuatro')));
+  assert.ok(parseRichText(body).ok);
+  assert.equal(draw(body), '<p>Son <s>tres</s> cuatro</p>');
+  refused(doc(paragraph(text('x', { type: 'strike', attrs: { color: 'red' } }))), /unknown attribute on mark "strike"/);
+});
+
+test('highlighted text has one colour, so it carries nothing', () => {
+  const body = doc(paragraph(text('Son '), text('tres', { type: 'bold' }, { type: 'highlight' })));
+  assert.ok(parseRichText(body).ok);
+  assert.match(draw(body), /<mark>.*tres.*<\/mark>/);
+  refused(doc(paragraph(text('x', { type: 'highlight', attrs: { color: 'red' } }))), /unknown attribute on mark "highlight"/);
+});
+
+test('a callout is a note of paragraphs and lists, and nothing larger', () => {
+  const callout = (...content) => ({ type: 'callout', content });
+  const list = { type: 'bulletList', content: [{ type: 'listItem', content: [paragraph(text('one'))] }] };
+  assert.ok(parseRichText(doc(callout(paragraph(text('x')), list))).ok);
+  assert.equal(draw(doc(callout(paragraph(text('x'))))), '<div data-callout="" role="note"><p>x</p></div>');
+  refused(doc(callout()));
+  refused(doc(callout({ type: 'heading', attrs: { level: 2 }, content: [text('x')] })));
+  refused(doc(callout(callout(paragraph(text('x'))))));
+  refused(doc({ ...callout(paragraph(text('x'))), attrs: { color: 'red' } }), /unknown attribute on node "callout"/);
+});
+
+test('an item of a checklist is done or not, and nothing else', () => {
+  const task = (checked, ...content) => ({ type: 'taskItem', attrs: { checked }, content });
+  const list = (...content) => ({ type: 'taskList', content });
+  assert.ok(parseRichText(doc(list(task(true, paragraph(text('x'))), task(false, paragraph(text('y')), list(task(false, paragraph(text('z')))))))).ok);
+  refused(doc(list(task('yes', paragraph(text('x'))))), /neither true nor false/);
+  refused(doc(list({ type: 'listItem', content: [paragraph(text('x'))] })));
+  refused(doc({ type: 'bulletList', content: [task(true, paragraph(text('x')))] }));
+});
+
 test('what the editor serializes for a link (target, rel and class declared) passes', () => {
   assert.ok(parseRichText(doc(paragraph(text('x', link('https://example.org', { target: null, rel: 'noopener noreferrer', class: null }))))).ok);
 });
@@ -43,7 +96,6 @@ test('an unknown node, mark or attribute is refused, never repaired', () => {
   refused(doc({ type: 'iframe', attrs: { src: 'https://example.org' } }), /unknown node "iframe"/);
   refused(doc({ type: 'codeBlock', content: [text('x')] }), /unknown node "codeBlock"/);
   refused(doc(paragraph(text('x', { type: 'underline' }))), /unknown mark "underline"/);
-  refused(doc(paragraph(text('x', { type: 'strike' }))), /unknown mark "strike"/);
   refused(doc({ type: 'paragraph', attrs: { onclick: 'x' }, content: [text('x')] }), /unknown attribute on node "paragraph"/);
   refused(doc(paragraph(text('x', { type: 'bold', attrs: { style: 'x' } }))), /unknown attribute on mark "bold"/);
   refused(doc({ ...paragraph(text('x')), html: '<b>x</b>' }), /not an object/);

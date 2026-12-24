@@ -9,6 +9,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .search {
@@ -55,7 +56,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1.2fr) auto;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1.5fr) var(--space-8) auto;
   align-items: center;
   gap: var(--space-4);
   padding-block: var(--space-3);
@@ -90,6 +91,23 @@
 
 .restore {
   grid-column: -2;
+}
+
+/* Three columns of the row; on a phone, one line under the title */
+.state {
+  display: contents;
+}
+
+.thumbnail {
+  grid-column: 5;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--shape-item);
+  object-fit: cover;
+}
+
+.more {
+  grid-column: 6;
 }
 
 /* A small square says the state by its fill; the word beside it says it to everyone */
@@ -160,21 +178,84 @@
 }
 
 @media (max-width: 48em) {
+  .search {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  /* One row, whatever the counts: it scrolls under the thumb */
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    flex: none;
+  }
+
+  /* Where the thumb is, on every length of the list */
+  .write {
+    position: fixed;
+    inset-block-end: var(--space-5);
+    inset-inline-end: var(--space-inset-page);
+    z-index: var(--mantine-z-index-app);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .toast {
+    inset-block-end: calc(var(--space-5) + var(--control-height-lg) + var(--space-3));
+  }
+
   .row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) var(--space-8) auto;
     gap: var(--space-1) var(--space-3);
+    padding-block: var(--space-2);
   }
 
-  .what {
-    grid-column: 1 / -1;
-  }
-
-  .author {
-    grid-column: 1 / -1;
-  }
-
-  .row time {
+  .what,
+  .state {
     grid-column: 1;
+  }
+
+  /* No cover: the title takes its place */
+  .row:not(:has(.thumbnail)) .what,
+  .row:not(:has(.thumbnail)) .state {
+    grid-column: 1 / 3;
+  }
+
+  .state {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .status,
+  .state time {
+    flex: none;
+  }
+
+  .label {
+    display: none;
+  }
+
+  .lines {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .thumbnail {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .more {
+    grid-column: 3;
+    grid-row: 1 / 3;
   }
 }
 

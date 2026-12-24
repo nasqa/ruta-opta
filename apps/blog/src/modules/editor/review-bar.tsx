@@ -1,19 +1,25 @@
 'use client';
 
-import { Button, Modal, Textarea } from '@mantine/core';
+import { Button, Textarea } from '@mantine/core';
+import { IconArrowBackUp, IconPencil } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { returnPost } from './actions';
+import { ActionsMenu } from './actions-menu';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { StepResult } from './dto';
-import styles from './editor-bar.module.css';
+import { EditorBar } from './editor-bar';
 import { PublishDialog } from './publish-dialog';
+import { announcePublished } from './published-news';
 import type { Missing } from './readiness';
+import { Sheet } from './sheet';
+import { useCompact } from './use-compact';
 
 type Props = {
   postId: string;
   revisionId: string;
+  title: string;
   everPublished: boolean;
   publishAction: (input: unknown) => Promise<StepResult>;
   // `live` has `slug-placeholder` where the post's slug goes, known only once it is published
@@ -22,9 +28,11 @@ type Props = {
 
 const ready = () => Promise.resolve(true);
 
-// The bar over a submitted text: publish exactly what is on the screen, or send it back with a note
-export const ReviewBar = ({ postId, revisionId, everPublished, publishAction, links }: Props) => {
+// The bar over a submitted text: publish exactly what is on the screen, or send it back with a note. Once published there is nothing to review, the route draws the editor
+// in its place, and that one gives the news
+export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAction, links }: Props) => {
   const t = useTranslations('Editor');
+  const compact = useCompact();
   const [open, setOpen] = useState<'publish' | 'return' | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,25 +58,39 @@ export const ReviewBar = ({ postId, revisionId, everPublished, publishAction, li
   };
 
   return (
-    <header className={styles.bar}>
-      <a className={`${styles.back} t-label`} href={links.desk}>
-        {t('actions.back')}
-      </a>
-      <span className={`${styles.status} t-body-sm`} data-status="in_review">
-        {t('status.in_review')}
-      </span>
-      <span className={styles.end}>
-        <Button component="a" href={links.edit} variant="subtle">
-          {t('review.edit')}
-        </Button>
-        <Button type="button" variant="default" onClick={() => setOpen('return')}>
-          {t('review.return')}
-        </Button>
-        <Button type="button" onClick={() => setOpen('publish')}>
-          {t('actions.publish')}
-        </Button>
-      </span>
-      <Modal opened={open === 'return'} onClose={close} title={t('review.returnTitle')} centered>
+    <>
+      <EditorBar
+        back={links.desk}
+        status="in_review"
+        actions={
+          <>
+            {compact ? (
+              <ActionsMenu
+                name={t('actions.more')}
+                groups={[
+                  [
+                    { id: 'edit', icon: IconPencil, label: t('review.edit'), run: () => window.location.assign(links.edit) },
+                    { id: 'return', icon: IconArrowBackUp, label: t('review.return'), run: () => setOpen('return') },
+                  ],
+                ]}
+              />
+            ) : (
+              <>
+                <Button component="a" href={links.edit} variant="subtle">
+                  {t('review.edit')}
+                </Button>
+                <Button type="button" variant="default" onClick={() => setOpen('return')}>
+                  {t('review.return')}
+                </Button>
+              </>
+            )}
+            <Button type="button" onClick={() => setOpen('publish')}>
+              {t('actions.publish')}
+            </Button>
+          </>
+        }
+      />
+      <Sheet opened={open === 'return'} onClose={close} title={t('review.returnTitle')}>
         <form className={dialog.body} onSubmit={sendBack}>
           <Textarea label={t('review.note')} autosize minRows={3} maxLength={limits.note} value={note} onChange={(event) => setNote(event.currentTarget.value)} data-autofocus required withAsterisk={false} />
           {problem && (
@@ -82,7 +104,7 @@ export const ReviewBar = ({ postId, revisionId, everPublished, publishAction, li
             </Button>
           </div>
         </form>
-      </Modal>
+      </Sheet>
       <PublishDialog
         opened={open === 'publish'}
         onClose={close}
@@ -93,8 +115,8 @@ export const ReviewBar = ({ postId, revisionId, everPublished, publishAction, li
         busy={busy}
         error={problem}
         settled={ready}
-        onConfirm={() => void run(publishAction({ id: postId, revisionId }), ({ slug }) => window.location.assign(slug ? links.live.replace('slug-placeholder', slug) : links.desk))}
+        onConfirm={() => void run(publishAction({ id: postId, revisionId }), ({ slug }) => slug && announcePublished(postId, title, links.live, slug))}
       />
-    </header>
+    </>
   );
 };

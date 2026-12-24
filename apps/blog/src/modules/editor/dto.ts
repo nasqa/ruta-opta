@@ -10,7 +10,19 @@ export type TermOption = { id: string; name: string };
 export type AuthorOption = { id: string; handle: string; name: string };
 export type TaxonomyOptions = { labels: TermOption[]; territories: TermOption[]; authors: AuthorOption[] };
 
-export type DeskItem = { id: string; title: string; status: PostStatus; label: string | null; bylines: string[]; updatedAt: string; canTrash: boolean };
+// `thumbnail` is the cover's smallest variant at the desk's private address; `updatedAt` is the version an action on the post answers for
+export type DeskItem = {
+  id: string;
+  title: string;
+  status: PostStatus;
+  slug: string | null;
+  label: string | null;
+  bylines: string[];
+  updatedAt: string;
+  thumbnail: string | null;
+  canUnpublish: boolean;
+  canTrash: boolean;
+};
 export type TrashItem = { id: string; title: string; deletedAt: string };
 
 // An image as the editor needs to show it: the desk's private address of its widest variant, never a public one

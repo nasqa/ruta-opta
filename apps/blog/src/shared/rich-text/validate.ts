@@ -31,6 +31,7 @@ const attributeProblem = (kind: 'node' | 'mark', name: string, attrs: Record<str
     return isTextOrNull(attrs.alt, 1000) && isTextOrNull(attrs.caption, 1000) && isTextOrNull(attrs.title, 1000) && isDimension(attrs.width) && isDimension(attrs.height) ? null : 'image attributes';
   }
   if (kind === 'node' && name === 'orderedList') return attrs.start === undefined || Number.isInteger(attrs.start) ? null : 'list start';
+  if (kind === 'node' && name === 'taskItem') return attrs.checked === undefined || typeof attrs.checked === 'boolean' ? null : 'a checked that is neither true nor false';
   if (kind === 'mark' && name === 'link') {
     if (!isAllowedLinkHref(attrs.href)) return 'link href is not https:, mailto: or tel:';
     const { target, rel, class: className, title } = attrs;

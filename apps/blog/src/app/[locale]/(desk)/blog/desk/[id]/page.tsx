@@ -39,7 +39,7 @@ const PostContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/d
     return (
       <>
         <NextIntlClientProvider messages={{ Editor }}>
-          <ReviewBar postId={id} revisionId={submitted.revisionId} everPublished={submitted.publishedAt !== null} publishAction={publishReviewedPost} links={{ desk: links.desk, edit: `${links.self}?editar=1`, live: links.live }} />
+          <ReviewBar postId={id} revisionId={submitted.revisionId} title={submitted.title} everPublished={submitted.publishedAt !== null} publishAction={publishReviewedPost} links={{ desk: links.desk, edit: `${links.self}?editar=1`, live: links.live }} />
         </NextIntlClientProvider>
         <VersionView version={submitted} />
       </>

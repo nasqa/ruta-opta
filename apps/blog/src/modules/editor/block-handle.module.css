@@ -1,0 +1,43 @@
+/* In the margin of the sheet, which is as wide as its two buttons. block-handle.tsx writes the height it sits at */
+.handle {
+  position: absolute;
+  inset-inline-end: 100%;
+  display: flex;
+  padding-inline-end: var(--space-1);
+}
+
+.handle[hidden] {
+  display: none;
+}
+
+.handle button {
+  color: var(--color-text-secondary);
+}
+
+.grip {
+  cursor: grab;
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+/* Where the block will land */
+.line {
+  position: absolute;
+  inset-inline: 0;
+  height: var(--border-width-state);
+  background: var(--color-action-solid);
+  pointer-events: none;
+}
+
+.line[hidden] {
+  display: none;
+}
+
+/* A finger needs the whole margin for one button: "+" is in the toolbar too */
+@media (pointer: coarse) {
+  .add {
+    display: none;
+  }
+}

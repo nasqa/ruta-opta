@@ -30,7 +30,7 @@ const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale
         <PostTable
           items={items ?? []}
           trash={trash}
-          links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder') }}
+          links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder'), live: paths.post(locale, 'slug-placeholder') }}
           justTrashed={undo.success && trash.some((item) => item.id === undo.data) ? undo.data : null}
         />
       </NextIntlClientProvider>

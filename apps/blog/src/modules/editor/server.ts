@@ -8,7 +8,7 @@ import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
 import { newId } from '@/shared/db/ids';
 import { authors, mediaAssets, postRevisions, posts, termTranslations, terms } from '@/shared/db/schema';
-import { canonicalVariant, previewFile } from '@/shared/media-variants';
+import { canonicalVariant, type MediaVariant, previewFile, smallestVariant } from '@/shared/media-variants';
 import { paths } from '@/shared/paths';
 import { imageNodes, mediaIdsOf } from './body-images';
 import { withdrawReasons } from './constants';
@@ -35,13 +35,31 @@ const mine = (actor: Actor) =>
     ? sql`(${posts.createdById} = ${actor.userId} or ${posts.draftTaxonomy}->'authorIds' @> ${JSON.stringify([actor.authorId])}::jsonb)`
     : eq(posts.createdById, actor.userId);
 
+const thumbnailOf = (postId: string, mediaId: string | null, variants: readonly MediaVariant[]) => {
+  const smallest = smallestVariant(variants);
+
+  return mediaId && smallest ? paths.deskMedia(routing.defaultLocale, postId, previewFile(mediaId, smallest)) : null;
+};
+
 // The posts this person works with, newest change first: every one for editors and admins, their own for a contributor
 export const listDesk = async (): Promise<DeskItem[] | null> => {
   const actor = await getActor();
   if (!actor || !can(actor, 'post:create')) return null;
   const rows = await db()
-    .select({ id: posts.id, title: posts.title, status: posts.status, updatedAt: posts.updatedAt, createdById: posts.createdById, taxonomy: posts.draftTaxonomy })
+    .select({
+      id: posts.id,
+      title: posts.title,
+      status: posts.status,
+      slug: posts.slug,
+      updatedAt: posts.updatedAt,
+      createdById: posts.createdById,
+      taxonomy: posts.draftTaxonomy,
+      coverId: mediaAssets.id,
+      variants: mediaAssets.variants,
+    })
     .from(posts)
+    // Only an upload has a private address on the desk
+    .leftJoin(mediaAssets, and(eq(mediaAssets.id, posts.coverMediaId), eq(mediaAssets.kind, 'upload'), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
     .where(and(isNull(posts.deletedAt), isEditorial(actor) ? undefined : mine(actor)))
     .orderBy(desc(posts.updatedAt))
     .limit(listLimit);
@@ -53,8 +71,10 @@ export const listDesk = async (): Promise<DeskItem[] | null> => {
   ]);
   const nameOf = new Map([...names, ...labels].map((row) => [row.id, row.name]));
 
-  return rows.map(({ taxonomy, createdById, updatedAt, ...row }) => ({
+  return rows.map(({ taxonomy, createdById, updatedAt, coverId, variants, ...row }) => ({
     ...row,
+    thumbnail: thumbnailOf(row.id, coverId, variants ?? []),
+    canUnpublish: can(actor, 'post:unpublish') && row.status === 'published',
     updatedAt: updatedAt.toISOString(),
     label: nameOf.get(taxonomy.primaryTopicId ?? '') ?? null,
     bylines: taxonomy.authorIds.flatMap((id) => nameOf.get(id) ?? []),

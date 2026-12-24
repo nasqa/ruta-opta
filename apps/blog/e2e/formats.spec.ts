@@ -1,0 +1,140 @@
+import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
+import es from '../messages/es.json';
+import { caretAfter, expectOutline, openPost, paragraph } from './desk-support';
+import { bodyOf, wcagViolations } from './support';
+
+// The formats that came after the first ones: each is made with the toolbar a writer has at hand, read back from the database (so it passed the server's validator), and
+// looked at as a reader gets it
+const compact = (info: TestInfo) => info.project.name !== 'editor-desktop';
+
+// A tool by its name: in the bar where there is room, in the phone's sheet of styles
+const useTool = async (page: Page, info: TestInfo, name: string) => {
+  if (!compact(info)) return page.getByRole('toolbar').getByRole('button', { name, exact: true }).click();
+  await page.locator('[data-tool="style"]').click();
+  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+};
+// A kind of text, from the picker of the bar or the phone's sheet of styles
+const useStyle = async (page: Page, info: TestInfo, name: string) => {
+  await page.locator('[data-tool="style"]').click();
+  await (compact(info) ? page.getByRole('dialog').getByRole('button', { name, exact: true }) : page.getByRole('menuitemradio', { name })).first().click();
+  await expect(page.getByRole('dialog').or(page.getByRole('menu'))).toHaveCount(0);
+};
+const selectWord = async (page: Page, word: string) => {
+  const box = await bodyOf(page).evaluate((body, wanted) => {
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(wanted) ?? -1;
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + wanted.length);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      return true;
+    }
+    return false;
+  }, word);
+  expect(box).toBe(true);
+};
+// The reader's own renderer, on the private preview of the post, in light and in dark
+const asReader = async (page: Page, id: string, check: (text: Locator) => Promise<void>) => {
+  await page.goto(`/es/blog/escritorio/${id}/vista-previa`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await check(page.getByRole('main'));
+  for (const colorScheme of ['light', 'dark'] as const) {
+    // Loaded again: a button half way from one colour to the other is neither
+    await page.emulateMedia({ colorScheme });
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect((await wcagViolations(page)).map(({ id: rule, nodes }) => [rule, nodes.map((node) => node.target.join(' '))]), colorScheme).toEqual([]);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+};
+
+test('struck text', async ({ page, baseURL }, info) => {
+  const { id, title } = await openPost(page, info, baseURL, 'tachado', [paragraph('Son tres cuatro veredas')]);
+  await caretAfter(page, 'veredas');
+  await selectWord(page, 'tres');
+  await useTool(page, info, es.Editor.tools.strike);
+  await expectOutline(title, ['Son <strike>tres</strike> cuatro veredas']);
+  await caretAfter(page, 'veredas');
+  await page.keyboard.type(' y ~~dos~~');
+  await expectOutline(title, ['Son <strike>tres</strike> cuatro veredas y <strike>dos</strike>']);
+  await asReader(page, id, async (text) => {
+    await expect(text.locator('s')).toHaveText(['tres', 'dos']);
+  });
+});
+
+test('highlighted text', async ({ page, baseURL }, info) => {
+  const link = { type: 'text', text: 'un enlace', marks: [{ type: 'link', attrs: { href: 'https://example.org/' } }] };
+  const { id, title } = await openPost(page, info, baseURL, 'resaltado', [paragraph('Son tres veredas'), { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Una cita con ' }, link] }] }]);
+  await caretAfter(page, 'veredas');
+  await selectWord(page, 'tres');
+  await useTool(page, info, es.Editor.tools.highlight);
+  await selectWord(page, 'enlace');
+  await useTool(page, info, es.Editor.tools.highlight);
+  await expect.poll(async () => bodyOf(page).locator('mark').allTextContents()).toEqual(['tres', 'enlace']);
+  await caretAfter(page, 'veredas');
+  await page.keyboard.type(' y ==dos==');
+  await expect.poll(async () => bodyOf(page).locator('mark').allTextContents()).toEqual(['tres', 'dos', 'enlace']);
+  await caretAfter(page, 'veredas');
+  await selectWord(page, 'dos');
+  await useTool(page, info, es.Editor.tools.highlight);
+  await expectOutline(title, ['Son <highlight>tres</highlight> veredas y dos', 'quote(Una cita con <link>un </link><highlight><link>enlace</link></highlight>)']);
+  await asReader(page, id, async (text) => {
+    await expect(text.locator('mark')).toHaveText(['tres', 'enlace']);
+  });
+});
+
+test('a callout holds paragraphs and lists, and is left with Enter on an empty line', async ({ page, baseURL }, info) => {
+  const { id, title } = await openPost(page, info, baseURL, 'recuadro', [paragraph('Antes'), paragraph('Trae agua.'), paragraph('Después')]);
+  await caretAfter(page, 'Trae agua.');
+  await useStyle(page, info, es.Editor.blocks.callout);
+  await expectOutline(title, ['Antes', 'callout(Trae agua.)', 'Después']);
+  await caretAfter(page, 'Trae agua.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Y botas');
+  await useStyle(page, info, es.Editor.blocks.bullets);
+  await expectOutline(title, ['Antes', 'callout(Trae agua., ul(Y botas))', 'Después']);
+  // Out of the list, and then out of the callout
+  for (const times of [1, 2]) await page.keyboard.press('Enter', { delay: times });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Fuera');
+  await expectOutline(title, ['Antes', 'callout(Trae agua., ul(Y botas))', 'Fuera', 'Después']);
+  // A heading does not fit in it: the line leaves
+  await caretAfter(page, 'Y botas');
+  await useStyle(page, info, es.Editor.blocks.h2);
+  await expectOutline(title, ['Antes', 'callout(Trae agua.)', 'h2 Y botas', 'Fuera', 'Después']);
+  await asReader(page, id, async (text) => {
+    await expect(text.getByRole('note')).toHaveText('Trae agua.');
+  });
+});
+
+test('a checklist: ticked while it is written, read as done or not done, and never ticked by a reader', async ({ page, baseURL }, info) => {
+  const bullets = { type: 'bulletList', content: ['Botas', 'Agua', 'Pan'].map((words) => ({ type: 'listItem', content: [paragraph(words)] })) };
+  const { id, title } = await openPost(page, info, baseURL, 'tareas', [bullets, paragraph('Después')]);
+  // The whole list becomes the other kind, whichever item the caret is in
+  await caretAfter(page, 'Agua');
+  await useStyle(page, info, es.Editor.blocks.tasks);
+  await expectOutline(title, ['tasks(☐ Botas, ☐ Agua, ☐ Pan)', 'Después']);
+  await bodyOf(page).getByRole('checkbox', { name: 'Agua' }).click();
+  await expect(bodyOf(page).getByRole('checkbox', { name: 'Agua' })).toBeChecked();
+  await expectOutline(title, ['tasks(☐ Botas, ☑ Agua, ☐ Pan)', 'Después']);
+  await caretAfter(page, 'Pan');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Panela');
+  if (!compact(info)) await page.keyboard.press('Tab');
+  else await useTool(page, info, es.Editor.tools.indent);
+  await expectOutline(title, ['tasks(☐ Botas, ☑ Agua, ☐ Pan tasks(☐ Panela))', 'Después']);
+  if (info.project.name === 'iphone') {
+    const target = await bodyOf(page).locator('label').first().boundingBox();
+    expect(Math.min(target?.width ?? 0, target?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  await asReader(page, id, async (text) => {
+    await expect(text.getByRole('checkbox')).toHaveCount(0);
+    await expect(text.getByRole('list').first().getByRole('listitem')).toHaveCount(4);
+    await expect(text.getByRole('listitem').filter({ hasText: 'Agua' }).getByRole('img')).toHaveAccessibleName(es.Post.task.done);
+    await expect(text.getByRole('listitem').filter({ hasText: 'Botas' }).getByRole('img')).toHaveAccessibleName(es.Post.task.pending);
+  });
+});

@@ -1,0 +1,39 @@
+.groups {
+  columns: 2;
+  column-gap: var(--space-6);
+}
+
+.groups > section {
+  break-inside: avoid;
+  margin-block-end: var(--space-5);
+}
+
+.groups h3 {
+  margin-block: 0 var(--space-2);
+}
+
+.list {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.row dd {
+  margin: 0;
+}
+
+.hint {
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 48em) {
+  .groups {
+    columns: 1;
+  }
+}

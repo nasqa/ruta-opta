@@ -31,7 +31,11 @@
     "related": "Sigue leyendo",
     "read": "Leer la entrada",
     "minutes": "{minutes, number} min de lectura",
-    "minutesSpoken": "{minutes, plural, one {# minuto} other {# minutos}} de lectura"
+    "minutesSpoken": "{minutes, plural, one {# minuto} other {# minutos}} de lectura",
+    "task": {
+      "done": "Hecho",
+      "pending": "Pendiente"
+    }
   },
   "Author": {
     "overline": "Autoría",
@@ -79,7 +83,13 @@
       "unpublished": "Despublicada"
     },
     "trash": "Borrar",
-    "trashLabel": "Borrar: {title}",
+    "more": "Más opciones: {title}",
+    "edit": "Editar",
+    "view": "Ver en el blog",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado",
+    "unpublish": "Despublicar",
+    "unpublished": "Entrada despublicada",
     "trashed": "Entrada en la papelera",
     "undo": "Deshacer",
     "failed": "No pudimos hacerlo. Inténtalo de nuevo.",
@@ -91,6 +101,11 @@
       "title": "¿Mover a la papelera?",
       "text": "La entrada deja de verse en el blog. Si la recuperas, vuelve como despublicada.",
       "yes": "Mover a la papelera"
+    },
+    "unpublishDialog": {
+      "title": "¿Despublicar la entrada?",
+      "text": "Deja de verse en el blog. Puedes volver a publicarla en la misma dirección.",
+      "yes": "Despublicar"
     }
   },
   "SignIn": {
@@ -404,6 +419,7 @@
     "addLabel": "Añadir etiqueta",
     "cover": {
       "add": "Añadir portada, o suéltala aquí",
+      "addPhone": "Añadir portada",
       "uploading": "Subiendo la portada",
       "alt": "Descripción de la portada",
       "altPlaceholder": "Describe la foto para quien no puede verla",
@@ -419,33 +435,158 @@
       "captionPlaceholder": "Pie de foto (opcional)",
       "useAsCover": "Usar como portada",
       "isCover": "Es la portada",
-      "remove": "Quitar foto"
+      "remove": "Quitar foto",
+      "described": "Con descripción",
+      "undescribed": "Falta la descripción",
+      "more": "Más opciones de la foto"
     },
     "pastedPhotos": "{count, plural, one {La foto que venía con el texto no se pudo traer. Arrástrala o cópiala aparte.} other {Las # fotos que venían con el texto no se pudieron traer. Arrástralas o cópialas aparte.}}",
     "droppedPhotos": "{count, plural, one {Una foto ya no está disponible y no se guardó.} other {# fotos ya no están disponibles y no se guardaron.}}",
-    "toolbar": {
-      "label": "Formato del texto",
-      "photo": "Foto",
+    "tools": {
+      "label": "Herramientas del texto",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "style": "Estilo: {name}",
+      "noStyle": "Estilo",
       "bold": "Negrita",
       "italic": "Cursiva",
+      "strike": "Tachado",
+      "highlight": "Resaltar",
       "link": "Enlace",
+      "bullets": "Lista",
+      "numbers": "Lista numerada",
+      "tasks": "Lista de tareas",
+      "outdent": "Quitar sangría",
+      "indent": "Añadir sangría",
+      "photo": "Foto",
+      "clear": "Quitar formato",
+      "add": "Añadir",
+      "more": "Más herramientas",
+      "styleTitle": "Estilo del texto"
+    },
+    "blocks": {
+      "text": "Texto",
       "h2": "Subtítulo",
       "h3": "Subtítulo menor",
       "bullets": "Lista",
       "numbers": "Lista numerada",
+      "tasks": "Lista de tareas",
       "quote": "Cita",
-      "undo": "Deshacer",
-      "redo": "Rehacer"
+      "callout": "Recuadro",
+      "photo": "Foto",
+      "divider": "Separador"
+    },
+    "blockHints": {
+      "text": "Un párrafo normal",
+      "h2": "Abre una parte nueva",
+      "h3": "Divide una parte",
+      "bullets": "Puntos sin orden",
+      "numbers": "Pasos en orden",
+      "tasks": "Cosas por hacer o ya hechas",
+      "quote": "Palabras de alguien",
+      "callout": "Un aviso o un dato aparte",
+      "photo": "De tu equipo o tu galería",
+      "divider": "Una línea entre dos partes"
+    },
+    "blockWords": {
+      "text": "texto normal, parrafo",
+      "h2": "titulo, encabezado, h2",
+      "h3": "titulo, encabezado, h3",
+      "bullets": "puntos, viñetas",
+      "numbers": "numeros, pasos",
+      "tasks": "casillas, pendientes, checklist",
+      "quote": "cita, comillas",
+      "callout": "nota, aviso, destacado, caja",
+      "photo": "imagen, foto",
+      "divider": "linea, division"
+    },
+    "block": {
+      "menu": "Mover o cambiar este bloque",
+      "turnInto": "Convertir en",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "duplicate": "Duplicar",
+      "delete": "Eliminar",
+      "moved": "{direction, select, up {Subido} other {Bajado}}. Posición {at} de {total}.",
+      "duplicated": "Duplicado.",
+      "deleted": "Eliminado.",
+      "edge": "No se puede mover más."
+    },
+    "keys": {
+      "mac": {
+        "Mod": "⌘",
+        "Shift": "⇧",
+        "Alt": "⌥",
+        "Tab": "⇥",
+        "Enter": "↩",
+        "ArrowUp": "↑",
+        "ArrowDown": "↓"
+      },
+      "pc": {
+        "Mod": "Ctrl",
+        "Shift": "Mayús",
+        "Alt": "Alt",
+        "Tab": "Tab",
+        "Enter": "Enter",
+        "ArrowUp": "↑",
+        "ArrowDown": "↓"
+      },
+      "spokenMac": {
+        "Mod": "Comando",
+        "Shift": "Mayúsculas",
+        "Alt": "Opción",
+        "Tab": "Tabulador",
+        "Enter": "Intro",
+        "ArrowUp": "flecha arriba",
+        "ArrowDown": "flecha abajo"
+      },
+      "spokenPc": {
+        "Mod": "Control",
+        "Shift": "Mayúsculas",
+        "Alt": "Alt",
+        "Tab": "Tabulador",
+        "Enter": "Intro",
+        "ArrowUp": "flecha arriba",
+        "ArrowDown": "flecha abajo"
+      }
+    },
+    "shortcuts": {
+      "title": "Atajos de teclado",
+      "groups": {
+        "text": "Texto",
+        "kinds": "Estilos",
+        "blocks": "Bloques",
+        "rest": "Moverse"
+      },
+      "block": "Abrir el menú del bloque",
+      "toolbar": "Ir a las herramientas",
+      "help": "Ver esta lista",
+      "slash": "Escribe / al empezar una palabra para añadir algo.",
+      "formats": "No hay tipos de letra, tamaños ni colores: así todas las entradas se leen igual.",
+      "find": "Buscar y reemplazar"
+    },
+    "find": {
+      "title": "Buscar y reemplazar",
+      "find": "Buscar en el texto",
+      "replace": "Reemplazar por",
+      "count": "{at} de {total}",
+      "none": "Nada",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "change": "Reemplazar",
+      "changeAll": "Todo",
+      "changed": "{count, plural, one {# cambio} other {# cambios}}.",
+      "close": "Cerrar la búsqueda",
+      "changeAllSpoken": "Reemplazar todo"
+    },
+    "count": {
+      "all": "{words, plural, one {# palabra} other {# palabras}} · {minutes} min",
+      "selected": "{selected, number} de {words, plural, one {# palabra} other {# palabras}}"
     },
     "insert": {
       "label": "Añadir al texto",
       "open": "Añadir algo",
-      "plus": "+",
-      "photo": "Foto",
-      "heading": "Subtítulo",
-      "list": "Lista",
-      "quote": "Cita",
-      "divider": "Separador"
+      "found": "{count, plural, =0 {Nada con ese nombre} one {# opción} other {# opciones}}"
     },
     "link": {
       "title": "Enlace",
@@ -453,7 +594,8 @@
       "placeholder": "rutaopta.org",
       "invalid": "Escribe una dirección web, un correo o un teléfono.",
       "apply": "Aplicar",
-      "remove": "Quitar enlace"
+      "remove": "Quitar enlace",
+      "edit": "Cambiar"
     },
     "details": {
       "labels": "Etiquetas",
@@ -484,7 +626,6 @@
     },
     "history": {
       "title": "Versiones",
-      "show": "Ver versiones",
       "empty": "Todavía no hay versiones anteriores.",
       "entry": "{kind} · {name}",
       "kinds": {
@@ -550,7 +691,10 @@
       "republish": "Publicar cambios",
       "unpublish": "Despublicar",
       "viewLive": "Ver publicada",
-      "trash": "Mover a la papelera"
+      "trash": "Mover a la papelera",
+      "more": "Más acciones",
+      "illustrations": "Ilustraciones",
+      "close": "Cerrar"
     },
     "publish": {
       "missingTitle": "Antes de seguir",
@@ -582,7 +726,15 @@
       "card": "Así se verá al compartirla",
       "cardLoading": "Preparando la vista previa…",
       "cardFailed": "No se pudo preparar la vista previa. Puedes publicar igual.",
-      "address": "Dirección permanente: {address}"
+      "address": "Dirección permanente: {address}",
+      "done": {
+        "title": "Tu entrada está publicada",
+        "text": "Ya se puede leer en el blog.",
+        "view": "Ver entrada",
+        "share": "Compartir",
+        "copy": "Copiar enlace",
+        "copied": "Enlace copiado"
+      }
     },
     "unpublishDialog": {
       "title": "¿Despublicar la entrada?",
@@ -636,7 +788,8 @@
     "trashed": {
       "text": "Alguien movió esta entrada a la papelera. Tu texto sigue aquí.",
       "recover": "Recuperarla y guardar"
-    }
+    },
+    "emptyTask": "Tarea sin texto"
   },
   "Byline": {
     "question": "¿Cómo firmas?",
