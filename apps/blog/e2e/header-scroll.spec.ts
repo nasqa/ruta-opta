@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import es from '../messages/es.json';
 import { openPost, paragraph } from './desk-support';
 import { expect, fixtures, test } from './support';
@@ -211,6 +211,36 @@ test('it stays while its menu is open, and a choice made with a pointer does not
   await scroll(page, 100);
   await away(page);
 });
+
+for (const chosen of ['with a pointer', 'with the keyboard'] as const) {
+  test(`its button has the focus ring after a choice made ${chosen}, and it ${chosen === 'with a pointer' ? 'leaves all the same' : 'stays'}`, async ({ page }) => {
+    await open(page);
+    await scroll(page, 300);
+    await scroll(page, -20);
+    await inSight(page);
+    const option = page.getByRole('group', { name: es.SiteShell.theme.title }).getByRole('button', { name: es.SiteShell.theme.dark, exact: true });
+    const choose = async (button: Locator) => {
+      if (chosen === 'with a pointer') return button.click();
+      await button.focus();
+      await page.keyboard.press('Enter');
+    };
+    await choose(toggle(page));
+    await expect(option).toBeVisible();
+    await choose(option);
+    await expect(option).toBeHidden();
+    // Each engine has its own rule for the focus a closed menu gives back: none in Safari's, without the ring in Chromium, now and then with it in
+    // WebKit on Linux. This is that last one, in all of them
+    await toggle(page).evaluate((button) => {
+      button.blur();
+      button.focus({ preventScroll: true, focusVisible: true });
+    });
+    expect(await toggle(page).evaluate((button) => button.matches(':focus-visible'))).toBe(true);
+    await scroll(page, 100);
+    if (chosen === 'with a pointer') return away(page);
+    await page.waitForTimeout(300);
+    await inSight(page);
+  });
+}
 
 test('a link that takes the focus is never under it, on the way up either', async ({ page }) => {
   await open(page, '/es/blog');
