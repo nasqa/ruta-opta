@@ -9,8 +9,9 @@ import { useState } from 'react';
 import type { Action } from './actions-menu';
 import { blockIcons } from './block-icons';
 import { type Insertable, insertBlock, insertable, textBlocks } from './blocks';
-import { Sheet, SheetItem, iconSize } from './sheet';
+import { Sheet, SheetGroup, SheetItem, iconSize } from './sheet';
 import sheet from './sheet.module.css';
+import { tableGroups } from './table-actions';
 import { ToolButton } from './tool-button';
 import styles from './toolbar.module.css';
 import { useToolbarKeys } from './toolbar-keys';
@@ -21,6 +22,8 @@ type Props = { editor: Editor; actions: Action[]; onLink: () => void; onPhoto: (
 
 const inRow: ToolId[] = ['bold', 'italic', 'link', 'undo', 'redo'];
 const inSheet: ToolId[] = ['strike', 'highlight', 'outdent', 'indent', 'clear'];
+// Only an item of a list has a level: anywhere else they are not on the sheet
+const levels: ToolId[] = ['outdent', 'indent'];
 
 // Docked above the keyboard on a small screen: the system's selection menu owns the text a person selects there, so a menu over it would fight it. Seven buttons,
 // what 320 px hold at a thumb's size: nothing is off the edge, and the two sheets have everything else with its name
@@ -42,6 +45,8 @@ export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
     action();
   };
   const insert = (kind: Insertable) => (kind === 'photo' ? onPhoto() : insertBlock(editor, kind));
+  const format = inSheet.filter((id) => !levels.includes(id) || !tools[id].off);
+  const place = actions.map(({ id, icon, label, danger, run }) => <SheetItem key={id} icon={icon} label={label} danger={danger} onClick={choose(run)} />);
 
   return (
     <>
@@ -64,25 +69,29 @@ export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
         </div>
       </Sheet>
       <Sheet opened={open === 'style'} onClose={dismiss} title={table ? tableNames('label') : t('styleTitle')} returnFocus={false}>
-        <div className={sheet.grid}>
-          {/* In a cell there are no styles to choose: what is useful there is the table's own */}
-          {table?.map(({ id, icon, danger, run }) => (
-            <SheetItem key={id} icon={icon} label={tableNames(id)} danger={danger} onClick={choose(run)} />
-          ))}
-          {!table && textBlocks.map((kind) => (
-            <SheetItem key={kind} icon={blockIcons[kind]} label={names(kind)} pressed={kind === block} onClick={choose(() => turnInto(kind))} />
-          ))}
-        </div>
-        <div className={`${sheet.grid} ${sheet.divided}`}>
-          {inSheet.map((id) => (
+        {/* In a cell there are no styles to choose: what is useful there is the table's own */}
+        {table ? (
+          tableGroups.map((group) => (
+            <SheetGroup key={group} title={tableNames(`groups.${group}`)}>
+              {table.filter((action) => action.group === group && action.id !== 'deleteTable').map((action) => (
+                <SheetItem key={action.id} icon={action.icon} label={tableNames(action.id)} danger={action.danger} off={action.off} onClick={choose(action.run)} />
+              ))}
+              {group === 'table' && place}
+            </SheetGroup>
+          ))
+        ) : (
+          <SheetGroup>
+            {textBlocks.map((kind) => (
+              <SheetItem key={kind} icon={blockIcons[kind]} label={names(kind)} pressed={kind === block} onClick={choose(() => turnInto(kind))} />
+            ))}
+          </SheetGroup>
+        )}
+        <SheetGroup title={t('format')}>
+          {format.map((id) => (
             <SheetItem key={id} icon={tools[id].icon} label={t(id)} pressed={tools[id].pressed} off={tools[id].off} onClick={choose(tools[id].run)} />
           ))}
-        </div>
-        <div className={`${sheet.grid} ${sheet.divided}`}>
-          {actions.map(({ id, icon, label, danger, run }) => (
-            <SheetItem key={id} icon={icon} label={label} danger={danger} onClick={choose(run)} />
-          ))}
-        </div>
+        </SheetGroup>
+        {!table && <SheetGroup title={t('place')}>{place}</SheetGroup>}
       </Sheet>
     </>
   );

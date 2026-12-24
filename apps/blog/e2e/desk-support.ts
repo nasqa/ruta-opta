@@ -87,6 +87,8 @@ export const sendBack = async (page: Page) => {
   if (await button.isVisible()) return button.click();
   await fromMore(page, es.Editor.review.return);
 };
+// The words of a block's actions name the block
+export const blockLabel = (action: 'moveUp' | 'moveDown' | 'duplicate' | 'delete', what: keyof typeof es.Editor.block.what) => es.Editor.block[action].replace('{what}', es.Editor.block.what[what]);
 // The phone's "Añadir" sheet
 export const addFromSheet = async (page: Page, name: string) => {
   await page.locator('[data-tool="add"]').click();

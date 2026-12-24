@@ -11,7 +11,8 @@ const { getSchema } = load('@tiptap/core');
 const { EditorState, NodeSelection, TextSelection } = await import('@tiptap/pm/state');
 const { richTextExtensions } = await import(join(blog, 'src/shared/rich-text/extensions.ts'));
 const { parseRichText } = await import(join(blog, 'src/shared/rich-text/validate.ts'));
-const { blockAt, blocksOf, deleteBlocks, duplicateBlocks, edgesAt, moveBlocks, moveBlocksTo } = await import(join(blog, 'src/modules/editor/block-actions.ts'));
+const { blockAt, blocksOf, deleteBlocks, duplicateBlocks, edgesAt, moveBlocks, moveBlocksTo, whatIs } = await import(join(blog, 'src/modules/editor/block-actions.ts'));
+const { inTable, tableNow } = await import(join(blog, 'src/modules/editor/table-actions.ts'));
 const { matchItems, slashQuery } = await import(join(blog, 'src/modules/editor/slash.ts'));
 
 const { findPlugin, findWords, foundIn, matchesOf, replaceAll, replaceCurrent, stepTo } = await import(join(blog, 'src/modules/editor/find.ts'));
@@ -173,4 +174,26 @@ test('find and replace: capitals do not matter and accents do, "$5.000" is just 
   one = one.apply(replaceCurrent(one, 'guía nueva'));
   one = one.apply(replaceCurrent(one, 'guía nueva'));
   assert.deepEqual(blocks(one.doc), ['guía nueva y guía nueva']);
+});
+
+test('what a block is called, and what a table can lose', () => {
+  const list = (type, item, ...words) => ({ type, content: words.map((each) => ({ type: item, content: [p(each)] })) });
+  const cells = (...words) => ({ type: 'tableRow', content: words.map((each) => ({ type: 'tableCell', content: [p(each)] })) });
+  const doc = schema.nodeFromJSON({
+    type: 'doc',
+    content: [p('suelto'), list('bulletList', 'listItem', 'punto', 'otro'), list('taskList', 'taskItem', 'tarea', 'segunda'), list('bulletList', 'listItem', 'sola'), { type: 'table', content: [cells('celda', 'vecina')] }, { type: 'table', content: [cells('alta'), cells('baja')] }, p('final')],
+  });
+  const placeOf = (words) => {
+    let found = 0;
+    doc.descendants((node, pos) => void (node.isText && node.text === words && (found = pos + 1)));
+    return found;
+  };
+  const at = (from, to = from) => EditorState.create({ doc, selection: TextSelection.create(doc, placeOf(from), placeOf(to)) });
+  const names = { suelto: 'paragraph', punto: 'item', tarea: 'task', sola: 'list', celda: 'table' };
+  for (const [words, name] of Object.entries(names)) assert.equal(whatIs(blocksOf(at(words).selection)), name, words);
+  assert.equal(whatIs(blocksOf(at('suelto', 'tarea').selection)), 'several');
+  assert.deepEqual(tableNow(at('celda')), { deleteRow: false, deleteColumn: true });
+  assert.deepEqual(tableNow(at('alta')), { deleteRow: true, deleteColumn: false });
+  assert.equal(tableNow(at('suelto')), null);
+  assert.equal(inTable(at('alta', 'final')), false, 'a selection that leaves the table is not in it');
 });

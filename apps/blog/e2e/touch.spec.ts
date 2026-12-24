@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
-import { addPost, describe, fromMore, fromRow, sendBack } from './desk-support';
+import { addPost, describe, fromMore, fromRow, openPost, sendBack } from './desk-support';
 import { bodyOf, dropFile, fixtures, grantRole, makeWriter, photo, primaryOf, requestCode, saved, serveMedia, signIn, signInOnThisPage, titleOf, withDb } from './support';
 
 // What a phone needs that no other project sees: every field at 16 px or more (iOS zooms the page into a smaller one and leaves it off the edge, which
@@ -256,4 +256,24 @@ test('what an editor opens: a post sent to review, its illustrations, and the wi
   await page.getByRole('button', { name: new RegExp(`^${es.Editor.withdraw.openLabel.replace('{alt}', '')}`) }).first().click();
   await expect(page.getByRole('radio', { name: es.Editor.withdraw.reason.other })).toBeVisible();
   await fits(page, info, 'withdraw');
+});
+
+test('the bar over the text says its state, its save and what is next, whole, on the narrowest phone', async ({ page, baseURL }, info) => {
+  test.slow();
+  for (const role of ['contributor', 'editor'] as const) {
+    const { id } = await openPost(page, info, baseURL, `barra-${role}`, undefined, role);
+    for (const width of [320, 375, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      for (const status of role === 'editor' ? ['draft', 'unpublished'] : ['draft', 'in_review', 'unpublished']) {
+        await withDb((db) => db.query('update posts set status = $2 where id = $1', [id, status]));
+        await page.reload();
+        await expect(page.getByTestId('save-state')).toContainText(es.Editor.save.saved);
+        const cut = await page.locator('header [data-status], [data-testid="save-state"]').evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).map((each) => each.textContent));
+        expect(cut, `${role}, ${status} at ${width}`).toEqual([]);
+        await fits(page, info, `bar-${role}-${status}-${width}`);
+      }
+    }
+    await expect(primaryOf(page)).toHaveAccessibleName(role === 'editor' ? es.Editor.actions.publish : /^Enviar/);
+    await page.context().clearCookies();
+  }
 });

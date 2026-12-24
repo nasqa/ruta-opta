@@ -175,6 +175,17 @@ test('a table: written with Tab, changed from the toolbar, and read on a phone w
   });
   await page.goBack();
   await caretAfter(page, 'Docentes');
+  // Every group has its name and every entry says what it acts on; what a cell cannot do is not there
+  if (compact(info)) {
+    await page.locator('[data-tool="style"]').click();
+    const sheet = page.getByRole('dialog', { name: es.Editor.table.label });
+    const { row, column, table } = es.Editor.table.groups;
+    for (const [name, count] of [[row, 3], [column, 3], [table, 5], [es.Editor.tools.format, 3]] as const) await expect(sheet.getByRole('group', { name, exact: true }).getByRole('button')).toHaveCount(count);
+    await expect(sheet.getByRole('button', { name: es.Editor.tools.indent })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: es.Editor.table.deleteTable })).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  }
   await option(es.Editor.table.deleteTable);
   await expectOutline(title, ['Antes', 'Después']);
 });

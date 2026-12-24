@@ -383,10 +383,11 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const liveLink = live && slug ? links.live.replace('slug-placeholder', slug) : null;
   // The one thing to do next: nothing but reading it when what is live is what is here
   const primary = live && (!changed || !post.can.publish) ? 'view' : post.can.publish ? 'publish' : 'submit';
+  const narrow = useMediaQuery('(max-width: 24em)');
   const primaryLabel = { publish: live ? t('actions.republish') : t('actions.publish'), submit: status === 'in_review' ? t('actions.submitAgain') : t('actions.submit'), view: t('actions.viewLive') }[primary];
 
   const tools = useMemo(
-    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover, actions: blocks.actions }),
+    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover, actions: blocks.onPhoto }),
     // setCover and the actions only touch refs, setters and the editor
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [photos, post, cover?.mediaId, editor],
@@ -476,13 +477,13 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             <ActionsMenu name={t('actions.more')} groups={more} about={!wide && editor && <CountLine editor={editor} />} />
             {primary === 'view' ? (
               liveLink && (
-                <Button component="a" href={liveLink} data-testid="primary">
-                  {primaryLabel}
+                <Button component="a" href={liveLink} aria-label={narrow ? primaryLabel : undefined} data-testid="primary">
+                  {narrow ? t(`actions.short.${primary}`) : primaryLabel}
                 </Button>
               )
             ) : (
-              <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} data-testid="primary">
-                {primaryLabel}
+              <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} aria-label={narrow ? primaryLabel : undefined} px={narrow ? 'sm' : undefined} data-testid="primary">
+                {narrow ? t(`actions.short.${primary}`) : primaryLabel}
               </Button>
             )}
           </>
@@ -492,7 +493,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
           {started && (
             <>
               <SaveIcon size={smallIcon} aria-hidden="true" />
-              {t(`save.${autosave.state}`)}
+              {t.rich(`save.${autosave.state}`, { more: (words) => <span className={bar.more}>{words}</span> })}
             </>
           )}
         </span>

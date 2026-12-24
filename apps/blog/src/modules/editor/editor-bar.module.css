@@ -81,6 +81,15 @@
     gap: 0;
   }
 
+  /* The words that say it is not saved are enough where the line is short */
+  .more {
+    display: none;
+  }
+
+  .status {
+    gap: var(--space-1);
+  }
+
   .meta > * {
     max-width: 100%;
     overflow: hidden;
