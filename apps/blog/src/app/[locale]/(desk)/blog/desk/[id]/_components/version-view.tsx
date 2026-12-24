@@ -1,6 +1,6 @@
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import type { PostVersion } from '@/modules/editor';
-import { ArticleCover, PostMeta, TermLine, summaryLeads } from '@/modules/reader';
+import { ArticleOpening, PostMeta, TermLine, summaryLeads } from '@/modules/reader';
 import { PostBody, readingMinutes, resolveBody, resolveCover } from '@/modules/reader/server';
 import { previewFileOfKey } from '@/shared/media-variants';
 import { paths } from '@/shared/paths';
@@ -17,18 +17,19 @@ export const VersionView = async ({ version }: { version: PostVersion }) => {
   return (
     <main className={styles.main}>
       <article className="reading-grid">
-        <header className={styles.head}>
-          <TermLine format={tPost(`formats.${version.format}`)} terms={version.terms.map((term) => ({ ...term, live: false }))} />
-          <h1 className="story-title">{version.title || t('untitled')}</h1>
-          {summaryLeads(version.summary, version.body) && <p className="t-body-lg">{version.summary}</p>}
-          {/* Not public yet: today's date, which is the one it would get, and a byline with no link, because its page may not exist either */}
-          {version.publishedAt ? (
-            <PostMeta authors={version.authors} publishedAt={new Date(version.publishedAt)} minutes={minutes} labelled />
-          ) : (
-            <p className={`${styles.quiet} t-body-sm`}>{t('meta', { names: format.list(version.authors.map((author) => author.displayName)), date: format.dateTime(new Date(), { dateStyle: 'long' }), minutes })}</p>
-          )}
-        </header>
-        {cover && <ArticleCover cover={cover} />}
+        <ArticleOpening cover={cover}>
+          <header className={styles.head}>
+            <TermLine format={tPost(`formats.${version.format}`)} terms={version.terms.map((term) => ({ ...term, live: false }))} />
+            <h1 className="story-title">{version.title || t('untitled')}</h1>
+            {summaryLeads(version.summary, version.body) && <p className="t-body-lg">{version.summary}</p>}
+            {/* Not public yet: today's date, which is the one it would get, and a byline with no link, because its page may not exist either */}
+            {version.publishedAt ? (
+              <PostMeta authors={version.authors} publishedAt={new Date(version.publishedAt)} minutes={minutes} labelled />
+            ) : (
+              <p className={`${styles.quiet} t-body-sm`}>{t('meta', { names: format.list(version.authors.map((author) => author.displayName)), date: format.dateTime(new Date(), { dateStyle: 'long' }), minutes })}</p>
+            )}
+          </header>
+        </ArticleOpening>
         {body ? <PostBody doc={body.doc} images={body.images} /> : <p className="t-body-lg">{tPost('bodyRefused')}</p>}
       </article>
     </main>

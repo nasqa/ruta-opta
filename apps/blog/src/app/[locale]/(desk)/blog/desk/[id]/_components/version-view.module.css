@@ -1,8 +1,21 @@
-/* As wide as the public pages (blog/layout.module.css); inside, the grid of a post (app/[locale]/reading-grid.css) */
+/* As wide as the public page of a post (blog/[slug]/_components/view.module.css); inside, the grid of a post (app/[locale]/reading-grid.css) */
 .main {
-  max-width: var(--mantine-breakpoint-md);
+  max-width: var(--mantine-breakpoint-lg);
   margin-inline: auto;
   padding: var(--space-7) var(--space-inset-page);
+}
+
+/* A phone, as on the public page (blog/layout.module.css): less room over the title, and none over a cover that goes from edge to edge */
+@media (max-width: 47.99em) {
+  .main {
+    padding-block-start: var(--space-5);
+  }
+}
+
+@media (max-width: 35.99em) {
+  .main:has([data-bleed]) {
+    padding-block-start: 0;
+  }
 }
 
 .head {

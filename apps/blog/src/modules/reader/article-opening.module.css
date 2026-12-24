@@ -1,0 +1,64 @@
+/* How a post opens. The cover's box comes from its shape (coverPlace in picture-shape.ts) and is known before the photo arrives: it is never cropped and
+   nothing moves when it loads. Under the title it keeps the page's axis; beside it, the two are one composition as wide as the header */
+.words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.frame {
+  justify-self: center;
+  max-width: 100%;
+}
+
+.frame > picture {
+  display: contents;
+}
+
+/* A phone: the cover first, from edge to edge and against the header, whole. One taller than a phone's own photo would leave no room for the title on
+   the first screen: it keeps to the middle, narrower. Only a phone: on a small tablet an upright cover as wide as the screen would be taller than it */
+@media (max-width: 35.99em) {
+  .opening > .frame {
+    order: -1;
+  }
+
+  .opening > .bleed {
+    justify-self: stretch;
+    max-width: none;
+    margin-inline: calc(-1 * var(--space-inset-page));
+  }
+
+  .bleed img {
+    width: 100%;
+    border-radius: 0;
+  }
+
+  .opening > .tall {
+    width: 80%;
+  }
+
+  .tall img {
+    width: 100%;
+  }
+}
+
+/* A desktop: a cover that is not landscape stands at the left, as large as the screen lets it be seen whole, and the words beside it, in the middle of its
+   height. Under the title it would be a narrow photo with a hole at each side */
+@media (min-width: 62em) {
+  .opening:has(> .beside) {
+    grid-template-columns: fit-content(50%) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-8);
+    /* As much air under it as the page leaves over it */
+    padding-block-end: var(--space-4);
+  }
+
+  .opening > .beside {
+    grid-area: 1 / 1;
+  }
+
+  .opening:has(> .beside) > .words {
+    grid-area: 1 / 2;
+    max-width: calc(var(--text-body-lg-font-size) * 36);
+  }
+}

@@ -1,5 +1,5 @@
 export { ActionLink } from './action-link';
-export { ArticleCover } from './article-cover';
+export { ArticleOpening } from './article-opening';
 export { Breadcrumb, type Crumb } from './breadcrumb';
 export { CoverPicture } from './cover-picture';
 export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostFormat, PostListItem, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';

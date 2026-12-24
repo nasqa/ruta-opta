@@ -32,6 +32,8 @@ export const fixtures = {
     broken: 'a-body-the-reader-refuses',
     first: 'first-steps-on-a-learning-path',
     oldestFiller: 'field-note-01',
+    // An old one, on no list's first page, with a cover as a phone held upright takes it
+    upright: 'field-note-02',
   },
   // In slug_history before the build: the 308 is part of the build
   oldAtBuild: { post: 'river-stories-old', topic: 'old-learning-paths' },
@@ -162,10 +164,12 @@ export const contentFor = () => ({
   ],
 });
 
-const media = (key, width, format) => ({ key, width, height: Math.round((width * 9) / 16), format, bytes: 1000 });
+const media = (key, width, format, height = Math.round((width * 9) / 16)) => ({ key, width, height, format, bytes: 1000 });
 
-// What the seed has no notion of: the cover and the OG card of one post, and old slugs (a post's and a topic's) that answer a 308 once built
+// What the seed has no notion of: the cover and the OG card of one post, an upright cover on another, and old slugs (a post's and a topic's) that
+// answer a 308 once built
 export const coverAlt = 'A sample canoe on a river at dusk';
+export const uprightAlt = 'A sample doorway at dawn';
 
 export const applyExtras = async (client) => {
   const one = async (sql, params) => (await client.query(sql, params)).rows[0];
@@ -187,6 +191,12 @@ export const applyExtras = async (client) => {
   );
   await client.query(`update post_revisions set cover_media_id = $1, cover_alt = $2 where post_id = $3 and kind = 'published'`, [asset.id, coverAlt, post.id]);
   await client.query(`update posts set og_image_key = $1 where id = $2`, [fixtures.ogKey, post.id]);
+  // 3:4, in the sizes e2e/support.ts reads from the key
+  const upright = await one(
+    `insert into media_assets (id, kind, status, variants, width, height, alt) values ($1, 'upload', 'ready', $2::jsonb, 960, 1280, $3) returning id`,
+    [newId(), JSON.stringify([480, 960].flatMap((width) => ['webp', 'jpg'].map((format) => media(`covers/door-${width}x${(width * 4) / 3}.${format}`, width, format === 'jpg' ? 'jpeg' : format, (width * 4) / 3)))), uprightAlt],
+  );
+  await client.query(`update post_revisions set cover_media_id = $1, cover_alt = $2 where kind = 'published' and post_id = (select id from posts where slug = $3)`, [upright.id, uprightAlt, fixtures.posts.upright]);
   const topic = await one(`select entity_id as id from slug_history where entity_type = 'topic' and slug = $1`, [fixtures.topics.learning]);
   await client.query(`insert into slug_history (entity_type, entity_id, locale, slug) values ('post', $1, 'es', $2), ('topic', $3, 'es', $4)`, [
     post.id,

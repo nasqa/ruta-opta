@@ -3,7 +3,7 @@ import type { Locale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import {
-  ArticleCover,
+  ArticleOpening,
   Breadcrumb,
   JsonLd,
   PostList,
@@ -65,15 +65,16 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
     <article className={`${styles.post} reading-grid`}>
       <JsonLd data={postStructuredData(post, { locale, absolute, authorPath: (handle) => paths.author(locale, handle), path, publisher: { name: t('publisher'), url: absolute('/') }, blog })} />
       <JsonLd data={breadcrumbList(crumbs, absolute)} />
-      <Breadcrumb crumbs={crumbs} />
-      <header className={styles.head}>
-        {/* The trail over it already names the primary topic when it has a page */}
-        <TermLine format={t(`formats.${post.format}`)} terms={post.terms.filter((term) => !(term.primary && term.live))} />
-        <h1 className="story-title">{post.title}</h1>
-        {summaryLeads(post.summary, post.body) && <p className={`${styles.summary} t-body-lg`}>{post.summary}</p>}
-        <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} minutes={post.minutes} labelled />
-      </header>
-      {post.cover && <ArticleCover cover={post.cover} name={post.id} />}
+      <ArticleOpening cover={post.cover} name={post.id}>
+        <Breadcrumb crumbs={crumbs} />
+        <header className={styles.head}>
+          {/* The trail over it already names the primary topic when it has a page */}
+          <TermLine format={t(`formats.${post.format}`)} terms={post.terms.filter((term) => !(term.primary && term.live))} />
+          <h1 className="story-title">{post.title}</h1>
+          {summaryLeads(post.summary, post.body) && <p className={`${styles.summary} t-body-lg`}>{post.summary}</p>}
+          <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} minutes={post.minutes} labelled />
+        </header>
+      </ArticleOpening>
       {post.body ? <PostBody doc={post.body} images={post.images} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
       <PostActions postId={post.id} path={path} title={post.title} url={absolute(path)} />
     </article>

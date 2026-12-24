@@ -1,6 +1,7 @@
 /* The page of a post, public or seen from the desk: one axis for all of it. The text has a measure of its own, some 75 characters of the body's size, in
    the middle of the page, and what surrounds it (the title, the caption, the actions) keeps its two edges. What needs more room asks for it with
-   data-measure="wide" and grows the same on both sides, so the eye never has to look for the text again. On a phone the two are the same */
+   data-measure="wide" and grows the same on both sides, up to the header's width, so the eye never has to look for the text again. On a phone the two are
+   the same. How the post opens, with its cover, is modules/reader/article-opening.tsx */
 .reading-grid {
   display: grid;
   grid-template-columns:

@@ -7,7 +7,7 @@ const blog = join(import.meta.dirname, '../apps/blog');
 const { rssFeed, sitemapXml } = await import(join(blog, 'src/modules/reader/feeds.ts'));
 const { toCover } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
-const { photoShapeOf, shapeOf } = await import(join(blog, 'src/modules/reader/picture-shape.ts'));
+const { coverPlace, photoShapeOf, shapeOf } = await import(join(blog, 'src/modules/reader/picture-shape.ts'));
 const { readingMinutes } = await import(join(blog, 'src/modules/reader/reading-time.ts'));
 
 const absolute = (path) => `https://blog.example.org${path}`;
@@ -147,6 +147,33 @@ test('a photo is drawn by its shape: a camera\'s 4:3 is landscape however it was
   assert.deepEqual([[1600, 900], [1600, 1200], [1024, 769]].map(([w, h]) => shapeOf(w, h)), ['landscape', 'landscape', 'landscape']);
   assert.deepEqual([[1000, 1000], [1600, 1648]].map(([w, h]) => shapeOf(w, h)), ['square', 'square']);
   assert.deepEqual([[1200, 1600], [1600, 2400], [1080, 1920]].map(([w, h]) => shapeOf(w, h)), ['portrait', 'portrait', 'tall']);
+});
+
+test('a cover is the largest box of its own shape that its place, a laptop\'s screen and its own pixels allow: under the title when landscape, beside it otherwise', () => {
+  const boxOf = (width, height) => {
+    const { place, tall, width: w, height: h } = coverPlace(width, height);
+    return [place, tall, w, h];
+  };
+  // As wide as the header, unless that would make it taller than 720
+  assert.deepEqual(boxOf(1600, 900), ['wide', false, 1152, 648]);
+  assert.deepEqual(boxOf(1600, 1200), ['wide', false, 960, 720]);
+  // Never enlarged
+  assert.deepEqual(boxOf(960, 540), ['wide', false, 960, 540]);
+  assert.deepEqual(boxOf(1600, 1600), ['beside', false, 720, 720]);
+  assert.deepEqual(boxOf(1600, 2133), ['beside', false, 540, 720]);
+  assert.deepEqual(boxOf(640, 853), ['beside', false, 540, 720]);
+  // Taller than a phone's own photo: the only one a phone does not show from edge to edge
+  assert.deepEqual(boxOf(1080, 1920), ['beside', true, 405, 720]);
+  // The box keeps the photo's shape to the pixel, so nothing is cropped or stretched
+  for (const [width, height] of [[1600, 900], [1600, 1067], [1600, 1648], [1200, 1600], [1080, 1920]]) {
+    const box = coverPlace(width, height);
+    assert.ok(Math.abs(box.width - (box.height * width) / height) <= 0.5, `${width}x${height}`);
+  }
+  // What the browser is told: the screen's width on a phone, then the box, or its place where the place is smaller
+  assert.equal(coverPlace(1600, 900).sizes, '(max-width: 35.99em) 100vw, (min-width: 1200px) 1152px, calc(100vw - 48px)');
+  assert.equal(coverPlace(1600, 2133).sizes, '(max-width: 35.99em) 100vw, (max-width: 587px) calc(100vw - 48px), (max-width: 61.99em) 540px, (min-width: 1128px) 540px, calc(50vw - 24px)');
+  assert.equal(coverPlace(1600, 1600).sizes, '(max-width: 35.99em) 100vw, (max-width: 695px) calc(100vw - 48px), (max-width: 61.99em) 648px, (min-width: 1200px) 576px, calc(50vw - 24px)');
+  assert.ok(coverPlace(1080, 1920).sizes.startsWith('(max-width: 35.99em) calc(80vw - 38px), '));
 });
 
 test('a photo clearly narrower than the text keeps its size, one almost as wide fills the column, and one of unknown size takes it', () => {

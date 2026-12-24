@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import es from '../messages/es.json';
 import { expect, fixtures, mediaBase, onceOnly, test } from './support';
 
@@ -97,24 +97,89 @@ test('a body with every node and mark renders as semantic HTML with safe links a
   await expect(image).toHaveAttribute('loading', 'lazy');
 });
 
-test('the title, the cover, the text and its photos share one axis, in the middle of the page, and the text keeps a readable measure', async ({ page }) => {
-  const middleOf = async (target: Locator) => {
-    const box = await target.boundingBox();
-    if (!box) throw new Error('not drawn');
-    return { middle: box.x + box.width / 2, width: box.width };
-  };
-  const screen = page.viewportSize()?.width ?? 0;
-  await page.goto(`/es/blog/${posts.cover}`);
-  const title = await middleOf(page.getByRole('heading', { level: 1 }));
-  const cover = await middleOf(page.locator('main article > [data-measure="wide"] picture img').first());
-  const text = await middleOf(page.locator('main article p').filter({ hasText: 'Evenings on the riverbank' }));
-  for (const { middle } of [title, cover, text]) expect(Math.abs(middle - screen / 2)).toBeLessThanOrEqual(8);
-  expect(text.width).toBeLessThanOrEqual(648);
-  expect(cover.width).toBeGreaterThanOrEqual(text.width);
+// Where the page draws a picture, how wide its `sizes` say it is there, and whether it is the whole photo
+const drawn = (image: Locator) =>
+  image.evaluate((element: HTMLImageElement) => {
+    const probe = document.createElement('div');
+    const size = element.sizes.split(',').map((part) => part.trim()).find((part) => !part.startsWith('(') || matchMedia(part.slice(0, part.indexOf(')') + 1)).matches) ?? '';
+    probe.style.width = size.replace(/^\([^)]*\)\s*/, '');
+    document.body.append(probe);
+    const declared = probe.getBoundingClientRect().width;
+    probe.remove();
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return { x, y, width, height, declared, whole: Math.abs(width / height - element.naturalWidth / element.naturalHeight) < 0.01, fits: document.documentElement.scrollWidth <= window.innerWidth };
+  });
 
+const boxOf = async (target: Locator) => {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('not drawn');
+  return { ...box, middle: box.x + box.width / 2, bottom: box.y + box.height };
+};
+
+const opened = async (page: Page, slug: string) => {
+  await page.goto(`/es/blog/${slug}`);
+  const image = page.locator('main article picture img').first();
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+  return { image, title: page.getByRole('heading', { level: 1 }), banner: page.getByRole('banner') };
+};
+
+test('a landscape cover lies under the title on the page\'s axis, wider than the text and never than the header; a phone has it first, from edge to edge', async ({ page }) => {
+  const { image, title, banner } = await opened(page, posts.cover);
+  const paragraph = page.locator('main article p').filter({ hasText: 'Evenings on the riverbank' });
+  for (const width of [1280, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [cover, heading, text, header] = [await drawn(image), await boxOf(title), await boxOf(paragraph), await boxOf(banner)];
+    // sizes tells the truth about the box at every width, the photo is never cropped, and nothing makes the page wider than the screen
+    expect(Math.abs(cover.width - cover.declared), `sizes at ${width}`).toBeLessThanOrEqual(1);
+    expect([cover.whole, cover.fits], `whole at ${width}`).toEqual([true, true]);
+    for (const middle of [cover.x + cover.width / 2, heading.middle, text.middle]) expect(Math.abs(middle - width / 2), `one axis at ${width}`).toBeLessThanOrEqual(8);
+    expect(text.width).toBeLessThanOrEqual(648);
+    expect(cover.width).toBeGreaterThanOrEqual(text.width);
+    expect(cover.width).toBeLessThanOrEqual(1152);
+    if (width >= 576) {
+      expect(cover.y, `under the title at ${width}`).toBeGreaterThan(heading.bottom);
+      continue;
+    }
+    // A phone: against the header and both edges, and the title right under it
+    expect([cover.x, cover.width], `edge to edge at ${width}`).toEqual([0, width]);
+    expect(Math.abs(cover.y - header.bottom)).toBeLessThanOrEqual(1);
+    expect(heading.y).toBeGreaterThan(cover.y + cover.height);
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/es/blog/${posts.rich}`);
-  const photo = await middleOf(page.getByRole('img', { name: 'A sample market stall with fruit' }));
-  expect(Math.abs(photo.middle - screen / 2)).toBeLessThanOrEqual(8);
+  const photo = await boxOf(page.getByRole('img', { name: 'A sample market stall with fruit' }));
+  expect(Math.abs(photo.middle - 640)).toBeLessThanOrEqual(8);
+});
+
+test('an upright cover stands beside the title on a desktop, whole and no taller than a laptop\'s screen; under it on a tablet, and first on a phone', async ({ page }) => {
+  const { image, title, banner } = await opened(page, posts.upright);
+  await expect(image).toHaveAttribute('alt', 'A sample doorway at dawn');
+  await expect(image).toHaveAttribute('fetchpriority', 'high');
+  const paragraph = page.locator('main article p').filter({ hasText: 'Field note 2:' });
+  for (const width of [1280, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [cover, heading, text, header] = [await drawn(image), await boxOf(title), await boxOf(paragraph), await boxOf(banner)];
+    expect(Math.abs(cover.width - cover.declared), `sizes at ${width}`).toBeLessThanOrEqual(1);
+    expect([cover.whole, cover.fits], `whole at ${width}`).toEqual([true, true]);
+    expect(cover.height).toBeLessThanOrEqual(720);
+    // Wherever the cover is, the text keeps the middle of the page
+    expect(Math.abs(text.middle - width / 2)).toBeLessThanOrEqual(8);
+    if (width >= 992) {
+      // Side by side: the words start where the photo ends, in the middle of its height, and the text starts under both
+      expect(heading.x, `beside at ${width}`).toBeGreaterThan(cover.x + cover.width);
+      expect(heading.y).toBeGreaterThan(cover.y);
+      expect(heading.bottom).toBeLessThan(cover.y + cover.height);
+      expect(text.y).toBeGreaterThan(cover.y + cover.height);
+    } else if (width >= 576) {
+      expect(cover.y, `under the title at ${width}`).toBeGreaterThan(heading.bottom);
+      expect(Math.abs(cover.x + cover.width / 2 - width / 2)).toBeLessThanOrEqual(8);
+    } else {
+      expect([cover.x, cover.width], `edge to edge at ${width}`).toEqual([0, width]);
+      expect(Math.abs(cover.y - header.bottom)).toBeLessThanOrEqual(1);
+      expect(heading.y).toBeGreaterThan(cover.y + cover.height);
+    }
+  }
 });
 
 test('a stored body that fails the closed schema is not shown: no repaired content, no javascript: link, no iframe', async ({ page }) => {
@@ -184,7 +249,7 @@ type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean }
 
 // The cover and a body image carry their width and height, and the column does not take its width from an image, so the text around them does not
 // move when they arrive (CLS under 0.1 is the budget's bar), nor when one is missing (a deleted media object): the box stays
-for (const slug of [posts.cover, posts.rich]) {
+for (const slug of [posts.cover, posts.upright, posts.rich]) {
   for (const media of ['loads', 'is missing'] as const) {
     test(`the pictures of ${slug} shift nothing when the media ${media}`, async ({ page }) => {
       if (media === 'is missing') await page.route(`${mediaBase}**`, (route) => route.abort());

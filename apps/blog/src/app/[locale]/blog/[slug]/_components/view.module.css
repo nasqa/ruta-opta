@@ -53,6 +53,11 @@
   padding-inline: var(--space-inset-page);
 }
 
+/* The post itself is as wide as the header, for its cover: the text keeps its own measure in the middle (app/[locale]/reading-grid.css) */
+.post {
+  max-width: var(--mantine-breakpoint-lg);
+}
+
 .band {
   padding-block: var(--space-7);
   background: var(--color-accent-el);
