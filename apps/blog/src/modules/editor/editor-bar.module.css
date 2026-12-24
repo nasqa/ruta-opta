@@ -65,6 +65,19 @@
 }
 
 .save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* Not saved: the words say it, and the colour makes them seen */
+.save:is([data-state='failed'], [data-state='conflict'], [data-state='signedOut'], [data-state='trashed']) {
+  color: var(--color-danger-text-low);
+}
+
+.count {
   color: var(--color-text-secondary);
   white-space: nowrap;
 }

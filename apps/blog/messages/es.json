@@ -512,9 +512,28 @@
         "ArrowDown": "flecha abajo"
       }
     },
+    "shortcuts": {
+      "title": "Atajos de teclado",
+      "groups": {
+        "text": "Texto",
+        "kinds": "Estilos",
+        "blocks": "Bloques",
+        "rest": "Moverse"
+      },
+      "block": "Abrir el menú del bloque",
+      "toolbar": "Ir a las herramientas",
+      "help": "Ver esta lista",
+      "slash": "Escribe / al empezar una palabra para añadir algo.",
+      "formats": "No hay tipos de letra, tamaños ni colores: así todas las entradas se leen igual."
+    },
+    "count": {
+      "all": "{words, plural, one {# palabra} other {# palabras}} · {minutes} min",
+      "selected": "{selected, number} de {words, plural, one {# palabra} other {# palabras}}"
+    },
     "insert": {
       "label": "Añadir al texto",
-      "open": "Añadir algo"
+      "open": "Añadir algo",
+      "found": "{count, plural, =0 {Nada con ese nombre} one {# opción} other {# opciones}}"
     },
     "link": {
       "title": "Enlace",

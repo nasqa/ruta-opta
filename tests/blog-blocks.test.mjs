@@ -14,6 +14,8 @@ const { parseRichText } = await import(join(blog, 'src/shared/rich-text/validate
 const { blockAt, blocksOf, deleteBlocks, duplicateBlocks, edgesAt, moveBlocks, moveBlocksTo } = await import(join(blog, 'src/modules/editor/block-actions.ts'));
 const { matchItems, slashQuery } = await import(join(blog, 'src/modules/editor/slash.ts'));
 
+const { minutesFor, wordsBetween } = await import(join(blog, 'src/modules/editor/text-count.ts'));
+
 const schema = getSchema(richTextExtensions);
 const text = (words) => ({ type: 'text', text: words });
 const p = (words) => (words ? { type: 'paragraph', content: [text(words)] } : { type: 'paragraph' });
@@ -126,4 +128,11 @@ test('"/" opens where a word can begin, in a paragraph, and nowhere else', () =>
   const words = { h2: 'título, encabezado', photo: 'imagen' };
   const find = (query) => matchItems(items, query, (item) => names[item], (item) => words[item]);
   assert.deepEqual([find('subti'), find('imagen'), find('zzz'), find('')], [['h2'], ['photo'], [], items]);
+});
+
+test('the count agrees with the reader: 200 words a minute, never less than one, words joined across bold and apart across blocks', () => {
+  const doc = (content) => schema.nodeFromJSON({ type: 'doc', content });
+  const bold = { type: 'text', text: 'mos', marks: [{ type: 'bold' }] };
+  assert.equal(wordsBetween(doc([{ type: 'paragraph', content: [text('camina'), bold, text(' juntos'), { type: 'hardBreak' }, text('siempre')] }, photo, ul(li(p('uno')), li(p('dos')))])), 5);
+  assert.deepEqual([0, 200, 299, 300, 500].map(minutesFor), [1, 1, 1, 2, 3]);
 });

@@ -8,6 +8,8 @@ import { useCompact } from './use-compact';
 
 export type Icon = typeof IconBold;
 export const iconSize = 20;
+// Beside small text
+export const smallIcon = 16;
 
 type Props = { opened: boolean; onClose: () => void; title: string; children: ReactNode; returnFocus?: boolean; size?: string };
 

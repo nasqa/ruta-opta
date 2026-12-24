@@ -2,7 +2,7 @@
 
 import { Button, Textarea, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconHistory, IconPalette, IconPhotoOff, IconTrash, IconWorldOff } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconPalette, IconPhotoOff, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import type { JSONContent } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
@@ -11,7 +11,7 @@ import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useE
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
 import { type Action, ActionsMenu } from './actions-menu';
 import { BlockHandle, type HandleKeys } from './block-handle';
-import { clearFormatting, edgeNear, placeBlocks } from './blocks';
+import { type TextBlock, clearFormatting, edgeNear, placeBlocks, toggleKind } from './blocks';
 import { plainBody } from './body-images';
 import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
@@ -20,6 +20,7 @@ import type { DeskPost, EditorCover, EditorError, StepResult, TaxonomyOptions, T
 import { EditorBar } from './editor-bar';
 import bar from './editor-bar.module.css';
 import { editorExtensions } from './editor-extensions';
+import { CountLine } from './count-line';
 import { DeskToolbar } from './desk-toolbar';
 import { HistorySection } from './history-section';
 import { ImageWithdraw } from './image-withdraw';
@@ -37,7 +38,9 @@ import { type Details, PropertiesPanel } from './properties-panel';
 import { type Blocker, PublishDialog } from './publish-dialog';
 import { missingFor } from './readiness';
 import { Sheet } from './sheet';
+import { smallIcon } from './sheet';
 import { SheetCover } from './sheet-cover';
+import { ShortcutsSheet } from './shortcuts-sheet';
 import { SidePanel } from './side-panel';
 import { deriveSummary } from './summary';
 import { useAutosave } from './use-autosave';
@@ -119,7 +122,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [panel, setPanel] = useState<Panel | null>(null);
   // It fades out with what it had
   const [lastPanel, setLastPanel] = useState<Panel>('properties');
-  const [open, setOpen] = useState<'link' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
+  const [open, setOpen] = useState<'link' | 'shortcuts' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
   const [blockers, setBlockers] = useState<Blocker[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<EditorError | null>(null);
@@ -147,7 +150,14 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     };
   };
 
+  const kind = (to: TextBlock) => () => editor && toggleKind(editor, to);
   const pressKey = (view: EditorView, event: KeyboardEvent) => ownKeys({
+    text: kind('text'),
+    h2: kind('h2'),
+    h3: kind('h3'),
+    bullets: kind('bullets'),
+    numbers: kind('numbers'),
+    quote: kind('quote'),
     link: () => setOpen('link'),
     clear: () => editor && clearFormatting(editor),
     indent: () => editor?.chain().sinkListItem('listItem').run(),
@@ -156,6 +166,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     moveDown: () => blocks.move('down'),
     duplicate: () => blocks.duplicate(),
     block: () => handleKeys.current?.open(),
+    help: () => setOpen('shortcuts'),
     toolbar: () => document.querySelector<HTMLElement>('[role="toolbar"] [data-tool][tabindex="0"]')?.focus(),
   })(view, event);
 
@@ -359,6 +370,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   };
 
   const live = status === 'published';
+  const SaveIcon = autosave.state === 'saved' ? IconCloudCheck : autosave.state === 'saving' || autosave.state === 'unsaved' ? IconCloudUp : IconCloudOff;
   const frozen = !post.can.edit || autosave.state === 'conflict' || autosave.state === 'trashed';
   const liveLink = live && slug ? links.live.replace('slug-placeholder', slug) : null;
   // The one thing to do next: nothing but reading it when what is live is what is here
@@ -412,6 +424,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       ...when(started, opens('versions', IconHistory)),
       ...when(illustrations, opens('illustrations', IconPalette)),
       ...when(post.can.withdrawImage && post.withdrawable.length > 0, opens('withdraw', IconPhotoOff)),
+      ...when(!compact && post.can.edit, { id: 'shortcuts', icon: IconKeyboard, label: t('shortcuts.title'), shortcut: 'help' as const, run: () => setOpen('shortcuts') }),
     ],
     [
       ...when(started && status === 'in_review' && post.can.submit, { id: 'withdrawPost', icon: IconArrowBackUp, label: t('actions.withdraw'), off: busy, run: () => void move(withdrawPost) }),
@@ -450,7 +463,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
                 )}
               </>
             )}
-            <ActionsMenu name={t('actions.more')} groups={more} />
+            <ActionsMenu name={t('actions.more')} groups={more} about={!wide && editor && <CountLine editor={editor} />} />
             {primary === 'view' ? (
               liveLink && (
                 <Button component="a" href={liveLink} data-testid="primary">
@@ -466,8 +479,14 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         }
       >
         <span role="status" aria-live="polite" className={`${bar.save} t-body-sm`} data-testid="save-state" data-state={autosave.state} data-error={autosave.error ?? undefined}>
-          {started && t(`save.${autosave.state}`)}
+          {started && (
+            <>
+              <SaveIcon size={smallIcon} aria-hidden="true" />
+              {t(`save.${autosave.state}`)}
+            </>
+          )}
         </span>
+        {wide && editor && <CountLine editor={editor} className={bar.count} />}
       </EditorBar>
 
       {!compact && post.can.edit && editor && (
@@ -549,7 +568,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
               <>
                 <LinkMenu editor={editor} onEdit={() => setOpen('link')} />
                 {!compact && <BlockHandle editor={editor} area={textArea} actions={blocks.actions} keys={handleKeys} />}
-                <InsertMenu editor={editor} compact={compact} onPhoto={() => pick('body')} keys={insertKeys} />
+                <InsertMenu editor={editor} compact={compact} say={setSaid} onPhoto={() => pick('body')} keys={insertKeys} />
               </>
             )}
           </div>
@@ -571,6 +590,13 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         {panels[lastPanel].content()}
       </SidePanel>
 
+      <ShortcutsSheet
+        opened={open === 'shortcuts'}
+        onClose={() => {
+          setOpen(null);
+          editor?.view.focus();
+        }}
+      />
       {editor && <LinkDialog editor={editor} opened={open === 'link'} onClose={() => setOpen(null)} />}
       <PublishDialog
         opened={open === 'submit' || open === 'publish'}

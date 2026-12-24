@@ -2,7 +2,7 @@
 
 import { ActionIcon, Menu } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
-import { Fragment, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { type Icon, Sheet, SheetItem, iconSize } from './sheet';
 import sheet from './sheet.module.css';
 import { ShortcutKeys } from './shortcut-keys';
@@ -11,8 +11,9 @@ import { useCompact } from './use-compact';
 
 export type Action = { id: string; icon: Icon; label: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; run: () => void };
 
-// Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by a line
-export const ActionsMenu = ({ name, groups }: { name: string; groups: Action[][] }) => {
+// Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by a line; `about` is
+// something to read under them
+export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Action[][]; about?: ReactNode }) => {
   const compact = useCompact();
   const [opened, setOpened] = useState(false);
   const shown = groups.filter((group) => group.length > 0);
@@ -43,6 +44,7 @@ export const ActionsMenu = ({ name, groups }: { name: string; groups: Action[][]
             ))}
           </div>
         ))}
+        {about && <p className={`${sheet.about} ${sheet.divided}`}>{about}</p>}
       </Sheet>
     </>
   ) : (
@@ -59,6 +61,12 @@ export const ActionsMenu = ({ name, groups }: { name: string; groups: Action[][]
             ))}
           </Fragment>
         ))}
+        {about && (
+          <>
+            <Menu.Divider />
+            <Menu.Label>{about}</Menu.Label>
+          </>
+        )}
       </Menu.Dropdown>
     </Menu>
   );

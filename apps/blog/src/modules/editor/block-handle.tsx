@@ -11,14 +11,12 @@ import { blockAt, blocksOf, edgesAt, moveBlocksTo } from './block-actions';
 import styles from './block-handle.module.css';
 import { blockIcons } from './block-icons';
 import { inText, spotBelow, textBlockAt, textBlocks, turnInto } from './blocks';
-import { iconSize } from './sheet';
+import { iconSize, smallIcon } from './sheet';
 import { ShortcutKeys } from './shortcut-keys';
 import { hasShortcut } from './shortcuts';
 
 export type HandleKeys = { open: () => void };
 type Props = { editor: Editor; area: RefObject<HTMLElement | null>; actions: Action[]; keys: RefObject<HandleKeys | null> };
-
-const smallIcon = 16;
 
 // What is at a height of the text. Asked in the middle of the column, wherever the mouse is: at the side of an item there is only the list
 const placeAt = (editor: Editor, y: number) => {

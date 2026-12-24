@@ -3,7 +3,7 @@
 import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconClearFormatting, IconIndentDecrease, IconIndentIncrease, IconItalic, IconLink, IconPhoto } from '@tabler/icons-react';
 import { type Editor, useEditorState } from '@tiptap/react';
 import { blockIcons } from './block-icons';
-import { type TextBlock, clearFormatting, inText, textBlockAt, turnInto } from './blocks';
+import { type TextBlock, clearFormatting, inText, textBlockAt, toggleKind, turnInto } from './blocks';
 
 // Something a toolbar does. `pressed` is there only for what is on or off in the text; `off` is a button that would do nothing now
 export type ToolId = 'undo' | 'redo' | 'bold' | 'italic' | 'link' | 'bullets' | 'numbers' | 'outdent' | 'indent' | 'photo' | 'clear';
@@ -35,8 +35,8 @@ export const useTools = ({ editor, onLink, onPhoto }: Props) => {
     bold: { id: 'bold', icon: IconBold, pressed: now.bold, off: !now.marks, run: () => run().toggleBold().run() },
     italic: { id: 'italic', icon: IconItalic, pressed: now.italic, off: !now.marks, run: () => run().toggleItalic().run() },
     link: { id: 'link', icon: IconLink, pressed: now.link, off: !now.marks, run: onLink },
-    bullets: { id: 'bullets', icon: blockIcons.bullets, pressed: now.block === 'bullets', off: !now.block, run: () => run().toggleBulletList().run() },
-    numbers: { id: 'numbers', icon: blockIcons.numbers, pressed: now.block === 'numbers', off: !now.block, run: () => run().toggleOrderedList().run() },
+    bullets: { id: 'bullets', icon: blockIcons.bullets, pressed: now.block === 'bullets', off: !now.block, run: () => toggleKind(editor, 'bullets') },
+    numbers: { id: 'numbers', icon: blockIcons.numbers, pressed: now.block === 'numbers', off: !now.block, run: () => toggleKind(editor, 'numbers') },
     outdent: { id: 'outdent', icon: IconIndentDecrease, off: !now.outdent, run: () => run().liftListItem('listItem').run() },
     indent: { id: 'indent', icon: IconIndentIncrease, off: !now.indent, run: () => run().sinkListItem('listItem').run() },
     photo: { id: 'photo', icon: IconPhoto, run: onPhoto },

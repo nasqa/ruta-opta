@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { type ShortcutId, shortcuts } from '../src/modules/editor/shortcuts';
 import es from '../messages/es.json';
 import { addFromSheet, caretAfter, openPost, openProperties, paragraph, expectOutline } from './desk-support';
 import { bodyOf } from './support';
@@ -200,4 +201,74 @@ test.describe('blocks', () => {
     await page.keyboard.type('Un punto');
     await expectOutline(title, ['h2 Dos', 'Uno', 'ul(Un punto)']);
   });
+});
+
+test('every key on the list of shortcuts does what the list says', async ({ page, baseURL }, info) => {
+  test.skip(!desktop(info.project.name), 'a keyboard');
+  const { title } = await openPost(page, info, baseURL, 'atajos', [paragraph('Uno'), paragraph('Dos')]);
+  const press = async (id: ShortcutId) =>
+    page.keyboard.press(
+      shortcuts[id]
+        .split('-')
+        .map((key) => (key === 'Mod' ? 'ControlOrMeta' : /^\d$/.test(key) ? `Digit${key}` : /^[a-z]$/.test(key) ? `Key${key.toUpperCase()}` : key))
+        .join('+'),
+    );
+  await caretAfter(page, 'Dos');
+  const kinds = { h2: 'h2 Dos', h3: 'h3 Dos', text: 'Dos', quote: 'quote(Dos)', bullets: 'ul(Dos)', numbers: 'ol(Dos)' };
+  // Each takes the place of the one before, and none ends up inside another
+  const done = new Set<string>();
+  for (const [id, block] of Object.entries(kinds) as [ShortcutId, string][]) {
+    await press(id);
+    done.add(id);
+    await expectOutline(title, ['Uno', block]);
+  }
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Tres');
+  const steps: [ShortcutId, string[]][] = [
+    ['indent', ['Uno', 'ol(Dos ol(Tres))']],
+    ['outdent', ['Uno', 'ol(Dos, Tres)']],
+    ['moveUp', ['Uno', 'ol(Tres, Dos)']],
+    ['moveDown', ['Uno', 'ol(Dos, Tres)']],
+    ['duplicate', ['Uno', 'ol(Dos, Tres, Tres)']],
+    ['undo', ['Uno', 'ol(Dos, Tres)']],
+    ['redo', ['Uno', 'ol(Dos, Tres, Tres)']],
+  ];
+  for (const [id, wanted] of steps) {
+    await press(id);
+    done.add(id);
+    await expectOutline(title, wanted);
+  }
+  await bodyOf(page).getByText('Uno').dblclick();
+  await press('bold');
+  await press('italic');
+  await expectOutline(title, ['<italic><bold>Uno</bold></italic>', 'ol(Dos, Tres, Tres)']);
+  await press('clear');
+  await expectOutline(title, ['Uno', 'ol(Dos, Tres, Tres)']);
+  for (const [id, opened] of [
+    ['link', page.getByRole('dialog', { name: es.Editor.link.title })],
+    ['block', page.getByRole('menu')],
+    ['help', page.getByRole('dialog', { name: es.Editor.shortcuts.title })],
+  ] as const) {
+    await press(id);
+    done.add(id);
+    await expect(opened, id).toBeVisible();
+    await expect(bodyOf(page)).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(opened, id).toHaveCount(0);
+    await expect(bodyOf(page), id).toBeFocused();
+  }
+  await press('toolbar');
+  await expect(page.locator('[data-tool]:focus')).toHaveCount(1);
+  for (const id of ['bold', 'italic', 'clear', 'toolbar']) done.add(id);
+  expect([...done].sort()).toEqual(Object.keys(shortcuts).sort());
+});
+
+test('how long the text is, and how much of it is selected, is in reach at every width', async ({ page, baseURL }, info) => {
+  await openPost(page, info, baseURL, 'contar', [paragraph(Array.from({ length: 300 }, () => 'palabra').join(' ')), paragraph('Dos más')]);
+  const count = page.getByTestId('count');
+  if (!desktop(info.project.name)) await page.getByRole('button', { name: es.Editor.actions.more }).click();
+  await expect(count).toHaveText('302 palabras · 2 min');
+  if (!desktop(info.project.name)) return;
+  await bodyOf(page).getByText('Dos más').click({ clickCount: 3 });
+  await expect(count).toHaveText('2 de 302 palabras');
 });

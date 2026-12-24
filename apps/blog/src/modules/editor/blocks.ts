@@ -51,6 +51,9 @@ export const turnInto = (editor: Editor, to: TextBlock) => {
   return plain.run();
 };
 
+// What a button that stays pressed and a key do: the same one again goes back to plain text
+export const toggleKind = (editor: Editor, kind: TextBlock) => turnInto(editor, textBlockAt(editor.state) === kind ? 'text' : kind);
+
 // Where something new goes: over the empty line the caret is on, or else under the block it is in. Never through the middle of a sentence
 export const spotBelow = ({ selection: { $from, $to } }: Pick<EditorState, 'selection'>) => {
   const emptyLine = $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;

@@ -48,12 +48,17 @@ const LinkForm = ({ editor, onClose }: Omit<Props, 'opened'>) => {
   );
 };
 
-export const LinkDialog = ({ opened, ...props }: Props) => {
+export const LinkDialog = ({ opened, editor, onClose }: Props) => {
   const t = useTranslations('Editor.link');
+  // However it closes, the writer goes on in the text
+  const close = () => {
+    onClose();
+    editor.view.focus();
+  };
 
   return (
-    <Sheet opened={opened} onClose={props.onClose} title={t('title')} returnFocus={false}>
-      <LinkForm {...props} />
+    <Sheet opened={opened} onClose={close} title={t('title')} returnFocus={false}>
+      <LinkForm editor={editor} onClose={onClose} />
     </Sheet>
   );
 };

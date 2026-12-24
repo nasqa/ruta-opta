@@ -3,7 +3,7 @@
 import { type Editor, useEditorState } from '@tiptap/react';
 import { FloatingMenu } from '@tiptap/react/menus';
 import { useTranslations } from 'next-intl';
-import { type RefObject, useEffect, useId, useImperativeHandle, useState } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useId, useImperativeHandle, useState } from 'react';
 import { blockIcons } from './block-icons';
 import { type Insertable, insertBlock, insertable } from './blocks';
 import styles from './insert-menu.module.css';
@@ -13,13 +13,13 @@ import { hasShortcut } from './shortcuts';
 import { matchItems, slashQuery } from './slash';
 
 export type InsertKeys = { onKeyDown: (event: KeyboardEvent) => boolean };
-type Props = { editor: Editor; compact: boolean; onPhoto: () => void; keys: RefObject<InsertKeys | null> };
+type Props = { editor: Editor; compact: boolean; say: (words: string) => void; onPhoto: () => void; keys: RefObject<InsertKeys | null> };
 
 const gap = 8;
 
 // Typing "/" lists everything that can be added, with what each is for and its keys. The text keeps the focus the whole time: the arrows and Enter are read by the
 // editor (`keys`, which the editor's own key handler asks first). On a line of its own the choice takes that line; after other words, the place under them
-export const InsertMenu = ({ editor, compact, onPhoto, keys }: Props) => {
+export const InsertMenu = ({ editor, compact, say, onPhoto, keys }: Props) => {
   const t = useTranslations('Editor.insert');
   const names = useTranslations('Editor.blocks');
   const hints = useTranslations('Editor.blockHints');
@@ -74,6 +74,13 @@ export const InsertMenu = ({ editor, compact, onPhoto, keys }: Props) => {
       text.removeAttribute('aria-activedescendant');
     };
   }, [editor, open, id, at]);
+
+  // The marked entry is read as the arrows move; how many there are, when it changes
+  const announce = useEffectEvent((count: number) => say(t('found', { count })));
+  const listed = slash && !closed ? items.length : null;
+  useEffect(() => {
+    if (listed !== null) announce(listed);
+  }, [listed]);
 
   // The menu was placed before the list was in it. Now that it has its height, it can be put where all of it fits
   useEffect(() => {

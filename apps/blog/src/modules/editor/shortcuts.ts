@@ -20,6 +20,7 @@ export const shortcuts = {
   duplicate: 'Mod-d',
   block: 'Alt-Enter',
   toolbar: 'Alt-F10',
+  help: 'Mod-/',
 } as const;
 export type ShortcutId = keyof typeof shortcuts;
 export const hasShortcut = (id: string): id is ShortcutId => id in shortcuts;
