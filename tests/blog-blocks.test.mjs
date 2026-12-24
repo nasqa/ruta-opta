@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import './support/next-resolution.mjs';
+
+const blog = join(import.meta.dirname, '../apps/blog');
+const load = createRequire(join(blog, 'package.json'));
+const { getSchema } = load('@tiptap/core');
+// The same copy the module under test imports: a selection of the other one (CommonJS) is not an instance of its classes
+const { EditorState, NodeSelection, TextSelection } = await import('@tiptap/pm/state');
+const { richTextExtensions } = await import(join(blog, 'src/shared/rich-text/extensions.ts'));
+const { parseRichText } = await import(join(blog, 'src/shared/rich-text/validate.ts'));
+const { blockAt, blocksOf, deleteBlocks, duplicateBlocks, edgesAt, moveBlocks, moveBlocksTo } = await import(join(blog, 'src/modules/editor/block-actions.ts'));
+const { matchItems, slashQuery } = await import(join(blog, 'src/modules/editor/slash.ts'));
+
+const schema = getSchema(richTextExtensions);
+const text = (words) => ({ type: 'text', text: words });
+const p = (words) => (words ? { type: 'paragraph', content: [text(words)] } : { type: 'paragraph' });
+const li = (...content) => ({ type: 'listItem', content });
+const ul = (...content) => ({ type: 'bulletList', content });
+const photo = { type: 'image', attrs: { mediaId: '018f3c2a-7b1e-7000-8abc-0123456789ab', alt: 'Un camino' } };
+
+// The caret in the middle of the words, and what the document says as a list of its blocks
+const stateAt = (blocks, words) => {
+  const doc = schema.nodeFromJSON({ type: 'doc', content: blocks });
+  let at = 1;
+  doc.descendants((node, pos) => {
+    if (words && node.isText && node.text === words) at = pos + 1;
+  });
+
+  return EditorState.create({ doc, selection: TextSelection.create(doc, at) });
+};
+const say = (node) => (node.isText ? node.text : node.type.name === 'image' ? '[foto]' : node.type.name === 'bulletList' ? `(${Array.from(node.children, say).join(', ')})` : Array.from(node.children, say).join(' '));
+const blocks = (doc) => Array.from(doc.children, say);
+const under = (state) => state.selection.$from.parent.textContent;
+const stored = (doc) => assert.equal(parseRichText(doc.toJSON()).ok, true);
+
+test('a paragraph goes up and down with the caret in it, stops at the edges, and never jumps the empty last line', () => {
+  let state = stateAt([p('uno'), p('dos'), p('tres'), p()], 'dos');
+  state = state.apply(moveBlocks(state, blocksOf(state.selection), 'down'));
+  assert.deepEqual(blocks(state.doc), ['uno', 'tres', 'dos', '']);
+  assert.equal(under(state), 'dos');
+  assert.equal(moveBlocks(state, blocksOf(state.selection), 'down'), null);
+  state = state.apply(moveBlocks(state, blocksOf(state.selection), 'up'));
+  state = state.apply(moveBlocks(state, blocksOf(state.selection), 'up'));
+  assert.deepEqual(blocks(state.doc), ['dos', 'uno', 'tres', '']);
+  assert.equal(moveBlocks(state, blocksOf(state.selection), 'up'), null);
+  assert.equal(state.selection.$from.parentOffset, 1);
+  stored(state.doc);
+});
+
+test('inside a list the block is the item, with what hangs from it; a list of one is one block', () => {
+  let state = stateAt([p('antes'), ul(li(p('uno'), ul(li(p('dentro')))), li(p('dos')))], 'uno');
+  state = state.apply(moveBlocks(state, blocksOf(state.selection), 'down'));
+  assert.deepEqual(blocks(state.doc), ['antes', '(dos, uno (dentro))']);
+  let single = stateAt([p('antes'), ul(li(p('solo')))], 'solo');
+  single = single.apply(moveBlocks(single, blocksOf(single.selection), 'up'));
+  assert.deepEqual(blocks(single.doc), ['(solo)', 'antes']);
+  stored(state.doc);
+});
+
+test('several blocks selected move, copy and go together', () => {
+  const doc = schema.nodeFromJSON({ type: 'doc', content: [p('uno'), p('dos'), p('tres'), p('cuatro')] });
+  const state = EditorState.create({ doc, selection: TextSelection.create(doc, 7, 13) });
+  const range = blocksOf(state.selection);
+  assert.deepEqual(blocks(state.apply(moveBlocks(state, range, 'up')).doc), ['dos', 'tres', 'uno', 'cuatro']);
+  assert.deepEqual(blocks(state.apply(duplicateBlocks(state, range)).doc), ['uno', 'dos', 'tres', 'dos', 'tres', 'cuatro']);
+  assert.deepEqual(blocks(state.apply(deleteBlocks(state, range)).doc), ['uno', 'cuatro']);
+});
+
+test('a photo is a block: found by its place, moved whole, copied and selected again', () => {
+  const start = stateAt([p('uno'), photo, p('dos')]);
+  let state = start.apply(start.tr.setSelection(NodeSelection.create(start.doc, 5)));
+  assert.equal(blockAt(state.doc, 5).start, 5);
+  state = state.apply(moveBlocks(state, blocksOf(state.selection), 'up'));
+  assert.deepEqual(blocks(state.doc), ['[foto]', 'uno', 'dos']);
+  assert.equal(state.selection.node?.type.name, 'image');
+  state = state.apply(duplicateBlocks(state, blocksOf(state.selection)));
+  assert.deepEqual(blocks(state.doc), ['[foto]', '[foto]', 'uno', 'dos']);
+  assert.equal(state.selection.from, 1);
+});
+
+test('deleting everything leaves a line to write on', () => {
+  const state = stateAt([p('uno')], 'uno');
+  assert.deepEqual(state.apply(deleteBlocks(state, blocksOf(state.selection))).doc.toJSON().content, [p()]);
+});
+
+test('let go over another block, it lands over or under it; an item goes between items, or takes its list with it out of there', () => {
+  const state = stateAt([p('uno'), p('dos'), ul(li(p('a')), li(p('b')))], 'uno');
+  const place = (words) => {
+    let at = 0;
+    state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === words) at = pos - 1;
+    });
+
+    return at;
+  };
+  const drop = (from, over, half) => {
+    const range = blockAt(state.doc, place(from));
+    const tr = moveBlocksTo(state, range, edgesAt(state.doc, place(over), range)[half]);
+    if (tr) stored(tr.doc);
+
+    return tr && blocks(tr.doc);
+  };
+  assert.deepEqual(drop('uno', 'dos', 'end'), ['dos', 'uno', '(a, b)']);
+  assert.equal(drop('uno', 'dos', 'start'), null);
+  assert.deepEqual(drop('uno', 'b', 'end'), ['dos', '(a, b)', 'uno']);
+  assert.deepEqual(drop('b', 'a', 'start'), ['uno', 'dos', '(b, a)']);
+  assert.deepEqual(drop('b', 'uno', 'start'), ['(b)', 'uno', 'dos', '(a)']);
+});
+
+test('"/" opens where a word can begin, in a paragraph, and nowhere else', () => {
+  const ask = (words, kind = 'paragraph') => {
+    const doc = schema.nodeFromJSON({ type: 'doc', content: [{ type: kind, ...(kind === 'heading' && { attrs: { level: 2 } }), content: [text(words)] }] });
+
+    return slashQuery(EditorState.create({ doc, selection: TextSelection.create(doc, words.length + 1) }))?.query ?? null;
+  };
+  assert.equal(ask('/sub'), 'sub');
+  assert.equal(ask('Una frase /fo'), 'fo');
+  assert.equal(ask('y/o'), null);
+  assert.equal(ask('/foto y'), null);
+  assert.equal(ask('/sub', 'heading'), null);
+  const items = ['h2', 'photo'];
+  const names = { h2: 'Subtítulo', photo: 'Foto' };
+  const words = { h2: 'título, encabezado', photo: 'imagen' };
+  const find = (query) => matchItems(items, query, (item) => names[item], (item) => words[item]);
+  assert.deepEqual([find('subti'), find('imagen'), find('zzz'), find('')], [['h2'], ['photo'], [], items]);
+});

@@ -15,6 +15,10 @@ export const shortcuts = {
   quote: 'Mod-Shift-b',
   indent: 'Tab',
   outdent: 'Shift-Tab',
+  moveUp: 'Alt-ArrowUp',
+  moveDown: 'Alt-ArrowDown',
+  duplicate: 'Mod-d',
+  block: 'Alt-Enter',
   toolbar: 'Alt-F10',
 } as const;
 export type ShortcutId = keyof typeof shortcuts;

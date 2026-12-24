@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: var(--space-8);
+  min-height: calc(var(--space-8) + var(--border-width-hairline));
   padding: var(--space-2) var(--space-inset-page);
   border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);

@@ -442,6 +442,38 @@
       "photo": "Foto",
       "divider": "Separador"
     },
+    "blockHints": {
+      "text": "Un párrafo normal",
+      "h2": "Abre una parte nueva",
+      "h3": "Divide una parte",
+      "bullets": "Puntos sin orden",
+      "numbers": "Pasos en orden",
+      "quote": "Palabras de alguien",
+      "photo": "De tu equipo o tu galería",
+      "divider": "Una línea entre dos partes"
+    },
+    "blockWords": {
+      "text": "texto normal, parrafo",
+      "h2": "titulo, encabezado, h2",
+      "h3": "titulo, encabezado, h3",
+      "bullets": "puntos, viñetas",
+      "numbers": "numeros, pasos",
+      "quote": "cita, comillas",
+      "photo": "imagen, foto",
+      "divider": "linea, division"
+    },
+    "block": {
+      "menu": "Mover o cambiar este bloque",
+      "turnInto": "Convertir en",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "duplicate": "Duplicar",
+      "delete": "Eliminar",
+      "moved": "{direction, select, up {Subido} other {Bajado}}. Posición {at} de {total}.",
+      "duplicated": "Duplicado.",
+      "deleted": "Eliminado.",
+      "edge": "No se puede mover más."
+    },
     "keys": {
       "mac": {
         "Mod": "⌘",
@@ -482,13 +514,7 @@
     },
     "insert": {
       "label": "Añadir al texto",
-      "open": "Añadir algo",
-      "plus": "+",
-      "photo": "Foto",
-      "heading": "Subtítulo",
-      "list": "Lista",
-      "quote": "Cita",
-      "divider": "Separador"
+      "open": "Añadir algo"
     },
     "link": {
       "title": "Enlace",

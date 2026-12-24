@@ -94,7 +94,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
       await writing.click(text.getByRole('dialog', { name: es.Editor.tools.add }).getByRole('button', { name: es.Editor.blocks.photo }));
     } else {
       await writing.click(text.getByRole('button', { name: es.Editor.insert.open }));
-      await writing.click(text.getByRole('option', { name: es.Editor.insert.photo }));
+      await writing.click(text.getByRole('option', { name: es.Editor.blocks.photo }));
     }
     await (await chooser).setFiles({ name: 'ladera.jpg', mimeType: 'image/jpeg', buffer: await photo() });
     const picture = body(text).locator('img[data-media-id]');

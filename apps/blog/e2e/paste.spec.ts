@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { openPost, paragraph, savedOutline } from './desk-support';
+import { caretAfter, expectOutline, openPost, paragraph } from './desk-support';
 import { bodyOf } from './support';
 
 // What Word, Google Docs and the web leave in the clipboard, written by hand after the markup each of them produces (no real document is in the repository). The result is
@@ -36,7 +36,7 @@ ${wordItem(1, '2.', 'Llegar')}
 test('from Word: the headings, both kinds of list with their levels, bold, italic and the links; no comment, no struck-out words, no style', async ({ page, baseURL }, info) => {
   const { title } = await openPost(page, info, baseURL, 'word', []);
   await paste(page, word);
-  expect(await savedOutline(page, title)).toEqual([
+  await expectOutline(title, [
     'h2 El camino',
     'Son <bold>dos kilómetros</bold> hasta la <italic>escuela</italic>, y bonitos.',
     'ul(Un cuaderno, Una linterna ul(Y pilas), Comida)',
@@ -59,7 +59,7 @@ test('from Google Docs: nothing turns bold by itself, the levels of a list stay,
   await expect(page.getByRole('status').filter({ hasText: 'no se pudo traer' })).toBeVisible();
   await page.getByRole('button', { name: es.Editor.actions.close }).click();
   await expect(page.getByRole('status').filter({ hasText: 'no se pudo traer' })).toHaveCount(0);
-  expect(await savedOutline(page, title)).toEqual(['h2 La mochila', 'Llevan <bold>lo justo</bold> y <italic>algo más</italic>.', 'ul(Agua ul(Dos botellas), Pan)', 'Está en <link>el mapa</link>.']);
+  await expectOutline(title, ['h2 La mochila', 'Llevan <bold>lo justo</bold> y <italic>algo más</italic>.', 'ul(Agua ul(Dos botellas), Pan)', 'Está en <link>el mapa</link>.']);
   await expect(bodyOf(page).getByRole('link', { name: 'el mapa' })).toHaveAttribute('href', 'https://example.org/mapa');
   expect(asked.filter((url) => url.includes('googleusercontent'))).toEqual([]);
 });
@@ -70,11 +70,11 @@ const web = `<div style="font-family:Georgia"><h1 class="hero">Titular</h1><scri
 test('from Word on the web and from a page: one list and not three, paragraphs where there were two breaks, and nothing that runs', async ({ page, baseURL }, info) => {
   const { title } = await openPost(page, info, baseURL, 'web', []);
   await paste(page, wordWeb);
-  expect(await savedOutline(page, title)).toEqual(['<bold>Hoy</bold>', 'ul(Uno ul(Dentro de uno), Dos)']);
+  await expectOutline(title, ['<bold>Hoy</bold>', 'ul(Uno ul(Dentro de uno), Dos)']);
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Backspace');
   await paste(page, web);
-  expect(await savedOutline(page, title)).toEqual(['h2 Titular', 'Primera frase.hardBreakCon un salto.', 'Otro párrafo.', 'quote(Una cita.)', 'Un botón', 'horizontalRule']);
+  await expectOutline(title, ['h2 Titular', 'Primera frase.hardBreakCon un salto.', 'Otro párrafo.', 'quote(Una cita.)', 'Un botón', 'horizontalRule']);
   expect(await page.evaluate(() => 'pasted' in window)).toBe(false);
   // A dot that counts visits is not a photo somebody misses
   await expect(page.getByRole('status').filter({ hasText: 'no se pudo traer' })).toHaveCount(0);
@@ -95,13 +95,14 @@ test('copied inside the editor it comes back as it was, and undo takes the whole
     return clipboard.getData('text/html');
   });
   expect(copied).toContain('data-pm-slice');
-  await page.keyboard.press('ArrowRight');
+  await caretAfter(page, 'Un texto.');
+  await page.keyboard.press('Enter');
   await bodyOf(page).evaluate((element, html) => {
     const clipboard = new DataTransfer();
     clipboard.setData('text/html', html);
     element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }));
   }, copied);
-  expect((await savedOutline(page, title)).filter((block) => block === 'h3 Un título').length).toBeGreaterThanOrEqual(1);
+  await expectOutline(title, ['h3 Un título', 'Un texto.', 'h3 Un título', 'Un texto.']);
   await page.keyboard.press('ControlOrMeta+z');
-  expect(await savedOutline(page, title)).toEqual(['h3 Un título', 'Un texto.']);
+  await expectOutline(title, ['h3 Un título', 'Un texto.']);
 });

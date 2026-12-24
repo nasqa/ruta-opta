@@ -7,6 +7,10 @@ const own = {
   link: shortcuts.link,
   clear: shortcuts.clear,
   toolbar: shortcuts.toolbar,
+  moveUp: shortcuts.moveUp,
+  moveDown: shortcuts.moveDown,
+  duplicate: shortcuts.duplicate,
+  block: shortcuts.block,
   indent: 'Mod-]',
   outdent: 'Mod-[',
 } as const;

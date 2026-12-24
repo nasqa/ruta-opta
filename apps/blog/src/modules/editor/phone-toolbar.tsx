@@ -6,6 +6,7 @@ import { IconLetterCase, IconPlus } from '@tabler/icons-react';
 import type { Editor } from '@tiptap/react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import type { Action } from './actions-menu';
 import { blockIcons } from './block-icons';
 import { type Insertable, insertBlock, insertable, textBlocks } from './blocks';
 import { Sheet, SheetItem, iconSize } from './sheet';
@@ -16,14 +17,14 @@ import { useToolbarKeys } from './toolbar-keys';
 import { useKeyboardInset } from './use-keyboard-inset';
 import { type ToolId, useTools } from './use-tools';
 
-type Props = { editor: Editor; onLink: () => void; onPhoto: () => void };
+type Props = { editor: Editor; actions: Action[]; onLink: () => void; onPhoto: () => void };
 
 const inRow: ToolId[] = ['bold', 'italic', 'link', 'undo', 'redo'];
 const inSheet: ToolId[] = ['outdent', 'indent', 'clear'];
 
 // Docked above the keyboard on a small screen: the system's selection menu owns the text a person selects there, so a menu over it would fight it. Seven buttons,
 // what 320 px hold at a thumb's size: nothing is off the edge, and the two sheets have everything else with its name
-export const PhoneToolbar = ({ editor, onLink, onPhoto }: Props) => {
+export const PhoneToolbar = ({ editor, actions, onLink, onPhoto }: Props) => {
   const t = useTranslations('Editor.tools');
   const names = useTranslations('Editor.blocks');
   const { tools, block, turnInto } = useTools({ editor, onLink, onPhoto });
@@ -70,6 +71,11 @@ export const PhoneToolbar = ({ editor, onLink, onPhoto }: Props) => {
         <div className={`${sheet.list} ${sheet.divided}`}>
           {inSheet.map((id) => (
             <SheetItem key={id} icon={tools[id].icon} label={t(id)} off={tools[id].off} onClick={choose(tools[id].run)} />
+          ))}
+        </div>
+        <div className={`${sheet.grid} ${sheet.divided}`}>
+          {actions.map(({ id, icon, label, danger, run }) => (
+            <SheetItem key={id} icon={icon} label={label} danger={danger} onClick={choose(run)} />
           ))}
         </div>
       </Sheet>

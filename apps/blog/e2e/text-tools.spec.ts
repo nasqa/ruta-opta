@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { caretAfter, openPost, openProperties, paragraph, savedOutline } from './desk-support';
+import { addFromSheet, caretAfter, openPost, openProperties, paragraph, expectOutline } from './desk-support';
 import { bodyOf } from './support';
 
 // What a writer does to the text: the toolbar, the menus, the keys. What a whole post goes through is in editor.spec.ts
@@ -29,9 +29,9 @@ test.describe('the desktop toolbar', () => {
     await expect(bar.getByRole('button', { name: tools.bullets, exact: true })).toHaveAttribute('aria-pressed', 'true');
     // A bulleted list becomes a numbered one whole, and undo takes one step at a time
     await bar.getByRole('button', { name: tools.numbers }).click();
-    expect(await savedOutline(page, title)).toEqual(['h2 Primera línea. Y sigue.', 'ol(Segunda línea.)']);
+    await expectOutline(title, ['h2 Primera línea. Y sigue.', 'ol(Segunda línea.)']);
     await bar.getByRole('button', { name: tools.undo }).click();
-    expect(await savedOutline(page, title)).toEqual(['h2 Primera línea. Y sigue.', 'ul(Segunda línea.)']);
+    await expectOutline(title, ['h2 Primera línea. Y sigue.', 'ul(Segunda línea.)']);
     await bar.getByRole('button', { name: tools.redo }).click();
     await expect(style).toHaveText(blocks.numbers);
   });
@@ -46,7 +46,7 @@ test.describe('the desktop toolbar', () => {
     await add(blocks.quote);
     await page.keyboard.type('Una cita');
     await add(blocks.divider);
-    expect(await savedOutline(page, title)).toEqual(['Antes.', 'quote(Una cita)', 'horizontalRule', 'Después.']);
+    await expectOutline(title, ['Antes.', 'quote(Una cita)', 'horizontalRule', 'Después.']);
   });
 
   test('one tab stop, the arrows inside, and one row at every width with nothing out of reach', async ({ page, baseURL }, info) => {
@@ -86,7 +86,7 @@ test.describe('the desktop toolbar', () => {
     const { title } = await openPost(page, info, baseURL, 'limpiar', [{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Uno ', marks: [{ type: 'bold' }] }, { type: 'text', text: 'dos', marks: [link, { type: 'italic' }] }] }]);
     await caretAfter(page, 'Uno');
     await page.getByRole('toolbar', { name: tools.label }).getByRole('button', { name: tools.clear }).click();
-    expect(await savedOutline(page, title)).toEqual(['Uno <link>dos</link>']);
+    await expectOutline(title, ['Uno <link>dos</link>']);
   });
 });
 
@@ -98,4 +98,106 @@ test('closing a panel gives the focus back to the text and leaves it there', asy
   await expect(bodyOf(page)).toBeFocused();
   await page.waitForTimeout(400);
   await expect(bodyOf(page)).toBeFocused();
+});
+
+const item = (text: string) => ({ type: 'listItem', content: [paragraph(text)] });
+
+test.describe('blocks', () => {
+  test('dragged by the handle, a paragraph lands where it is let go and an item changes its place in the list; one undo puts it back', async ({ page, baseURL }, info) => {
+    test.skip(!desktop(info.project.name), 'a mouse');
+    const { title } = await openPost(page, info, baseURL, 'arrastrar', [paragraph('Uno'), paragraph('Dos'), { type: 'bulletList', content: [item('a'), item('b'), item('c')] }, paragraph('Tres')]);
+    const grip = page.getByRole('button', { name: es.Editor.block.menu });
+    const dragTo = async (from: string, to: string) => {
+      await bodyOf(page).getByText(from, { exact: true }).hover();
+      const box = await bodyOf(page).getByText(to, { exact: true }).boundingBox();
+      await grip.hover();
+      await page.mouse.down();
+      await page.mouse.move((box?.x ?? 0) + 5, (box?.y ?? 0) + (box?.height ?? 0) - 2, { steps: 8 });
+      await page.mouse.up();
+    };
+    await dragTo('Uno', 'Tres');
+    await expectOutline(title, ['Dos', 'ul(a, b, c)', 'Tres', 'Uno']);
+    await dragTo('a', 'c');
+    await expectOutline(title, ['Dos', 'ul(b, c, a)', 'Tres', 'Uno']);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expectOutline(title, ['Dos', 'ul(a, b, c)', 'Tres', 'Uno']);
+  });
+
+  test('with the keyboard alone: up, down, a copy, and the menu of the block, with what happened said aloud', async ({ page, baseURL }, info) => {
+    test.skip(!desktop(info.project.name), 'a keyboard');
+    const { title } = await openPost(page, info, baseURL, 'mover', [paragraph('Uno'), paragraph('Dos'), paragraph('Tres')]);
+    await caretAfter(page, 'Tres');
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(page.getByText('Subido. Posición 2 de')).toBeAttached();
+    await page.keyboard.press('ControlOrMeta+d');
+    await page.keyboard.type('!');
+    await expectOutline(title, ['Uno', 'Tres', 'Tres!', 'Dos']);
+    await page.keyboard.press('Alt+Enter');
+    // The keys are the menu's once the focus has left the text
+    await expect(bodyOf(page)).not.toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: es.Editor.block.moveUp })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(bodyOf(page)).toBeFocused();
+    await page.keyboard.press('Alt+Enter');
+    await page.getByRole('menuitem', { name: es.Editor.blocks.quote }).click();
+    await expect(bodyOf(page)).toBeFocused();
+    await expectOutline(title, ['Uno', 'Tres', 'quote(Tres!)', 'Dos']);
+    await page.keyboard.press('Alt+Enter');
+    await page.getByRole('menuitem', { name: es.Editor.block.delete }).click();
+    await expectOutline(title, ['Uno', 'Tres', 'Dos']);
+  });
+
+  test('"/" in the middle of the writing: the list says what each is for, Escape leaves the text alone, and the choice goes under the sentence', async ({ page, baseURL }, info) => {
+    test.skip(!desktop(info.project.name), 'the phone has its sheet');
+    const { title } = await openPost(page, info, baseURL, 'barra', [paragraph('Una frase')]);
+    await caretAfter(page, 'Una frase');
+    await page.keyboard.type(' y/o');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await page.keyboard.type(' /');
+    const list = page.getByRole('listbox', { name: es.Editor.insert.label });
+    await expect(list.getByRole('option')).toHaveCount(8);
+    await expect(list.getByRole('option', { name: es.Editor.blocks.photo })).toHaveAccessibleDescription(es.Editor.blockHints.photo);
+    // Under the words being written, with the page where it was, and the last one within the list
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.keyboard.press('ArrowUp');
+    await expect(list.getByRole('option').last()).toHaveAttribute('aria-selected', 'true');
+    await expect(list.getByRole('option').last()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+    await page.keyboard.type('su');
+    await expect(list).toHaveCount(0);
+    for (let letter = 0; letter < 3; letter++) await page.keyboard.press('Backspace');
+    await page.keyboard.type('/encab');
+    await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Una parte');
+    await expectOutline(title, ['Una frase y/o ', 'h2 Una parte']);
+  });
+
+  test('on a phone, the text sheet moves, copies and deletes the block', async ({ page, baseURL }, info) => {
+    test.skip(desktop(info.project.name), 'the phone');
+    const { title } = await openPost(page, info, baseURL, 'hoja', [paragraph('Uno'), paragraph('Dos')]);
+    const choose = async (name: string) => {
+      await page.locator('[data-tool="style"]').click();
+      await page.getByRole('dialog', { name: es.Editor.tools.styleTitle }).getByRole('button', { name, exact: true }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(bodyOf(page)).toBeFocused();
+    };
+    await caretAfter(page, 'Dos');
+    await choose(es.Editor.block.moveUp);
+    await choose(es.Editor.blocks.h2);
+    await choose(es.Editor.block.duplicate);
+    await expectOutline(title, ['h2 Dos', 'h2 Dos', 'Uno']);
+    await choose(es.Editor.block.delete);
+    // Typed at the edge of the screen, the "/" list is whole on it
+    await caretAfter(page, 'Uno');
+    await page.keyboard.type(' y otro texto más largo /');
+    await expect(page.getByRole('listbox', { name: es.Editor.insert.label })).toBeInViewport({ ratio: 1 });
+    for (let letter = 0; letter < ' y otro texto más largo /'.length; letter++) await page.keyboard.press('Backspace');
+    await addFromSheet(page, es.Editor.blocks.bullets);
+    await page.keyboard.type('Un punto');
+    await expectOutline(title, ['h2 Dos', 'Uno', 'ul(Un punto)']);
+  });
 });

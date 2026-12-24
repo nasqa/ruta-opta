@@ -421,7 +421,7 @@ test.describe('without a mouse, and for everyone', () => {
     await page.keyboard.type(title);
     await page.keyboard.press('Enter');
     await page.keyboard.type('/lis');
-    await expect(page.getByRole('option', { name: es.Editor.insert.list })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('option', { name: es.Editor.blocks.bullets, exact: true })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Enter');
     await page.keyboard.type('Primer punto');
     await page.keyboard.press('Enter');

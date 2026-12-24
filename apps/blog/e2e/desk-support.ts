@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
-import { bodyOf, makeWriter, saved, withDb } from './support';
+import { bodyOf, makeWriter, withDb } from './support';
 
 // What the specs of the writing screen share: a post put straight in the database, and a session made without a code
 
@@ -38,8 +38,10 @@ export const enterAs = async (page: Page, email: string, base: string) => {
 
 // A writer of this test alone, on the screen of a post that says `body`
 export const openPost = async (page: Page, info: TestInfo, base: string | undefined, name: string, body?: object[], role: 'contributor' | 'editor' | 'admin' = 'contributor') => {
-  const email = `${info.project.name}-${name}@example.test`;
-  const title = `${name} ${info.project.name}`;
+  // Its own in each repeat too: a post is found again by its title
+  const own = `${name}-${info.repeatEachIndex}-${info.retry}`;
+  const email = `${info.project.name}-${own}@example.test`;
+  const title = `${own} ${info.project.name}`;
   await makeWriter(email, role, 'Persona de Prueba');
   const id = await addPost(email, title, body);
   await enterAs(page, email, base ?? '');
@@ -100,12 +102,13 @@ export const outline = (node: Saved): string => {
 
   return inside.length > 0 && node.type !== 'listItem' ? `${short[node.type] ?? node.type}(${inside.join(', ')})` : node.type === 'listItem' ? inside.join(' ') : node.type;
 };
-export const savedOutline = async (page: Page, title: string) => {
-  await page.waitForTimeout(100);
-  await saved(page);
-  const blocks = ((await postOf(title)).body as Saved).content ?? [];
-  // The empty line the editor keeps at the end is not the writer's
-  const texts = blocks.map(outline);
+// The text as it ends up stored. "Guardado" may still be about the change before, so what is waited for is the text itself
+export const expectOutline = (title: string, wanted: string[]) =>
+  expect
+    .poll(async () => {
+      const texts = (((await postOf(title))?.body as Saved | undefined)?.content ?? []).map(outline);
 
-  return texts.at(-1) === '' ? texts.slice(0, -1) : texts;
-};
+      // The empty line the editor keeps at the end is not the writer's
+      return texts.at(-1) === '' ? texts.slice(0, -1) : texts;
+    })
+    .toEqual(wanted);

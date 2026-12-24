@@ -1,14 +1,16 @@
 'use client';
 
-import { Button, Textarea } from '@mantine/core';
+import { Button, Textarea, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconHistory, IconPalette, IconPhotoOff, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import type { JSONContent } from '@tiptap/core';
+import type { EditorView } from '@tiptap/pm/view';
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
 import { type Action, ActionsMenu } from './actions-menu';
+import { BlockHandle, type HandleKeys } from './block-handle';
 import { clearFormatting, edgeNear, placeBlocks } from './blocks';
 import { plainBody } from './body-images';
 import { CompareDialog } from './compare-dialog';
@@ -39,6 +41,7 @@ import { SheetCover } from './sheet-cover';
 import { SidePanel } from './side-panel';
 import { deriveSummary } from './summary';
 import { useAutosave } from './use-autosave';
+import { useBlockActions } from './use-block-actions';
 import { useCompact } from './use-compact';
 import { linesOf } from './version-text';
 
@@ -125,6 +128,10 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<'cover' | 'body'>('body');
   const insertKeys = useRef<InsertKeys>(null);
+  const handleKeys = useRef<HandleKeys>(null);
+  const textArea = useRef<HTMLDivElement>(null);
+  // Heard and not seen: what a command did to the text
+  const [said, setSaid] = useState('');
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const [extensions] = useState(() => editorExtensions(t('body.placeholder')));
 
@@ -140,13 +147,17 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     };
   };
 
-  const pressKey = ownKeys({
+  const pressKey = (view: EditorView, event: KeyboardEvent) => ownKeys({
     link: () => setOpen('link'),
     clear: () => editor && clearFormatting(editor),
     indent: () => editor?.chain().sinkListItem('listItem').run(),
     outdent: () => editor?.chain().liftListItem('listItem').run(),
+    moveUp: () => blocks.move('up'),
+    moveDown: () => blocks.move('down'),
+    duplicate: () => blocks.duplicate(),
+    block: () => handleKeys.current?.open(),
     toolbar: () => document.querySelector<HTMLElement>('[role="toolbar"] [data-tool][tabindex="0"]')?.focus(),
-  });
+  })(view, event);
 
   const editor: Editor | null = useEditor({
     extensions,
@@ -189,6 +200,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       touch(body);
     },
   });
+
+  const blocks = useBlockActions({ editor, say: setSaid });
 
   function touch(body: JSONContent) {
     setChanged(true);
@@ -530,17 +543,19 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         />
         {bylines.length > 0 && <p className={`${styles.byline} t-body-sm`}>{t('card.by', { names: format.list(bylines) })}</p>}
         <PhotoContext value={tools}>
-          <div className={styles.body}>
+          <div ref={textArea} className={styles.body}>
             <EditorContent editor={editor} />
             {post.can.edit && editor && (
               <>
                 <LinkMenu editor={editor} onEdit={() => setOpen('link')} />
-                <InsertMenu editor={editor} onPhoto={() => pick('body')} keys={insertKeys} />
+                {!compact && <BlockHandle editor={editor} area={textArea} actions={blocks.actions} keys={handleKeys} />}
+                <InsertMenu editor={editor} compact={compact} onPhoto={() => pick('body')} keys={insertKeys} />
               </>
             )}
           </div>
         </PhotoContext>
-        {compact && post.can.edit && editor && <PhoneToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+        {compact && post.can.edit && editor && <PhoneToolbar editor={editor} actions={blocks.actions} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+        <VisuallyHidden aria-live="polite">{said}</VisuallyHidden>
         <input ref={picker} type="file" accept={accept} multiple hidden onChange={picked} data-testid="photo-file" />
       </main>
 
