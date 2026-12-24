@@ -65,6 +65,21 @@
   scroll-padding-block: calc(var(--space-7) + var(--space-2)) var(--space-9);
 }
 
+/* A touch screen's bar is as tall as the writing screen's (modules/editor/editor-bar.module.css) */
+@media (max-width: 48em), (pointer: coarse) {
+  .bar {
+    min-height: calc(var(--space-7) + var(--space-2));
+  }
+
+  .main {
+    margin-block-start: calc(var(--space-7) + var(--space-2));
+  }
+
+  :global(html):has(.shell) {
+    scroll-padding-block-start: calc(var(--space-7) + var(--space-4));
+  }
+}
+
 /* A desktop's desk is as tall and as wide as the window: the bar stays, and what is under it is scrolled in its own box. The list of posts scrolls only its rows
    (page.module.css). A window too short for that, as a phone on its side, scrolls the page */
 @media (width > 48em) and (height > 30em) {

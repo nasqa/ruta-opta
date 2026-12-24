@@ -112,6 +112,7 @@
 }
 
 .note {
+  flex: 1;
   margin: 0;
   color: var(--color-text-secondary);
 }
@@ -211,6 +212,15 @@
   }
 
   /* All of them in sight, each with its count under the name. With a larger text they take a second row */
+  /* Under the list, over its pages: what is above it is for the posts */
+  .foot {
+    flex-wrap: wrap;
+  }
+
+  .note {
+    flex: 1 0 100%;
+  }
+
   .tabs {
     flex: 1 0 100%;
     gap: 0;
@@ -236,6 +246,15 @@
 
   .toast {
     inset-block-end: calc(var(--space-5) + var(--control-height-lg) + var(--space-3));
+  }
+
+  /* While it is there, the foot of the list can be scrolled clear of it */
+  .desk:has(.toast) {
+    padding-block-end: var(--space-8);
+  }
+
+  :global(html):has(.desk .toast) {
+    scroll-padding-block-end: calc(var(--space-9) + var(--space-8));
   }
 }
 

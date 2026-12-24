@@ -250,9 +250,6 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
         </p>
       )}
 
-      {!showTrash && countOf(beyond, 'all') > 0 && <p className={`${styles.note} t-body-sm`}>{t('beyond', { shown: items.length, total: items.length + countOf(beyond, 'all') })}</p>}
-      {showTrash && initialTrash.beyond > 0 && <p className={`${styles.note} t-body-sm`}>{t('beyondTrash', { shown: trash.length, total: trash.length + initialTrash.beyond })}</p>}
-
       {!showTrash &&
         (page.total === 0 ? (
           <p className={`${styles.empty} t-body-md`}>{t(items.length === 0 ? 'empty' : 'nothing')}</p>
@@ -318,13 +315,15 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
           ))}
         </ul>
       )}
-      {(trash.length > 0 || (!showTrash && page.total > 0)) && (
+      {(trash.length > 0 || page.total > 0 || beyond.length > 0) && (
         <div className={styles.foot}>
           {trash.length > 0 && (
             <button type="button" aria-pressed={showTrash} className={`${styles.tab} t-body-sm`} onClick={() => setShowTrash((before) => !before)}>
               {t('bin', { count: trash.length + initialTrash.beyond })}
             </button>
           )}
+          {!showTrash && countOf(beyond, 'all') > 0 && <p className={`${styles.note} t-body-sm`}>{t('beyond', { shown: items.length, total: items.length + countOf(beyond, 'all') })}</p>}
+          {showTrash && initialTrash.beyond > 0 && <p className={`${styles.note} t-body-sm`}>{t('beyondTrash', { shown: trash.length, total: trash.length + initialTrash.beyond })}</p>}
           {!showTrash && page.total > 0 && <Pages {...page} total={page.total + more(spot.filter)} size={view.size} onPage={turn} onSize={(size) => look({ ...view, size })} />}
         </div>
       )}
