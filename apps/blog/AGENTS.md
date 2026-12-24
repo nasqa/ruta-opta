@@ -77,6 +77,12 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - The cover leads the row, in the same link as the title, so a post is found by its photo. A post without one keeps the place in the table, where every title starts at the same edge, and gives it to the title on a phone. Rows have no lines between them: the covers and the room between rows tell them apart, and the pointer's row is marked.
 - A menu's groups are told apart by space, never by a line (`ActionsMenu`).
 
+### The bars at the top
+
+- The public header is one line of 56 px that leaves while the page is read downwards and is back after a few pixels up (`modules/site-shell/site-bar.tsx` says when, `site-header.module.css` how). The writing screen's and the preview's are 48 px (56 with a touch screen's buttons) and stay, because they hold what a writer watches and presses. Why, with its evidence: `docs/references/blog-header.md`.
+- A bar with `scroll-padding` under it is `position: fixed`, never `sticky`: browsers scroll the page to show a focused link of a sticky bar (up to 375 px for each Tab, measured in Chromium and WebKit). Its room is a padding or a margin of what follows it.
+- What sticks under the header must work with the header there and gone. `e2e/header-scroll.spec.ts` holds all of it, in Chromium and in WebKit.
+
 ### The page of a post
 
 - `app/[locale]/reading-grid.css` is its layout, on the public page and in the desk's preview: one axis. The text has a measure of 36 times the body's size (648 px, some 75 characters) in the middle of the page; what needs more room says `data-measure="wide"` and grows the same on both sides, up to the header's width (1152 px). Nothing is ever against one edge with a hole at the other.

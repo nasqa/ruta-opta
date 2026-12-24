@@ -1,18 +1,32 @@
-/* One line at every width: the brand at the start, the way in at the end. It stays at the top while the page scrolls, on the canvas, and lines
-   up with the pages' widest container */
+/* One line of 56 px at every width: the brand at the start, the way in at the end, on the canvas and lined up with the pages' widest container. It leaves
+   while the page is read downwards and is back as soon as it goes up a little (site-bar.tsx); without scripts it stays. Fixed, not sticky: a browser
+   scrolls the page to show a focused link of a sticky bar, and the reader loses the line. Its room is the frame's
+   (site-frame.module.css) */
 .header {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: var(--mantine-z-index-app);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-4) max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
+  min-height: calc(var(--space-7) + var(--space-2));
+  padding: 0 max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
   border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);
   /* A part of its own in a change of page (blog/transitions.css), so a cover on its way passes under it */
   view-transition-name: site-header;
+}
+
+/* Never while a keyboard is in it or its menu is open. A pointer leaves the focus on what it pressed, which is no reason to stay over the text */
+.header[data-away]:not(:has(:focus-visible, :popover-open)) {
+  translate: 0 -100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .header {
+    transition: translate var(--motion-brand-duration) var(--motion-brand-easing);
+  }
 }
 
 /* The edge is there only while the page passes under the bar, and not on a page that does not scroll. A browser that cannot tie it to the scroll keeps it
@@ -55,11 +69,13 @@
   outline-offset: var(--focus-offset);
 }
 
-/* 120 px wide. The mono lockup's ink is fixed (#2B2521): on the dark canvas it vanishes, so dark gets the lockup with the paper-coloured wordmark. A
-   background follows data-theme, which the reader may have chosen against the system, and the browser fetches only the file it draws */
+/* 96 px wide. The mono lockup's ink is fixed (#2B2521): on the dark canvas it vanishes, so dark gets the lockup with the paper-coloured wordmark. A
+   background follows data-theme, which the reader may have chosen against the system, and the browser fetches only the file it draws. The file has some 5 px
+   of air around the drawing, which steps out of the line so the drawing starts where the page's text does */
 .logo {
   display: block;
-  width: calc(var(--space-9) + var(--space-5));
+  margin-inline-start: calc(-1 * var(--space-1));
+  width: var(--space-9);
   aspect-ratio: 698 / 258;
   background: url('./assets/opta-horizontal-mono.svg') center / contain no-repeat;
 }
@@ -121,6 +137,6 @@
   }
 
   .logo {
-    width: var(--space-9);
+    margin-inline-start: 0;
   }
 }

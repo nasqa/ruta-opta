@@ -5,7 +5,14 @@
   flex-direction: column;
   z-index: var(--mantine-z-index-app);
   min-height: 100svh;
+  /* The header's room: it is fixed over the page (site-header.module.css) */
+  padding-block-start: calc(var(--space-7) + var(--space-2));
   background: var(--color-surface-canvas);
+}
+
+/* What an anchor or the focus brings to the top stops under the header and some air, whether the header is in sight or not (WCAG 2.4.11) */
+:global(html):has(.content) {
+  scroll-padding-block-start: calc(var(--space-7) + var(--space-5));
 }
 
 /* Sticky, not fixed: it waits at the bottom of the viewport under the content and is uncovered in the last footer-height of
