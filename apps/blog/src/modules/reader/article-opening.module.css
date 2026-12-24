@@ -15,11 +15,38 @@
   display: contents;
 }
 
+/* The line over the title names the trail's topic only where the trail is not drawn (TermLine marks it): a phone whose cover comes first */
+.opening:not(:has(> .frame)) [data-trail-twin] {
+  display: none;
+}
+
+@media (min-width: 36em) {
+  .opening [data-trail-twin] {
+    display: none;
+  }
+}
+
 /* A phone: the cover first, from edge to edge and against the header, whole. One taller than a phone's own photo would leave no room for the title on
    the first screen: it keeps to the middle, narrower. Only a phone: on a small tablet an upright cover as wide as the screen would be taller than it */
 @media (max-width: 35.99em) {
   .opening > .frame {
     order: -1;
+  }
+
+  /* Between the cover and the title the trail would push the title off the first screen. The header leads to the blog, and the topic joins the line over
+     the title; the BreadcrumbList stays in the page's data */
+  .opening:has(> .frame) [data-trail] {
+    display: none;
+  }
+
+  /* The line over the title right under the photo, as a caption would be: on a phone of 664 px of height a 3:4 cover leaves 75 for it and the title's first
+     line. A narrower cover has its own corners and keeps more air */
+  .opening:has(> .bleed) {
+    row-gap: var(--space-2);
+  }
+
+  .opening:has(> .tall) {
+    row-gap: var(--space-4);
   }
 
   .opening > .bleed {
