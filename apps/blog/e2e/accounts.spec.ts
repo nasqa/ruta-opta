@@ -118,11 +118,41 @@ test.describe('sign-in', () => {
     expect(urls.filter((url) => /[?&]email=/.test(url))).toEqual([]);
   });
 
+  // The addresses a code was asked for, each answered as sent
+  const askedFor = async (page: Page) => {
+    const asked: string[] = [];
+    await page.route('**/api/auth/email-otp/send-verification-otp', async (route) => {
+      asked.push(String(route.request().postDataJSON().email));
+      await route.fulfill({ json: { success: true } });
+    });
+
+    return asked;
+  };
+
+  test('an address corrected after an Enter that came before the scripts is not the one that was pressed: nothing goes out until Enter again', async ({ page }) => {
+    const asked = await askedFor(page);
+    const release = await holdScripts(page);
+    await page.goto('/es/blog/entrar', { waitUntil: 'commit' });
+    const field = page.getByRole('textbox', { name: es.SignIn.fields.email.label });
+    await field.fill('ana@gmial.example.test');
+    await field.press('Enter');
+    await field.fill('ana@example.test');
+    release();
+    await page.waitForLoadState('load');
+    // React runs what it kept once the form is its own, and takes it off its list
+    await expect.poll(() => page.evaluate(() => (document as unknown as { $$reactFormReplay?: unknown[] }).$$reactFormReplay?.length)).toBe(0);
+    await expect(field).toHaveValue('ana@example.test');
+    expect(asked).toEqual([]);
+    await field.press('Enter');
+    await expect(page.getByText(es.SignIn.code.sent.replace('{email}', 'ana@example.test'))).toBeVisible();
+    expect(asked).toEqual(['ana@example.test']);
+  });
+
   // Cloudflare's widget, answering when the test says so. The server's stand-in takes only its own token
   const sheetWithCaptcha = async (page: Page) => {
     await page.route('**/api/auth/sign-in-options', (route) => route.fulfill({ json: { google: false, email: true, captcha: { kind: 'turnstile', siteKey: 'a-site-key' } } }));
     await page.route('https://challenges.cloudflare.com/**', (route) =>
-      route.fulfill({ contentType: 'text/javascript', body: "window.turnstile = { render: (_, options) => { window.answer = options.callback; return 'widget'; }, reset: () => {}, remove: () => {} }" }),
+      route.fulfill({ contentType: 'text/javascript', body: "window.turnstile = { render: (_, options) => { window.answer = options.callback; window.fail = options['error-callback']; return 'widget'; }, reset: () => {}, remove: () => {} }" }),
     );
     await page.goto(`/es/blog/${fixtures.posts.first}`);
     await page.getByRole('button', { name: es.Reactions.label }).click();
@@ -134,6 +164,7 @@ test.describe('sign-in', () => {
       sheet,
       field: sheet.getByRole('textbox', { name: es.SignIn.fields.email.label }),
       answer: (token = captcha['x-captcha-response']) => page.evaluate((given) => (window as unknown as { answer: (token: string) => void }).answer(given), token),
+      fail: () => page.evaluate(() => (window as unknown as { fail: () => void }).fail()),
     };
   };
 
@@ -154,6 +185,43 @@ test.describe('sign-in', () => {
     await waitForMail(email, mark);
   });
 
+  test('an address corrected while the captcha answers is the only one a code goes to', async ({ page }) => {
+    const asked = await askedFor(page);
+    const { sheet, field, answer } = await sheetWithCaptcha(page);
+    await field.fill('ana@gmial.example.test');
+    await field.press('Enter');
+    const button = sheet.getByRole('button', { name: es.SignIn.sendCode });
+    await expect(button).toBeDisabled();
+    await field.fill('ana@example.test');
+    // The press was for the other address: the button waits for one of its own
+    await expect(button).toBeEnabled();
+    await answer();
+    await expect(sheet.getByText(es.SignIn.captcha.checking)).toHaveCount(0);
+    await expect(field).toHaveValue('ana@example.test');
+    expect(asked).toEqual([]);
+    await field.press('Enter');
+    await expect(sheet.getByText(es.SignIn.code.sent.replace('{email}', 'ana@example.test'))).toBeVisible();
+    expect(asked).toEqual(['ana@example.test']);
+  });
+
+  test('a captcha that failed ends the press: a token that comes later sends nothing by itself', async ({ page }) => {
+    const asked = await askedFor(page);
+    const { sheet, field, answer, fail } = await sheetWithCaptcha(page);
+    await field.fill('ana@example.test');
+    await field.press('Enter');
+    await fail();
+    await expect(sheet.getByRole('alert').filter({ hasText: es.SignIn.captcha.failed })).toBeVisible();
+    const button = sheet.getByRole('button', { name: es.SignIn.sendCode });
+    await expect(button).toBeDisabled();
+    await answer();
+    await expect(button).toBeEnabled();
+    await expect(field).toHaveValue('ana@example.test');
+    expect(asked).toEqual([]);
+    await field.press('Enter');
+    await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    expect(asked).toEqual(['ana@example.test']);
+  });
+
   test('one press sends one request, though the captcha renews its token while the request is on its way', async ({ page }, info) => {
     const email = address(info, 'waiting');
     const { sheet, field, answer } = await sheetWithCaptcha(page);
@@ -169,8 +237,11 @@ test.describe('sign-in', () => {
     await field.press('Enter');
     await answer();
     await expect.poll(() => sent.length).toBe(1);
+    // The address on its way is the one in sight until the answer comes
+    await expect(field).not.toBeEditable();
     await answer('a-renewed-token');
     await answer('and-renewed-again');
+    await expect(field).not.toBeEditable();
     release();
     await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
     expect(sent).toEqual([captcha['x-captcha-response']]);

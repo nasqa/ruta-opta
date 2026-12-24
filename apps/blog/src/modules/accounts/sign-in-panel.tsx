@@ -45,23 +45,32 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
   const [wrongCode, setWrongCode] = useState(false);
   const [error, setError] = useState<SignInErrorKey | null>(initialError ?? (options ? null : 'unavailable'));
   const [busy, setBusy] = useState(false);
-  // The address a code was asked for, until the server has answered: a press that comes before the captcha's token waits for it here
-  const [asked, setAsked] = useState<string | null>(null);
-  // One press is one request, whatever the token does meanwhile: a second code would leave the first one useless
-  const onItsWay = useRef(false);
+  // The address a code was asked for. A press that comes before the captcha's token waits here without one, and with one its request is on its way
+  const [asked, setAsked] = useState<{ address: string; token?: string } | null>(null);
+  const onItsWay = Boolean(asked?.token);
+  // What waits is the address in sight: the token sends it, and a captcha that fails ends the press, so that a later token sends nothing by itself
+  if (asked && !asked.token) {
+    if (token) setAsked({ ...asked, token });
+    else if (captchaFailed) setAsked(null);
+  }
+  // One press is one request, though React runs the effect again: a second code would leave the first one useless
+  const requested = useRef(false);
+  const field = useRef<HTMLInputElement | null>(null);
   // An address typed before the page had its handlers is in the field and not in the state: it is read once, when the field gets them
-  const typedEarly = useCallback((input: HTMLInputElement | null) => void (input && setEmail(input.value)), []);
+  const typedEarly = useCallback((input: HTMLInputElement | null) => {
+    field.current = input;
+    if (input) setEmail(input.value);
+  }, []);
 
   const ask = (address: string) => {
     setError(null);
-    setAsked(address);
+    setAsked((now) => (now?.token ? now : { address }));
   };
 
-  const answered = useEffectEvent((address: string, result: SendCodeResult) => {
-    onItsWay.current = false;
+  const answered = useEffectEvent((result: SendCodeResult) => {
+    requested.current = false;
     setAsked(null);
     if (result === 'sent') {
-      setEmail(address);
       setStep('code');
       setPin('');
       setWrongCode(false);
@@ -69,14 +78,16 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
     renew();
   });
   useEffect(() => {
-    if (!asked || !token || onItsWay.current) return;
-    onItsWay.current = true;
-    void sendCode(asked, token, fetch, invite).then((result) => answered(asked, result));
-  }, [asked, token, invite]);
+    if (!asked?.token || requested.current) return;
+    requested.current = true;
+    void sendCode(asked.address, asked.token, fetch, invite).then(answered);
+  }, [asked, invite]);
 
   // The form's action and not its onSubmit: React keeps a press made before the page has its scripts, and runs the action with it once it does
   const submitEmail = (data: FormData) => {
     const typed = String(data.get('email') ?? '').trim();
+    // Pressed before the page had its scripts, and corrected since: the address in sight has not been sent
+    if (typed !== field.current?.value.trim()) return;
     const valid = looksLikeEmail(typed);
     setEmail(typed);
     setEmailInvalid(!valid);
@@ -113,7 +124,6 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
   };
 
   const waiting = !token && !captchaFailed;
-  const waitingForCode = asked !== null && !captchaFailed;
 
   return (
     <div className={styles.panel}>
@@ -127,7 +137,7 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
       {options && step === 'email' && (
         <>
           {options.google && (
-            <Button variant="default" fullWidth disabled={!token || busy || waitingForCode} onClick={() => void google()}>
+            <Button variant="default" fullWidth disabled={!token || busy || asked !== null} onClick={() => void google()}>
               {t('google')}
             </Button>
           )}
@@ -143,12 +153,16 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
                 label={t('fields.email.label')}
                 placeholder={t('fields.email.placeholder')}
                 value={email}
-                onChange={(event) => setEmail(event.currentTarget.value)}
+                readOnly={onItsWay}
+                onChange={(event) => {
+                  setEmail(event.currentTarget.value);
+                  setAsked(null);
+                }}
                 error={emailInvalid && t('fields.email.error')}
                 required
                 withAsterisk={false}
               />
-              <Button type="submit" fullWidth loading={busy || waitingForCode} disabled={captchaFailed && !token}>
+              <Button type="submit" fullWidth loading={busy || asked !== null} disabled={captchaFailed && !token}>
                 {t('sendCode')}
               </Button>
             </form>
@@ -171,7 +185,7 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
               setWrongCode(false);
             }}
             onComplete={(code) => void submitCode(code)}
-            disabled={busy || waitingForCode}
+            disabled={busy || asked !== null}
             error={wrongCode}
             aria-label={t('code.label')}
             getInputProps={(index) => ({ 'aria-label': t('code.digit', { n: index + 1 }) })}
@@ -184,10 +198,17 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
           )}
           {busy && <p className="t-caption">{t('code.checking')}</p>}
           <div className={styles.row}>
-            <Button variant="default" disabled={!token || busy || waitingForCode} onClick={() => ask(email.trim())}>
+            <Button variant="default" disabled={!token || busy || asked !== null} onClick={() => ask(email.trim())}>
               {t('code.resend')}
             </Button>
-            <Button variant="subtle" disabled={busy || waitingForCode} onClick={() => setStep('email')}>
+            <Button
+              variant="subtle"
+              disabled={busy || onItsWay}
+              onClick={() => {
+                setAsked(null);
+                setStep('email');
+              }}
+            >
               {t('code.change')}
             </Button>
           </div>
