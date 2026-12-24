@@ -62,7 +62,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
 
   return (
     <>
-    <article className={`${styles.post} reading-grid`}>
+    <article className={`${styles.post} reading-grid`} data-full="">
       <JsonLd data={postStructuredData(post, { locale, absolute, authorPath: (handle) => paths.author(locale, handle), path, publisher: { name: t('publisher'), url: absolute('/') }, blog })} />
       <JsonLd data={breadcrumbList(crumbs, absolute)} />
       <ArticleOpening cover={post.cover} name={post.id}>

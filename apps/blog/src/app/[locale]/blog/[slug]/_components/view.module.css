@@ -53,8 +53,10 @@
   padding-inline: var(--space-inset-page);
 }
 
-/* The post itself is as wide as the header, for its cover: the text keeps its own measure in the middle (app/[locale]/reading-grid.css) */
+/* The post itself is as wide as the header, for its cover: the text keeps its own measure in the middle (app/[locale]/reading-grid.css). Its rows stay
+   together at the top: spread over the screen, they would move while the rest of the post arrives */
 .post {
+  align-content: start;
   max-width: var(--mantine-breakpoint-lg);
 }
 

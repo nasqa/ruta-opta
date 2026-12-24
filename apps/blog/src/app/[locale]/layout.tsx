@@ -4,6 +4,7 @@ import '@mantine/core/styles.layer.css';
 import '@nasqa/trama-theme-opta/tokens.css';
 import '@nasqa/trama-theme-opta/type.css';
 import '@nasqa/trama-theme-opta/fonts.css';
+import './font-fallbacks.css';
 import '@nasqa/trama-react/scopes.css';
 import '@nasqa/trama-react/system.css';
 import './quiet-action.css';

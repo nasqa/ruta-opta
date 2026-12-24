@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import es from '../messages/es.json';
-import { expect, fixtures, mediaBase, onceOnly, test } from './support';
+import { expect, fixtures, mediaBase, onceOnly, slowLine, test, watchShifts } from './support';
 
 const { posts } = fixtures;
 
@@ -271,27 +271,61 @@ test('a phone gets its own share sheet, with the title and the address', async (
   await page.context().close();
 });
 
-type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };
-
 // The cover and a body image carry their width and height, and the column does not take its width from an image, so the text around them does not
 // move when they arrive (CLS under 0.1 is the budget's bar), nor when one is missing (a deleted media object): the box stays
 for (const slug of [posts.cover, posts.upright, posts.rich]) {
   for (const media of ['loads', 'is missing'] as const) {
     test(`the pictures of ${slug} shift nothing when the media ${media}`, async ({ page }) => {
       if (media === 'is missing') await page.route(`${mediaBase}**`, (route) => route.abort());
-      await page.addInitScript(() => {
-        const shifts: number[] = [];
-        Object.assign(window, { shifts });
-        new PerformanceObserver((list) => list.getEntries().forEach((entry) => !(entry as LayoutShift).hadRecentInput && shifts.push((entry as LayoutShift).value))).observe({ type: 'layout-shift', buffered: true });
-      });
+      const shifts = await watchShifts(page);
       await page.goto(`/es/blog/${slug}`);
       for (const image of await page.locator('article img').all()) {
         await image.scrollIntoViewIfNeeded();
         await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete)).toBe(true);
       }
       await page.waitForLoadState('networkidle');
-      const total = await page.evaluate(() => (window as unknown as { shifts: number[] }).shifts.reduce((sum, value) => sum + value, 0));
-      expect(total).toBeLessThan(0.1);
+      const { total, said } = await shifts();
+      expect(total, said).toBeLessThan(0.1);
     });
   }
 }
+
+// The browser may draw a page before the end of it has arrived. What is drawn stays where it is, with less motion asked for too: the cover is waited for all
+// the same. Its fonts never come here, so only the layout can move
+for (const [where, cut] of [['after the title', '</h1>'], ['at its first picture', '<picture'], ['before what to read next', '<section data-band']] as const) {
+  for (const slug of [posts.cover, posts.upright, posts.rich]) {
+    test(`${slug} stays in place while the rest of it arrives, when it stops ${where}`, async ({ page }) => {
+      const { line, base } = await slowLine(`/es/blog/${slug}`, cut);
+      try {
+        await page.route('**/*.woff2', (route) => route.abort());
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const shifts = await watchShifts(page);
+        for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+          await page.setViewportSize(viewport);
+          await page.goto(`${base}/es/blog/${slug}`, { waitUntil: 'networkidle' });
+          const { total, said } = await shifts();
+          expect(total, `${viewport.width} px, ${said}`).toBeLessThan(0.01);
+        }
+      } finally {
+        line.closeAllConnections();
+        line.close();
+      }
+    });
+  }
+}
+
+// app/[locale]/font-fallbacks.css: the lines break in the same places before and after the fonts arrive
+test('a list and a post stay in place when their fonts come late', async ({ page }) => {
+  await page.route('**/*.woff2', async (route) => {
+    await page.waitForTimeout(700);
+    await route.continue();
+  });
+  const shifts = await watchShifts(page);
+  for (const path of ['/tema/learning-paths', `/${posts.cover}`, `/${posts.rich}`]) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/es/blog${path}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    const { total, said } = await shifts();
+    expect(total, `${path}, ${said}`).toBeLessThan(0.03);
+  }
+});

@@ -1,8 +1,6 @@
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import es from '../messages/es.json';
-import { expect, fixtures, origin, test } from './support';
+import { expect, fixtures, slowLine, test } from './support';
 
 const { posts, authors } = fixtures;
 const size = (element: Element) => Number.parseFloat(getComputedStyle(element).fontSize);
@@ -132,27 +130,9 @@ for (const motion of ['no-preference', 'reduce'] as const) {
   });
 }
 
-// The app behind a line that stops for a second in the middle of the post: right before `cut` arrives
-const slowLine = async (cut: string) => {
-  const line = createServer((request, response) => {
-    void fetch(`${origin}${request.url}`, { headers: { accept: request.headers.accept ?? '*/*' } }).then(async (answer) => {
-      const body = Buffer.from(await answer.arrayBuffer());
-      const at = request.url === `/es/blog/${posts.cover}` ? body.indexOf(cut) : -1;
-      response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' });
-      if (at < 0) return response.end(body);
-      response.write(body.subarray(0, at));
-
-      return setTimeout(() => response.end(body.subarray(at)), 1000);
-    });
-  });
-  await new Promise<void>((ready) => line.listen(0, ready));
-
-  return { line, base: `http://localhost:${(line.address() as AddressInfo).port}` };
-};
-
 for (const [where, cut] of [['before anything to see', '<header'], ['just before the cover', '<picture']] as const) {
   test(`the cover travels too when the post stops arriving ${where}`, async ({ page }) => {
-    const { line, base } = await slowLine(cut);
+    const { line, base } = await slowLine(`/es/blog/${posts.cover}`, cut);
     try {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       const seen = await watchTravel(page);

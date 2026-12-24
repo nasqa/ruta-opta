@@ -12,9 +12,9 @@ export const ArticleOpening = ({ cover, name, children }: { cover: Cover | null;
   return (
     <div className={`${styles.opening} reading-grid`} data-measure="wide">
       {/* The browser draws the page for the first time once the cover is in it, however slowly the page arrives: a cover that comes later does not travel
-          from the list (blog/transitions.css). React takes the link to the head, the only place where it holds; a browser that does not know it goes on.
+          from the list (blog/transitions.css), and on a phone or beside the title it pushes away words that are already being read. React takes the link to the head, the only place where it holds; a browser that does not know it goes on.
           The id is the image's own, not its frame's: Chromium stops waiting at the opening tag, when the frame is still empty */}
-      {cover && name && <link rel="expect" href="#cover" blocking="render" media="(prefers-reduced-motion: no-preference)" />}
+      {cover && name && <link rel="expect" href="#cover" blocking="render" />}
       <div className={styles.words}>{children}</div>
       {cover && place && (
         // data-bleed: the page gives up its top margin on a phone, where this cover lies against the header

@@ -17,8 +17,9 @@
 }
 
 /* A post ends in a band as wide as the screen: the page's children keep their own margins then ([slug]/_components/view.module.css), and
-   the band is always at the foot, against the footer, even when the post is shorter than the screen */
-.main:has(> [data-band]) {
+   the band is always at the foot, against the footer, even when the post is shorter than the screen. The article says it, not the band: the browser may
+   draw the page before the end of it has arrived, and a layout that waits for the band would move the whole post */
+.main:has(> [data-full]) {
   gap: var(--space-8);
   grid-template-rows: 1fr auto;
   align-content: stretch;
