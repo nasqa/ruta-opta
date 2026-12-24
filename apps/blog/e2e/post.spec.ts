@@ -53,7 +53,7 @@ test('the line over the title says what the post is and is about: topics, then t
   // The trail already leads to the primary topic when it has a page: it is not said twice
   await page.goto(`/es/blog/${posts.two}`);
   await expect(page.getByRole('navigation', { name: es.Breadcrumb.label }).getByRole('link', { name: 'Learning paths' })).toBeVisible();
-  await expect(terms.filter({ hasText: 'Learning paths' })).toHaveCount(0);
+  await expect(terms.filter({ hasText: 'Learning paths' })).toBeHidden();
 });
 
 test('the visible breadcrumb matches the BreadcrumbList and names a topic only when its page exists', async ({ page }) => {
@@ -180,6 +180,25 @@ test('an upright cover stands beside the title on a desktop, whole and no taller
       expect(heading.y).toBeGreaterThan(cover.y + cover.height);
     }
   }
+
+  // Nothing stands between the cover and the title on a phone: the trail is not drawn, and its topic is in the line over the title instead, said once
+  const trail = page.getByRole('navigation', { name: es.Breadcrumb.label });
+  const topic = page.locator('article header').getByRole('link', { name: 'Learning paths' });
+  await expect(trail).toBeHidden();
+  await expect(topic).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Learning paths' })).toHaveCount(1);
+  // What Safari's bars leave of an iPhone's screen holds the cover, that line and the first line of the title
+  await page.setViewportSize({ width: 390, height: 664 });
+  const firstLine = await title.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+
+    return range.getClientRects()[0]?.bottom ?? Infinity;
+  });
+  expect(firstLine).toBeLessThanOrEqual(664);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(trail.getByRole('link', { name: 'Learning paths' })).toBeVisible();
+  await expect(topic).toBeHidden();
 });
 
 test('a stored body that fails the closed schema is not shown: no repaired content, no javascript: link, no iframe', async ({ page }) => {

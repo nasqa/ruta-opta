@@ -8,7 +8,7 @@ export const Breadcrumb = ({ crumbs }: { crumbs: Crumb[] }) => {
   const t = useTranslations('Breadcrumb');
 
   return (
-    <nav aria-label={t('label')} className={styles.trail}>
+    <nav aria-label={t('label')} className={styles.trail} data-trail="">
       <ol role="list" className="t-body-sm">
         {crumbs.map(({ name, href }, index) => (
           <li key={name}>
