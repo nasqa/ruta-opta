@@ -6,6 +6,8 @@ import { richTextExtensions } from '@/shared/rich-text/extensions';
 import { bodyPicture } from './cover';
 import type { Cover } from './dto';
 import { isAllowedImageSrc, isAllowedLinkHref } from '@/shared/rich-text/uri';
+import { photoShapeOf, textColumn } from './picture-shape';
+import shapes from './picture-shape.module.css';
 import styles from './post-body.module.css';
 
 const refuse = (what: string): never => {
@@ -66,9 +68,10 @@ export const PostBody = async ({ doc, images = {} }: { doc: JSONContent; images?
             if (typeof mediaId === 'string') {
               if (!Object.hasOwn(images, mediaId)) return <></>;
               const cover = bodyPicture(images[mediaId], alt);
-              const sizes = '(min-width: 62em) 940px, 100vw';
+              const sizes = `(min-width: 45em) ${textColumn}px, 100vw`;
+              const frame = `${styles.picture} ${shapes[photoShapeOf(cover.width, cover.height)]}`;
               const picture = (
-                <picture>
+                <picture className={caption ? undefined : frame}>
                   {cover.sources.map(({ type, srcSet }) => (
                     <source key={type} type={type} srcSet={srcSet} sizes={sizes} />
                   ))}
@@ -77,7 +80,7 @@ export const PostBody = async ({ doc, images = {} }: { doc: JSONContent; images?
               );
               // Only a picture with a caption is a figure: the others keep the markup they were published with
               return caption ? (
-                <figure className={styles.figure}>
+                <figure className={frame}>
                   {picture}
                   <figcaption className="t-body-sm">{caption}</figcaption>
                 </figure>
@@ -87,7 +90,11 @@ export const PostBody = async ({ doc, images = {} }: { doc: JSONContent; images?
             }
             if (!isAllowedImageSrc(src)) return refuse('an image address');
             // Dimensions reserve the space; a picture without them would shift the text under it as it loads
-            return <img src={src} alt={alt ?? ''} width={width ?? undefined} height={height ?? undefined} loading="lazy" decoding="async" className={styles.image} />;
+            return (
+              <picture className={`${styles.picture} ${shapes[photoShapeOf(width, height)]}`}>
+                <img src={src} alt={alt ?? ''} width={width ?? undefined} height={height ?? undefined} loading="lazy" decoding="async" className={styles.image} />
+              </picture>
+            );
           },
         },
         markMapping: {

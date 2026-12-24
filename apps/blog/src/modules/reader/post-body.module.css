@@ -1,11 +1,9 @@
-/* The reading column: one measure for the whole body, in the em of the body text (the breakpoint token is a length in em). It shares the
-   left edge of the title and the byline above it */
+/* The text of a post. Its measure is the page's (app/[locale]/reading-grid.css) */
 .body {
   display: grid;
   /* minmax(0, ...): an image's own width must not widen the column when it arrives (a plain auto track grows to it and shifts the text) */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
-  max-width: var(--mantine-breakpoint-xs);
   color: var(--color-text-primary);
   overflow-wrap: break-word;
 }
@@ -180,12 +178,14 @@
   border-radius: var(--shape-item);
 }
 
-.figure {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* A photo is in the middle of the column, never against its left edge, as wide as its shape says (picture-shape.module.css) */
+.picture {
   gap: var(--space-2);
 }
 
-.figure figcaption {
+/* The caption keeps the photo's two edges: it never makes a small one's frame wider */
+.picture figcaption {
+  width: 0;
+  min-width: 100%;
   color: var(--color-text-secondary);
 }

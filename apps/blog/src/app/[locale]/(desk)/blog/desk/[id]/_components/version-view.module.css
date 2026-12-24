@@ -1,14 +1,8 @@
-/* The same column as the public pages (blog/layout.module.css) and the same rhythm as a post (blog/[slug]/_components/view.module.css) */
+/* As wide as the public pages (blog/layout.module.css); inside, the grid of a post (app/[locale]/reading-grid.css) */
 .main {
   max-width: var(--mantine-breakpoint-md);
   margin-inline: auto;
   padding: var(--space-7) var(--space-inset-page);
-}
-
-.view {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
 }
 
 .head {

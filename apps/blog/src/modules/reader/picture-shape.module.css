@@ -1,0 +1,33 @@
+/* How wide a photo of a post is, by its shape (picture-shape.ts): as wide as its place, unless it would be too tall to be seen whole on a laptop. None is
+   taller than some 720 px (40 lines of the body's size). Known before the photo arrives, so nothing moves when it does */
+.landscape,
+.square,
+.portrait,
+.tall,
+.small {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-self: center;
+  width: 100%;
+}
+
+.portrait {
+  max-width: calc(var(--text-body-lg-font-size) * 26);
+}
+
+.tall {
+  max-width: calc(var(--text-body-lg-font-size) * 22);
+}
+
+.landscape img,
+.square img,
+.portrait img,
+.tall img {
+  width: 100%;
+}
+
+/* Its own size (the width attribute), never enlarged */
+.small {
+  width: fit-content;
+  max-width: 100%;
+}

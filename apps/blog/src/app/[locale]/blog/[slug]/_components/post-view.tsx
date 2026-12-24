@@ -4,8 +4,8 @@ import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import {
   ActionLink,
+  ArticleCover,
   Breadcrumb,
-  CoverPicture,
   JsonLd,
   PostList,
   PostMeta,
@@ -44,9 +44,6 @@ const postOrRedirect = async (slug: string, locale: Locale) => {
   return current ? permanentRedirect(paths.post(locale, current)) : notFound();
 };
 
-// A portrait photo as wide as the page would be a screen and a half tall: it takes the text's column
-const tall = { sizes: '(min-width: 42em) 648px, 100vw', className: `${styles.tall} t-body-lg` };
-
 export const PostView = async ({ slug, locale }: { slug: string; locale: Locale }) => {
   const post = await postOrRedirect(slug, locale);
   const primary = post.terms.find((term) => term.primary);
@@ -66,7 +63,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
   ];
 
   return (
-    <article className={styles.view}>
+    <article className="reading-grid">
       <JsonLd data={postStructuredData(post, { locale, absolute, authorPath: (handle) => paths.author(locale, handle), path, publisher: { name: t('publisher'), url: absolute('/') }, blog })} />
       <JsonLd data={breadcrumbList(crumbs, absolute)} />
       <Breadcrumb crumbs={crumbs} />
@@ -77,20 +74,22 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
         <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} minutes={post.minutes} labelled />
         <TermChips terms={post.terms} />
       </header>
-      {post.cover && <CoverPicture cover={post.cover} name={post.id} {...(post.cover.height > post.cover.width && tall)} />}
+      {post.cover && <ArticleCover cover={post.cover} name={post.id} />}
       {post.body ? <PostBody doc={post.body} images={post.images} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
       <ReactionsSlot postId={post.id} path={path} />
       <ShareLinks title={post.title} url={absolute(path)} />
       {/* Plain links to other posts, so every post leads on even while its topic is too thin to have a page */}
       {related.length > 0 && (
-        <section aria-labelledby="related-heading" className={styles.related}>
+        <section aria-labelledby="related-heading" data-measure="wide" className={styles.related}>
           <h2 id="related-heading" className="t-heading-md">
             {t('related')}
           </h2>
-          <PostList posts={related} headingLevel={3} />
+          <PostList posts={related} headingLevel={3} layout="related" />
         </section>
       )}
-      <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>
+      <div data-measure="wide">
+        <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>
+      </div>
     </article>
   );
 };

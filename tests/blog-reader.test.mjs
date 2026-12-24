@@ -7,6 +7,7 @@ const blog = join(import.meta.dirname, '../apps/blog');
 const { rssFeed, sitemapXml } = await import(join(blog, 'src/modules/reader/feeds.ts'));
 const { toCover } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
+const { photoShapeOf, shapeOf } = await import(join(blog, 'src/modules/reader/picture-shape.ts'));
 const { readingMinutes } = await import(join(blog, 'src/modules/reader/reading-time.ts'));
 
 const absolute = (path) => `https://blog.example.org${path}`;
@@ -140,4 +141,16 @@ test('the minutes of reading come from the words of the body, at 200 a minute, a
   assert.equal(readingMinutes(split), 2);
   // A stored body is read as it is: what is not text, or not a body, is no words
   for (const odd of [null, undefined, 'text', 7, [], { type: 'doc', content: 'x' }, { type: 'doc', content: [null, { type: 'image', attrs: { alt: words(900) } }] }]) assert.equal(readingMinutes(odd), 1);
+});
+
+test('a photo is drawn by its shape: a camera\'s 4:3 is landscape however it was rounded, and an upright one is never as wide as the text', () => {
+  assert.deepEqual([[1600, 900], [1600, 1200], [1024, 769]].map(([w, h]) => shapeOf(w, h)), ['landscape', 'landscape', 'landscape']);
+  assert.deepEqual([[1000, 1000], [1600, 1648]].map(([w, h]) => shapeOf(w, h)), ['square', 'square']);
+  assert.deepEqual([[1200, 1600], [1600, 2400], [1080, 1920]].map(([w, h]) => shapeOf(w, h)), ['portrait', 'portrait', 'tall']);
+});
+
+test('a photo clearly narrower than the text keeps its size, one almost as wide fills the column, and one of unknown size takes it', () => {
+  assert.equal(photoShapeOf(320, 200), 'small');
+  assert.equal(photoShapeOf(600, 400), 'landscape');
+  assert.equal(photoShapeOf(null, null), 'landscape');
 });

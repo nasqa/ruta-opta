@@ -65,6 +65,11 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - A post's needs are `modules/editor/readiness.ts`, used by the screen and the server. Never ask who appears in a photo.
 - An editor-only extension may not change the schema: the picture's node view is in `editor-extensions.ts`, the node itself in `shared/rich-text`.
 
+### The page of a post
+
+- `app/[locale]/reading-grid.css` is its layout, on the public page and in the desk's preview: one axis. The text has a measure of 36 times the body's size (648 px, some 75 characters) in the middle of the page; what needs more room (a landscape cover, the related posts) says `data-measure="wide"` and grows the same on both sides. Nothing is ever against one edge with a hole at the other.
+- A photo's width comes from its shape (`modules/reader/picture-shape.ts` and its module): none is taller than some 720 px, none is cropped, a small one keeps its size in the middle of the column, and the caption keeps the photo's edges.
+
 ### The writing screen
 
 - On a phone (`useCompact`, 48em) everything but the text is one row at the top, seven icons over the keyboard and labelled sheets from the bottom. A new command goes into a sheet (`sheet.tsx`, `actions-menu.tsx`), never into the row: seven at 44 px is what a 320 px screen holds. On a desktop the same `ActionsMenu` is a menu.

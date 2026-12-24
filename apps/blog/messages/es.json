@@ -754,7 +754,7 @@
       "title": "Como se publicará",
       "back": "Volver a editar",
       "untitled": "Sin título",
-      "meta": "Por {names} · {date}"
+      "meta": "Por {names} · {date} · {minutes, number} min de lectura"
     },
     "card": {
       "by": "Por {names}"

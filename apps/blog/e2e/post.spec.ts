@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import es from '../messages/es.json';
 import { expect, fixtures, mediaBase, onceOnly, test } from './support';
 
@@ -86,6 +87,26 @@ test('a body with every node and mark renders as semantic HTML with safe links a
   await expect(image).toHaveAttribute('width', '800');
   await expect(image).toHaveAttribute('height', '450');
   await expect(image).toHaveAttribute('loading', 'lazy');
+});
+
+test('the title, the cover, the text and its photos share one axis, in the middle of the page, and the text keeps a readable measure', async ({ page }) => {
+  const middleOf = async (target: Locator) => {
+    const box = await target.boundingBox();
+    if (!box) throw new Error('not drawn');
+    return { middle: box.x + box.width / 2, width: box.width };
+  };
+  const screen = page.viewportSize()?.width ?? 0;
+  await page.goto(`/es/blog/${posts.cover}`);
+  const title = await middleOf(page.getByRole('heading', { level: 1 }));
+  const cover = await middleOf(page.locator('main article > [data-measure="wide"] picture img').first());
+  const text = await middleOf(page.locator('main article p').filter({ hasText: 'Evenings on the riverbank' }));
+  for (const { middle } of [title, cover, text]) expect(Math.abs(middle - screen / 2)).toBeLessThanOrEqual(8);
+  expect(text.width).toBeLessThanOrEqual(648);
+  expect(cover.width).toBeGreaterThanOrEqual(text.width);
+
+  await page.goto(`/es/blog/${posts.rich}`);
+  const photo = await middleOf(page.getByRole('img', { name: 'A sample market stall with fruit' }));
+  expect(Math.abs(photo.middle - screen / 2)).toBeLessThanOrEqual(8);
 });
 
 test('a stored body that fails the closed schema is not shown: no repaired content, no javascript: link, no iframe', async ({ page }) => {

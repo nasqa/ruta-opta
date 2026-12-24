@@ -11,6 +11,9 @@ const sizes = {
   lead: '(min-width: 75em) 644px, (min-width: 62em) calc(58vw - 56px), 100vw',
   half: `(min-width: 75em) 564px, (min-width: 48em) calc(50vw - 36px), ${phoneRow}`,
   card: `(min-width: 75em) 368px, (min-width: 62em) calc(33vw - 32px), (min-width: 48em) calc(50vw - 36px), ${phoneRow}`,
+  // The same cards in the narrower page of a post
+  narrowHalf: `(min-width: 62em) 460px, (min-width: 48em) calc(50vw - 36px), ${phoneRow}`,
+  narrowCard: `(min-width: 62em) 299px, (min-width: 48em) calc(50vw - 36px), ${phoneRow}`,
   row: `(min-width: 62em) 307px, (min-width: 48em) calc(33vw - 24px), ${phoneRow}`,
 };
 
@@ -27,29 +30,31 @@ const shapeOf = (index: number, cards: number) => {
 // for it: these are lines of the HTML
 const prefetchPosts = JSON.stringify({ prefetch: [{ where: { selector_matches: 'a[data-post]' }, eagerness: 'moderate' }] });
 
-type PostListProps = { posts: PostListItem[]; headingLevel?: 2 | 3; layout?: 'rows' | 'home'; lead?: boolean };
+type PostListProps = { posts: PostListItem[]; headingLevel?: 2 | 3; layout?: 'rows' | 'home' | 'related'; lead?: boolean };
 
 // The whole card opens the post, with one link: the title's, whose ::after covers the card. The authors' links lie over it and lead to their own pages.
 // Headings are plain and every link a plain anchor built by paths: no client JS on a list of posts.
 // `home` is the blog's front page: with `lead` the newest post comes first, large, and the rest are cards that fill their grid whatever their number.
-// `rows` is any other list. A post without a cover is a text set to be one, not a card with a hole. Only a cover at the top of the page does not wait
+// `related` is the same cards under a post, in its narrower page. `rows` is any other list. A post without a cover is a text set to be one, not a card with a hole. Only a cover at the top of the page does not wait
 export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = false }: PostListProps) => {
   const locale = useLocale();
   const t = useTranslations('Post');
+  const cards = layout !== 'rows';
+  const [halfSize, cardSize] = layout === 'related' ? [sizes.narrowHalf, sizes.narrowCard] : [sizes.half, sizes.card];
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   return (
     <>
       <script type="speculationrules" dangerouslySetInnerHTML={{ __html: prefetchPosts }} />
-      <ul role="list" className={`${styles.list} ${layout === 'home' ? styles.home : styles.rows}`}>
+      <ul role="list" className={`${styles.list} ${cards ? styles.home : styles.rows}`}>
         {posts.map((post, index) => {
           const leads = lead && index === 0;
           const { wide, odd, half } = shapeOf(index - Number(lead), posts.length - Number(lead));
           const shape = leads ? styles.lead : [wide && styles.wide, odd && styles.odd, half && styles.half].filter(Boolean).join(' ');
           return (
-            <li key={post.id} className={layout === 'home' ? shape : undefined}>
+            <li key={post.id} className={cards ? shape : undefined}>
               <article className={`${styles.item} ${post.cover ? '' : styles.plain}`}>
-                {post.cover && <CoverPicture cover={post.cover} name={post.id} sizes={leads ? sizes.lead : layout === 'rows' || wide ? sizes.row : half ? sizes.half : sizes.card} eager={index === 0 && headingLevel === 2} className={styles.cover} />}
+                {post.cover && <CoverPicture cover={post.cover} name={post.id} sizes={leads ? sizes.lead : layout === 'rows' || wide ? sizes.row : half ? halfSize : cardSize} eager={index === 0 && headingLevel === 2} className={styles.cover} />}
                 <div className={styles.text}>
                   <p className={`${styles.format} t-overline`}>{t(`formats.${post.format}`)}</p>
                   <Heading className={`${styles.title} ${leads ? 'story-title' : 't-heading-sm'}`}>

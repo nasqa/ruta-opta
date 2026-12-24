@@ -16,6 +16,7 @@ export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostListItem,
 // The renderer imports Tiptap's static renderer and the extension list: it stays behind this entry point so index.ts, which client code may
 // import, never reaches it
 export { PostBody } from './post-body';
+export { readingMinutes } from './reading-time';
 
 export const pageSize = 12;
 // A topic or territory page with fewer posts than this is noindex, out of the sitemap, and no chip links to it

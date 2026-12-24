@@ -1,0 +1,22 @@
+/* The page of a post, public or seen from the desk: one axis for all of it. The text has a measure of its own, some 75 characters of the body's size, in
+   the middle of the page, and what surrounds it (the title, the caption, the actions) keeps its two edges. What needs more room asks for it with
+   data-measure="wide" and grows the same on both sides, so the eye never has to look for the text again. On a phone the two are the same */
+.reading-grid {
+  display: grid;
+  grid-template-columns:
+    [wide-start] minmax(0, 1fr)
+    [text-start] minmax(0, calc(var(--text-body-lg-font-size) * 36))
+    [text-end] minmax(0, 1fr)
+    [wide-end];
+  row-gap: var(--space-6);
+}
+
+.reading-grid > * {
+  grid-column: text;
+  min-width: 0;
+  margin: 0;
+}
+
+.reading-grid > [data-measure='wide'] {
+  grid-column: wide;
+}
