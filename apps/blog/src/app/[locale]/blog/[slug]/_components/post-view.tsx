@@ -44,6 +44,9 @@ const postOrRedirect = async (slug: string, locale: Locale) => {
   return current ? permanentRedirect(paths.post(locale, current)) : notFound();
 };
 
+// A portrait photo as wide as the page would be a screen and a half tall: it takes the text's column
+const tall = { sizes: '(min-width: 42em) 648px, 100vw', className: `${styles.tall} t-body-lg` };
+
 export const PostView = async ({ slug, locale }: { slug: string; locale: Locale }) => {
   const post = await postOrRedirect(slug, locale);
   const primary = post.terms.find((term) => term.primary);
@@ -69,12 +72,12 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
       <Breadcrumb crumbs={crumbs} />
       <header className={styles.head}>
         <p className={`${styles.meta} t-overline`}>{t(`formats.${post.format}`)}</p>
-        <h1 className="t-display-lg">{post.title}</h1>
-        {summaryLeads(post.summary, post.body) && <p className="t-body-lg">{post.summary}</p>}
+        <h1 className="story-title">{post.title}</h1>
+        {summaryLeads(post.summary, post.body) && <p className={`${styles.summary} t-body-lg`}>{post.summary}</p>}
         <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} labelled />
         <TermChips terms={post.terms} />
       </header>
-      {post.cover && <CoverPicture cover={post.cover} />}
+      {post.cover && <CoverPicture cover={post.cover} {...(post.cover.height > post.cover.width && tall)} />}
       {post.body ? <PostBody doc={post.body} images={post.images} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
       <ReactionsSlot postId={post.id} path={path} />
       <ShareLinks title={post.title} url={absolute(path)} />

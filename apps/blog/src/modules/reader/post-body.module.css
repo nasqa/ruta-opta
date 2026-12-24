@@ -15,11 +15,21 @@
   margin: 0;
 }
 
+/* A heading belongs to what follows it: more space above than below. The third level is close to the text in size, so its colour tells it apart too */
 .body h2,
 .body h3 {
-  margin-block-start: var(--space-4);
+  margin-block: var(--space-5) calc(-1 * var(--space-3));
   color: var(--post-title-fg);
   text-wrap: balance;
+}
+
+.body h3 {
+  margin-block-start: var(--space-3);
+  color: var(--color-accent-text-low);
+}
+
+.body > :first-child {
+  margin-block-start: 0;
 }
 
 .body p {

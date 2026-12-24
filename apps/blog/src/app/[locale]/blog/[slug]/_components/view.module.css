@@ -18,12 +18,22 @@
   margin: 0;
 }
 
-.meta {
+.summary {
+  text-wrap: pretty;
+}
+
+.meta,
+.summary {
   color: var(--color-text-secondary);
 }
 
 .head a {
   color: inherit;
+}
+
+/* The text's own measure (post-body.module.css): the breakpoint is in the em of the body text */
+.view .tall {
+  max-width: var(--mantine-breakpoint-xs);
 }
 
 .share {

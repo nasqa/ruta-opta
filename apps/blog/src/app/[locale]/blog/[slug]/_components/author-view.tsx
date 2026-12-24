@@ -41,7 +41,7 @@ export const AuthorView = async ({ handle, locale, page = 1 }: { handle: string;
       <Breadcrumb crumbs={crumbs} />
       <header className={styles.head}>
         <p className={`${styles.meta} t-overline`}>{t('overline')}</p>
-        <h1 className="t-display-lg">{author.displayName}</h1>
+        <h1 className="story-title">{author.displayName}</h1>
         {author.bio && <p className="t-body-lg">{author.bio}</p>}
       </header>
       <h2 className="t-heading-md">{t('postsHeading', { name: author.displayName })}</h2>

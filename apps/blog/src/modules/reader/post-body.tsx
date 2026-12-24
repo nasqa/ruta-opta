@@ -22,7 +22,7 @@ export const PostBody = ({ doc, images = {} }: { doc: JSONContent; images?: Reco
       content: doc,
       options: {
         nodeMapping: {
-          heading: ({ node, children }) => (node.attrs.level === 2 ? <h2 className="t-heading-lg">{children}</h2> : <h3 className="t-heading-md">{children}</h3>),
+          heading: ({ node, children }) => (node.attrs.level === 2 ? <h2 className="t-heading-md">{children}</h2> : <h3 className="t-heading-sm">{children}</h3>),
           image: ({ node }) => {
             const { src, alt, width, height, mediaId, caption } = node.attrs;
             // A picture from the media module: its own variants in <picture> and the alt text the body holds (the revision's, not the record's). Missing or unfinished: nothing

@@ -32,3 +32,22 @@
 .trail [aria-current] {
   overflow-wrap: anywhere;
 }
+
+/* On a phone the trail is one line: the page's own name is the title right under it, so only its start shows */
+@media (max-width: 47.99em) {
+  .trail ol {
+    flex-wrap: nowrap;
+  }
+
+  .trail li {
+    flex: none;
+  }
+
+  .trail li:last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
