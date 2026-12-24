@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
 import { cleanupToken } from '../scripts/e2e-data.mjs';
-import { addPost, enterAs, paragraph, postOf } from './desk-support';
+import { addPost, enterAs, fromMore, openProperties, paragraph, postOf, sendBack } from './desk-support';
 import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, wcagViolations, withDb } from './support';
 
 // What the writing screen, the desk and the team page do on their own, one person per test (the way of a post from one end to the other is editor.spec.ts)
@@ -97,8 +97,7 @@ test.describe('nothing a person writes is lost', () => {
     expect((await kept()).some((body) => body.includes('Lo que añadió edición.'))).toBe(true);
 
     // Which can be read and brought back, and what was there is kept again
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
-    await page.getByRole('button', { name: es.Editor.history.show }).click();
+    await fromMore(page, es.Editor.history.title);
     await page.getByRole('button', { name: new RegExp(es.Editor.history.kinds.conflict) }).first().click();
     const compare = page.getByRole('dialog', { name: es.Editor.history.compare });
     await expect(compare.getByText('La base común. Lo que añadió edición.')).toBeVisible();
@@ -178,9 +177,10 @@ test.describe('nothing a person writes is lost', () => {
     if (phone(info)) await page.getByRole('dialog').getByRole('button', { name: es.Common.close }).click();
     await titleOf(page).press('Enter');
     await page.keyboard.type('El texto llega igual.');
+    // Read from the database until it is there: the bar may still say "saved" of the letter before
+    await expect.poll(async () => JSON.stringify((await postOf(title)).body), { timeout: 15_000 }).toContain('El texto llega igual.');
     await saved(page);
     const post = await postOf(title);
-    expect(JSON.stringify(post.body)).toContain('El texto llega igual.');
     expect(post.draft_taxonomy).toMatchObject({ termIds: [], primaryTopicId: null });
   });
 
@@ -335,8 +335,7 @@ test.describe('the desk', () => {
     await expect(deskRow(page, mine)).toBeVisible();
     // From the post's own screen: the desk offers the same
     await page.goto(`/es/blog/escritorio/${id}`);
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
-    await page.getByRole('button', { name: es.Editor.actions.trash }).click();
+    await fromMore(page, es.Editor.actions.trash);
     await page.waitForURL('**/es/blog/escritorio?deshacer=*');
     await expect(page.getByRole('status').getByRole('button', { name: es.Desk.undo })).toBeVisible();
     await page.getByRole('button', { name: /^Papelera 1$/ }).click();
@@ -371,7 +370,7 @@ test.describe('the desk', () => {
     await arrive(page, info, 'reviewer', 'editor', '/es/blog/escritorio');
     await page.getByRole('button', { name: /^En revisión/ }).click();
     await deskRow(page, title).getByRole('link').click();
-    await page.getByRole('button', { name: es.Editor.review.return }).click();
+    await sendBack(page);
     const dialog = page.getByRole('dialog', { name: es.Editor.review.returnTitle });
     await dialog.getByRole('textbox', { name: es.Editor.review.note }).fill('Falta contar quién habla.');
     await dialog.getByRole('button', { name: es.Editor.review.send }).click();
@@ -508,7 +507,7 @@ test.describe('without a mouse, and for everyone', () => {
       await expect(page.getByRole('textbox', { name: es.Editor.cover.alt })).toBeVisible({ timeout: 30_000 });
       await saved(page);
       await check('sheet');
-      await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+      await openProperties(page);
       await expect(page.getByRole('combobox', { name: es.Editor.details.labels })).toBeVisible();
       await check('properties');
       if (phone(info)) await page.getByRole('dialog').getByRole('button', { name: es.Common.close }).click();
@@ -519,7 +518,7 @@ test.describe('without a mouse, and for everyone', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await check('preview');
       await page.goto(`/es/blog/escritorio/${sent}`);
-      await expect(page.getByRole('button', { name: es.Editor.review.return })).toBeVisible();
+      await expect(page.getByRole('button', { name: es.Editor.actions.publish, exact: true })).toBeVisible();
       await check('review');
       await page.context().close();
     });

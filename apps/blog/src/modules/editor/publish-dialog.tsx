@@ -1,11 +1,12 @@
 'use client';
 
-import { Button, Image, Modal, Skeleton } from '@mantine/core';
+import { Button, Image, Skeleton } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { previewOgCard } from './actions';
 import dialog from './dialog.module.css';
 import type { Missing } from './readiness';
+import { Sheet } from './sheet';
 
 export type Blocker = Missing | 'photos';
 
@@ -61,7 +62,7 @@ export const PublishDialog = ({ opened, onClose, postId, revisionId, mode, missi
   const t = useTranslations('Editor.publish');
 
   return (
-    <Modal opened={opened} onClose={busy ? () => undefined : onClose} title={missing.length > 0 ? t('missingTitle') : t(`titles.${mode}`)} centered returnFocus={missing.length === 0}>
+    <Sheet opened={opened} onClose={busy ? () => undefined : onClose} title={missing.length > 0 ? t('missingTitle') : t(`titles.${mode}`)} returnFocus={missing.length === 0}>
       <div className={dialog.body}>
         {missing.length > 0 && (
           <ul className={dialog.missing}>
@@ -91,6 +92,6 @@ export const PublishDialog = ({ opened, onClose, postId, revisionId, mode, missi
           </div>
         )}
       </div>
-    </Modal>
+    </Sheet>
   );
 };

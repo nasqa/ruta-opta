@@ -2,10 +2,10 @@
 
 import { Button, MultiSelect, Select, TagsInput, Textarea } from '@mantine/core';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import { type Format, formats, limits } from './constants';
 import type { AuthorOption, DeskPost, TaxonomyOptions, TermOption } from './dto';
 import styles from './properties-panel.module.css';
+import { useCompact } from './use-compact';
 
 export type Details = { format: Format; labels: TermOption[]; territoryIds: string[]; authorIds: string[] };
 
@@ -22,11 +22,12 @@ type Props = {
   onChange: (patch: Partial<Details>) => void;
   onLabels: (names: string[]) => void;
   onSummary: (summary: string) => void;
-  children?: ReactNode;
 };
 
-export const PropertiesPanel = ({ details, labels, options, viewer, summary, derivedSummary, disabled, labelProblem, onChange, onLabels, onSummary, children }: Props) => {
+export const PropertiesPanel = ({ details, labels, options, viewer, summary, derivedSummary, disabled, labelProblem, onChange, onLabels, onSummary }: Props) => {
   const t = useTranslations('Editor.details');
+  // On a phone the options belong to the sheet: over the page, their first frame is wider than the screen, and Chrome on Android would widen everything to fit it
+  const comboboxProps = { withinPortal: !useCompact() };
   const byId = new Map<string, AuthorOption>(options.authors.map((author) => [author.id, author]));
   const free = options.authors.filter((author) => !details.authorIds.includes(author.id));
   const move = (index: number, by: -1 | 1) => {
@@ -39,6 +40,7 @@ export const PropertiesPanel = ({ details, labels, options, viewer, summary, der
   return (
     <div className={styles.panel}>
       <TagsInput
+        comboboxProps={comboboxProps}
         label={t('labels')}
         placeholder={details.labels.length === 0 ? t('labelsPlaceholder') : undefined}
         data={[...new Set(labels.map((label) => label.name))]}
@@ -51,8 +53,8 @@ export const PropertiesPanel = ({ details, labels, options, viewer, summary, der
         onChange={onLabels}
         data-testid="labels"
       />
-      <MultiSelect label={t('territories')} data={options.territories.map(({ id, name }) => ({ value: id, label: name }))} value={details.territoryIds} disabled={disabled} searchable onChange={(territoryIds) => onChange({ territoryIds })} />
-      <Select label={t('format')} data={formats.map((format) => ({ value: format, label: t(`formats.${format}`) }))} value={details.format} allowDeselect={false} disabled={disabled} onChange={(value) => value && onChange({ format: value as Format })} />
+      <MultiSelect comboboxProps={comboboxProps} label={t('territories')} data={options.territories.map(({ id, name }) => ({ value: id, label: name }))} value={details.territoryIds} disabled={disabled} searchable onChange={(territoryIds) => onChange({ territoryIds })} />
+      <Select comboboxProps={comboboxProps} label={t('format')} data={formats.map((format) => ({ value: format, label: t(`formats.${format}`) }))} value={details.format} allowDeselect={false} disabled={disabled} onChange={(value) => value && onChange({ format: value as Format })} />
       <fieldset className={styles.authors} data-authors="">
         <legend className="t-label">{t('authors')}</legend>
         <ol className={styles.list}>
@@ -85,6 +87,7 @@ export const PropertiesPanel = ({ details, labels, options, viewer, summary, der
         </ol>
         {free.length > 0 && details.authorIds.length < limits.authors && (
           <Select
+            comboboxProps={comboboxProps}
             aria-label={t('addAuthor')}
             placeholder={t('addAuthor')}
             data={free.map((author) => ({ value: author.id, label: author.name }))}
@@ -96,7 +99,6 @@ export const PropertiesPanel = ({ details, labels, options, viewer, summary, der
         )}
       </fieldset>
       <Textarea label={t('summary')} placeholder={derivedSummary || t('summaryPlaceholder')} autosize minRows={2} maxRows={6} maxLength={limits.summary} value={summary} disabled={disabled} onChange={(event) => onSummary(event.currentTarget.value)} />
-      {children}
     </div>
   );
 };

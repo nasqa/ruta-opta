@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import es from '../messages/es.json';
 import { bodyOf, makeWriter, saved, withDb } from './support';
 
 // What the specs of the writing screen share: a post put straight in the database, and a session made without a code
@@ -58,6 +59,31 @@ export const caretAfter = async (page: Page, words: string) => {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) end = node as Text;
     if (end) window.getSelection()?.collapse(end, end.length);
   });
+};
+
+// An entry of the bar's "…": a menu on a desktop, a sheet on a phone
+export const fromMore = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: es.Editor.actions.more }).click();
+  await page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first().click();
+};
+// A button of its own where there is room for the panel beside the text
+export const openProperties = async (page: Page) => {
+  const button = page.getByRole('button', { name: es.Editor.actions.properties });
+  await expect(page.getByRole('button', { name: es.Editor.actions.more })).toBeVisible();
+  if (await button.isVisible()) return button.click();
+  await fromMore(page, es.Editor.actions.properties);
+};
+// In the review bar: a button where there is room, an entry of its "…" where there is not
+export const sendBack = async (page: Page) => {
+  const button = page.getByRole('button', { name: es.Editor.review.return, exact: true });
+  await expect(page.getByRole('button', { name: es.Editor.actions.publish, exact: true })).toBeVisible();
+  if (await button.isVisible()) return button.click();
+  await fromMore(page, es.Editor.review.return);
+};
+// The phone's "Añadir" sheet
+export const addFromSheet = async (page: Page, name: string) => {
+  await page.locator('[data-tool="add"]').click();
+  await page.getByRole('dialog', { name: es.Editor.tools.add }).getByRole('button', { name, exact: true }).click();
 };
 
 type Saved = { type: string; attrs?: Record<string, unknown>; content?: Saved[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };

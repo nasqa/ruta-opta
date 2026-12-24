@@ -1,0 +1,15 @@
+/* The one size that depends on the screen: a story's title, on the home's first post, on the post itself and in the editor. Trama's text classes are the
+   same at every width, and its display sizes take a phone's whole first screen for a long Spanish title: so it is heading-lg on a phone (32 on an
+   18 px text) and display-md from 48em up. Every other text of the blog is one Trama class at every width */
+.story-title {
+  font: var(--text-heading-lg-font-weight) var(--text-heading-lg-font-size) / var(--text-heading-lg-line-height) var(--text-heading-lg-font-family);
+  letter-spacing: var(--text-heading-lg-letter-spacing);
+  text-wrap: balance;
+}
+
+@media (min-width: 48em) {
+  .story-title {
+    font: var(--text-display-md-font-weight) var(--text-display-md-font-size) / var(--text-display-md-line-height) var(--text-display-md-font-family);
+    letter-spacing: var(--text-display-md-letter-spacing);
+  }
+}

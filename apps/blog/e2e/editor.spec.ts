@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import es from '../messages/es.json';
+import { fromMore } from './desk-support';
 import { address, bodyOf, countingClicks, mailsAfter, makeWriter, newVisitor, outboxMark, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, waitForMail, withDb } from './support';
 import { cleanupToken, mediaBase } from '../scripts/e2e-data.mjs';
 
@@ -88,8 +89,10 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await text.keyboard.press('Enter');
     await text.keyboard.press('ControlOrMeta+b');
     const chooser = text.waitForEvent('filechooser');
-    if (info.project.name === 'editor-phone') await writing.click(text.getByRole('button', { name: es.Editor.toolbar.photo, exact: true }));
-    else {
+    if (info.project.name === 'editor-phone') {
+      await writing.click(text.locator('[data-tool="add"]'));
+      await writing.click(text.getByRole('dialog', { name: es.Editor.tools.add }).getByRole('button', { name: es.Editor.blocks.photo }));
+    } else {
       await writing.click(text.getByRole('button', { name: es.Editor.insert.open }));
       await writing.click(text.getByRole('option', { name: es.Editor.insert.photo }));
     }
@@ -122,6 +125,8 @@ test.describe('writing, publishing and unpublishing a post', () => {
     await text.getByRole('combobox', { name: es.Editor.details.labels }).fill(label);
     await text.keyboard.press('Enter');
     await expect(text.getByRole('button', { name: label }).first()).toBeAttached();
+    // The list of labels is still open over the next field
+    await text.keyboard.press('Escape');
     await text.getByRole('combobox', { name: es.Editor.details.territories }).click();
     await text.getByRole('option').first().click();
     await text.keyboard.press('Escape');
@@ -337,8 +342,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     });
 
     // Unpublish: a 404 on the address, and gone from the lists, the author page and the feed
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
-    await page.getByRole('button', { name: es.Editor.actions.unpublish, exact: true }).click();
+    await fromMore(page, es.Editor.actions.unpublish);
     await page.getByRole('dialog', { name: es.Editor.unpublishDialog.title }).getByRole('button', { name: es.Editor.unpublishDialog.confirm }).click();
     await expect(page.locator('header').getByText(es.Editor.status.unpublished, { exact: true })).toBeVisible({ timeout: 30_000 });
     await look(page, info, '7-unpublished');
@@ -400,7 +404,7 @@ test.describe('writing, publishing and unpublishing a post', () => {
     expect(card).not.toBeNull();
     await serveMedia(page.context(), origin);
     await signIn(page, chief, `/es/blog/escritorio/${postId}`);
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+    await fromMore(page, es.Editor.withdraw.title);
     await page.getByRole('button', { name: es.Editor.withdraw.openLabel.replace('{alt}', alt) }).click();
     const drawer = page.getByRole('dialog', { name: es.Editor.withdraw.dialogTitle });
     await drawer.getByRole('radio', { name: es.Editor.withdraw.reason.other }).check();
@@ -450,7 +454,7 @@ test.describe('the illustrations panel on the editor screen', () => {
       db.query(`insert into posts (id, title, summary, created_by_id) values ($1, 'A path through the coffee hills', 'How a family learns the route by walking it together.', $2)`, [postId, userId]),
     );
     await signIn(page, writer, `/es/blog/escritorio/${postId}`);
-    await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+    await fromMore(page, es.Editor.actions.illustrations);
     const cover = page.getByRole('region', { name: es.Illustrations.purposes.cover.title });
     await cover.getByRole('button', { name: es.Illustrations.purposes.cover.request }).click();
     await expect(page.getByRole('img', { name: /^Propuesta \d$/ })).toHaveCount(3, { timeout: 30_000 });
@@ -459,7 +463,7 @@ test.describe('the illustrations panel on the editor screen', () => {
     await card.getByRole('button', { name: es.Illustrations.actions.choose }).click();
     await expect(page.getByRole('status').filter({ hasText: es.Illustrations.notices.chosen })).toBeVisible();
     // Choosing moves the post's own timestamp, which the editor's autosave uses as its version: the writer goes on typing and the save must be accepted
-    if (info.project.name === 'editor-phone') await page.getByRole('dialog', { name: es.Editor.actions.properties }).getByRole('button', { name: es.Common.close }).click();
+    if (info.project.name === 'editor-phone') await page.getByRole('dialog', { name: es.Editor.actions.illustrations }).getByRole('button', { name: es.Common.close }).click();
     await body(page).click();
     await page.keyboard.type('Un párrafo escrito después de elegir la portada.');
     await saved(page);

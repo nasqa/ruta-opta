@@ -1,11 +1,13 @@
 'use client';
 
-import { Button, Modal, TextInput } from '@mantine/core';
+import { Button, TextInput } from '@mantine/core';
 import type { Editor } from '@tiptap/react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
+import { inText } from './blocks';
 import dialog from './dialog.module.css';
 import { linkAddress } from './link-address';
+import { Sheet } from './sheet';
 
 type Props = { editor: Editor; opened: boolean; onClose: () => void };
 
@@ -20,14 +22,15 @@ const LinkForm = ({ editor, onClose }: Omit<Props, 'opened'>) => {
     const href = linkAddress(value);
     if (!href) return setInvalid(true);
     onClose();
+    const chain = inText(editor);
     const { empty } = editor.state.selection;
     // With nothing selected and no link under the caret, the address itself becomes the text
-    if (empty && !current) editor.chain().focus().insertContent({ type: 'text', text: value.trim(), marks: [{ type: 'link', attrs: { href } }] }).run();
-    else editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+    if (empty && !current) chain.insertContent({ type: 'text', text: value.trim(), marks: [{ type: 'link', attrs: { href } }] }).run();
+    else chain.extendMarkRange('link').setLink({ href }).run();
   };
   const remove = () => {
     onClose();
-    editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    inText(editor).extendMarkRange('link').unsetLink().run();
   };
 
   return (
@@ -49,8 +52,8 @@ export const LinkDialog = ({ opened, ...props }: Props) => {
   const t = useTranslations('Editor.link');
 
   return (
-    <Modal opened={opened} onClose={props.onClose} title={t('title')} centered returnFocus={false}>
+    <Sheet opened={opened} onClose={props.onClose} title={t('title')} returnFocus={false}>
       <LinkForm {...props} />
-    </Modal>
+    </Sheet>
   );
 };

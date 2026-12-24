@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
+import { fromMore, sendBack } from './desk-support';
 import { bodyOf, dropFile, fixtures, grantRole, makeWriter, photo, primaryOf, requestCode, saved, serveMedia, signIn, signInOnThisPage, titleOf, withDb } from './support';
 
 // What a phone needs that no other project sees: every field at 16 px or more (iOS zooms the page into a smaller one and leaves it off the edge, which
@@ -93,6 +94,15 @@ test('writing: the photo, the link, the drawer and the publish dialog', async ({
   await signIn(page, email, blank);
   await titleOf(page).fill('La foto que no cabía');
   await fits(page, info, 'sheet');
+  // One row at the top, and a toolbar with nothing off the edge down to the narrowest phone
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 700 });
+    expect(await page.locator('header').evaluate((bar) => bar.getBoundingClientRect().height), `the bar at ${width} is one row`).toBeLessThanOrEqual(65);
+    const tools = await page.getByRole('toolbar').locator('[data-tool]').evaluateAll((all) => all.map((tool) => tool.getBoundingClientRect()).map(({ left, right, width: across }) => ({ inside: left >= 0 && right <= window.innerWidth, across })));
+    expect(tools, `the toolbar at ${width}`).toHaveLength(7);
+    expect(tools.every(({ inside, across }) => inside && across >= 44), `the toolbar at ${width}`).toBe(true);
+  }
+  await page.setViewportSize(info.project.use.viewport ?? { width: 390, height: 844 });
   await bodyOf(page).click();
   await page.keyboard.type('Un párrafo antes de la foto.');
   await page.keyboard.press('Enter');
@@ -116,12 +126,24 @@ test('writing: the photo, the link, the drawer and the publish dialog', async ({
   await alt.fill('Un camino de montaña');
   await page.getByRole('textbox', { name: es.Editor.cover.alt }).fill('Un camino de montaña');
   await bodyOf(page).getByText('Un párrafo').click();
-  await page.getByRole('toolbar').getByRole('button', { name: es.Editor.toolbar.link }).click();
+  await page.getByRole('toolbar').getByRole('button', { name: es.Editor.tools.link }).click();
   await expect(page.getByRole('textbox', { name: es.Editor.link.label })).toBeVisible();
   await fits(page, info, 'link');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+  // The two sheets of the toolbar and the bar's "…": all of it inside the screen and tall enough for a thumb
+  for (const [tool, screen] of [['add', 'sheet-add'], ['style', 'sheet-style']] as const) {
+    await page.locator(`[data-tool="${tool}"]`).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await fits(page, info, screen);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(bodyOf(page)).toBeFocused();
+  }
+  await page.getByRole('button', { name: es.Editor.actions.more }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await fits(page, info, 'sheet-more');
+  await page.getByRole('dialog').getByRole('button', { name: es.Editor.actions.properties }).click();
   const labels = page.getByRole('combobox', { name: es.Editor.details.labels });
   await labels.fill('memoria');
   await labels.press('Enter');
@@ -158,8 +180,11 @@ test('what an editor opens: a post sent to review, its illustrations, and the wi
     }
   });
   await signIn(page, email, `/es/blog/escritorio/${sent}`);
-  await expect(page.getByRole('button', { name: es.Editor.review.return })).toBeVisible();
+  await expect(page.getByRole('button', { name: es.Editor.actions.publish, exact: true })).toBeVisible();
   await fits(page, info, 'review');
+  await sendBack(page);
+  await expect(page.getByRole('dialog', { name: es.Editor.review.returnTitle })).toBeVisible();
+  await fits(page, info, 'send-back');
   await page.goto(`/es/blog/escritorio/${sent}/vista-previa`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await fits(page, info, 'preview');
@@ -169,7 +194,7 @@ test('what an editor opens: a post sent to review, its illustrations, and the wi
   await fits(page, info, 'illustrations');
   const cover = (await withDb((db) => db.query("select p.id from posts p join post_revisions r on r.id = p.published_revision_id where p.slug = $1", [fixtures.posts.cover]))).rows[0].id;
   await page.goto(`/es/blog/escritorio/${cover}`);
-  await page.getByRole('button', { name: es.Editor.actions.properties }).click();
+  await fromMore(page, es.Editor.withdraw.title);
   await page.getByRole('button', { name: new RegExp(`^${es.Editor.withdraw.openLabel.replace('{alt}', '')}`) }).first().click();
   await expect(page.getByRole('radio', { name: es.Editor.withdraw.reason.other })).toBeVisible();
   await fits(page, info, 'withdraw');

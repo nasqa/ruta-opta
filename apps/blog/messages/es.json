@@ -413,20 +413,6 @@
     },
     "pastedPhotos": "{count, plural, one {La foto que venía con el texto no se pudo traer. Arrástrala o cópiala aparte.} other {Las # fotos que venían con el texto no se pudieron traer. Arrástralas o cópialas aparte.}}",
     "droppedPhotos": "{count, plural, one {Una foto ya no está disponible y no se guardó.} other {# fotos ya no están disponibles y no se guardaron.}}",
-    "toolbar": {
-      "label": "Formato del texto",
-      "photo": "Foto",
-      "bold": "Negrita",
-      "italic": "Cursiva",
-      "link": "Enlace",
-      "h2": "Subtítulo",
-      "h3": "Subtítulo menor",
-      "bullets": "Lista",
-      "numbers": "Lista numerada",
-      "quote": "Cita",
-      "undo": "Deshacer",
-      "redo": "Rehacer"
-    },
     "tools": {
       "label": "Herramientas del texto",
       "undo": "Deshacer",
@@ -443,7 +429,8 @@
       "photo": "Foto",
       "clear": "Quitar formato",
       "add": "Añadir",
-      "more": "Más herramientas"
+      "more": "Más herramientas",
+      "styleTitle": "Estilo del texto"
     },
     "blocks": {
       "text": "Texto",
@@ -541,7 +528,6 @@
     },
     "history": {
       "title": "Versiones",
-      "show": "Ver versiones",
       "empty": "Todavía no hay versiones anteriores.",
       "entry": "{kind} · {name}",
       "kinds": {
@@ -607,7 +593,10 @@
       "republish": "Publicar cambios",
       "unpublish": "Despublicar",
       "viewLive": "Ver publicada",
-      "trash": "Mover a la papelera"
+      "trash": "Mover a la papelera",
+      "more": "Más acciones",
+      "illustrations": "Ilustraciones",
+      "close": "Cerrar"
     },
     "publish": {
       "missingTitle": "Antes de seguir",

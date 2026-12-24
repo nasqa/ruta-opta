@@ -1,0 +1,25 @@
+.panel {
+  position: fixed;
+  inset-block: var(--space-8) 0;
+  inset-inline-end: 0;
+  z-index: var(--mantine-z-index-app);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  width: calc(var(--mantine-breakpoint-xs) * 0.6);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-5) var(--space-6);
+  border-inline-start: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface-canvas);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.head > * {
+  margin: 0;
+}

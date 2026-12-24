@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { caretAfter, openPost, paragraph, savedOutline } from './desk-support';
+import { caretAfter, openPost, openProperties, paragraph, savedOutline } from './desk-support';
 import { bodyOf } from './support';
 
 // What a writer does to the text: the toolbar, the menus, the keys. What a whole post goes through is in editor.spec.ts
@@ -69,7 +69,8 @@ test.describe('the desktop toolbar', () => {
     for (const [width, withPanel] of [[1440, true], [1280, true], [1024, true], [1024, false], [800, false]] as const) {
       await page.setViewportSize({ width, height: 800 });
       const properties = page.getByRole('button', { name: es.Editor.actions.properties });
-      if ((await properties.getAttribute('aria-expanded')) !== String(withPanel)) await properties.click();
+      // Under 62em the panel goes over the text and its button into the bar's menu
+      if (width > 992 && (await properties.getAttribute('aria-expanded')) !== String(withPanel)) await properties.click();
       await expect.poll(() => bar.evaluate((element) => element.scrollWidth <= element.clientWidth), { message: `${width} fits` }).toBe(true);
       const shown = await bar.locator('[data-tool]').evaluateAll((each) => each.map((element) => element.getAttribute('data-tool')));
       const rest = all.filter((id) => !shown.includes(id));
@@ -87,4 +88,14 @@ test.describe('the desktop toolbar', () => {
     await page.getByRole('toolbar', { name: tools.label }).getByRole('button', { name: tools.clear }).click();
     expect(await savedOutline(page, title)).toEqual(['Uno <link>dos</link>']);
   });
+});
+
+test('closing a panel gives the focus back to the text and leaves it there', async ({ page, baseURL }, info) => {
+  await openPost(page, info, baseURL, 'cerrar');
+  await caretAfter(page, 'Un texto');
+  await openProperties(page);
+  await page.getByRole('button', { name: es.Common.close }).click();
+  await expect(bodyOf(page)).toBeFocused();
+  await page.waitForTimeout(400);
+  await expect(bodyOf(page)).toBeFocused();
 });

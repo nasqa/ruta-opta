@@ -67,6 +67,10 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 
 ### The writing screen
 
+- On a phone (`useCompact`, 48em) everything but the text is one row at the top, seven icons over the keyboard and labelled sheets from the bottom. A new command goes into a sheet (`sheet.tsx`, `actions-menu.tsx`), never into the row: seven at 44 px is what a 320 px screen holds. On a desktop the same `ActionsMenu` is a menu.
+- Work around the text (properties, versions, illustrations, taking a photo out) opens in one `SidePanel`: beside the sheet, over it, or from the bottom, by width.
+- What the writer sees is what the reader gets: the title is the shared `.story-title` (`app/[locale]/reading-type.css`), and `.prose` in `post-editor.module.css` repeats `modules/reader/post-body.module.css`. Change both.
+- An options list inside a sheet is not in a portal (`comboboxProps.withinPortal`): its first frame is wider than a phone, and Chrome on Android widens the page to fit it.
 - A kind of text is a name the writer chooses (Texto, Subtítulo, Cita), never a font, a size or a colour. `modules/editor/blocks.ts` lists the kinds and holds every change to them; the toolbars, the menus and the keys call it, so all of them do the same.
 - A command starts with `inText(editor)`: the focus goes back to the text in the same event (iOS opens its keyboard only then), and the command is one step of undo.
 - A toolbar's tool that would do nothing is `aria-disabled`, not `disabled`: a disabled button drops the focus. Its keys are `toolbar-keys.ts` (one tab stop, arrows, Escape to the text; Alt+F10 comes back).
@@ -81,6 +85,7 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 
 - The page follows `prefers-color-scheme`, with no cookie and no localStorage. An inline script in `[locale]/layout.tsx` sets `data-theme` (Trama's tokens) and `data-mantine-color-scheme` while the HTML parses, before first paint, and follows the preference when it changes. `_components/theme-provider.tsx` feeds the same preference to `TramaProvider`'s `colorScheme` with `useSyncExternalStore`. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
 - `routing.localeCookie` is `false`: next-intl would otherwise write `NEXT_LOCALE`.
+- Styles follow `data-theme`, never a `prefers-color-scheme` media query of their own. The light/dark/automatic switch of the public header has its place in the desk too: the end of the list's bar, with the profile (`(list)/layout.tsx`), not in the writing bar.
 - A logo or art with a fixed ink needs a dark counterpart: the header picks its file with `<picture><source media="(prefers-color-scheme: dark)">`. Check a new asset in both schemes.
 
 ## Indexing

@@ -2,12 +2,12 @@
 
 import { ActionIcon, Tooltip } from '@mantine/core';
 import { useTranslations } from 'next-intl';
+import { iconSize } from './sheet';
 import { ShortcutKeys, useMac } from './shortcut-keys';
 import { ariaKeys, hasShortcut } from './shortcuts';
 import styles from './toolbar.module.css';
 import type { Tool } from './use-tools';
 
-export const iconSize = 20;
 // Pressing a tool must not take the focus from the text: on a phone that would close the keyboard on every press
 export const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 

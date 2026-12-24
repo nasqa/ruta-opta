@@ -5,7 +5,7 @@
 /* Under the top bar, whose height is this token's */
 .tools {
   position: sticky;
-  top: var(--space-8);
+  top: calc(var(--space-8) + var(--border-width-hairline));
   z-index: var(--mantine-z-index-app);
 }
 
@@ -23,24 +23,13 @@
   margin: 0;
 }
 
-/* The properties sit beside the toolbar and the sheet, which stays centred in what is left */
-.page[data-properties] .tools {
+/* A panel sits beside the toolbar and the sheet, which stays centred in what is left (side-panel.module.css) */
+.page[data-panel] .tools {
   margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6);
 }
 
-.page[data-properties] .sheet {
+.page[data-panel] .sheet {
   margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6 + max(0 * var(--space-1), (100% - var(--mantine-breakpoint-xs) * 1.6 - var(--space-7) * 2) / 2));
-}
-
-.properties {
-  position: fixed;
-  inset-block: var(--space-8) 0;
-  inset-inline-end: 0;
-  width: calc(var(--mantine-breakpoint-xs) * 0.6);
-  overflow-y: auto;
-  padding: var(--space-5);
-  border-inline-start: var(--border-width-hairline) solid var(--color-border-subtle);
-  background: var(--color-surface-canvas);
 }
 
 .label {
@@ -116,7 +105,8 @@
   gap: var(--space-3);
 }
 
-/* The text as the public page sets it (modules/reader/post-body.module.css) */
+/* The text as the public page sets it (modules/reader/post-body.module.css): what the writer sees is what the reader gets. The title's size is the shared
+   .story-title (app/[locale]/reading-type.css) */
 .prose {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -135,19 +125,25 @@
 
 .prose h2,
 .prose h3 {
-  margin-block-start: var(--space-4);
+  margin-block: var(--space-5) calc(-1 * var(--space-3));
   color: var(--post-title-fg);
   text-wrap: balance;
 }
 
 .prose h2 {
-  font: var(--text-heading-lg-font-weight) var(--text-heading-lg-font-size) / var(--text-heading-lg-line-height) var(--text-heading-lg-font-family);
-  letter-spacing: var(--text-heading-lg-letter-spacing);
+  font: var(--text-heading-md-font-weight) var(--text-heading-md-font-size) / var(--text-heading-md-line-height) var(--text-heading-md-font-family);
+  letter-spacing: var(--text-heading-md-letter-spacing);
 }
 
 .prose h3 {
-  font: var(--text-heading-md-font-weight) var(--text-heading-md-font-size) / var(--text-heading-md-line-height) var(--text-heading-md-font-family);
-  letter-spacing: var(--text-heading-md-letter-spacing);
+  margin-block-start: var(--space-3);
+  color: var(--color-accent-text-low);
+  font: var(--text-heading-sm-font-weight) var(--text-heading-sm-font-size) / var(--text-heading-sm-line-height) var(--text-heading-sm-font-family);
+  letter-spacing: var(--text-heading-sm-letter-spacing);
+}
+
+.prose > :first-child {
+  margin-block-start: 0;
 }
 
 .prose a {
@@ -190,8 +186,11 @@
   .sheet {
     padding: var(--space-5) var(--space-4) var(--space-9);
   }
+}
 
-  .preview {
-    display: none;
+/* One line of the title is as tall as a thumb needs */
+@media (max-width: 48em), (pointer: coarse) {
+  .sheet textarea.title {
+    min-height: var(--control-height-lg);
   }
 }
