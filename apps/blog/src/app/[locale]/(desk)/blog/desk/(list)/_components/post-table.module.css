@@ -126,14 +126,15 @@
   color: var(--alert-danger-fg);
 }
 
+/* At the end of the list and stuck to the window's edge: it takes its own room there, however tall its words are, so the foot of the list can always be scrolled clear of it */
 .toast {
-  position: fixed;
+  position: sticky;
   inset-block-end: var(--space-5);
-  inset-inline: 0;
   z-index: var(--mantine-z-index-overlay);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   width: fit-content;
   margin-inline: auto;
   padding: var(--space-3) var(--space-4);
@@ -141,6 +142,12 @@
   border-radius: var(--shape-overlay);
   background: var(--color-surface-overlay);
   box-shadow: var(--shadow-overlay);
+}
+
+/* Its word is whole, and it is in sight already: without the margin the scroll padding would move the page when it takes the focus */
+.toast > button {
+  flex: none;
+  scroll-margin-block-end: calc(var(--space-9) * -2);
 }
 
 .dialog {
@@ -173,10 +180,6 @@
     margin-inline-start: auto;
   }
 
-  /* Over the paginator */
-  .toast {
-    inset-block-end: calc(var(--space-8) + var(--space-3));
-  }
 }
 
 /* What is scrolled in the window of layout.module.css, whatever is shown: the paginator is always in the same place */
@@ -191,6 +194,13 @@
   .list {
     align-content: start;
     overflow: auto;
+  }
+
+  /* Over the paginator, which does not move for it */
+  .toast {
+    position: fixed;
+    inset-block-end: calc(var(--space-8) + var(--space-3));
+    inset-inline: 0;
   }
 }
 
@@ -248,13 +258,8 @@
     inset-block-end: calc(var(--space-5) + var(--control-height-lg) + var(--space-3));
   }
 
-  /* While it is there, the foot of the list can be scrolled clear of it */
-  .foot:has(~ .toast) {
-    margin-block-end: var(--space-8);
-  }
-
   :global(html):has(.desk .toast) {
-    scroll-padding-block-end: calc(var(--space-9) + var(--space-8));
+    scroll-padding-block-end: calc(var(--space-9) * 2);
   }
 }
 

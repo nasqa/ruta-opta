@@ -116,12 +116,40 @@ test('the desk and the team', async ({ page }, info) => {
     await fits(page, info, `desk-${width}`);
   }
   if (size) await page.setViewportSize(size);
+  // From the list to a post and back, the bar is as tall
+  const barHeight = () => page.locator('header').filter({ visible: true }).first().evaluate((bar) => bar.getBoundingClientRect().height);
+  const onTheDesk = await barHeight();
+  await page.getByRole('link', { name: 'Un borrador para la papelera' }).click();
+  await expect(titleOf(page)).toBeVisible();
+  expect(await barHeight()).toBe(onTheDesk);
+  await page.goto('/es/blog/escritorio');
   await page.getByRole('button', { name: es.Desk.more.replace('{title}', 'Un borrador para la papelera') }).click();
   await fits(page, info, 'desk-row');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await fromRow(page, 'Un borrador para la papelera', es.Desk.trash);
   await expect(page.getByRole('button', { name: es.Desk.undo })).toBeVisible();
+  // The notice never covers the end of the list, however narrow the phone and however large its text
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const times of [1, 2]) {
+    // The text styles are in px, so the text itself is what grows
+    await page.getByRole('main').evaluate((main, factor) => {
+      const sizes = [...main.querySelectorAll<HTMLElement>('*')].map((element) => [element, Number.parseFloat(getComputedStyle(element).fontSize)] as const);
+      for (const [element, value] of sizes) element.style.fontSize = `${value * factor}px`;
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    }, times);
+    await expect
+      .poll(async () => {
+        const bin = await page.getByRole('button', { name: /Papelera/ }).boundingBox();
+        const notice = await page.getByRole('status').filter({ hasText: es.Desk.undo }).boundingBox();
+
+        return bin && notice && notice.y - (bin.y + bin.height);
+      }, `the notice under the list, text ${times} times as large`)
+      .toBeGreaterThanOrEqual(8);
+    expect(await page.getByRole('button', { name: es.Desk.undo }).evaluate((button) => [button, ...button.querySelectorAll('*')].every((each) => each.scrollWidth <= each.clientWidth + 1)), 'its button is whole').toBe(true);
+  }
+  await page.getByRole('main').evaluate((main) => main.querySelectorAll<HTMLElement>('*').forEach((element) => element.style.removeProperty('font-size')));
+  if (size) await page.setViewportSize(size);
   await page.getByRole('button', { name: /Papelera/ }).click();
   await fits(page, info, 'desk-bin');
   await page.goto('/es/blog/escritorio/equipo');

@@ -85,7 +85,8 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 ### The bars at the top
 
 - The public header is one line of 56 px that leaves while the page is read downwards and is back after a few pixels up (`modules/site-shell/site-bar.tsx` says when, `site-header.module.css` how). The writing screen's and the preview's are 48 px (56 with a touch screen's buttons) and stay, because they hold what a writer watches and presses. Why, with its evidence: `docs/references/blog-header.md`.
-- A bar with `scroll-padding` under it is `position: fixed`, never `sticky`: browsers scroll the page to show a focused link of a sticky bar (up to 375 px for each Tab, measured in Chromium and WebKit). Its room is a padding or a margin of what follows it.
+- A bar with `scroll-padding` under it is `position: fixed`, never `sticky`: browsers scroll the page to show a focused link of a sticky bar (up to 375 px for each Tab, measured in Chromium and WebKit). Its room is a padding or a margin of what follows it. The desk's bar is as tall as the writing screen's, and fixed where the page scrolls.
+- The desk's notice ("Deshacer") is `sticky` at the end of the list on a phone, so it takes its own room and never covers the foot, whatever its height; its button takes the scroll padding off itself (`scroll-margin`), so the page does not move when it takes the focus.
 - What sticks under the header must work with the header there and gone. `e2e/header-scroll.spec.ts` holds all of it, in Chromium and in WebKit.
 
 ### The page of a post

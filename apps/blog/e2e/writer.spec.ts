@@ -897,6 +897,14 @@ test.describe('the desk', () => {
       await page.getByRole('searchbox').fill(`${title} 5`);
       expect(await widths()).toEqual(steady);
     }
+    // Forced colours have no surfaces: the filter that is on and the section one is in are told by a line
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(page.getByRole('button', { name: /^En revisión/ })).toHaveCSS('text-decoration-line', 'underline');
+    await expect(page.getByRole('button', { name: /^Todas/ })).toHaveCSS('text-decoration-line', 'none');
+    const sections = page.getByRole('navigation', { name: es.Desk.title }).getByRole('link');
+    const lines = await sections.evaluateAll((links) => links.map((link) => ({ current: link.hasAttribute('aria-current'), line: Number.parseFloat(getComputedStyle(link).borderBlockEndWidth) > 0 })));
+    expect(lines).toEqual([{ current: true, line: true }, { current: false, line: false }]);
+    await page.emulateMedia({ forcedColors: 'none' });
     // A window too short for that, as a phone on its side: the page scrolls
     await page.setViewportSize({ width: 852, height: 393 });
     await page.goto('/es/blog/escritorio');
