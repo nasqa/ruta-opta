@@ -14,6 +14,12 @@
 
 .trail a {
   color: inherit;
+  text-decoration: none;
+}
+
+/* A trail is a list of links by its place and its arrows: the line comes with the pointer */
+.trail a:hover {
+  text-decoration: underline;
   text-decoration-thickness: var(--border-width-hairline);
   text-underline-offset: var(--space-1);
 }
@@ -29,25 +35,12 @@
   margin-inline-end: var(--space-2);
 }
 
-.trail [aria-current] {
-  overflow-wrap: anywhere;
-}
-
-/* On a phone the trail is one line: the page's own name is the title right under it, so only its start shows */
-@media (max-width: 47.99em) {
-  .trail ol {
-    flex-wrap: nowrap;
-  }
-
-  .trail li {
-    flex: none;
-  }
-
-  .trail li:last-child {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+/* The page's own name is the title right under the trail: it is said, not shown twice */
+.trail li:has([aria-current]) {
+  position: absolute;
+  overflow: hidden;
+  width: var(--border-width-hairline);
+  height: var(--border-width-hairline);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

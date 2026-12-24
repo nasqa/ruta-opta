@@ -75,6 +75,8 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 ### The page of a post
 
 - `app/[locale]/reading-grid.css` is its layout, on the public page and in the desk's preview: one axis. The text has a measure of 36 times the body's size (648 px, some 75 characters) in the middle of the page; what needs more room (a landscape cover, the related posts) says `data-measure="wide"` and grows the same on both sides. Nothing is ever against one edge with a hole at the other.
+- A post ends where the surface changes, never at a line: the article, then a band from edge to edge with the related posts (`data-band` makes `main` as wide as the screen, `blog/layout.module.css`). What a reader can do about the post is one line that closes the article (`post-actions.tsx`): quiet controls that share a class, `app/[locale]/quiet-action.css`. A new one goes in that line. No count is shown while it is zero.
+- What the post is and is about is the line over its title (`TermLine`), without what the trail already says.
 - A photo's width comes from its shape (`modules/reader/picture-shape.ts` and its module): none is taller than some 720 px, none is cropped, a small one keeps its size in the middle of the column, and the caption keeps the photo's edges.
 
 ### The writing screen

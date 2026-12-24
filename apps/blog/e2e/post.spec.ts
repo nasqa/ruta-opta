@@ -29,32 +29,40 @@ test('the byline lists the authors in order, each linking to their page', async 
   await expect(page.locator('article header').getByText(es.Post.by)).toBeVisible();
 });
 
-test('dates are formatted in Spanish, and the format is the overline', async ({ page }) => {
+test('dates are formatted in Spanish, with no label while there is only one, and the format is the overline', async ({ page }) => {
   await page.goto(`/es/blog/${posts.cover}`);
   const header = page.locator('article header');
-  await expect(header.getByText(`${es.Post.publishedOn} 17 de noviembre de 2026`)).toBeVisible();
+  await expect(header.getByText('17 de noviembre de 2026', { exact: true })).toBeVisible();
+  await expect(header.getByText(es.Post.publishedOn)).toHaveCount(0);
   await expect(header.locator('time')).toHaveAttribute('datetime', '2026-11-17T16:00:00.000Z');
   await expect(header.getByText(es.Post.formats.report, { exact: true })).toBeVisible();
 });
 
-test('the primary topic chip comes first, then the other topics, then the territories; only a page with 3 posts is a link', async ({ page }) => {
+test('the line over the title says what the post is and is about: topics, then territories, and only a page with 3 posts is a link', async ({ page }) => {
   await page.goto(`/es/blog/${posts.cover}`);
-  const chips = page.locator('article header ul li');
+  const terms = page.locator('article header ul li');
   // The primary topic (community stories) is first although learning paths sorts before it
-  await expect(chips).toHaveText(['Community stories', 'Learning paths', 'Chocó']);
+  await expect(terms).toHaveText(['Community stories', 'Learning paths', 'Chocó']);
   // Community stories and Chocó each have fewer than 3 posts: no link to a page of one or two
-  await expect(chips.nth(0).locator('a')).toHaveCount(0);
-  await expect(chips.nth(1).locator('a')).toHaveAttribute('href', '/es/blog/tema/learning-paths');
-  await expect(chips.nth(2).locator('a')).toHaveCount(0);
+  await expect(terms.nth(0).locator('a')).toHaveCount(0);
+  await expect(terms.nth(1).locator('a')).toHaveAttribute('href', '/es/blog/tema/learning-paths');
+  await expect(terms.nth(2).locator('a')).toHaveCount(0);
   await expect(page.getByRole('list', { name: es.Term.topicPlural })).toBeVisible();
   await expect(page.getByRole('list', { name: es.Term.territoryPlural })).toBeVisible();
+
+  // The trail already leads to the primary topic when it has a page: it is not said twice
+  await page.goto(`/es/blog/${posts.two}`);
+  await expect(page.getByRole('navigation', { name: es.Breadcrumb.label }).getByRole('link', { name: 'Learning paths' })).toBeVisible();
+  await expect(terms.filter({ hasText: 'Learning paths' })).toHaveCount(0);
 });
 
 test('the visible breadcrumb matches the BreadcrumbList and names a topic only when its page exists', async ({ page }) => {
   await page.goto(`/es/blog/${posts.two}`);
   const trail = page.getByRole('navigation', { name: es.Breadcrumb.label });
   await expect(trail.locator('li')).toHaveText([es.BlogIndex.title, 'Learning paths', 'Building a route together']);
+  // Said to a screen reader and not drawn: the title is right under it
   await expect(trail.locator('[aria-current="page"]')).toHaveText('Building a route together');
+  expect((await trail.locator('li').last().boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
   const markup = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((json) => JSON.parse(json) as { '@type': string; itemListElement?: { name: string; position: number; item?: string }[] });
   const list = markup.find((entry) => entry['@type'] === 'BreadcrumbList');
   expect(list?.itemListElement?.map(({ name }) => name)).toEqual([es.BlogIndex.title, 'Learning paths', 'Building a route together']);
@@ -117,27 +125,59 @@ test('a stored body that fails the closed schema is not shown: no repaired conte
   await expect(page.getByText('click me')).toHaveCount(0);
 });
 
-test('the share links: WhatsApp is a plain link with the post address, and the system sheet is offered only where the browser has one', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }));
+test('what a reader can do about a post is one line of quiet controls, on the narrowest phone too, with nothing to draw a box around them', async ({ page }) => {
   await page.goto(`/es/blog/${posts.cover}`);
-  const share = page.getByRole('region', { name: es.Share.heading });
-  const whatsapp = share.getByRole('link', { name: es.Share.whatsapp });
-  const href = (await whatsapp.getAttribute('href')) ?? '';
-  expect(href.startsWith('https://wa.me/?text=')).toBe(true);
-  expect(decodeURIComponent(href)).toContain(`Stories from the river http://localhost:${new URL(page.url()).port}/es/blog/${posts.cover}`);
-  await expect(whatsapp).toHaveAttribute('rel', 'noopener noreferrer');
-  await expect(share.getByRole('button', { name: es.Share.more })).toBeHidden();
+  const actions = page.getByRole('group', { name: es.Share.group });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const controls = [actions.getByRole('button', { name: new RegExp(`^${es.Reactions.label}`) }), actions.getByRole('link', { name: es.Share.whatsappName }), actions.getByRole('button', { name: es.Share.copy })];
+    const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
+    expect(new Set(boxes.map((box) => Math.round(box?.y ?? -1))).size, `one line at ${width}`).toBe(1);
+    for (const box of boxes) expect(Math.min(box?.height ?? 0, box?.width ?? 0), `a thumb's target at ${width}`).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  // The post is over where the surface changes, not at a line
+  const band = page.getByRole('region', { name: es.Post.related });
+  const colours = await band.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element.closest('main')?.parentElement ?? element).backgroundColor, getComputedStyle(element).borderTopWidth]);
+  expect(colours[0]).not.toBe(colours[1]);
+  expect(colours[2]).toBe('0px');
+  await expect(band.getByRole('link', { name: es.Post.all })).toHaveAttribute('href', '/es/blog');
 });
 
-test('the system share sheet opens with the title and the address when the browser has one', async ({ page }) => {
+test('WhatsApp is a plain link with the address of the post, and on a desktop its link is copied, said and shown to be', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void ((window as unknown as { copied: string }).copied = text) }, configurable: true }));
+  await page.goto(`/es/blog/${posts.cover}`);
+  const address = `${new URL(page.url()).origin}/es/blog/${posts.cover}`;
+  const actions = page.getByRole('group', { name: es.Share.group });
+  const whatsapp = actions.getByRole('link', { name: es.Share.whatsappName });
+  const href = (await whatsapp.getAttribute('href')) ?? '';
+  expect(href.startsWith('https://wa.me/?text=')).toBe(true);
+  expect(decodeURIComponent(href)).toContain(`Stories from the river ${address}`);
+  await expect(whatsapp).toHaveAttribute('rel', 'noopener noreferrer');
+
+  await actions.getByRole('button', { name: es.Share.copy }).click();
+  await expect(actions.getByRole('button', { name: es.Share.copied })).toBeVisible();
+  await expect(actions.getByRole('status').filter({ hasText: es.Share.copied })).toBeAttached();
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe(address);
+  await expect(actions.getByRole('button', { name: es.Share.copy })).toBeVisible();
+});
+
+test('a copy the browser refuses is said to have failed', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('refused')) }, configurable: true }));
+  await page.goto(`/es/blog/${posts.cover}`);
+  await page.getByRole('button', { name: es.Share.copy }).click();
+  await expect(page.getByRole('button', { name: es.Share.failed })).toBeVisible();
+});
+
+test('a phone gets its own share sheet, with the title and the address', async ({ browser }) => {
+  const page = await (await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })).newPage();
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: async (data: ShareData) => void ((window as unknown as { shared: ShareData }).shared = data), configurable: true });
   });
   await page.goto(`/es/blog/${posts.cover}`);
-  const button = page.getByRole('button', { name: es.Share.more });
-  await expect(button).toBeVisible();
-  await button.click();
+  await page.getByRole('button', { name: es.Share.share }).click();
   expect(await page.evaluate(() => (window as unknown as { shared: ShareData }).shared)).toEqual({ title: 'Stories from the river', url: `${new URL(page.url()).origin}/es/blog/${posts.cover}` });
+  await page.context().close();
 });
 
 type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean };

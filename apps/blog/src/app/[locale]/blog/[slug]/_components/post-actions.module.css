@@ -1,0 +1,28 @@
+/* One line, on the narrowest phone too. The icons, not their targets, stand on the text's two edges */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-inline: calc(-1 * var(--space-3));
+}
+
+.reading-grid > .actions {
+  margin-inline: calc(-1 * var(--space-3));
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+/* On a phone the brand's own sign is its name; a screen reader hears the word */
+@media (max-width: 47.99em) {
+  .brand {
+    position: absolute;
+    overflow: hidden;
+    width: var(--border-width-hairline);
+    height: var(--border-width-hairline);
+    clip-path: inset(50%);
+  }
+}

@@ -6,6 +6,7 @@ import '@nasqa/trama-theme-opta/type.css';
 import '@nasqa/trama-theme-opta/fonts.css';
 import '@nasqa/trama-react/scopes.css';
 import '@nasqa/trama-react/system.css';
+import './quiet-action.css';
 import './reading-grid.css';
 import './reading-type.css';
 import './touch.css';

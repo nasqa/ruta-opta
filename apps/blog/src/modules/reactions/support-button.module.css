@@ -1,69 +1,27 @@
-.root {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-}
-
-.root > * {
-  margin: 0;
-}
-
-/* A secondary button until it is yours; then it takes the action tint (the theme's selected-state family, which holds its contrast on hover
-   too) and its heart fills, so the state is never colour alone: aria-pressed says it as well */
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-height-lg);
-  padding-inline: var(--space-5);
-  border: var(--border-width-hairline) solid var(--button-secondary-border-rest);
-  border-radius: var(--shape-item);
-  background: var(--button-secondary-bg-rest);
-  color: var(--button-secondary-fg-rest);
-  cursor: pointer;
-  transition:
-    background var(--motion-effect) var(--motion-easing-enter),
-    border-color var(--motion-effect) var(--motion-easing-enter);
-}
-
-.button:hover {
-  border-color: var(--button-secondary-border-hover);
-  background: var(--button-secondary-bg-hover);
-}
-
-.button:active {
-  border-color: var(--button-secondary-border-active);
-  background: var(--button-secondary-bg-active);
-}
-
+/* It looks like the actions beside it (app/[locale]/quiet-action.css) until it is yours: then its heart fills and its words take the action's colour, and
+   aria-pressed says it too, so the state is never colour alone */
 .button[aria-pressed='true'] {
-  border-color: var(--color-action-border);
-  background: var(--color-action-el);
   color: var(--color-action-text);
 }
 
-.button[aria-pressed='true']:hover {
-  border-color: var(--color-action-border-hover);
-  background: var(--color-action-el-hover);
+/* The way back from signing in ends at the button: under the header that stays at the top, not behind it */
+.button {
+  scroll-margin-block-start: var(--space-9);
 }
 
-.button[aria-pressed='true']:active {
-  background: var(--color-action-el-active);
-}
-
+/* The tap is answered at once: a phone has no pointer to change */
 .button[aria-disabled='true'] {
+  background: var(--color-surface-element-active);
   cursor: progress;
 }
 
 .icon {
-  width: var(--space-5);
-  height: var(--space-5);
-  fill: none;
+  fill: transparent;
   stroke: currentcolor;
   stroke-width: var(--border-width-state);
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: fill var(--motion-effect) var(--motion-easing-enter);
 }
 
 .button[aria-pressed='true'] .icon {
@@ -72,14 +30,14 @@
 }
 
 .count {
-  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
+/* Under the line of actions, whatever is in it */
 .alert {
+  order: 1;
   flex-basis: 100%;
-  padding: var(--space-inset-container);
-  border: var(--border-width-hairline) solid var(--alert-danger-border);
-  border-radius: var(--shape-item);
-  background: var(--alert-danger-bg);
-  color: var(--alert-danger-fg);
+  margin: 0;
+  padding-inline: var(--space-3);
+  color: var(--color-danger-text-low);
 }

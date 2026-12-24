@@ -46,7 +46,7 @@ export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = fals
   return (
     <>
       <script type="speculationrules" dangerouslySetInnerHTML={{ __html: prefetchPosts }} />
-      <ul role="list" className={`${styles.list} ${cards ? styles.home : styles.rows}`}>
+      <ul role="list" className={`${styles.list} ${cards ? styles.home : styles.rows} ${layout === 'related' ? styles.related : ''}`}>
         {posts.map((post, index) => {
           const leads = lead && index === 0;
           const { wide, odd, half } = shapeOf(index - Number(lead), posts.length - Number(lead));
@@ -62,8 +62,9 @@ export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = fals
                       {post.title}
                     </a>
                   </Heading>
-                  <p className={`${styles.summary} ${leads ? 't-body-lg' : 't-body-md'}`}>{post.summary}</p>
-                  <PostMeta authors={post.authors} publishedAt={post.publishedAt} minutes={post.minutes} compact />
+                  {/* Under a post a card is a way on, not a page of the blog: its title and what it takes to read it */}
+                  {layout !== 'related' && <p className={`${styles.summary} ${leads ? 't-body-lg' : 't-body-md'}`}>{post.summary}</p>}
+                  <PostMeta authors={layout === 'related' ? undefined : post.authors} publishedAt={post.publishedAt} minutes={post.minutes} compact />
                   {/* For the eyes: the title already names the link */}
                   {leads && (
                     <span aria-hidden="true" className={`${styles.cue} t-label`}>

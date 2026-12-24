@@ -1,0 +1,54 @@
+/* A small thing to do about a post (its support, WhatsApp, its link): an icon and a word with no box around them. The surface comes with the pointer, and the
+   whole target is there for a thumb. The transparent edge is what forced colours draw. Three components in two modules wear it, so it is a class of the
+   page and not of one of them */
+.quiet-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--control-height-lg);
+  min-height: var(--control-height-lg);
+  padding-inline: var(--space-3);
+  border: var(--border-width-hairline) solid transparent;
+  border-radius: var(--shape-item);
+  background: transparent;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-effect) var(--motion-easing-enter),
+    color var(--motion-effect) var(--motion-easing-enter);
+}
+
+.quiet-action svg {
+  flex: none;
+}
+
+/* Only under a pointer that hovers: a finger leaves its hover behind, and it would look like something still going on */
+@media (hover: hover) {
+  .quiet-action:hover {
+    background: var(--color-surface-element-hover);
+    color: var(--color-text-primary);
+  }
+}
+
+.quiet-action:active {
+  background: var(--color-surface-element-active);
+}
+
+.quiet-action:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Heard, not seen: what a tap did */
+.quiet-action-said {
+  position: absolute;
+  overflow: hidden;
+  width: var(--border-width-hairline);
+  height: var(--border-width-hairline);
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

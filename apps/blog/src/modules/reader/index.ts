@@ -10,4 +10,4 @@ export { Pagination } from './pagination';
 export { PostList } from './post-list';
 export { PostMeta } from './post-meta';
 export { breadcrumbList, collectionPage, listingMetadata, pageAlternates, postMetadata, postStructuredData, profilePage } from './seo';
-export { TermChips } from './term-chips';
+export { TermLine } from './term-line';

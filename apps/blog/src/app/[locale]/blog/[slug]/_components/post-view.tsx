@@ -3,13 +3,12 @@ import type { Locale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import {
-  ActionLink,
   ArticleCover,
   Breadcrumb,
   JsonLd,
   PostList,
   PostMeta,
-  TermChips,
+  TermLine,
   breadcrumbList,
   postMetadata as buildPostMetadata,
   postStructuredData,
@@ -19,8 +18,7 @@ import {
 import { PostBody, findCurrentSlug, getPostBySlug, listRelatedPosts } from '@/modules/reader/server';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
-import { ReactionsSlot } from './reactions-slot';
-import { ShareLinks } from './share-links';
+import { PostActions } from './post-actions';
 import styles from './view.module.css';
 
 const absolute = (path: string) => new URL(path, siteUrl()).href;
@@ -63,33 +61,37 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
   ];
 
   return (
-    <article className="reading-grid">
+    <>
+    <article className={`${styles.post} reading-grid`}>
       <JsonLd data={postStructuredData(post, { locale, absolute, authorPath: (handle) => paths.author(locale, handle), path, publisher: { name: t('publisher'), url: absolute('/') }, blog })} />
       <JsonLd data={breadcrumbList(crumbs, absolute)} />
       <Breadcrumb crumbs={crumbs} />
       <header className={styles.head}>
-        <p className={`${styles.meta} t-overline`}>{t(`formats.${post.format}`)}</p>
+        {/* The trail over it already names the primary topic when it has a page */}
+        <TermLine format={t(`formats.${post.format}`)} terms={post.terms.filter((term) => !(term.primary && term.live))} />
         <h1 className="story-title">{post.title}</h1>
         {summaryLeads(post.summary, post.body) && <p className={`${styles.summary} t-body-lg`}>{post.summary}</p>}
         <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} minutes={post.minutes} labelled />
-        <TermChips terms={post.terms} />
       </header>
       {post.cover && <ArticleCover cover={post.cover} name={post.id} />}
       {post.body ? <PostBody doc={post.body} images={post.images} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
-      <ReactionsSlot postId={post.id} path={path} />
-      <ShareLinks title={post.title} url={absolute(path)} />
-      {/* Plain links to other posts, so every post leads on even while its topic is too thin to have a page */}
-      {related.length > 0 && (
-        <section aria-labelledby="related-heading" data-measure="wide" className={styles.related}>
+      <PostActions postId={post.id} path={path} title={post.title} url={absolute(path)} />
+    </article>
+    {/* The post is over and this is the blog again: a surface of its own from edge to edge says so, with no line. Plain links to other posts, so every post leads on
+        even while its topic is too thin to have a page */}
+    <section data-band="" aria-labelledby="related-heading" className={styles.band}>
+      <div className={styles.next}>
+        <div className={styles.lead}>
           <h2 id="related-heading" className="t-heading-md">
             {t('related')}
           </h2>
-          <PostList posts={related} headingLevel={3} layout="related" />
-        </section>
-      )}
-      <div data-measure="wide">
-        <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>
+          <a href={paths.index(locale)} className={`${styles.all} t-label`}>
+            {t('all')}
+          </a>
+        </div>
+        {related.length > 0 && <PostList posts={related} headingLevel={3} layout="related" />}
       </div>
-    </article>
+    </section>
+    </>
   );
 };
