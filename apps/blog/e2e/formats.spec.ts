@@ -224,7 +224,8 @@ for (const [ending, last] of [...Object.entries(endings), ['quote-and-old-line',
       const revision = randomUUID();
       await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) select $1, id, $2, 'upload', 'ready', $4, 640, 480 from users where email = $3", [mediaId, id, email, JSON.stringify([{ key, width: 640, height: 480, format: 'webp', bytes: 1 }])]);
       await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, summary, $3, format, draft_taxonomy from posts where id = $1", [id, revision, JSON.stringify({ type: 'doc', content: blocks })]);
-      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now(), first_published_at = now(), body = $4 where id = $1", [id, `abrir-${id}`, revision, JSON.stringify({ type: 'doc', content: ending.includes('old-line') ? [...blocks, { type: 'paragraph' }] : blocks })]);
+      // Old, so it takes no other test's place among the newest posts that lists and related posts show
+      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now() - interval '10 years', first_published_at = now() - interval '10 years', body = $4 where id = $1", [id, `abrir-${id}`, revision, JSON.stringify({ type: 'doc', content: ending.includes('old-line') ? [...blocks, { type: 'paragraph' }] : blocks })]);
     });
     const versionNow = () => withDb(async (db) => String((await db.query('select updated_at::text as at from posts where id = $1', [id])).rows[0].at));
     const before = await versionNow();
