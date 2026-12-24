@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { address, grantRole, grantRoleToExisting, mailsAfter, makeWriter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
+import { address, codeOf, fixtures, grantRole, grantRoleToExisting, mailsAfter, makeWriter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
 
 const origin = (baseURL: string | undefined) => ({ Origin: new URL(baseURL ?? '').origin });
 const captcha = { 'x-captcha-response': 'stand-in-captcha-token' };
@@ -62,6 +62,91 @@ test.describe('sign-in', () => {
     await expect(page.getByRole('heading', { level: 1, name: es.Desk.posts })).toBeVisible();
     // The desk has its own bar: nobody there needs a way in
     await expect(page.getByRole('link', { name: es.SiteShell.signIn, exact: true })).toHaveCount(0);
+  });
+
+  // A slow phone shows the form long before the scripts that run it: what is typed and pressed then must count. Held back, the scripts stand for that moment every time
+  const holdScripts = async (page: Page) => {
+    const held: (() => void)[] = [];
+    let holding = true;
+    await page.route('**/blog-static/_next/static/**/*.js', async (route) => {
+      if (holding) await new Promise<void>((resolve) => held.push(resolve));
+      await route.continue();
+    });
+
+    return () => {
+      holding = false;
+      held.forEach((release) => release());
+    };
+  };
+
+  test('an address typed before the page has its scripts stays in the field, and Enter sends it', async ({ page }, info) => {
+    const email = address(info, 'typist');
+    const mark = outboxMark();
+    const release = await holdScripts(page);
+    await page.goto('/es/blog/entrar', { waitUntil: 'commit' });
+    const field = page.getByRole('textbox', { name: es.SignIn.fields.email.label });
+    await field.fill(email);
+    release();
+    // React has the field once it gives it a handler
+    await expect.poll(() => field.evaluate((input) => Object.keys(input).some((key) => key.startsWith('__reactProps')))).toBe(true);
+    await page.waitForLoadState('load');
+    await expect(field).toHaveValue(email);
+    await field.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    await waitForMail(email, mark);
+  });
+
+  test('Enter before the page has its scripts is kept: the code is sent once, the address never reaches the URL, and the way back is not lost', async ({ page }, info) => {
+    const email = address(info, 'hasty');
+    const mark = outboxMark();
+    const urls: string[] = [];
+    page.on('request', (request) => urls.push(request.url()));
+    const release = await holdScripts(page);
+    await page.goto('/es/blog/entrar?next=%2Fes%2Fblog%2Fcuenta', { waitUntil: 'commit' });
+    const field = page.getByRole('textbox', { name: es.SignIn.fields.email.label });
+    await field.fill(email);
+    await field.press('Enter');
+    // Nothing seems to happen, so it is pressed again
+    await field.press('Enter');
+    release();
+    const first = page.getByRole('textbox', { name: 'Dígito 1 de 6' });
+    await expect(first).toBeVisible();
+    const code = codeOf(await waitForMail(email, mark));
+    expect(urls.filter((url) => url.endsWith('/email-otp/send-verification-otp'))).toHaveLength(1);
+    await first.pressSequentially(code);
+    await page.waitForURL('**/es/blog/cuenta');
+    expect(urls.filter((url) => /[?&]email=/.test(url))).toEqual([]);
+  });
+
+  test('Enter before the captcha has answered is kept, and what the server refuses leaves the address in the field', async ({ page }, info) => {
+    const email = address(info, 'waiting');
+    // Cloudflare's widget, answering when the test says so with the token the server's stand-in takes
+    await page.route('**/api/auth/sign-in-options', (route) => route.fulfill({ json: { google: false, email: true, captcha: { kind: 'turnstile', siteKey: 'a-site-key' } } }));
+    await page.route('https://challenges.cloudflare.com/**', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: "window.turnstile = { render: (_, options) => { window.answer = () => options.callback('stand-in-captcha-token'); return 'widget'; }, reset: () => {}, remove: () => {} }",
+      }),
+    );
+    await page.goto(`/es/blog/${fixtures.posts.first}`);
+    await page.getByRole('button', { name: es.Reactions.label }).click();
+    const sheet = page.getByRole('dialog', { name: es.SignIn.sheetTitle });
+    const field = sheet.getByRole('textbox', { name: es.SignIn.fields.email.label });
+    await expect(sheet.getByText(es.SignIn.captcha.checking)).toBeVisible();
+    await field.fill(email);
+    await field.press('Enter');
+    const mark = outboxMark();
+    await page.waitForFunction(() => 'answer' in window);
+    const answer = () => page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+
+    await page.route('**/api/auth/email-otp/send-verification-otp', (route) => route.fulfill({ status: 429, json: {} }), { times: 1 });
+    await answer();
+    await expect(sheet.getByRole('alert').filter({ hasText: es.SignIn.errors.tooMany })).toBeVisible();
+    await expect(field).toHaveValue(email);
+    await field.press('Enter');
+    await answer();
+    await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    await waitForMail(email, mark);
   });
 
   test('an address with capitals is stored lowercase, and only hashes and nothing about the browser are kept', async ({ page }, info) => {
