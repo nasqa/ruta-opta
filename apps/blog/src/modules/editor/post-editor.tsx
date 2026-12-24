@@ -1,7 +1,6 @@
 'use client';
 
 import { Button, Textarea, VisuallyHidden } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconPalette, IconPhotoOff, IconSearch, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import type { JSONContent } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
@@ -48,7 +47,7 @@ import { deriveSummary } from './summary';
 import { TextFacts } from './text-facts';
 import { useAutosave } from './use-autosave';
 import { useBlockActions } from './use-block-actions';
-import { useCompact } from './use-compact';
+import { useCompact, useMedia } from './use-compact';
 import { linesOf } from './version-text';
 
 type Props = {
@@ -119,7 +118,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [changed, setChanged] = useState(post.unpublishedChanges || post.changedSinceSubmit);
   const [started, setStarted] = useState(post.version !== null);
   const [derived, setDerived] = useState(() => deriveSummary(post.body));
-  const wide = useMediaQuery('(min-width: 62em)');
+  const wide = useMedia('(min-width: 62em)');
   // A phone: its own toolbar over the keyboard
   const compact = useCompact();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -384,8 +383,15 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const liveLink = live && slug ? links.live.replace('slug-placeholder', slug) : null;
   // The one thing to do next: nothing but reading it when what is live is what is here
   const primary = live && (!changed || !post.can.publish) ? 'view' : post.can.publish ? 'publish' : 'submit';
-  const narrow = useMediaQuery('(max-width: 24em)');
   const primaryLabel = { publish: live ? t('actions.republish') : t('actions.publish'), submit: status === 'in_review' ? t('actions.submitAgain') : t('actions.submit'), view: t('actions.viewLive') }[primary];
+
+  // The narrowest phones have room for one word: both are there and the stylesheet chooses, so it is right in the server's own page. The button's name is the whole one
+  const primaryWords = (
+    <>
+      <span className={bar.long}>{primaryLabel}</span>
+      <span className={bar.short} data-word={t(`actions.short.${primary}`)} />
+    </>
+  );
 
   const tools = useMemo(
     () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover, actions: blocks.onPhoto }),
@@ -478,13 +484,13 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             <ActionsMenu name={t('actions.more')} groups={more} about={!wide && editor && <CountLine editor={editor} />} />
             {primary === 'view' ? (
               liveLink && (
-                <Button component="a" href={liveLink} aria-label={narrow ? primaryLabel : undefined} data-testid="primary">
-                  {narrow ? t(`actions.short.${primary}`) : primaryLabel}
+                <Button component="a" href={liveLink} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+                  {primaryWords}
                 </Button>
               )
             ) : (
-              <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} aria-label={narrow ? primaryLabel : undefined} px={narrow ? 'sm' : undefined} data-testid="primary">
-                {narrow ? t(`actions.short.${primary}`) : primaryLabel}
+              <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+                {primaryWords}
               </Button>
             )}
           </>

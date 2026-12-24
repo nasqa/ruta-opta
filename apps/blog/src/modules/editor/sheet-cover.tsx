@@ -13,7 +13,6 @@ import photoStyles from './photo-node.module.css';
 import type { PhotoStore } from './photo-store';
 import { iconSize } from './sheet';
 import styles from './sheet-cover.module.css';
-import { useCompact } from './use-compact';
 
 type Props = {
   cover: EditorCover | null;
@@ -32,7 +31,6 @@ export const SheetCover = ({ cover, pending, store, disabled, onPick, onDrop, on
   const t = useTranslations('Editor.cover');
   const photo = usePhoto(store, pending);
   const [over, setOver] = useState(false);
-  const compact = useCompact();
   // The description is on the screen from the press on its badge until the focus leaves the cover
   const [inside, setInside] = useState(false);
   const description = useRef<HTMLInputElement>(null);
@@ -63,7 +61,8 @@ export const SheetCover = ({ cover, pending, store, disabled, onPick, onDrop, on
     return disabled ? null : (
       <button type="button" className={`${styles.empty} t-body-md`} onClick={onPick} {...zone}>
         <IconPhoto size={iconSize} aria-hidden="true" />
-        {t(compact ? 'addPhone' : 'add')}
+        <span className={styles.onDesktop}>{t('add')}</span>
+        <span className={styles.onPhone}>{t('addPhone')}</span>
       </button>
     );
   }

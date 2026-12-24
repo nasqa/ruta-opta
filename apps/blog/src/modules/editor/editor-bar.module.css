@@ -83,6 +83,16 @@
   margin-inline-start: auto;
 }
 
+/* What is another thing on a narrower screen is there twice, and this chooses: the server draws the page without knowing the width (use-compact.ts) */
+.onDesktop {
+  display: contents;
+}
+
+.onPhone,
+.short {
+  display: none;
+}
+
 /* One row on a phone too: the arrow alone goes back, and the state and the save are two short lines */
 @media (max-width: 48em) {
   .bar {
@@ -101,6 +111,14 @@
     gap: 0;
   }
 
+  .onPhone {
+    display: contents;
+  }
+
+  .onDesktop {
+    display: none;
+  }
+
   /* The words that say it is not saved are enough where the line is short */
   .more {
     display: none;
@@ -115,6 +133,24 @@
   .end {
     flex: none;
     gap: var(--space-1);
+  }
+}
+
+@media (max-width: 24em) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .short::before {
+    content: attr(data-word);
+  }
+
+  .primary {
+    padding-inline: var(--space-3);
   }
 }
 

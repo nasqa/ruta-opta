@@ -279,6 +279,35 @@ test('the bar over the text says its state, its save and what is next, whole, on
   }
 });
 
+test('a phone never sees the desktop\'s screen: not in the page the server sends, nor in any frame while the scripts arrive', async ({ page, baseURL }, info) => {
+  const { id } = await openPost(page, info, baseURL, 'primera', undefined, 'contributor');
+  await withDb((db) => db.query("update posts set status = 'in_review' where id = $1", [id]));
+  await page.setViewportSize({ width: 320, height: 700 });
+  // The scripts take their time, so the server's page is on the screen for a while, and every frame is looked at from before they run
+  await page.route(/\/_next\/static\/.*\.js/, (route) => new Promise((done) => setTimeout(done, 400)).then(() => route.continue()));
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    const look = () => {
+      const primary = document.querySelector<HTMLElement>('[data-testid="primary"]');
+      const save = document.querySelector('[data-testid="save-state"]');
+      // The long words are the desktop's, and so is a toolbar that is not at the foot of the screen
+      // React keeps what is still arriving in a box that is not drawn
+      if (primary?.checkVisibility()) seen.add(primary.innerText.trim() === '' ? 'the short word' : `the button says ${primary.innerText}`);
+      if (save?.checkVisibility() && save.scrollWidth > save.clientWidth) seen.add('the save state is cut');
+      for (const bar of document.querySelectorAll('[role="toolbar"]')) if (bar.getBoundingClientRect().top < window.innerHeight / 2) seen.add('the toolbar of a desktop');
+      if (document.querySelector('[contenteditable="true"]')) seen.add('the text');
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    Object.assign(window, { seen });
+  });
+  await page.goto(`/es/blog/escritorio/${id}`);
+  const seen = () => page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen].toSorted());
+  await expect.poll(seen).toContain('the text');
+  await expect(page.getByTestId('save-state')).toContainText(es.Editor.save.saved);
+  expect(await seen()).toEqual(['the short word', 'the text']);
+});
+
 test('the sheets of the text and of a table have names, and room for a thumb', async ({ page, baseURL }, info) => {
   await openPost(page, info, baseURL, 'hojas', [paragraph('Antes'), { type: 'table', content: [{ type: 'tableRow', content: ['Hora', 'Lugar'].map((words) => ({ type: 'tableCell', content: [paragraph(words)] })) }] }]);
   const failures: string[] = [];

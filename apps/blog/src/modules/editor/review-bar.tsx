@@ -10,11 +10,11 @@ import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { StepResult } from './dto';
 import { EditorBar } from './editor-bar';
+import bar from './editor-bar.module.css';
 import { PublishDialog } from './publish-dialog';
 import { announcePublished } from './published-news';
 import type { Missing } from './readiness';
 import { Sheet } from './sheet';
-import { useCompact } from './use-compact';
 
 type Props = {
   postId: string;
@@ -32,7 +32,6 @@ const ready = () => Promise.resolve(true);
 // in its place, and that one gives the news
 export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAction, links }: Props) => {
   const t = useTranslations('Editor');
-  const compact = useCompact();
   const [open, setOpen] = useState<'publish' | 'return' | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,7 +63,7 @@ export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAct
         status="in_review"
         actions={
           <>
-            {compact ? (
+            <span className={bar.onPhone}>
               <ActionsMenu
                 name={t('actions.more')}
                 groups={[
@@ -74,16 +73,15 @@ export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAct
                   ],
                 ]}
               />
-            ) : (
-              <>
-                <Button component="a" href={links.edit} variant="subtle">
-                  {t('review.edit')}
-                </Button>
-                <Button type="button" variant="default" onClick={() => setOpen('return')}>
-                  {t('review.return')}
-                </Button>
-              </>
-            )}
+            </span>
+            <span className={bar.onDesktop}>
+              <Button component="a" href={links.edit} variant="subtle">
+                {t('review.edit')}
+              </Button>
+              <Button type="button" variant="default" onClick={() => setOpen('return')}>
+                {t('review.return')}
+              </Button>
+            </span>
             <Button type="button" onClick={() => setOpen('publish')}>
               {t('actions.publish')}
             </Button>

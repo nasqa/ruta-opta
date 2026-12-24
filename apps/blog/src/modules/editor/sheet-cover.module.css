@@ -13,6 +13,21 @@
   cursor: pointer;
 }
 
+/* A phone has nothing to drag: the server draws the page without knowing the width, so both are there */
+.onPhone {
+  display: none;
+}
+
+@media (max-width: 48em) {
+  .onPhone {
+    display: inline;
+  }
+
+  .onDesktop {
+    display: none;
+  }
+}
+
 .empty:hover,
 .empty[data-over] {
   background: var(--color-surface-element-hover);
