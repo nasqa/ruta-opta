@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
+import sharp from 'sharp';
 import es from '../messages/es.json';
 import { autosaveDelayMs } from '../src/modules/editor/constants';
 import { addFromSheet, caretAfter, expectOutline, openPost, paragraph, postOf } from './desk-support';
-import { bodyOf, primaryOf, saved, wcagViolations, withDb } from './support';
+import { bodyOf, photo, primaryOf, saved, standInDir, wcagViolations, withDb } from './support';
 
 // The formats that came after the first ones: each is made with the toolbar a writer has at hand, read back from the database (so it passed the server's validator), and
 // looked at as a reader gets it
@@ -210,13 +213,16 @@ const endings: Record<string, (mediaId: string) => object> = {
 for (const [ending, last] of [...Object.entries(endings), ['quote-and-old-line', endings.quote]] as [string, (mediaId: string) => object][])
   test(`opening a published post is not a change: one that ends in ${ending}`, async ({ page, baseURL }, info) => {
     const mediaId = randomUUID();
+    const key = `staged/${mediaId}/640.webp`;
+    mkdirSync(join(standInDir, 'storage', 'staged', mediaId), { recursive: true });
+    writeFileSync(join(standInDir, 'storage', key), await sharp(await photo()).webp().toBuffer());
     // A link as an older editor or a seed left it: with none of the attributes that have a default
     const link = { type: 'paragraph', content: [{ type: 'text', text: 'Un camino', marks: [{ type: 'link', attrs: { href: 'https://example.org' } }] }] };
     const blocks = [link, last(mediaId)];
     const { id, title, email } = await openPost(page, info, baseURL, `abrir-${ending}`, blocks, 'editor');
     await withDb(async (db) => {
       const revision = randomUUID();
-      await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) select $1, id, $2, 'upload', 'ready', $4, 640, 480 from users where email = $3", [mediaId, id, email, JSON.stringify([{ key: 'staged/none/640.webp', width: 640, height: 480, format: 'webp', bytes: 1 }])]);
+      await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) select $1, id, $2, 'upload', 'ready', $4, 640, 480 from users where email = $3", [mediaId, id, email, JSON.stringify([{ key, width: 640, height: 480, format: 'webp', bytes: 1 }])]);
       await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, summary, $3, format, draft_taxonomy from posts where id = $1", [id, revision, JSON.stringify({ type: 'doc', content: blocks })]);
       await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now(), first_published_at = now(), body = $4 where id = $1", [id, `abrir-${id}`, revision, JSON.stringify({ type: 'doc', content: ending.includes('old-line') ? [...blocks, { type: 'paragraph' }] : blocks })]);
     });
@@ -226,6 +232,7 @@ for (const [ending, last] of [...Object.entries(endings), ['quote-and-old-line',
     page.on('request', (request) => request.method() === 'POST' && request.headers()['next-action'] && sent.push(request.url()));
     await page.reload();
     await expect(primaryOf(page)).toHaveText(es.Editor.actions.viewLive);
+    if (ending === 'photo') await expect.poll(() => bodyOf(page).locator('img').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     // Looking around the text is not writing in it
     await bodyOf(page).getByText('Un camino').first().click();
     await page.keyboard.press('ArrowDown');
