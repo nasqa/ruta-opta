@@ -1,5 +1,7 @@
 // Client-safe entry: the editor island and the shapes the desk pages share. Queries are in server.ts, actions in actions.ts
 export { trashDays } from './constants';
 export type { DeskItem, DeskPost, PostStatus, PostVersion, TaxonomyOptions, TrashItem } from './dto';
+export { type Action, ActionsMenu } from './actions-menu';
+export { Sheet } from './sheet';
 export { PostEditor } from './post-editor';
 export { ReviewBar } from './review-bar';

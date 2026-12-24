@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
-import { describe, fromMore, sendBack } from './desk-support';
+import { addPost, describe, fromMore, fromRow, sendBack } from './desk-support';
 import { bodyOf, dropFile, fixtures, grantRole, makeWriter, photo, primaryOf, requestCode, saved, serveMedia, signIn, signInOnThisPage, titleOf, withDb } from './support';
 
 // What a phone needs that no other project sees: every field at 16 px or more (iOS zooms the page into a smaller one and leaves it off the edge, which
@@ -77,7 +77,22 @@ test('the desk and the team', async ({ page }, info) => {
   await signIn(page, email, '/es/blog/escritorio');
   await expect(page.getByRole('link', { name: 'Un borrador para la papelera' })).toBeVisible();
   await fits(page, info, 'desk');
-  await page.getByRole('button', { name: es.Desk.trashLabel.replace('{title}', 'Un borrador para la papelera') }).click();
+  // At least five posts on an iPhone's screen, each with a title of two lines, whatever is over the list. The filters are one row
+  for (const index of [1, 2, 3, 4, 5]) await addPost(email, `Una entrada con un título largo que ocupa dos líneas del teléfono ${index}`);
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.reload();
+  await expect(page.getByRole('link', { name: /largo que ocupa dos líneas del teléfono 5/ }).first()).toBeVisible();
+  const whole = await page.getByRole('listitem').evaluateAll((rows) => rows.filter((row) => row.getBoundingClientRect().bottom <= window.innerHeight).length);
+  expect(whole).toBeGreaterThanOrEqual(5);
+  expect((await page.getByRole('group', { name: es.Desk.filter }).boundingBox())?.height).toBeLessThan(60);
+  await fits(page, info, 'desk-full');
+  if (size) await page.setViewportSize(size);
+  await page.getByRole('button', { name: es.Desk.more.replace('{title}', 'Un borrador para la papelera') }).click();
+  await fits(page, info, 'desk-row');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await fromRow(page, 'Un borrador para la papelera', es.Desk.trash);
   await expect(page.getByRole('button', { name: es.Desk.undo })).toBeVisible();
   await page.getByRole('button', { name: /Papelera/ }).click();
   await fits(page, info, 'desk-bin');

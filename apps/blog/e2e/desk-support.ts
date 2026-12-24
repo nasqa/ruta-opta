@@ -130,3 +130,11 @@ export const describe = async (page: Page, what: 'cover' | 'photo', text: string
   await expect(field).toBeFocused();
   await field.fill(text);
 };
+
+// An entry of the "…" of a post in the desk's list
+export const fromRow = async (page: Page, title: string, name: string) => {
+  const more = es.Desk.more.replace('{title}', title);
+  await page.getByRole('button', { name: more, exact: true }).click();
+  await page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name })).first().click();
+  await expect(page.getByRole('menu').or(page.getByRole('dialog', { name: more }))).toHaveCount(0);
+};

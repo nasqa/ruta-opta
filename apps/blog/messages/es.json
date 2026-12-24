@@ -76,7 +76,13 @@
       "unpublished": "Despublicada"
     },
     "trash": "Borrar",
-    "trashLabel": "Borrar: {title}",
+    "more": "Más opciones: {title}",
+    "edit": "Editar",
+    "view": "Ver en el blog",
+    "copy": "Copiar enlace",
+    "copied": "Enlace copiado",
+    "unpublish": "Despublicar",
+    "unpublished": "Entrada despublicada",
     "trashed": "Entrada en la papelera",
     "undo": "Deshacer",
     "failed": "No pudimos hacerlo. Inténtalo de nuevo.",
@@ -88,6 +94,11 @@
       "title": "¿Mover a la papelera?",
       "text": "La entrada deja de verse en el blog. Si la recuperas, vuelve como despublicada.",
       "yes": "Mover a la papelera"
+    },
+    "unpublishDialog": {
+      "title": "¿Despublicar la entrada?",
+      "text": "Deja de verse en el blog. Puedes volver a publicarla en la misma dirección.",
+      "yes": "Despublicar"
     }
   },
   "SignIn": {

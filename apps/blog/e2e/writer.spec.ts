@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
+import sharp from 'sharp';
 import es from '../messages/es.json';
 import { cleanupToken } from '../scripts/e2e-data.mjs';
-import { addPost, closePublished, describe, enterAs, fromMore, openProperties, paragraph, postOf, sendBack } from './desk-support';
+import { addPost, closePublished, describe, enterAs, fromMore, fromRow, openPost, openProperties, paragraph, postOf, sendBack } from './desk-support';
 import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, wcagViolations, withDb } from './support';
 
 // What the writing screen, the desk and the team page do on their own, one person per test (the way of a post from one end to the other is editor.spec.ts)
@@ -312,6 +313,47 @@ test.describe('a cover taken away while it goes up', () => {
 });
 
 test.describe('the desk', () => {
+  test('a row shows its cover and its menu: a published post can be read, shared and unpublished from the list', async ({ page, baseURL }, info) => {
+    await page.context().addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => Promise.resolve(void (document.documentElement.dataset.copied = text)) } }));
+    const { id, title, email } = await openPost(page, info, baseURL, 'fila', undefined, 'editor');
+    const draft = await addPost(email, `Borrador de ${title}`);
+    const slug = `fila-${id}`;
+    const mediaId = randomUUID();
+    const key = `staged/${mediaId}/640.webp`;
+    mkdirSync(join(standInDir, 'storage', 'staged', mediaId), { recursive: true });
+    writeFileSync(join(standInDir, 'storage', key), await sharp(await photo()).webp().toBuffer());
+    await withDb(async (db) => {
+      await db.query("insert into media_assets (id, owner_user_id, post_id, kind, status, variants, width, height) values ($1, $2, $3, 'upload', 'ready', $4, 640, 480)", [mediaId, await userIdOf(email), id, JSON.stringify([{ key, width: 640, height: 480, format: 'webp', bytes: 1 }])]);
+      const revision = randomUUID();
+      await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title, 'Un resumen.', body, format, draft_taxonomy from posts where id = $1", [id, revision]);
+      await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now(), first_published_at = now(), cover_media_id = $4, cover_alt = 'Un camino' where id = $1", [id, slug, revision, mediaId]);
+    });
+    await page.goto('/es/blog/escritorio');
+    const row = deskRow(page, title).filter({ has: page.locator('img') });
+    await expect(row).toHaveCount(1);
+    await expect.poll(() => row.locator('img').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+
+    await fromRow(page, title, es.Desk.copy);
+    await expect(page.getByRole('status').getByText(es.Desk.copied)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.dataset.copied)).toBe(`${new URL(page.url()).origin}/es/blog/${slug}`);
+    // A draft has no address yet, and nothing to take off the blog
+    await page.getByRole('button', { name: es.Desk.more.replace('{title}', `Borrador de ${title}`) }).click();
+    const entry = (name: string) => page.getByRole('menuitem', { name }).or(page.getByRole('dialog').getByRole('button', { name }));
+    await expect(entry(es.Desk.trash)).toBeVisible();
+    for (const name of [es.Desk.view, es.Desk.copy, es.Desk.unpublish]) await expect(entry(name)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(entry(es.Desk.trash)).toHaveCount(0);
+
+    await fromRow(page, title, es.Desk.unpublish);
+    const question = page.getByRole('dialog', { name: es.Desk.unpublishDialog.title });
+    await question.getByRole('button', { name: es.Desk.unpublishDialog.yes }).click();
+    await expect(question).toHaveCount(0);
+    await expect(row.getByText(es.Desk.status.unpublished)).toBeVisible();
+    expect((await postOf(title)).status).toBe('unpublished');
+    await fromRow(page, `Borrador de ${title}`, es.Desk.edit);
+    await page.waitForURL(`**/escritorio/${draft}`);
+  });
+
   test('one list with tabs, counts and a search; an editor sees every post, a contributor their own; the trash can be undone and empties itself after 30 days', async ({ page, request }, info) => {
     const boss = address(info, 'boss');
     await makeWriter(boss, 'contributor', 'Someone Else');
@@ -335,9 +377,10 @@ test.describe('the desk', () => {
     await page.getByRole('searchbox', { name: es.Desk.search }).fill('');
 
     // To the trash from the list, and back
-    await page.getByRole('button', { name: es.Desk.trashLabel.replace('{title}', mine) }).click();
+    await fromRow(page, mine, es.Desk.trash);
     await expect(deskRow(page, mine)).toHaveCount(0);
     expect((await postOf(mine)).deleted_at).not.toBeNull();
+    await expect(page.getByRole('status').getByRole('button', { name: es.Desk.undo })).toBeFocused();
     await page.getByRole('status').getByRole('button', { name: es.Desk.undo }).click();
     await expect(deskRow(page, mine)).toBeVisible();
     // From the post's own screen: the desk offers the same

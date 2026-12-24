@@ -39,3 +39,6 @@ export const variantMatches = (variant: { width: number; format: string }, wante
 // The picture a body's image node uses as its src: the widest WebP (the narrower ones and the JPEG fallbacks are for srcset and <picture>)
 export const canonicalVariant = (variants: readonly MediaVariant[]) =>
   variants.filter((variant) => variant.format === 'webp').reduce<MediaVariant | undefined>((widest, variant) => (!widest || variant.width > widest.width ? variant : widest), undefined);
+// What a small thumbnail loads
+export const smallestVariant = (variants: readonly MediaVariant[]) =>
+  variants.filter((variant) => variant.format === 'webp').reduce<MediaVariant | undefined>((smallest, variant) => (!smallest || variant.width < smallest.width ? variant : smallest), undefined);
