@@ -10,11 +10,13 @@
   max-width: 100%;
 }
 
+/* Never taller than the text is wide: about the size the published page gives an upright photo (modules/reader/picture-shape.module.css) */
 .image {
   display: block;
   width: auto;
   max-width: 100%;
   height: auto;
+  max-height: calc(var(--text-body-lg-font-size) * 36);
   border-radius: var(--shape-item);
 }
 

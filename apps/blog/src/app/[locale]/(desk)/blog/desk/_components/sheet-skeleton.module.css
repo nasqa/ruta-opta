@@ -6,7 +6,7 @@
 .sheet {
   display: grid;
   gap: var(--space-4);
-  max-width: calc(var(--mantine-breakpoint-xs) + var(--space-7) * 2);
+  max-width: calc(var(--text-body-lg-font-size) * 36 + var(--space-7) * 2);
   margin-inline: auto;
   padding: var(--space-7);
 }
