@@ -23,3 +23,11 @@
   outline: var(--focus-width-normal) solid var(--color-focus-ring);
   outline-offset: var(--focus-offset);
 }
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .link {
+    min-height: var(--control-height-lg);
+    align-content: center;
+  }
+}

@@ -80,3 +80,11 @@
     margin-inline-end: auto;
   }
 }
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .back {
+    min-height: var(--control-height-lg);
+    align-content: center;
+  }
+}

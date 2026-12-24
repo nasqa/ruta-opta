@@ -177,3 +177,11 @@
     grid-column: 1;
   }
 }
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .title {
+    min-height: var(--control-height-lg);
+    align-content: center;
+  }
+}

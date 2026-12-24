@@ -22,6 +22,5 @@
 @media (max-width: 30em) {
   .form > button {
     justify-self: stretch;
-    min-height: var(--control-height-lg);
   }
 }

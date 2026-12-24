@@ -43,3 +43,11 @@
   margin-inline: auto;
   padding: var(--space-6) var(--space-inset-page) var(--space-9);
 }
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .profile {
+    min-height: var(--control-height-lg);
+    align-content: center;
+  }
+}
