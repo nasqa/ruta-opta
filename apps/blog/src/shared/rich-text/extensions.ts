@@ -1,6 +1,7 @@
 import { Mark, Node, markInputRule, mergeAttributes } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
 import { isAllowedLinkHref } from './uri';
 
@@ -63,6 +64,15 @@ const callout = Node.create({
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-callout': '', role: 'note' }), 0],
 });
 
+// A cell holds paragraphs, so a table is data and never a page inside the page. No width and no alignment: the columns share the room by what they hold
+const cell = { content: 'paragraph+', addAttributes: () => ({ colspan: { default: 1 }, rowspan: { default: 1 } }) };
+// The box around it is what scrolls when the table is wider than the screen
+const table = Table.extend({
+  renderHTML: () => ['div', { 'data-table': '' }, ['table', ['tbody', 0]]],
+  // Tiptap's own view is for columns that are dragged wider: without it the editor draws what is above
+  addNodeView: () => null,
+});
+
 // On its own as well: the editor gives its box a name in the writer's language
 export const taskItemExtension = TaskItem.configure({ nested: true });
 
@@ -85,4 +95,8 @@ export const richTextExtensions = [
   callout,
   TaskList,
   taskItemExtension,
+  table,
+  TableRow,
+  TableHeader.extend(cell),
+  TableCell.extend(cell),
 ];

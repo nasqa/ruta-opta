@@ -3,6 +3,7 @@
 import { IconArrowBackUp, IconArrowForwardUp, IconBold, IconClearFormatting, IconHighlight, IconIndentDecrease, IconIndentIncrease, IconItalic, IconLink, IconPhoto, IconStrikethrough } from '@tabler/icons-react';
 import { type Editor, useEditorState } from '@tiptap/react';
 import { blockIcons } from './block-icons';
+import { inTable, tableActions } from './table-actions';
 import { type TextBlock, clearFormatting, inText, itemAt, textBlockAt, toggleKind, turnInto } from './blocks';
 
 // Something a toolbar does. `pressed` is there only for what is on or off in the text; `off` is a button that would do nothing now
@@ -17,6 +18,7 @@ export const useTools = ({ editor, onLink, onPhoto }: Props) => {
     editor,
     selector: ({ editor: current }) => ({
       block: textBlockAt(current.state),
+      table: inTable(current.state),
       bold: current.isActive('bold'),
       italic: current.isActive('italic'),
       strike: current.isActive('strike'),
@@ -45,8 +47,8 @@ export const useTools = ({ editor, onLink, onPhoto }: Props) => {
     outdent: { id: 'outdent', icon: IconIndentDecrease, off: !now.outdent, run: () => run().liftListItem(itemAt(editor.state)).run() },
     indent: { id: 'indent', icon: IconIndentIncrease, off: !now.indent, run: () => run().sinkListItem(itemAt(editor.state)).run() },
     photo: { id: 'photo', icon: IconPhoto, run: onPhoto },
-    clear: { id: 'clear', icon: IconClearFormatting, off: !now.block, run: () => clearFormatting(editor) },
+    clear: { id: 'clear', icon: IconClearFormatting, off: !now.block && !now.table, run: () => clearFormatting(editor) },
   };
 
-  return { tools, block: now.block, turnInto: (to: TextBlock) => turnInto(editor, to) };
+  return { tools, block: now.block, table: now.table ? tableActions(editor) : null, turnInto: (to: TextBlock) => turnInto(editor, to) };
 };

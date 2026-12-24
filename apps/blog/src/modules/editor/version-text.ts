@@ -8,6 +8,8 @@ export const linesOf = (doc: JSONContent): string[] => {
   if (doc.type === 'image') return [`▣ ${String(doc.attrs?.alt ?? '')}`.trim()];
   // Done or not is part of what it says
   if (doc.type === 'taskItem') return (doc.content ?? []).flatMap(linesOf).map((line, index) => (index === 0 ? `${doc.attrs?.checked ? '☑' : '☐'} ${line}` : line));
+  // A row is read across
+  if (doc.type === 'tableRow') return [(doc.content ?? []).map((cell) => linesOf(cell).join(' ')).join(' | ')];
   if (blocks.has(doc.type ?? '')) return [textOf(doc).replace(/\s+/g, ' ').trim()].filter(Boolean);
 
   return (doc.content ?? []).flatMap(linesOf);

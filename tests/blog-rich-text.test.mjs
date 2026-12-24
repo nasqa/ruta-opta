@@ -88,6 +88,19 @@ test('an item of a checklist is done or not, and nothing else', () => {
   refused(doc({ type: 'bulletList', content: [task(true, paragraph(text('x')))] }));
 });
 
+test('a table is rows of cells that hold paragraphs, with no width and no nesting', () => {
+  const cell = (words, attrs) => ({ type: 'tableCell', ...(attrs && { attrs }), content: [paragraph(text(words))] });
+  const table = (...cells) => ({ type: 'table', content: [{ type: 'tableRow', content: cells }] });
+  assert.ok(parseRichText(doc(table({ ...cell('a', { colspan: 2, rowspan: 1 }), type: 'tableHeader' }, cell('b')))).ok);
+  refused(doc(table(cell('a', { colspan: 0 }))), /cell span/);
+  refused(doc(table(cell('a', { rowspan: 5000 }))), /cell span/);
+  refused(doc(table(cell('a', { colwidth: [900] }))), /unknown attribute on node "tableCell"/);
+  refused(doc(table(cell('a', { style: 'x' }))), /unknown attribute on node "tableCell"/);
+  refused(doc(table({ type: 'tableCell', content: [table(cell('a'))] })));
+  refused(doc(table({ type: 'tableCell', content: [{ type: 'heading', attrs: { level: 2 }, content: [text('x')] }] })));
+  refused(doc({ type: 'tableRow', content: [cell('a')] }));
+});
+
 test('what the editor serializes for a link (target, rel and class declared) passes', () => {
   assert.ok(parseRichText(doc(paragraph(text('x', link('https://example.org', { target: null, rel: 'noopener noreferrer', class: null }))))).ok);
 });

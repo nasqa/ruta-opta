@@ -41,7 +41,9 @@ const groupsThatFit = (bar: HTMLElement) => {
 export const DeskToolbar = ({ editor, onLink, onPhoto }: Props) => {
   const t = useTranslations('Editor.tools');
   const names = useTranslations('Editor.blocks');
-  const { tools, block, turnInto } = useTools({ editor, onLink, onPhoto });
+  const tableNames = useTranslations('Editor.table');
+
+  const { tools, block, table, turnInto } = useTools({ editor, onLink, onPhoto });
   const [fit, setFit] = useState(groups.length);
   const measured = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
@@ -53,6 +55,7 @@ export const DeskToolbar = ({ editor, onLink, onPhoto }: Props) => {
   const { ref: bar, ...keys } = useToolbarKeys(() => editor.view.focus());
   const root = useMergedRef(measured, bar);
   const hidden = groups.slice(fit).flatMap((group) => group.tools);
+  const style = table ? names('table') : block ? names(block) : t('noStyle');
   // A menu that closes without doing anything gives the focus back to its button; one that did something left it in the text
   const back = (tool: string) => () => !editor.view.hasFocus() && document.querySelector<HTMLElement>(`[data-tool="${tool}"]`)?.focus();
   const insert = (kind: Insertable) => (kind === 'photo' ? onPhoto() : insertBlock(editor, kind));
@@ -69,18 +72,24 @@ export const DeskToolbar = ({ editor, onLink, onPhoto }: Props) => {
           {index === 0 && (
             <Menu returnFocus={false} onClose={back('style')} position="bottom-start">
               <Menu.Target>
-                <Button type="button" className={styles.picker} variant="subtle" color="gray" size="sm" justify="space-between" rightSection={<IconChevronDown size={iconSize} aria-hidden="true" />} data-tool="style" aria-label={t('style', { name: block ? names(block) : t('noStyle') })} onMouseDown={keepFocus}>
-                  {block ? names(block) : t('noStyle')}
+                <Button type="button" className={styles.picker} variant="subtle" color="gray" size="sm" justify="space-between" rightSection={<IconChevronDown size={iconSize} aria-hidden="true" />} data-tool="style" aria-label={table ? tableNames('label') : t('style', { name: style })} onMouseDown={keepFocus}>
+                  {style}
                 </Button>
               </Menu.Target>
               <Menu.Dropdown>
-                <Menu.RadioGroup value={block ?? ''}>
+                {/* In a cell there are no styles to choose: what is useful there is the table's own */}
+                {table?.map(({ id, icon: Icon, danger, run }) => (
+                  <Menu.Item key={id} leftSection={<Icon size={iconSize} aria-hidden="true" />} color={danger ? 'red' : undefined} onClick={run}>
+                    {tableNames(id)}
+                  </Menu.Item>
+                ))}
+                {!table && <Menu.RadioGroup value={block ?? ''}>
                   {textBlocks.map((kind) => (
                     <Menu.RadioItem key={kind} value={kind} closeMenuOnClick rightSection={hasShortcut(kind) && <ShortcutKeys id={kind} />} onClick={() => turnInto(kind)}>
                       {names(kind)}
                     </Menu.RadioItem>
                   ))}
-                </Menu.RadioGroup>
+                </Menu.RadioGroup>}
               </Menu.Dropdown>
             </Menu>
           )}

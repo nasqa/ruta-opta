@@ -112,6 +112,27 @@ const rebuildTasks = (body: Element) => {
   });
 };
 
+// A table with one column, or with another inside, is how a page or a mail is laid out and not data: what it holds is text. In a real one a cell keeps its words, in
+// paragraphs, because that is all a cell of ours holds
+const cellsOf = (table: Element) => all(table, 'td, th').filter((each) => each.closest('table') === table);
+const rebuildTables = (body: Element) =>
+  all(body, 'table').forEach((table) => {
+    const cells = cellsOf(table);
+    const layout = table.querySelector('table') !== null || table.matches('[role="presentation"]') || !all(table, 'tr').some((row) => row.children.length > 1);
+    if (layout) return table.replaceWith(...cells.flatMap((each) => {
+      const box = body.ownerDocument.createElement('div');
+      box.append(...each.childNodes);
+
+      return box.querySelector(blocks) ? [...box.childNodes] : [rename(box, 'p')];
+    }));
+    all(table, 'caption').forEach((caption) => table.before(rename(caption, 'p')));
+    cells.forEach((each) => {
+      // From the inside out: an item that holds others is their paragraphs and its own words
+      all(each, 'h1, h2, h3, h4, h5, h6, li').reverse().forEach((element) => (element.querySelector('p') ? unwrap(element) : rename(element, 'p')));
+      all(each, 'ul, ol, blockquote, hr').forEach(unwrap);
+    });
+  });
+
 const highlighted = (style: string, fromDocs: boolean) =>
   /mso-highlight:\s*(?!none)\w/i.test(style) || (fromDocs && /background-color:\s*(?!transparent|inherit|rgba\(0, ?0, ?0, ?0\)|#fff(?:fff)?\b|white)[^;]/i.test(style));
 
@@ -186,6 +207,8 @@ export const cleanPaste = (html: string, isOwn: (image: Element) => boolean): { 
   all(body, 'b[id^="docs-internal-guid"], ins').forEach(unwrap);
   rebuildLists(body, asWordItem);
   rebuildLists(body, asWebItem);
+
+  rebuildTables(body);
 
   // The title of the post is the only first level; the text has two
   all(body, 'h1').forEach((heading) => rename(heading, 'h2'));
