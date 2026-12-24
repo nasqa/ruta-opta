@@ -64,8 +64,8 @@ test('the header logo swaps to the paper wordmark in dark, and a dark page never
 });
 
 test('the secondary buttons keep their contrast in both schemes: the action link is outlined, not Mantine default', async ({ page }) => {
-  await page.goto('/es/blog/stories-from-the-river');
-  const back = page.getByRole('link', { name: es.Post.all });
+  await page.goto('/es/blog/@lena-brook');
+  const back = page.getByRole('link', { name: es.Author.all });
   await expect(back).toBeVisible();
   expect(await back.evaluate((element) => getComputedStyle(element).borderTopWidth)).not.toBe('0px');
 });
