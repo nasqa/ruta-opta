@@ -132,6 +132,12 @@ test('writing: the photo, the link, the drawer and the publish dialog', async ({
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
+  await fromMore(page, es.Editor.find.title);
+  await page.keyboard.type('camino');
+  await fits(page, info, 'find');
+  await page.keyboard.press('Escape');
+  await expect(bodyOf(page)).toBeFocused();
+
   // The two sheets of the toolbar and the bar's "…": all of it inside the screen and tall enough for a thumb
   for (const [tool, screen] of [['add', 'sheet-add'], ['style', 'sheet-style']] as const) {
     await page.locator(`[data-tool="${tool}"]`).click();

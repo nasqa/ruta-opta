@@ -14,6 +14,7 @@ const { parseRichText } = await import(join(blog, 'src/shared/rich-text/validate
 const { blockAt, blocksOf, deleteBlocks, duplicateBlocks, edgesAt, moveBlocks, moveBlocksTo } = await import(join(blog, 'src/modules/editor/block-actions.ts'));
 const { matchItems, slashQuery } = await import(join(blog, 'src/modules/editor/slash.ts'));
 
+const { findPlugin, findWords, foundIn, matchesOf, replaceAll, replaceCurrent, stepTo } = await import(join(blog, 'src/modules/editor/find.ts'));
 const { minutesFor, wordsBetween } = await import(join(blog, 'src/modules/editor/text-count.ts'));
 
 const schema = getSchema(richTextExtensions);
@@ -135,4 +136,29 @@ test('the count agrees with the reader: 200 words a minute, never less than one,
   const bold = { type: 'text', text: 'mos', marks: [{ type: 'bold' }] };
   assert.equal(wordsBetween(doc([{ type: 'paragraph', content: [text('camina'), bold, text(' juntos'), { type: 'hardBreak' }, text('siempre')] }, photo, ul(li(p('uno')), li(p('dos')))])), 5);
   assert.deepEqual([0, 200, 299, 300, 500].map(minutesFor), [1, 1, 1, 2, 3]);
+});
+
+test('find and replace: capitals do not matter and accents do, "$5.000" is just words, and the link and the bold stay', () => {
+  const link = { type: 'link', attrs: { href: 'https://example.org' } };
+  const doc = schema.nodeFromJSON({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [text('Un precio, '), { ...text('precio'), marks: [link] }, text(' y PRE'), { type: 'text', text: 'CIO', marks: [{ type: 'bold' }] }] }, photo, p('préció (precio.)')],
+  });
+  assert.equal(matchesOf(doc, 'precio').length, 4);
+  assert.equal(matchesOf(doc, '(precio.)').length, 1);
+  assert.equal(matchesOf(doc, '').length, 0);
+  let state = EditorState.create({ doc, plugins: [findPlugin({ match: 'm', current: 'c' })] });
+  state = state.apply(findWords(state, 'precio', 14));
+  assert.equal(foundIn(state).at, 2, 'the first after the caret');
+  state = state.apply(stepTo(state, 1)).apply(stepTo(state, 1));
+  const changed = state.apply(replaceAll(state, '$5.000')).doc;
+  assert.equal(changed.textBetween(0, changed.content.size, '|', '*'), 'Un $5.000, $5.000 y $5.000|*|préció ($5.000.)');
+  assert.deepEqual(changed.firstChild.child(1).toJSON(), { ...text('$5.000'), marks: [{ type: 'link', attrs: changed.firstChild.child(1).marks[0].attrs }] });
+  stored(changed);
+  // One by one, never twice over what was just written
+  let one = EditorState.create({ doc: schema.nodeFromJSON({ type: 'doc', content: [p('guía y guía')] }), plugins: [findPlugin({ match: 'm', current: 'c' })] });
+  one = one.apply(findWords(one, 'guía', 0));
+  one = one.apply(replaceCurrent(one, 'guía nueva'));
+  one = one.apply(replaceCurrent(one, 'guía nueva'));
+  assert.deepEqual(blocks(one.doc), ['guía nueva y guía nueva']);
 });

@@ -10,7 +10,7 @@ const groups: { id: 'text' | 'kinds' | 'blocks' | 'rest'; keys: ShortcutId[] }[]
   { id: 'text', keys: ['bold', 'italic', 'link', 'clear', 'undo', 'redo'] },
   { id: 'kinds', keys: ['text', 'h2', 'h3', 'bullets', 'numbers', 'quote', 'indent', 'outdent'] },
   { id: 'blocks', keys: ['moveUp', 'moveDown', 'duplicate', 'block'] },
-  { id: 'rest', keys: ['toolbar', 'help'] },
+  { id: 'rest', keys: ['find', 'toolbar', 'help'] },
 ];
 
 // Every key of the editor by what it does, in the words of the toolbar
@@ -22,7 +22,7 @@ export const ShortcutsSheet = ({ opened, onClose }: { opened: boolean; onClose: 
   const nameOf = (id: ShortcutId) => {
     if (id === 'text' || id === 'h2' || id === 'h3' || id === 'bullets' || id === 'numbers' || id === 'quote') return blocks(id);
     if (id === 'moveUp' || id === 'moveDown' || id === 'duplicate') return block(id);
-    if (id === 'block' || id === 'toolbar' || id === 'help') return t(id);
+    if (id === 'block' || id === 'find' || id === 'toolbar' || id === 'help') return t(id);
 
     return tools(id);
   };

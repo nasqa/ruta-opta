@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { type ShortcutId, shortcuts } from '../src/modules/editor/shortcuts';
 import es from '../messages/es.json';
-import { addFromSheet, caretAfter, openPost, openProperties, paragraph, expectOutline } from './desk-support';
+import { addFromSheet, caretAfter, expectOutline, fromMore, openPost, openProperties, paragraph } from './desk-support';
 import { bodyOf } from './support';
 
 // What a writer does to the text: the toolbar, the menus, the keys. What a whole post goes through is in editor.spec.ts
@@ -205,6 +205,8 @@ test.describe('blocks', () => {
 
 test('every key on the list of shortcuts does what the list says', async ({ page, baseURL }, info) => {
   test.skip(!desktop(info.project.name), 'a keyboard');
+  // Each step waits for its own save
+  test.slow();
   const { title } = await openPost(page, info, baseURL, 'atajos', [paragraph('Uno'), paragraph('Dos')]);
   const press = async (id: ShortcutId) =>
     page.keyboard.press(
@@ -248,6 +250,7 @@ test('every key on the list of shortcuts does what the list says', async ({ page
     ['link', page.getByRole('dialog', { name: es.Editor.link.title })],
     ['block', page.getByRole('menu')],
     ['help', page.getByRole('dialog', { name: es.Editor.shortcuts.title })],
+    ['find', page.getByRole('search', { name: es.Editor.find.title })],
   ] as const) {
     await press(id);
     done.add(id);
@@ -271,4 +274,35 @@ test('how long the text is, and how much of it is selected, is in reach at every
   if (!desktop(info.project.name)) return;
   await bodyOf(page).getByText('Dos más').click({ clickCount: 3 });
   await expect(count).toHaveText('2 de 302 palabras');
+});
+
+test('find and replace: it counts, goes round, changes one or all, and one undo brings all of it back', async ({ page, baseURL }, info) => {
+  const link = { type: 'text', text: 'camino', marks: [{ type: 'link', attrs: { href: 'https://example.org' } }] };
+  const { title } = await openPost(page, info, baseURL, 'buscar', [paragraph('El camino largo'), { type: 'paragraph', content: [{ type: 'text', text: 'Otro ' }, link] }, paragraph('Caminos')]);
+  await fromMore(page, es.Editor.find.title);
+  const bar = page.getByRole('search', { name: es.Editor.find.title });
+  const field = bar.getByRole('textbox', { name: es.Editor.find.find });
+  const count = bar.getByRole('status');
+  // Longer than Mantine takes to hand the focus back to what opened the menu
+  await page.waitForTimeout(100);
+  await expect(field).toBeFocused();
+  await page.keyboard.type('camino');
+  await expect(count).toHaveText('1 de 3');
+  await page.keyboard.press('Shift+Enter');
+  await expect(count).toHaveText('3 de 3');
+  await page.keyboard.press('Enter');
+  await expect(count).toHaveText('1 de 3');
+  await expect(field).toBeFocused();
+  await bar.getByRole('textbox', { name: es.Editor.find.replace }).fill('sendero');
+  await bar.getByRole('button', { name: es.Editor.find.change, exact: true }).click();
+  await expect(count).toHaveText('1 de 2');
+  await bar.getByRole('button', { name: es.Editor.find.changeAllSpoken }).click();
+  await expect(count).toHaveText(es.Editor.find.none);
+  await expectOutline(title, ['El sendero largo', 'Otro <link>sendero</link>', 'senderos']);
+  await field.focus();
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await expect(bodyOf(page)).toBeFocused();
+  await page.locator('[data-tool="undo"]').click();
+  await expectOutline(title, ['El sendero largo', 'Otro <link>camino</link>', 'Caminos']);
 });

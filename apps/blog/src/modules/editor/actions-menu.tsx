@@ -2,7 +2,7 @@
 
 import { ActionIcon, Menu } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useRef, useState } from 'react';
 import { type Icon, Sheet, SheetItem, iconSize } from './sheet';
 import sheet from './sheet.module.css';
 import { ShortcutKeys } from './shortcut-keys';
@@ -16,9 +16,16 @@ export type Action = { id: string; icon: Icon; label: string; shortcut?: Shortcu
 export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Action[][]; about?: ReactNode }) => {
   const compact = useCompact();
   const [opened, setOpened] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  // The focus goes back to the button before the action runs: a dialog it opens returns it here, and a field it opens keeps it (Mantine's own return comes 10 ms later
+  // and would take it away)
+  const close = () => {
+    setOpened(false);
+    opener.current?.focus();
+  };
   const shown = groups.filter((group) => group.length > 0);
   const button = (
-    <ActionIcon type="button" variant="subtle" color="gray" aria-label={name} title={name} aria-haspopup={compact ? 'dialog' : undefined} onClick={compact ? () => setOpened(true) : undefined}>
+    <ActionIcon ref={opener} type="button" variant="subtle" color="gray" aria-label={name} title={name} aria-haspopup={compact ? 'dialog' : undefined} onClick={compact ? () => setOpened(true) : undefined}>
       <IconDots size={iconSize} aria-hidden="true" />
     </ActionIcon>
   );
@@ -26,7 +33,7 @@ export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Act
   return compact ? (
     <>
       {button}
-      <Sheet opened={opened} onClose={() => setOpened(false)} title={name}>
+      <Sheet opened={opened} onClose={close} title={name} returnFocus={false}>
         {shown.map((group, index) => (
           <div key={group[0]?.id} className={index > 0 ? `${sheet.list} ${sheet.divided}` : sheet.list}>
             {group.map(({ id, icon, label, off, danger, run }) => (
@@ -37,7 +44,7 @@ export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Act
                 off={off}
                 danger={danger}
                 onClick={() => {
-                  setOpened(false);
+                  close();
                   run();
                 }}
               />
@@ -48,7 +55,7 @@ export const ActionsMenu = ({ name, groups, about }: { name: string; groups: Act
       </Sheet>
     </>
   ) : (
-    <Menu position="bottom-end">
+    <Menu position="bottom-end" opened={opened} onChange={(next) => (next ? setOpened(true) : close())} returnFocus={false}>
       <Menu.Target>{button}</Menu.Target>
       <Menu.Dropdown>
         {shown.map((group, index) => (

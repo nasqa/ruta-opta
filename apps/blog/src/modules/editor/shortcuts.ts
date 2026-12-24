@@ -20,6 +20,7 @@ export const shortcuts = {
   duplicate: 'Mod-d',
   block: 'Alt-Enter',
   toolbar: 'Alt-F10',
+  find: 'Mod-Shift-h',
   help: 'Mod-/',
 } as const;
 export type ShortcutId = keyof typeof shortcuts;

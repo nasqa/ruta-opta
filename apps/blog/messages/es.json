@@ -524,7 +524,22 @@
       "toolbar": "Ir a las herramientas",
       "help": "Ver esta lista",
       "slash": "Escribe / al empezar una palabra para añadir algo.",
-      "formats": "No hay tipos de letra, tamaños ni colores: así todas las entradas se leen igual."
+      "formats": "No hay tipos de letra, tamaños ni colores: así todas las entradas se leen igual.",
+      "find": "Buscar y reemplazar"
+    },
+    "find": {
+      "title": "Buscar y reemplazar",
+      "find": "Buscar en el texto",
+      "replace": "Reemplazar por",
+      "count": "{at} de {total}",
+      "none": "Nada",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "change": "Reemplazar",
+      "changeAll": "Todo",
+      "changed": "{count, plural, one {# cambio} other {# cambios}}.",
+      "close": "Cerrar la búsqueda",
+      "changeAllSpoken": "Reemplazar todo"
     },
     "count": {
       "all": "{words, plural, one {# palabra} other {# palabras}} · {minutes} min",

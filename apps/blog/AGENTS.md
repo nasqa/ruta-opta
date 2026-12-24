@@ -77,6 +77,7 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 - A block is a piece of the text or an item of a list of several (`block-actions.ts`: plain functions over the document, tested in `tests/blog-blocks.test.mjs`). Moving, duplicating and deleting are one transaction each, and are said in a live region. The handle (`block-handle.tsx`) lies over the text, never in it; whatever it does also has a key and a place in the phone's text sheet.
 - What can be added is `insertable` in `blocks.ts`. The "/" list, the toolbar and the phone's sheet read it, with its icon, its hint and the other words people search it by (`Editor.blockHints`, `Editor.blockWords`).
 - Every shortcut is declared once, in `shortcuts.ts`: tooltips, menus, `aria-keyshortcuts` and the list of shortcuts read it, and `e2e/text-tools.spec.ts` presses each. The keys of a kind of text are ours (`own-keys.ts`), so they convert as the toolbar does.
+- `ActionsMenu` gives the focus back to its button before the action runs, with Mantine's `returnFocus` off: Mantine's comes 10 ms later and takes it from whatever the action opened.
 - The minutes under a text (`text-count.ts`) are worked out as the reader's are (`modules/reader`): change both.
 - Pasted HTML goes through `paste.ts` before the schema reads it: Word's paragraphs become lists, comments, deleted words, trackers and styles go. It keeps no picture of another place and fetches none; the count goes to the writer in a notice. A new source gets a sample in `e2e/paste.spec.ts`, written by hand, never a real document.
 - What the screen has to say (`notices.tsx`) hangs under the bars, in sight from any line of a long post.
@@ -85,6 +86,7 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 ### What the editor's packages cost and why they are here
 
 - `@tabler/icons-react` 3.61.0 (MIT): an editor needs icons, and neither Trama nor Mantine has them. Import each by name; only the ones named reach a chunk (22 of them weigh 2.2 KB gzip), and only the desk's. It replaces text buttons, and hand-drawn SVG that someone would have to maintain.
+- Find and replace is ours (`find.ts`, about 100 lines) and not `prosemirror-search` 1.1.2 (MIT, 2.8 KB gzip): that one reads "$5.000" in the replacement as a group of a regular expression and writes ".000", takes the marks of what follows (a word that is a whole link loses it), and has no "3 de 12".
 
 ## Light and dark, no cookie
 

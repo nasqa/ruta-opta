@@ -2,7 +2,7 @@
 
 import { Button, Textarea, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconPalette, IconPhotoOff, IconTrash, IconWorldOff } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconPalette, IconPhotoOff, IconSearch, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import type { JSONContent } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
@@ -22,6 +22,7 @@ import bar from './editor-bar.module.css';
 import { editorExtensions } from './editor-extensions';
 import { CountLine } from './count-line';
 import { DeskToolbar } from './desk-toolbar';
+import { FindBar } from './find-bar';
 import { HistorySection } from './history-section';
 import { ImageWithdraw } from './image-withdraw';
 import { type InsertKeys, InsertMenu } from './insert-menu';
@@ -123,6 +124,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   // It fades out with what it had
   const [lastPanel, setLastPanel] = useState<Panel>('properties');
   const [open, setOpen] = useState<'link' | 'shortcuts' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
+  const [finding, setFinding] = useState(false);
   const [blockers, setBlockers] = useState<Blocker[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<EditorError | null>(null);
@@ -166,6 +168,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     moveDown: () => blocks.move('down'),
     duplicate: () => blocks.duplicate(),
     block: () => handleKeys.current?.open(),
+    find: () => setFinding(true),
     help: () => setOpen('shortcuts'),
     toolbar: () => document.querySelector<HTMLElement>('[role="toolbar"] [data-tool][tabindex="0"]')?.focus(),
   })(view, event);
@@ -424,6 +427,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       ...when(started, opens('versions', IconHistory)),
       ...when(illustrations, opens('illustrations', IconPalette)),
       ...when(post.can.withdrawImage && post.withdrawable.length > 0, opens('withdraw', IconPhotoOff)),
+      ...when(post.can.edit, { id: 'find', icon: IconSearch, label: t('find.title'), shortcut: 'find' as const, run: () => setFinding(true) }),
       ...when(!compact && post.can.edit, { id: 'shortcuts', icon: IconKeyboard, label: t('shortcuts.title'), shortcut: 'help' as const, run: () => setOpen('shortcuts') }),
     ],
     [
@@ -489,9 +493,10 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         {wide && editor && <CountLine editor={editor} className={bar.count} />}
       </EditorBar>
 
-      {!compact && post.can.edit && editor && (
+      {(!compact || finding) && post.can.edit && editor && (
         <div className={styles.tools}>
-          <DeskToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />
+          {!compact && <DeskToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+          {finding && <FindBar editor={editor} onClose={() => setFinding(false)} say={setSaid} />}
         </div>
       )}
 

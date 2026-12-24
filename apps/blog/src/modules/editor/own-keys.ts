@@ -19,6 +19,7 @@ const own = {
   moveDown: shortcuts.moveDown,
   duplicate: shortcuts.duplicate,
   block: shortcuts.block,
+  find: shortcuts.find,
   help: shortcuts.help,
   indent: 'Mod-]',
   outdent: 'Mod-[',
