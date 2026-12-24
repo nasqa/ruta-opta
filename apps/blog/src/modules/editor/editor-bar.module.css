@@ -86,10 +86,6 @@
     display: none;
   }
 
-  .status {
-    gap: var(--space-1);
-  }
-
   .meta > * {
     max-width: 100%;
     overflow: hidden;

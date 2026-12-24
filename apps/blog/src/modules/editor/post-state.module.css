@@ -33,6 +33,6 @@
 }
 
 /* The icons of a list stay in one line, with a colour under them or not */
-.name[data-status='in_review'] {
+.state:has(> [data-status='in_review']) {
   margin-inline-start: calc(-1 * var(--space-2));
 }

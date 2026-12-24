@@ -41,7 +41,7 @@ for (const { list, path } of withCover) {
     // On a phone, and in any list but the home's, a row: the words first and the picture at their right. On the home's grid, the picture over the words
     const words = await item.getByRole('heading').boundingBox();
     const picture = await image.boundingBox();
-    if (!info.project.name.startsWith('phone') && list === 'the index') expect(words?.y ?? 0).toBeGreaterThan((picture?.y ?? 0) + (picture?.height ?? 0));
+    if (!info.project.name.startsWith('phone') && (list === 'the index' || list === 'the related posts')) expect(words?.y ?? 0).toBeGreaterThan((picture?.y ?? 0) + (picture?.height ?? 0));
     else expect(picture?.x ?? 0).toBeGreaterThanOrEqual((words?.x ?? 0) + (words?.width ?? 0));
     // One without a photo is a surface with words, never an empty box
     const plain = items.filter({ hasNot: page.locator('picture') }).first();
