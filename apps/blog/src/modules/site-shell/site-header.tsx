@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { paths } from '@/shared/paths';
 import { AccountLink } from './account-link';
+import { SiteBar } from './site-bar';
 import styles from './site-header.module.css';
 import { ThemeSwitch } from './theme-switch';
 
@@ -15,7 +16,8 @@ export const SiteHeader = () => {
   const desk = useTranslations('Desk');
 
   return (
-    <header className={styles.header}>
+    // The second class is react-remove-scroll's (Mantine's dialogs): when one takes the page's scrollbar away, a fixed bar keeps its width with it
+    <SiteBar className={`${styles.header} right-scroll-bar-position`}>
       <div className={styles.brand}>
         {/* The landing is the other app: a plain anchor loads it whole, where next-intl's Link would build a blog URL, and a prefetch would be a request
             outside /blog-static and /es/blog. The logo has no text of its own, so the link's name says where it goes */}
@@ -38,6 +40,6 @@ export const SiteHeader = () => {
           }}
         />
       </div>
-    </header>
+    </SiteBar>
   );
 };
