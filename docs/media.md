@@ -7,7 +7,7 @@ Three photos (beside how the work is understood, Turismo Vivo, Infancia) come fr
 `NEXT_PUBLIC_MEDIA_BASE_URL` is read at build time (`apps/landing/src/modules/site-shell/media.ts`).
 
 - **Unset or empty:** the home renders exactly as it did without media. CI builds and tests this way.
-- **`/media-dev`:** synthetic stand-ins, for local work, e2e and Lighthouse.
+- **`/media-dev`:** synthetic stand-ins, for local work, e2e, Lighthouse and staging. The media host serves the real files to www only, so staging's build command (`[context.branch-deploy]` in `apps/landing/netlify.toml`) writes the stand-ins and sets this value itself.
 - **`https://media.rutaopta.org`:** the real files. Set it in Netlify (Production context) only when every action that names it in `docs/privacy/register.json` is done: `media-policy-photos-section`, `media-host-provider`, `media-ai-processors`, `media-authorizations-record`. Then redeploy.
 
 The build and the e2e run must use the same value: the e2e reads it to know what to expect.
@@ -20,7 +20,7 @@ NEXT_PUBLIC_MEDIA_BASE_URL=/media-dev npm run build -w apps/landing
 NEXT_PUBLIC_MEDIA_BASE_URL=/media-dev npm run e2e -w apps/landing
 ```
 
-The stand-ins are neutral gradients with the real photos' sizes. Never run the placeholders in a deploy build.
+The stand-ins are drawn scenes with the real photos' sizes; the alt texts still describe the real photos. Never run the placeholders in a production build.
 
 ## Baking the real files (owner's machine)
 

@@ -60,6 +60,13 @@ test('the staging redirects are the blog rewrites with the staging host, and onl
   ]);
 });
 
+// The real photos show people and stay on www (docs/media.md): staging builds with the drawn stand-ins, production never does
+test('only the staging build uses the stand-ins for the photos', () => {
+  const [production, staging] = ['build', 'context\\.branch-deploy'].map((table) => toml.match(new RegExp(`^\\[${table}\\]\\n(?:\\s*#.*\\n)*\\s*command = "(.+)"$`, 'm'))?.[1]);
+  assert.match(staging, /npm run media:placeholders && NEXT_PUBLIC_MEDIA_BASE_URL=\/media-dev npm run build -w apps\/landing$/);
+  assert.doesNotMatch(production, /media/);
+});
+
 // The session cookie lives on www.rutaopta.org, so the headers map the analytics rewrites use to blank it must never be copied here
 test('every blog rewrite is a forced 200 that passes the browser\'s headers on', () => {
   for (const { from, status, force, headers } of blogRewrites) assert.deepEqual({ status, force, headers }, { status: '200', force: 'true', headers: undefined }, from);

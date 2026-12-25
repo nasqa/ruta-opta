@@ -8,10 +8,11 @@
   edge_functions = "apps/landing/netlify/edge-functions"
 
 # Staging is its own Netlify site, rutaopta-staging, which deploys only the branch `dev`; there the blog's paths go to the staging blog
-# (scripts/staging-redirects.mjs). The production site deploys only main.
+# (scripts/staging-redirects.mjs) and the home's photos are drawn stand-ins: the media host serves the real ones to www only (docs/media.md).
+# The production site deploys only main.
 # Not [context.dev]: Netlify keeps that name for `netlify dev` on a laptop
 [context.branch-deploy]
-  command = "node apps/landing/scripts/staging-redirects.mjs && npm run build -w apps/landing"
+  command = "node apps/landing/scripts/staging-redirects.mjs && npm run media:placeholders && NEXT_PUBLIC_MEDIA_BASE_URL=/media-dev npm run build -w apps/landing"
 
 # Netlify's default hostname keeps serving the site after a custom domain is added; send it to the primary domain so there is one public address
 [[redirects]]
