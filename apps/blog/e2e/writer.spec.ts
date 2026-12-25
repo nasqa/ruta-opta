@@ -445,7 +445,7 @@ test.describe('the desk', () => {
     // Hidden from the same menu: the focus goes to where it comes back from, which says how many are hidden
     await choose(() => grip(columns.author).click(), es.Desk.look.hide);
     await expect(more).toBeFocused();
-    await expect(more).toHaveAccessibleName(/5 ocultas/);
+    await expect(more).toHaveAccessibleName(/: 5 /);
     await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
     await expect(header(columns.words)).toHaveAttribute('aria-sort', 'descending');
     await expect.poll(async () => (await titles())[0]).toBe(title);
@@ -879,7 +879,7 @@ test.describe('the desk', () => {
     expect((await boxes()).title).toBeGreaterThanOrEqual(usual.title + 24);
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: /^Columnas:/ }).click();
+    await page.getByRole('button', { name: new RegExp(`^${es.Desk.look.button.split(':')[0]}:`) }).click();
     await page.getByRole('button', { name: look.reset }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('checkbox')).toHaveCount(0);

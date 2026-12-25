@@ -207,11 +207,11 @@ test.describe('on a laptop', () => {
     await open(page);
     const came = await columnsOf(page);
     const button = page.getByRole('button', { name: new RegExp(`^${look.button.split(':')[0]}:`) });
-    await expect(button).toHaveAccessibleName(/4 ocultas/);
+    await expect(button).toHaveAccessibleName(/: 4 /);
     await button.click();
     await expect(page.getByRole('checkbox')).toHaveCount(12);
     await page.getByRole('checkbox', { name: look.columns.created, exact: true }).check();
-    await expect(button).toHaveAccessibleName(/3 ocultas/);
+    await expect(button).toHaveAccessibleName(/: 3 /);
     expect(await columnsOf(page)).toEqual([...came.slice(0, 5), 'created', ...came.slice(5)]);
     const before = page.getByRole('button', { name: look.before.replace('{name}', look.columns.words), exact: true });
     await before.focus();
