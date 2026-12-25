@@ -2,14 +2,15 @@
 
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Action } from './actions-menu';
+import type { EditorCover, EditorImage } from './dto';
 import type { Photo, PhotoStore } from './photo-store';
 
 export type PhotoTools = {
   store: PhotoStore;
-  // The private address of a picture the post already had
-  sourceOf: (mediaId: string) => string | undefined;
+  // A picture the post already had: its private address and its size
+  imageOf: (mediaId: string) => EditorImage | undefined;
   coverId: string | null;
-  setCover: (cover: { mediaId: string; src: string; alt: string }) => void;
+  setCover: (cover: EditorCover) => void;
   // Moving, copying and taking out the block that is selected
   actions: Action[];
 };

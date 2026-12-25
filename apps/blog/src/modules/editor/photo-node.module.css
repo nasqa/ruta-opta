@@ -6,18 +6,26 @@
 
 .picture {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, auto);
   justify-self: center;
   max-width: 100%;
 }
 
-/* Never taller than the text is wide: about the size the published page gives an upright photo (modules/reader/picture-shape.module.css) */
-.image {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: calc(var(--text-body-lg-font-size) * 36);
+/* Where a badge and buttons lie on it: never less than they take, one line under the other, whatever the picture's shape. A smaller one is in the middle */
+.picture[data-stage] {
+  align-content: center;
+  justify-content: center;
+  min-inline-size: min(100%, var(--space-9) * 2.75);
+  min-block-size: calc(var(--control-height-lg) * 2 + var(--space-2) * 3);
   border-radius: var(--shape-item);
+}
+
+.picture[data-stage]:has([data-picture='failed']) {
+  align-content: stretch;
+  justify-content: stretch;
+  /* And the words that say it did not load, between the two */
+  min-block-size: calc(var(--control-height-lg) * 2 + var(--space-2) * 4 + var(--space-7));
 }
 
 .photo[data-selected] .image {
@@ -34,6 +42,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
   border: var(--border-width-hairline) solid var(--color-warning-border);
   border-radius: var(--shape-item);
   background: var(--color-warning-bg);

@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 const slack = 8;
 
 // Puts data-away on the bar while the page is read downwards and takes it off once it goes up a little, however slowly and from any depth. The stylesheet
-// does the rest: it moves the bar, and keeps it in sight while a keyboard's focus or an open menu is in it (site-header.module.css). Nothing here renders
+// does the rest: it moves the bar, and keeps it in sight while a keyboard's focus is in it or the theme's label is out (site-header.module.css). Nothing here renders
 const follow = (bar: HTMLElement) => {
   const sized = () => `${window.innerWidth} ${window.innerHeight}`;
   let [frame, last, turn, size] = [0, window.scrollY, window.scrollY, sized()];
@@ -31,8 +31,8 @@ const follow = (bar: HTMLElement) => {
   };
   const scrolled = () => void (frame ||= requestAnimationFrame(read));
 
-  // data-pointed: a pointer brought the focus into the bar, so it does not hold it. :focus-visible alone cannot say so: a menu gives the focus back to
-  // its button once it closes, and WebKit on Linux may show that focus after a click too. Any key gives the bar back to the keyboard
+  // data-pointed: a pointer brought the focus into the bar, so it does not hold it. :focus-visible alone cannot say so: WebKit on
+  // Linux may show it after a click too. Any key gives the bar back to the keyboard
   let pointer = false;
   const pressed = () => void (pointer = true);
   const typed = () => {

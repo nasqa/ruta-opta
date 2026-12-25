@@ -85,6 +85,7 @@
 }
 
 /* What is another thing on a narrower screen is there twice, and this chooses: the server draws the page without knowing the width (use-compact.ts) */
+.always,
 .onDesktop {
   display: contents;
 }
@@ -92,6 +93,13 @@
 .onPhone,
 .short {
   display: none;
+}
+
+/* The words that say it is not saved are enough where the line is short: from here up the bar says how long the text is too (post-editor.tsx) */
+@media (max-width: 79.99em) {
+  .more {
+    display: none;
+  }
 }
 
 /* One row on a phone too: the arrow alone goes back, and the state and the save are two short lines */
@@ -118,11 +126,6 @@
   }
 
   .onDesktop {
-    display: none;
-  }
-
-  /* The words that say it is not saved are enough where the line is short */
-  .more {
     display: none;
   }
 

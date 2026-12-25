@@ -49,10 +49,7 @@
   outline-offset: var(--focus-offset);
 }
 
-.image {
-  display: block;
-  width: 100%;
-  height: auto;
+.cover .image {
   border-radius: var(--shape-container);
 }
 

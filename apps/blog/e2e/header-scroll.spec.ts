@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import es from '../messages/es.json';
 import { openPost, paragraph } from './desk-support';
 import { expect, fixtures, test } from './support';
+import { themeLabel } from './theme-support';
 
 // How the bars at the top behave while the page scrolls (docs/references/blog-header.md). It says nothing about colour: it runs on the light pair and on
 // WebKit with an iPhone's screen. Playwright has no finger there, so a gesture is a run of small steps, one per frame, as the browser reports one
@@ -195,19 +196,16 @@ test('the keyboard brings it into sight without moving the page, it stays while 
   await away(page);
 });
 
-test('it stays while its menu is open, and a choice made with a pointer does not hold it over the text afterwards', async ({ page }) => {
+test('it stays while the theme just chosen is said, and a press with a pointer does not hold it over the text afterwards', async ({ page }) => {
   await open(page);
   await scroll(page, 300);
   await scroll(page, -20);
   await inSight(page);
   await toggle(page).click();
-  const option = page.getByRole('group', { name: es.SiteShell.theme.title }).getByRole('button', { name: es.SiteShell.theme.dark, exact: true });
-  await expect(option).toBeVisible();
+  await expect(themeLabel(page)).toHaveCount(1);
   await scroll(page, 200);
-  await page.waitForTimeout(300);
-  await inSight(page, 'with the menu open');
-  await option.click();
-  await expect(option).toBeHidden();
+  await inSight(page, 'while it is said');
+  await expect(themeLabel(page)).toHaveCount(0, { timeout: 3_500 });
   await scroll(page, 100);
   await away(page);
 });
@@ -218,18 +216,15 @@ for (const chosen of ['with a pointer', 'with the keyboard'] as const) {
     await scroll(page, 300);
     await scroll(page, -20);
     await inSight(page);
-    const option = page.getByRole('group', { name: es.SiteShell.theme.title }).getByRole('button', { name: es.SiteShell.theme.dark, exact: true });
     const choose = async (button: Locator) => {
       if (chosen === 'with a pointer') return button.click();
       await button.focus();
       await page.keyboard.press('Enter');
     };
     await choose(toggle(page));
-    await expect(option).toBeVisible();
-    await choose(option);
-    await expect(option).toBeHidden();
-    // Each engine has its own rule for the focus a closed menu gives back: none in Safari's, without the ring in Chromium, now and then with it in
-    // WebKit on Linux. This is that last one, in all of them
+    await expect(themeLabel(page)).toHaveCount(0, { timeout: 3_500 });
+    // Each engine has its own rule for the focus after a press: none in Safari's, without the ring in Chromium, now and then with it in WebKit on Linux.
+    // This is that last one, in all of them
     await toggle(page).evaluate((button) => {
       button.blur();
       button.focus({ preventScroll: true, focusVisible: true });

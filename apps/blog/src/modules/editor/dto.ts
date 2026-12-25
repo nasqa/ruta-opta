@@ -32,11 +32,12 @@ export type TrashItem = { id: string; title: string; deletedAt: string };
 export type DeskList = { items: DeskItem[]; beyond: { status: PostStatus; count: number }[] };
 export type TrashList = { items: TrashItem[]; beyond: number };
 
-// An image as the editor needs to show it: the desk's private address of its widest variant, never a public one
-export type EditorImage = { src: string; alt: string };
+// An image as the editor needs to show it: the desk's private address of its widest variant, never a public one, and that file's size, so that its place is known before it
+// arrives. One that is still going up has none yet
+export type EditorImage = { src: string; alt: string; size?: { width: number; height: number } };
 // An image an editor may withdraw: any picture the draft or the live revision of the post shows
 export type WithdrawableImage = EditorImage & { mediaId: string };
-export type EditorCover = { mediaId: string; src: string; alt: string };
+export type EditorCover = EditorImage & { mediaId: string };
 
 export type DeskPost = {
   id: string;
