@@ -34,6 +34,9 @@ const reloadedCount = async (page: Page) => {
 };
 const countInDb = (slug: string) =>
   withDb(async (db) => Number((await db.query('select count(*) from reactions r join posts p on p.id = r.post_id where p.slug = $1', [slug])).rows[0].count));
+// The limit counts by the database's clock, in windows that start on the minute: a burst that crosses into the next one is two short ones, and none is refused
+const secondsLeftInWindow = () =>
+  withDb(async (db) => Number((await db.query('select $1::int - extract(epoch from now()) % $1::int as left', [burst.windowSeconds])).rows[0].left));
 const userIdOf = (email: string) => withDb(async (db) => (await db.query<{ id: string }>('select id from users where email = $1', [email])).rows[0]?.id);
 
 // The page's own read of the reader's state: the POST the island makes to the page's address once it is near the screen
@@ -179,11 +182,13 @@ test('a session that ended while the page was open turns the tap into the sign-i
 });
 
 test('a burst of taps hits the limit, says so, and counts nothing past it; the limiter keeps a user id and no address', async ({ page }, info) => {
+  test.slow();
   const slug = postsOf(info.project.name).main;
   const email = address(info, 'speeder');
   await signIn(page, email, pathOf(slug));
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
 
+  await expect.poll(secondsLeftInWindow, { message: 'room in this minute for the whole burst', timeout: 25_000 }).toBeGreaterThan(20);
   // Every tap up to the limit lands; the state flips each time
   for (let count = 1; count <= burst.max; count += 1) await tap(page, count % 2 === 1);
   await button(page).click();
