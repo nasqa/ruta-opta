@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
-import { addPost, fromRow, openPost, paragraph } from './desk-support';
+import { addPost, enterAs, fromRow, openPost, paragraph } from './desk-support';
 import { wcagViolations, withDb } from './support';
 
 // The headers of the desk's list, its filters and its columns, at the width of a laptop (writer.spec.ts has how the view is kept, dragged and sized)
@@ -91,6 +91,15 @@ test.describe('on a laptop', () => {
       expect(icons.map(({ of }) => of).toSorted(), `over ${id}`).toEqual([...new Set(['updated', id])].toSorted());
       expect(icons.filter(({ of, nearest }) => of !== nearest)).toEqual([]);
       expect(await boxes()).toEqual(before);
+    }
+    // With more room, or with none, too
+    await page.mouse.move(1, 1);
+    for (const [width, query] of [[1440, ''], [1920, ''], [1440, '?columnas=estado,palabras,lectura,editada,creada,enviada,autoria,etiqueta,publicada,republicada,despublicada,apoyos&orden=-creada']] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await open(page, query);
+      const icons = await iconsOf(page);
+      expect(icons, `${width} ${query}`).toHaveLength(1);
+      expect(icons.filter(({ of, nearest }) => of !== nearest), `${width} ${query}`).toEqual([]);
     }
   });
 
@@ -218,6 +227,20 @@ test.describe('on a laptop', () => {
     expect(await page.evaluate(() => localStorage.getItem('ruta-opta.desk-view'))).toBeNull();
   });
 
+  test('under a finger, which rests on nothing, every header has its button, as large as a thumb', async ({ page, baseURL, browser }, info) => {
+    const { email } = await openPost(page, info, baseURL, 'dedo');
+    const tablet = await (await browser.newContext({ baseURL, viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true })).newPage();
+    await enterAs(tablet, email, baseURL ?? '');
+    await open(tablet);
+    const buttons = await tablet.locator('[role="columnheader"]:not([data-behind]) [aria-haspopup]:visible').evaluateAll((all) => all.map((each) => ({ seen: getComputedStyle(each).opacity === '1', thumb: Math.min(each.getBoundingClientRect().width, each.getBoundingClientRect().height) >= 48 })));
+    expect(buttons.length).toBeGreaterThanOrEqual(6);
+    expect(buttons.filter(({ seen, thumb }) => !seen || !thumb)).toEqual([]);
+    const icons = await iconsOf(tablet);
+    expect(icons.length).toBeGreaterThanOrEqual(6);
+    expect(icons.filter(({ of, nearest }) => of !== nearest)).toEqual([]);
+    await tablet.context().close();
+  });
+
   test('on the smallest laptop no button of a header lies under the title or the actions, wherever the list is, and a shadow says there is more', async ({ page, baseURL }, info) => {
     const { title, email } = await openPost(page, info, baseURL, 'estrecha');
     await oneOfEach(email, title);
@@ -278,7 +301,7 @@ test('each filter shows and is ordered by the date it is about; what was sent fi
   await withDb((db) => db.query('update posts set updated_at = now() where id = $1', [id]));
   await open(page);
   const said = page.locator('[role="row"]').filter({ hasText: `E de ${title}` });
-  await expect(said.getByText(es.Desk.status.returned, { exact: true })).toBeVisible();
+  await expect(said.getByText(es.Desk.status.returned, { exact: true }).filter({ visible: true })).toHaveCount(1);
 
   await tab(page, es.Desk.tabs.review).click();
   await expect.poll(() => titlesOf(page)).toEqual([title, `B de ${title}`]);

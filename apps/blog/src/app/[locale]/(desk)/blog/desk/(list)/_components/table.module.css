@@ -301,7 +301,7 @@
     text-align: end;
   }
 
-  /* As wide as its longest word, so a name of two lines is still beside its button, and the columns have the room */
+  /* As wide as its longest word, at any width of the window: a name of two lines that took all of its column would leave its button beside the next name */
   .name {
     width: min-content;
     white-space: normal;
@@ -319,7 +319,7 @@
   .sort:focus-visible,
   .slot:focus-visible {
     outline: var(--focus-width-normal) solid var(--color-focus-ring);
-    outline-offset: calc(-1 * var(--focus-offset));
+    outline-offset: 0;
   }
 
   /* Its room is always there. It is seen on the column that sorts the list, as the arrow of the order, and on any other under the pointer or the focus */
@@ -421,10 +421,6 @@
   .room .cell[data-cut]:not([data-sized]) {
     min-width: calc(var(--space-9) * 1.4);
   }
-
-  .name {
-    width: auto;
-  }
 }
 
 @media (width > 48em) and (prefers-reduced-motion: reduce) {
@@ -511,7 +507,17 @@
 
   .slot {
     width: var(--control-height-lg);
+    padding-inline: var(--space-1);
     opacity: 1;
+  }
+
+  /* The icon is against its own name, or it would be as near to the next one */
+  .slot > * {
+    justify-content: flex-start;
+  }
+
+  .header[data-end] .slot > * {
+    justify-content: flex-end;
   }
 
   /* A finger has the header's menu for this */

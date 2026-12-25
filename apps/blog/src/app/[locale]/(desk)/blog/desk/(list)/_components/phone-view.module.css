@@ -11,10 +11,15 @@
   margin: 0;
 }
 
+/* The name of the column is whole: where the two do not fit, what it is turned with takes the next line */
 .sort {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: var(--space-2);
   width: 100%;
+}
+
+.sort > :first-child {
+  flex: 1 1 calc(var(--space-9) * 2);
 }
