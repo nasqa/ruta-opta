@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import { routing } from '@/i18n/routing';
+import { contentLocale } from '@/i18n/routing';
 import { type Actor, can } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
 import { auditEvents, authors, mediaAssets, postRevisions, posts, termTranslations } from '@/shared/db/schema';
@@ -10,8 +10,6 @@ import { isEditorial } from './drafts';
 import type { DeskList, PostStatus, TrashList } from './dto';
 import { differs } from './revision-columns';
 
-const locale = 'es';
-
 const mine = (actor: Actor) =>
   actor.authorId
     ? sql`(${posts.createdById} = ${actor.userId} or ${posts.draftTaxonomy}->'authorIds' @> ${JSON.stringify([actor.authorId])}::jsonb)`
@@ -20,7 +18,7 @@ const mine = (actor: Actor) =>
 const thumbnailOf = (postId: string, mediaId: string | null, variants: readonly MediaVariant[]) => {
   const smallest = smallestVariant(variants);
 
-  return mediaId && smallest ? paths.deskMedia(routing.defaultLocale, postId, previewFile(mediaId, smallest)) : null;
+  return mediaId && smallest ? paths.deskMedia(postId, previewFile(mediaId, smallest)) : null;
 };
 
 // The words of a stored body, counted where it is stored: the list never downloads a text to say how long it is. The same count as the editor's (text-count.ts) and the
@@ -78,7 +76,7 @@ export const selectDesk = async (actor: Actor, limit = deskLimit): Promise<DeskL
   const down = idsOf('unpublished');
   const [names, labels, sent, taken] = await Promise.all([
     authorIds.length === 0 ? [] : db().select({ id: authors.id, name: authors.displayName }).from(authors).where(inArray(authors.id, authorIds)),
-    labelIds.length === 0 ? [] : db().select({ id: termTranslations.termId, name: termTranslations.name }).from(termTranslations).where(and(inArray(termTranslations.termId, labelIds), eq(termTranslations.locale, locale))),
+    labelIds.length === 0 ? [] : db().select({ id: termTranslations.termId, name: termTranslations.name }).from(termTranslations).where(and(inArray(termTranslations.termId, labelIds), eq(termTranslations.locale, contentLocale))),
     // The newest version each writer sent to the editors, and whether they gave it back with a note
     rows.length === 0
       ? []

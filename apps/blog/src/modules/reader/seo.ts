@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { Locale } from 'next-intl';
+import { contentLocale } from '@/i18n/routing';
 import { paths } from '@/shared/paths';
 import type { Crumb } from './breadcrumb';
 import type { AuthorProfile, Cover, PostDetail } from './dto';
@@ -8,14 +9,14 @@ import type { AuthorProfile, Cover, PostDetail } from './dto';
 // so they cannot disagree (Google asks that every author shown is marked up). `absolute` turns a path of paths.ts into a full address
 type Absolute = (path: string) => string;
 
-const ogLocales: Record<Locale, string> = { es: 'es_CO' };
+const ogLocales: Record<Locale, string> = { es: 'es_CO', en: 'en_US' };
 
-// The page's own address twice: canonical, and its single hreflang (a page exists only in the locales that have its namespace, and a post is
-// in one locale until it has a translation, so there is no x-default and no alternate to point at). Every page also announces the feed
+// The page's own address twice: canonical, and its single hreflang (a post is in one locale until it has a translation, and a list in another language
+// is left out of the search engines, so there is no x-default and no alternate to point at). Every page in the language of the posts also announces their
+// feed; no other language has one
 export const pageAlternates = (locale: Locale, path: string, siteName: string): NonNullable<Metadata['alternates']> => ({
   canonical: path,
-  languages: { [locale]: path },
-  types: { 'application/rss+xml': [{ url: paths.feed(locale), title: siteName }] },
+  ...(locale === contentLocale && { languages: { [locale]: path }, types: { 'application/rss+xml': [{ url: paths.feed(locale), title: siteName }] } }),
 });
 
 type CardInput = { title: string; description: string; path: string; locale: Locale; siteName: string };
@@ -25,12 +26,13 @@ const card = ({ title, description, path, locale, siteName }: CardInput): Pick<M
   twitter: { card: 'summary', title, description },
 });
 
-// A listing page (the index, a topic, a territory, an author): `noindex` below the thin-page threshold, followed so the posts are still found
+// A listing page (the index, a topic, a territory, an author): `noindex` below the thin-page threshold, followed so the posts are still found. So is every
+// list in a language no post is written in: it shows the ones of the other list
 export const listingMetadata = ({ indexable = true, ...input }: CardInput & { indexable?: boolean }): Metadata => ({
   title: input.title,
   description: input.description || undefined,
   alternates: pageAlternates(input.locale, input.path, input.siteName),
-  ...(indexable ? {} : { robots: { index: false, follow: true } }),
+  ...(indexable && input.locale === contentLocale ? {} : { robots: { index: false, follow: true } }),
   ...card(input),
 });
 

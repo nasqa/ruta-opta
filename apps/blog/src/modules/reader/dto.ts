@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import type { Locale } from 'next-intl';
 
 // What the public pages get: plain data, never a database row. Dates are Date (the cache serializes them); every text is already the
 // published revision's, not the working draft's
@@ -6,8 +7,10 @@ export type Byline = { id: string; handle: string; displayName: string };
 
 export type PostFormat = 'story' | 'news' | 'opinion' | 'report' | 'guide';
 
+// `locale` is the language it is written in, which is where its page is. A list in another language shows it and says so
 export type PostSummary = {
   id: string;
+  locale: Locale;
   slug: string;
   title: string;
   summary: string;
@@ -16,7 +19,8 @@ export type PostSummary = {
   authors: Byline[];
 };
 
-export type TermLabel = { id: string; kind: 'topic' | 'territory'; name: string; slug: string };
+// `locale` is the language of the name: a page without a translation of it shows the one posts are filed under
+export type TermLabel = { id: string; kind: 'topic' | 'territory'; locale: Locale; name: string; slug: string };
 
 // A chip: the post's primary topic first, then its other topics, then its territories. `live` says the term's own page is indexable (enough
 // posts), and only a live term is linked: a chip never sends a reader to a page of one post
@@ -50,7 +54,7 @@ export type PostDetail = PostSummary & {
 export type AuthorProfile = { id: string; handle: string; displayName: string; bio: string };
 
 // A topic or a territory page. `indexable` is the thin-page rule: fewer than three published posts means noindex and no sitemap entry
-export type TermPage = { id: string; kind: 'topic' | 'territory'; name: string; slug: string; description: string; postCount: number; indexable: boolean };
+export type TermPage = { id: string; kind: 'topic' | 'territory'; locale: Locale; name: string; slug: string; description: string; postCount: number; indexable: boolean };
 
 // An item of a list: the cover is decoration there (alt is empty), because the title beside it already names the post
 export type PostListItem = PostSummary & { cover: Cover | null; minutes: number };

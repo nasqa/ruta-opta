@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import './support/next-resolution.mjs';
 
 const blog = join(import.meta.dirname, '../apps/blog');
-const { collectionPage, postMetadata, postStructuredData, profilePage } = await import(join(blog, 'src/modules/reader/seo.ts'));
+const { collectionPage, listingMetadata, postMetadata, postStructuredData, profilePage } = await import(join(blog, 'src/modules/reader/seo.ts'));
 
 const site = 'https://www.example.org';
 const absolute = (path) => new URL(path, site).href;
@@ -123,4 +123,12 @@ test('a listing is a CollectionPage of the blog; a territory\'s is about that pl
   const territory = collectionPage({ name: 'Chocó', description: '', url: `${site}/es/blog/territorio/choco`, locale: 'es', blog: blogNode, place: 'Chocó' });
   assert.deepEqual(territory.about, { '@type': 'AdministrativeArea', name: 'Chocó' });
   assert.equal(JSON.stringify(territory).includes('"description"'), false);
+});
+
+test('an English list, whose posts are the Spanish ones, is out of the index, is followed, and says it has no other version and no feed', () => {
+  const list = (locale, path) => listingMetadata({ title: 'Blog', description: 'x', path, locale, siteName: 'Blog', indexable: true });
+  assert.deepEqual(list('en', '/en/blog').robots, { index: false, follow: true });
+  assert.deepEqual(list('en', '/en/blog').alternates, { canonical: '/en/blog' });
+  assert.equal(list('es', '/es/blog').robots, undefined);
+  assert.deepEqual(list('es', '/es/blog').alternates.languages, { es: '/es/blog' });
 });

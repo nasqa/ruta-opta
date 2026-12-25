@@ -7,7 +7,6 @@ import { can } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
 import { env } from '@/shared/env';
 import { paths } from '@/shared/paths';
-import { routing } from '@/i18n/routing';
 import { createStandInArtDirector } from './art-director-stand-in';
 import type { PanelError, PanelNotice, PanelState } from './panel-state';
 import { createElevenLabsProvider } from './provider-elevenlabs';
@@ -88,7 +87,7 @@ export const panelFor = async (actor: Actor, postId: string, outcome: { error?: 
       reviewed: candidate.reviewed,
       alt: candidate.alt,
       error: candidate.error,
-      previewUrl: candidate.hasImage ? paths.illustrationPreview(routing.defaultLocale, postId, candidate.id) : null,
+      previewUrl: candidate.hasImage ? paths.illustrationPreview(postId, candidate.id) : null,
     })),
     usage,
     canReview: can(actor, 'post:publish'),

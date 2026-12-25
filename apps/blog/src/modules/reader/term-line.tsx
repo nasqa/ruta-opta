@@ -17,7 +17,7 @@ export const TermLine = ({ format, terms, inTrail }: { format: string; terms: Po
       {groups.map(({ kind, items }) => (
         <ul key={kind} role="list" aria-label={t(`${kind}Plural`)} className={styles.group} data-trail-twin={items.every((term) => term.id === inTrail) ? '' : undefined}>
           {items.map((term) => (
-            <li key={term.id} className={styles.part} data-trail-twin={term.id === inTrail ? '' : undefined}>
+            <li key={term.id} lang={term.locale === locale ? undefined : term.locale} className={styles.part} data-trail-twin={term.id === inTrail ? '' : undefined}>
               {term.live ? <a href={kind === 'topic' ? paths.topic(locale, term.slug) : paths.territory(locale, term.slug)}>{term.name}</a> : term.name}
             </li>
           ))}

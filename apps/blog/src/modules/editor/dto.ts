@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import type { Locale } from 'next-intl';
 import type { Format } from './constants';
 import type { Missing } from './readiness';
 import type { DraftTaxonomy } from './taxonomy';
@@ -106,6 +107,6 @@ export type PostVersion = {
   body: JSONContent;
   cover: { mediaId: string; alt: string } | null;
   authors: { id: string; handle: string; displayName: string }[];
-  terms: { id: string; kind: 'topic' | 'territory'; name: string; slug: string; primary: boolean }[];
+  terms: { id: string; kind: 'topic' | 'territory'; locale: Locale; name: string; slug: string; primary: boolean }[];
   publishedAt: string | null;
 };

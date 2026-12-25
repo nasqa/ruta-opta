@@ -1,5 +1,6 @@
 import type { Locale } from 'next-intl';
 import { getPathname } from '@/i18n/navigation';
+import { contentLocale } from '@/i18n/routing';
 
 // The one place that builds a blog URL: pages, links, sitemap, feed and metadata all come through here, so a change of shape (for example the
 // author page moving from /@handle to /autor/handle) is one edit. Never prepend a locale or join a path by hand elsewhere
@@ -41,13 +42,14 @@ export const paths = {
   deskPreview: (locale: Locale, id: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]/preview', params: { id } } }),
   // The landing's home and privacy policy, at the same host once the blog is mounted under it
   landingHome: (locale: Locale) => `/${locale}`,
-  privacy: (locale: Locale) => `/${locale}/privacidad`,
+  privacy: (locale: Locale) => ({ es: '/es/privacidad', en: '/en/privacy' })[locale],
+  // Two private pictures: files, not pages, so each has one address whatever the language of the page that shows it.
   // The private preview of an illustration candidate: a route handler under the post's desk folder. It ends in .webp so the proxy leaves it alone (no
   // Spanish name to map), and its path is the folder's own, under /es/blog/, which the landing rewrites to this app
-  illustrationPreview: (locale: Locale, postId: string, generationId: string) => `${index(locale)}/desk/${postId}/illustrations/preview/${generationId}.webp`,
+  illustrationPreview: (postId: string, generationId: string) => `${index(contentLocale)}/desk/${postId}/illustrations/preview/${generationId}.webp`,
   // The private view of an upload while its post is not published: a route handler under the post's desk folder, named for the variant
   // (previewFile in media-variants.ts). It ends in .webp or .jpg for the same reason
-  deskMedia: (locale: Locale, postId: string, file: string) => `${index(locale)}/desk/${postId}/media/${file}`,
+  deskMedia: (postId: string, file: string) => `${index(contentLocale)}/desk/${postId}/media/${file}`,
   // Route handlers, not pages: they are not in routing.pathnames and have no localized name
   feed: (locale: Locale) => `${index(locale)}/feed.xml`,
   sitemap: (locale: Locale) => `${index(locale)}/sitemap.xml`,

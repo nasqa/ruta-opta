@@ -6,6 +6,7 @@ import { Skeleton } from '@mantine/core';
 import { z } from 'zod';
 import { listDesk, listTrash } from '@/modules/editor/server';
 import { getSupportCounts } from '@/modules/reactions/server';
+import { contentLocale } from '@/i18n/routing';
 import { paths } from '@/shared/paths';
 import { AskByline, deskActor } from '../_components/desk-access';
 import { PostTable } from './_components/post-table';
@@ -39,7 +40,7 @@ const DeskContent = async ({ searchParams }: { searchParams: PageProps<'/[locale
         addressed={saysView(query)}
         initialSpot={spotOf(query)}
         trash={trash}
-        links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder'), live: paths.post(locale, 'slug-placeholder') }}
+        links={{ write: paths.deskNew(locale), post: paths.deskPost(locale, 'id-placeholder'), live: paths.post(contentLocale, 'slug-placeholder') }}
         justTrashed={undo.success && trash.items.some((item) => item.id === undo.data) ? undo.data : null}
       />
     </NextIntlClientProvider>
