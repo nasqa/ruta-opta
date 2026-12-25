@@ -10,9 +10,19 @@
   background: var(--color-surface-canvas);
 }
 
+/* A page that ends in a band ends in its colour: the band can stop a fraction of a pixel short of this box, and the canvas would show as a line under it */
+.content:has([data-band]) {
+  background: linear-gradient(to top, var(--color-accent-el) var(--space-1), var(--color-surface-canvas) var(--space-1));
+}
+
 /* What an anchor or the focus brings to the top stops under the header and some air, whether the header is in sight or not (WCAG 2.4.11) */
 :global(html):has(.content) {
   scroll-padding-block-start: calc(var(--space-7) + var(--space-5));
+}
+
+/* A hair of the footer goes under the opaque content: where a screen's scale puts their edge inside a pixel, the page behind would show as a line */
+.footer {
+  margin-block-start: calc(-1 * var(--border-width-hairline));
 }
 
 /* Sticky, not fixed: it waits at the bottom of the viewport under the content and is uncovered in the last footer-height of
@@ -49,11 +59,14 @@
   mask-image: linear-gradient(to bottom, transparent, var(--color-surface-canvas) 45%);
 }
 
-/* The art is painted on cream paper and its sky fades into the page: in light that is the page itself, in dark it would be a pale
-   band between the dark page and the dark footer. Until there is a dark version of the art, dark has none, and the band is a
-   surface of its own there */
-:global(html[data-theme='dark']) .horizon {
+/* The day art is painted on cream paper, a pale band on a dark page; the night one has no sky, so whatever is behind it is the sky */
+.night,
+:global(html[data-theme='dark']) .day {
   display: none;
+}
+
+:global(html[data-theme='dark']) .night {
+  display: block;
 }
 
 /* The end of a post is a surface of its own as wide as the page ([data-band], in the colour of the cards): the sky fades into it, and no strip of the page

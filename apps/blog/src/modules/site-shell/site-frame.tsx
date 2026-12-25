@@ -2,6 +2,7 @@ import { getImageProps } from 'next/image';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import horizon from './assets/footer-horizon.webp';
+import horizonDark from './assets/footer-horizon-dark.webp';
 import logo from './assets/opta-horizontal-light.svg';
 import { currentYear } from './year';
 import styles from './site-frame.module.css';
@@ -10,11 +11,13 @@ import styles from './site-frame.module.css';
 // both apps share one copy needs Santiago's approval (AGENTS.md); until then a change to the landing's footer is made here too.
 // Differences from the landing's: no language switch or mobile menu (one locale, a one-line header), no floating WhatsApp button, no
 // analytics attributes (the blog measures nothing), no hairlines (a tone in dark, space over the rights), the dark tokens on the band and
-// not on the whole footer (the sky fades into the end of a post), and the links to the landing are literal paths because the two apps do not share routing
+// not on the whole footer (the sky fades into the end of a post), a night drawing of the horizon (the landing is light only), and the links to the landing are literal paths because the two apps do not share routing
 
 // The same mark as the header's, with the wordmark in the paper colour for the dark band. Below the fold on every page, so lazy
 const { props: logoProps } = getImageProps({ src: logo, alt: '', width: 176, loading: 'lazy' });
+// One drawing per scheme: the CSS hides the other, and a hidden lazy image is never fetched. The dark one is the same art at night, its sky cut out
 const { props: horizonProps } = getImageProps({ src: horizon, alt: '', sizes: '100vw', loading: 'lazy' });
+const { props: horizonDarkProps } = getImageProps({ src: horizonDark, alt: '', sizes: '100vw', loading: 'lazy' });
 
 // The landing's home sections, in page order. /{locale}#{section} is the landing's address, not this app's: no next-intl Link here, which
 // would build a blog URL. Plain anchors also never prefetch from a footer that is always in the viewport
@@ -28,7 +31,8 @@ const SiteFooter = async () => {
     // The band re-resolves the theme's tokens to dark; the horizon above it keeps the page's, so its sky fades into what ends the page
     <footer className={styles.footer}>
       <div className={styles.horizon}>
-        <img {...horizonProps} alt="" decoding="async" className={styles.horizonArt} />
+        <img {...horizonProps} alt="" decoding="async" className={`${styles.horizonArt} ${styles.day}`} />
+        <img {...horizonDarkProps} alt="" decoding="async" className={`${styles.horizonArt} ${styles.night}`} />
       </div>
       <div data-theme="dark" className={styles.band}>
         <div className={styles.columns}>

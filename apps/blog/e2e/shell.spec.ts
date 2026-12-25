@@ -42,10 +42,21 @@ test('every reader page has the way in at the end of the header, and it opens th
   await expect(page.getByRole('textbox', { name: es.SignIn.fields.email.label })).toBeVisible();
 });
 
-test('the paper horizon is shown in light and hidden in dark, where it would be a pale band', async ({ page }, testInfo) => {
+test('the horizon closes the page in both schemes, each with its own drawing and never fetching the other', async ({ page }, testInfo) => {
+  const files: string[] = [];
+  page.on('request', (request) => /footer-horizon/.test(request.url()) && files.push(request.url()));
   await page.goto('/es/blog');
-  const horizon = page.locator('footer img').first();
-  await (testInfo.project.name.endsWith('dark') ? expect(page.locator('footer > div').first()).toBeHidden() : expect(horizon).toBeVisible());
+  const dark = testInfo.project.name.endsWith('dark');
+  const [day, night] = [page.locator('footer img[src*="footer-horizon."]'), page.locator('footer img[src*="footer-horizon-dark."]')];
+  const [drawn, other] = dark ? [night, day] : [day, night];
+  await page.getByRole('contentinfo').getByRole('link').last().scrollIntoViewIfNeeded();
+  await expect(drawn).toBeVisible();
+  await expect(other).toBeHidden();
+  await expect.poll(() => drawn.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  // The footer starts under the content, so no line of the page shows between them at a fractional scale
+  expect(await page.locator('footer').evaluate((footer) => (footer.previousElementSibling?.getBoundingClientRect().bottom ?? 0) - footer.getBoundingClientRect().top)).toBeGreaterThan(0.5);
+  expect(files.length).toBeGreaterThan(0);
+  expect(files.filter((file) => file.includes('footer-horizon-dark') !== dark)).toEqual([]);
 });
 
 test('the header logo swaps to the paper wordmark in dark, and a dark page never fetches the other', async ({ page }, testInfo) => {
