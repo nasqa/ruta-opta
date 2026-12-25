@@ -1,6 +1,6 @@
 import 'server-only';
 import type { JSONContent } from '@tiptap/core';
-import { type SQL, and, asc, count, desc, eq, exists, inArray, isNull, max, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, isNull, max, ne, sql } from 'drizzle-orm';
 import { cacheLife, cacheTag } from 'next/cache';
 import { tags } from '@/shared/cache-tags';
 import { db } from '@/shared/db/client';
@@ -9,12 +9,15 @@ import { env } from '@/shared/env';
 import { publicKeyOf } from '@/shared/media-variants';
 import { parseRichText } from '@/shared/rich-text/validate';
 import { coverPicture, toCover } from './cover';
-import type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermPage } from './dto';
+import { readingMinutes } from './reading-time';
+import { relatedOrder } from './related-order';
+import type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostListItem, PostPage, PostSummary, PostTerm, SitemapEntry, TermPage } from './dto';
 
-export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
+export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostListItem, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
 // The renderer imports Tiptap's static renderer and the extension list: it stays behind this entry point so index.ts, which client code may
 // import, never reaches it
 export { PostBody } from './post-body';
+export { readingMinutes } from './reading-time';
 
 export const pageSize = 12;
 // A topic or territory page with fewer posts than this is noindex, out of the sitemap, and no chip links to it
@@ -89,6 +92,23 @@ const withBylines = async (rows: SummaryRow[]) => {
   return { summaries, authorIds: [...new Set(summaries.flatMap((post) => post.authors.map((author) => author.id)))] };
 };
 
+// What a list shows of each post besides its summary, the cover and the minutes of reading, in one query however many there are. Under the same cache as the list, so under its tags: publishing, unpublishing and
+// withdrawing a photo invalidate them all (shared/cache-tags.ts, publishTags), and a withdrawn one is a tombstone this query does not read
+const withDetails = async (summaries: PostSummary[]): Promise<PostListItem[]> => {
+  const rows =
+    summaries.length === 0
+      ? []
+      : await db()
+          .select({ postId: posts.id, body: postRevisions.body, variants: mediaAssets.variants })
+          .from(posts)
+          .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
+          .leftJoin(mediaAssets, and(eq(mediaAssets.id, postRevisions.coverMediaId), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
+          .where(inArray(posts.id, summaries.map((post) => post.id)));
+  const details = new Map(rows.map(({ postId, body, variants }) => [postId, { cover: variants && coverPicture(null, { variants }, mediaUrl), minutes: readingMinutes(body) }]));
+
+  return summaries.map((post) => ({ ...post, cover: null, minutes: 1, ...details.get(post.id) }));
+};
+
 // The newest first, by last publish; the index posts_published_idx serves exactly this order
 export const listPublishedPosts = async (locale: string, page: number): Promise<PostPage> => {
   'use cache';
@@ -108,29 +128,26 @@ export const listPublishedPosts = async (locale: string, page: number): Promise<
   const { summaries, authorIds } = await withBylines(rows);
   cacheTag(...authorIds.map(tags.author));
 
-  return { posts: summaries, page, pageCount: pageCountOf(total) };
+  return { posts: await withDetails(summaries), page, pageCount: pageCountOf(total) };
 };
 
-// Up to three other posts for the end of a post: the newest of its primary topic first, then the newest of the blog, so a post on a young topic
-// still links on to something. Any publish or unpublish can change either, and every one invalidates tags.list
-export const listRelatedPosts = async (locale: string, postId: string, primaryTopicId: string | null): Promise<PostSummary[]> => {
+// Up to three other posts for the end of a post, the closest first (related-order.ts). Any publish or unpublish can change them, and every one
+// invalidates tags.list
+export const listRelatedPosts = async (locale: string, postId: string): Promise<PostListItem[]> => {
   'use cache';
   cacheLife('days');
   cacheTag(tags.list);
-  const newest = (where: SQL | undefined, limit: number) =>
-    db()
-      .select(summaryColumns)
-      .from(posts)
-      .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
-      .where(and(published(locale), ne(posts.id, postId), where))
-      .orderBy(desc(posts.lastPublishedAt), desc(posts.id))
-      .limit(limit);
-  const sameTopic = primaryTopicId ? await newest(eq(posts.primaryTopicId, primaryTopicId), relatedSize) : [];
-  const others = sameTopic.length < relatedSize ? await newest(sameTopic.length > 0 ? notInArray(posts.id, sameTopic.map((row) => row.id)) : undefined, relatedSize - sameTopic.length) : [];
-  const { summaries, authorIds } = await withBylines([...sameTopic, ...others]);
+  const rows = await db()
+    .select(summaryColumns)
+    .from(posts)
+    .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
+    .where(and(published(locale), ne(posts.id, postId)))
+    .orderBy(...relatedOrder(postId))
+    .limit(relatedSize);
+  const { summaries, authorIds } = await withBylines(rows);
   cacheTag(...authorIds.map(tags.author));
 
-  return summaries;
+  return withDetails(summaries);
 };
 
 // The chips of a post: primary topic, the other topics, then territories. A term is `live` when its own page has enough posts to be indexed
@@ -252,6 +269,7 @@ export const getPostBySlug = async (locale: string, slug: string): Promise<PostD
 
   return {
     ...summaries[0],
+    minutes: readingMinutes(row.body),
     updatedAt: row.updatedAt ?? row.publishedAt ?? new Date(0),
     terms: postTermChips,
     body: resolved?.doc ?? null,
@@ -297,7 +315,7 @@ export const listAuthorPosts = async (locale: string, authorId: string, page: nu
   const { summaries, authorIds } = await withBylines(rows);
   cacheTag(...authorIds.map(tags.author));
 
-  return { posts: summaries, page, pageCount: pageCountOf(total) };
+  return { posts: await withDetails(summaries), page, pageCount: pageCountOf(total) };
 };
 
 // A topic or a territory by its slug in the locale. Only an active term is a page: a merged one answers through findCurrentSlug and a retired
@@ -343,7 +361,7 @@ export const listTermPosts = async (locale: string, termId: string, page: number
   const { summaries, authorIds } = await withBylines(rows);
   cacheTag(...authorIds.map(tags.author));
 
-  return { posts: summaries, page, pageCount: pageCountOf(total) };
+  return { posts: await withDetails(summaries), page, pageCount: pageCountOf(total) };
 };
 
 type SlugEntity = 'post' | 'topic' | 'territory';

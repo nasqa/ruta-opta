@@ -70,7 +70,7 @@ export const TermView = async ({ kind, slug, locale, page }: { kind: Kind; slug:
       <Breadcrumb crumbs={crumbs} />
       <header className={styles.head}>
         <p className={`${styles.meta} t-overline`}>{t(kind)}</p>
-        <h1 className="t-display-lg">{term.name}</h1>
+        <h1 className="story-title">{term.name}</h1>
         {term.description && <p className="t-body-lg">{term.description}</p>}
       </header>
       <h2 className="t-heading-md">{t('postsHeading', { name: term.name })}</h2>

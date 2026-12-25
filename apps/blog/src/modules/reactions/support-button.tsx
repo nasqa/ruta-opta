@@ -11,7 +11,7 @@ type View = { known: boolean; signedIn: boolean; supported: boolean; count: numb
 
 // A heart: the outline says "not yet", the fill says "yours"; the state is also aria-pressed, so colour is never the only signal
 const Heart = () => (
-  <svg viewBox="0 0 24 24" className={styles.icon} aria-hidden="true" focusable="false">
+  <svg viewBox="0 0 24 24" width="20" height="20" className={styles.icon} aria-hidden="true" focusable="false">
     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
   </svg>
 );
@@ -19,12 +19,14 @@ const Heart = () => (
 // "Apoyo": one toggle with a count. The page around it is static and shared by everyone, so the count arrives with it (cached, public) and
 // the reader's own state is asked for after hydration, once the button is near the screen (or at once on a return from sign-in). A reader who
 // is not signed in is handed to `onSignInNeeded`, which opens the sheet; the sheet's `next` carries the marker that applies the reaction on return
-export const SupportButton = ({ postId, count, onSignInNeeded }: { postId: string; count: number; onSignInNeeded: () => void }) => {
+export const SupportButton = ({ postId, count, onSignInNeeded }: { postId: string; count: number; onSignInNeeded: () => Promise<void> }) => {
   const t = useTranslations('Reactions');
   const [view, setView] = useState<View>({ known: false, signedIn: false, supported: false, count });
   const [failure, setFailure] = useState<'tooFast' | 'failed' | null>(null);
   const [pending, setPending] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  // Said to a screen reader after a tap, never on arrival: the number in the button is there to be read
+  const [said, setSaid] = useState('');
+  const root = useRef<HTMLButtonElement>(null);
   const latest = useRef(view);
   const read = useRef<Promise<MySupport | null> | null>(null);
   const working = useRef(false);
@@ -47,6 +49,9 @@ export const SupportButton = ({ postId, count, onSignInNeeded }: { postId: strin
       },
     ));
 
+  // The way in did not arrive: said here, like any other thing that did not work
+  const askToSignIn = () => onSignInNeeded().catch(() => setFailure('failed'));
+
   // Shows the wanted state at once and settles it with the server's answer; a refusal puts everything back
   const apply = async (supported: boolean) => {
     const before = latest.current;
@@ -55,9 +60,10 @@ export const SupportButton = ({ postId, count, onSignInNeeded }: { postId: strin
     const result = await setSupport({ postId, supported }).catch((): SupportResult => ({ status: 'unavailable' }));
     if (result.status === 'ok') {
       show({ known: true, signedIn: true, supported: result.supported, count: result.count });
+      setSaid(t('count', { count: result.count }));
     } else if (result.status === 'unauthenticated') {
       show({ ...before, known: true, signedIn: false });
-      onSignInNeeded();
+      await askToSignIn();
     } else {
       show(before);
       setFailure(result.status === 'tooFast' ? 'tooFast' : 'failed');
@@ -79,8 +85,9 @@ export const SupportButton = ({ postId, count, onSignInNeeded }: { postId: strin
 
   const press = () =>
     run(async () => {
+      setFailure(null);
       if (!latest.current.known) await load();
-      if (latest.current.known && !latest.current.signedIn) return onSignInNeeded();
+      if (latest.current.known && !latest.current.signedIn) return askToSignIn();
       await apply(!latest.current.supported);
     });
 
@@ -111,19 +118,25 @@ export const SupportButton = ({ postId, count, onSignInNeeded }: { postId: strin
   useEffect(() => start(), []);
 
   return (
-    <div ref={root} id={supportAnchor} className={styles.root}>
-      <button type="button" className={`${styles.button} t-label`} aria-pressed={view.supported} aria-disabled={pending} onClick={() => void press()}>
+    <>
+      <button ref={root} id={supportAnchor} type="button" className={`${styles.button} quiet-action t-label`} aria-pressed={view.supported} aria-disabled={pending} onClick={() => void press()}>
         <Heart />
         {t('label')}
+        {/* None yet is not a number to show: it only says that nobody has */}
+        {view.count > 0 && (
+          <span className={styles.count} data-count="">
+            {t('number', { count: view.count })}
+          </span>
+        )}
       </button>
-      <p role="status" className={`${styles.count} t-body-md`}>
-        {t('count', { count: view.count })}
-      </p>
+      <span role="status" className="quiet-action-said">
+        {said}
+      </span>
       {failure && (
-        <p role="alert" className={`${styles.alert} t-body-md`}>
+        <p role="alert" className={`${styles.alert} t-body-sm`}>
           {t(`errors.${failure}`)}
         </p>
       )}
-    </div>
+    </>
   );
 };

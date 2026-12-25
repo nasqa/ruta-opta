@@ -14,6 +14,10 @@
   gap: var(--space-3);
 }
 
+.news:focus {
+  outline: none;
+}
+
 .alert {
   padding: var(--space-3) var(--space-4);
   border: var(--border-width-hairline) solid var(--alert-danger-border);
@@ -83,5 +87,13 @@
 @media (max-width: 48em) {
   .sides {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One button to a line for a thumb, the first of them at the end of the reading */
+@media (max-width: 48em) {
+  .row > button,
+  .row > a {
+    flex: 1 1 100%;
   }
 }

@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, count, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '@/shared/db/client';
 import { actionLimits, posts, reactions } from '@/shared/db/schema';
 import { burst } from './burst';
@@ -25,6 +25,10 @@ export const countSupport = async (postId: string) => {
 
   return row?.total ?? 0;
 };
+
+// The desk's list, in one query
+export const countSupportOf = async (postIds: string[]) =>
+  postIds.length === 0 ? [] : db().select({ postId: reactions.postId, total: count() }).from(reactions).where(and(inArray(reactions.postId, postIds), eq(reactions.kind, kind))).groupBy(reactions.postId);
 
 export const hasSupport = async (postId: string, userId: string) => {
   const [row] = await db()

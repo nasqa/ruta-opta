@@ -1,0 +1,47 @@
+.state {
+  display: inline-flex;
+  max-width: 100%;
+  /* No room under it for the tails of letters it does not have */
+  vertical-align: middle;
+}
+
+/* One anatomy for every state: an icon, a word, a soft surface, the same height. A pill, which no control of the desk is. Calm by default, as most of a list is published and that asks nothing of anybody */
+.badge {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--badge-neutral-bg);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.badge svg {
+  flex: none;
+}
+
+/* Out: the ink of the text, and the one green of the list in its icon */
+.badge[data-status='published'] {
+  color: var(--badge-neutral-fg);
+}
+
+.badge[data-status='published'] svg {
+  color: var(--color-success-solid);
+}
+
+/* The two that wait for somebody are the only ones with a colour under them */
+.badge[data-status='in_review'],
+.badge[data-status='changed'] {
+  background: var(--color-warning-el);
+  color: var(--color-warning-text);
+}
+
+/* Where every line counts (a phone's list shows five posts at once, and the writing screen's bar is one row), the surface is as tall as the words */
+@media (max-width: 48em) {
+  .badge {
+    padding-block: 0;
+  }
+}

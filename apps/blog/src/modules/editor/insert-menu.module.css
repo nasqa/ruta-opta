@@ -1,15 +1,13 @@
-.plus {
-  z-index: var(--mantine-z-index-app);
-}
-
 .menu {
   z-index: var(--mantine-z-index-popover);
 }
 
 .list {
+  position: relative;
   display: grid;
-  gap: var(--space-1);
-  min-width: calc(var(--space-9) * 2);
+  width: calc(var(--space-9) * 3.5);
+  max-height: calc(var(--space-9) * 3.5);
+  overflow-y: auto;
   padding: var(--space-1);
   border: var(--border-width-hairline) solid var(--color-border-subtle);
   border-radius: var(--shape-item);
@@ -18,19 +16,37 @@
 }
 
 .item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--shape-item);
   color: var(--color-text-primary);
   cursor: pointer;
 }
 
+.item > svg {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+.words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.hint {
+  color: var(--color-text-secondary);
+}
+
 .item[aria-selected='true'] {
   background: var(--color-surface-element-hover);
 }
 
-/* A small screen has the docked toolbar, and no margin for the "+" */
 @media (max-width: 48em) {
-  .plus {
-    display: none;
+  .list {
+    width: calc(var(--space-9) * 3);
+    max-height: calc(var(--space-9) * 2.5);
   }
 }

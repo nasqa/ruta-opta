@@ -15,3 +15,6 @@ export type MemberSummary = { id: string; role: Role; handle: string | null; dis
 export type InviteLookup =
   | { status: 'unavailable' }
   | { status: 'open'; role: Role; account: { email: string; handle: string | null; suggestedName: string } | null };
+
+// Who the header of a reader's page is talking to
+export type Viewer = 'none' | 'reader' | 'writer';

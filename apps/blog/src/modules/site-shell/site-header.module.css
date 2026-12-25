@@ -1,24 +1,59 @@
-/* One line at every width: the brand at the start, the way in at the end. It stays at the top while the page scrolls, on the canvas, and lines
-   up with the pages' widest container */
+/* One line of 56 px at every width: the brand at the start, the way in at the end, on the canvas and lined up with the pages' widest container. It leaves
+   while the page is read downwards and is back as soon as it goes up a little (site-bar.tsx); without scripts it stays. Fixed, not sticky: a browser
+   scrolls the page to show a focused link of a sticky bar, and the reader loses the line. Its room is the frame's
+   (site-frame.module.css) */
 .header {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: var(--mantine-z-index-app);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-4) max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
+  min-height: calc(var(--space-7) + var(--space-2));
+  padding: 0 max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
   border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);
+  /* A part of its own in a change of page (blog/transitions.css), so a cover on its way passes under it */
+  view-transition-name: site-header;
 }
 
-/* The logo leads to the landing and the label to the blog's list: two links side by side, each with its own focus ring */
+/* Never while a keyboard is in it or its menu is open. A pointer leaves the focus on what it pressed, which is no reason to stay over the text, whether
+   the browser shows that focus or not (data-pointed, site-bar.tsx) */
+.header[data-away]:not(:has(:popover-open)):is([data-pointed], :not(:has(:focus-visible))) {
+  translate: 0 -100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .header {
+    transition: translate var(--motion-brand-duration) var(--motion-brand-easing);
+  }
+}
+
+/* The edge is there only while the page passes under the bar, and not on a page that does not scroll. A browser that cannot tie it to the scroll keeps it
+   always, and so do forced colours, which paint a transparent border */
+@supports (animation-timeline: scroll()) {
+  .header {
+    border-bottom-color: transparent;
+    animation: edge var(--motion-effect) linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 var(--space-4);
+  }
+}
+
+@keyframes edge {
+  to {
+    border-bottom-color: var(--color-border-subtle);
+  }
+}
+
+/* The logo leads to the landing and the label to the blog's list: two links side by side, each with its own focus ring. The space and the label's quieter type
+   tell them apart */
 .brand {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .home {
@@ -35,17 +70,26 @@
   outline-offset: var(--focus-offset);
 }
 
+/* 96 px wide. The mono lockup's ink is fixed (#2B2521): on the dark canvas it vanishes, so dark gets the lockup with the paper-coloured wordmark. A
+   background follows data-theme, which the reader may have chosen against the system, and the browser fetches only the file it draws. The file has some 5 px
+   of air around the drawing, which steps out of the line so the drawing starts where the page's text does */
 .logo {
   display: block;
-  flex: none;
-  height: auto;
+  margin-inline-start: calc(-1 * var(--space-1));
+  width: var(--space-9);
+  aspect-ratio: 698 / 258;
+  background: url('./assets/opta-horizontal-mono.svg') center / contain no-repeat;
 }
 
-.divider {
+:global(html[data-theme='dark']) .logo {
+  background-image: url('./assets/opta-horizontal-light.svg');
+}
+
+.end {
+  display: flex;
   flex: none;
-  width: var(--border-width-hairline);
-  height: var(--space-5);
-  background: var(--color-border-subtle);
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .product,
@@ -65,12 +109,23 @@
   text-decoration-line: underline;
 }
 
-/* A word on its own at the end of the line: its box is a small control's height (36 px), past the 24 px minimum target at any width */
+/* A word on its own at the end of the line: its box is a small control's height (36 px), past the 24 px minimum target at any width. The words it
+   may show lie in one cell, at its end, and keep the width of the longest */
 .account {
-  display: inline-flex;
+  display: inline-grid;
   flex: none;
   align-items: center;
+  justify-items: end;
   min-height: var(--control-height-sm);
+}
+
+.account > * {
+  grid-area: 1 / 1;
+}
+
+.account > [hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 @media (max-width: 30em) {
@@ -79,10 +134,10 @@
   }
 
   .brand {
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
   .logo {
-    width: var(--space-9);
+    margin-inline-start: 0;
   }
 }

@@ -13,7 +13,7 @@ import type { Db, MediaPort } from './media-port';
 // be what the form said), or the account that uploaded it is deleted while no published post shows it. In both, ONE transaction does everything
 // that matters: the posts that show it are locked first (the order every transaction here uses: posts, then assets), the media module tombstones the
 // asset and queues the deletion of every copy of its bytes, the drafts lose it, a share card drawn over it leaves with it, and the audit row is
-// written. Only then, after the commit, are the objects deleted and the CDN told; a failure there leaves the queued rows for the next run, never a
+// written. Only then, after the commit, are the cached pages dropped, the objects deleted and the CDN told; a failure there leaves the queued rows for the next run, never a
 // picture that is half withdrawn. The database is injected, like the illustrations' use cases, so the tests run the SQL
 export type WithdrawDeps = {
   db: Db;
@@ -82,21 +82,21 @@ export const withdrawImage = async (deps: WithdrawDeps, actor: Actor, input: { p
       // No name, no address, no text a person wrote: the picture's id, the posts' ids and a reason code
       await tx.insert(auditEvents).values({ actorUserId: actor.userId, action: 'media.withdraw', entityType: 'media', entityId: mediaId, data: { reason: input.reason, postIds: affected } });
 
-      return { queued, affected, published: rows.filter((row) => row.status === 'published' && row.inRevision).map((row) => row.id) };
+      const published = rows.filter((row) => row.status === 'published' && row.inRevision).map((row) => row.id);
+      const authorRows = published.length === 0 ? [] : await tx.select({ postId: postAuthors.postId, id: postAuthors.authorId }).from(postAuthors).where(inArray(postAuthors.postId, published));
+      const termRows = published.length === 0 ? [] : await tx.select({ postId: postTerms.postId, id: postTerms.termId }).from(postTerms).where(inArray(postTerms.postId, published));
+      const idsIn = (found: { postId: string; id: string }[], postId: string) => found.filter((row) => row.postId === postId).map((row) => row.id);
+
+      return { queued, republish: published.length > 0, stale: published.flatMap((postId) => publishTags(postId, idsIn(authorRows, postId), idsIn(termRows, postId))) };
     });
     if (!done) return { status: 'error', error: 'notFound' };
 
+    // The pages that drew the picture, and every list that shows its cover, are read again. First of all, and with nothing left to look up: the storage
+    // and the CDN may be slow or the function may stop, and the pages must have let the picture go by then
+    if (done.stale.length > 0) deps.invalidate([...new Set(done.stale)]);
     const { settled } = await media.process(done.queued);
-    // The pages that drew the picture, and every list that shows its post, are read again
-    for (const postId of done.published) {
-      const [authorRows, termRows] = await Promise.all([
-        db.select({ id: postAuthors.authorId }).from(postAuthors).where(eq(postAuthors.postId, postId)),
-        db.select({ id: postTerms.termId }).from(postTerms).where(eq(postTerms.postId, postId)),
-      ]);
-      deps.invalidate(publishTags(postId, authorRows.map((row) => row.id), termRows.map((row) => row.id)));
-    }
 
-    return { status: 'ok', republish: done.published.length > 0, ...(settled ? {} : { warning: 'cleanup' as const }) };
+    return { status: 'ok', republish: done.republish, ...(settled ? {} : { warning: 'cleanup' as const }) };
   } catch (error) {
     console.error(`editor: an image was not withdrawn (${error instanceof Error ? error.name : 'unknown'})`);
 

@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { type Browser, type BrowserContext, expect, type Locator, test as base, type Page, type TestInfo } from '@playwright/test';
@@ -33,6 +35,8 @@ export const people = [
   'departing', 'latecomer',
   // accounts.spec.ts: the first admin, who signs in once before the script raises them
   'founder',
+  // accounts.spec.ts: the ones who type, or press Enter, before the page has its scripts, and before the captcha has answered
+  'typist', 'hasty', 'waiting',
   // accounts.spec.ts: a reader and a contributor who come back to the header's "Entrar" once they are in
   'returner', 'columnist',
 ] as const;
@@ -96,8 +100,7 @@ export const codeOf = (mail: Mail) => mail.text.match(/\n(\d{6})\n/)?.[1] ?? '';
 // The sign-in form as a person uses it: the address, then the six digits that come to it
 export const requestCode = async (page: Page, to: string) => {
   const mark = outboxMark();
-  // On only once the page has its scripts and the captcha has answered: an address typed before that is cleared when React takes over the field
-  await expect(page.getByRole('button', { name: 'Enviarme un código' })).toBeEnabled({ timeout: 15_000 });
+  // Nothing to wait for: what is typed and pressed before the page has its scripts counts too
   await page.getByRole('textbox', { name: 'Tu correo' }).fill(to);
   await page.getByRole('textbox', { name: 'Tu correo' }).press('Enter');
   await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
@@ -112,7 +115,8 @@ export const signInOnThisPage = async (page: Page, to: string) => {
 export const signIn = async (page: Page, to: string, next?: string) => {
   await page.goto(next ? `/es/blog/entrar?next=${encodeURIComponent(next)}` : '/es/blog/entrar');
   await signInOnThisPage(page, to);
-  await page.waitForURL(`**${next ?? '/es/blog'}`);
+  // Without a next, the role decides: the account page for a reader, the desk for anyone who writes
+  await page.waitForURL(next ? `**${next}` : /\/es\/blog\/(cuenta|escritorio)$/);
 };
 
 export const withDb = async <T>(run: (client: pg.Client) => Promise<T>) => {
@@ -217,4 +221,53 @@ export const countingClicks = () => {
   let clicks = 0;
 
   return { click: async (target: Locator) => ((clicks += 1), await target.click()), count: () => clicks };
+};
+
+// The app behind a line that stops for a second in the middle of one page: right before `cut` arrives
+export const slowLine = async (path: string, cut: string) => {
+  const line = createServer((request, response) => {
+    void fetch(`${origin}${request.url}`, { headers: { accept: request.headers.accept ?? '*/*' } }).then(async (answer) => {
+      const body = Buffer.from(await answer.arrayBuffer());
+      const at = request.url === path ? body.indexOf(cut) : -1;
+      response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? '' });
+      if (at < 0) return response.end(body);
+      response.write(body.subarray(0, at));
+
+      return setTimeout(() => response.end(body.subarray(at)), 1000);
+    });
+  });
+  await new Promise<void>((ready) => line.listen(0, ready));
+
+  return { line, base: `http://localhost:${(line.address() as AddressInfo).port}` };
+};
+
+type Rect = { x: number; y: number; width: number; height: number };
+type LayoutShift = PerformanceEntry & { value: number; hadRecentInput: boolean; sources: { node: Node | null; previousRect: Rect; currentRect: Rect }[] };
+type Shift = { value: number; at: number; moved: string[] };
+
+// What moves without anyone asking (only Chromium says it): the total, and when, what, from where and to where, for the message of a test that fails
+export const watchShifts = async (page: Page) => {
+  await page.addInitScript(() => {
+    const shifts: Shift[] = [];
+    Object.assign(window, { shifts });
+    const box = ({ x, y, width, height }: Rect) => `[${[x, y, width, height].map(Math.round).join(' ')}]`;
+    const name = (node: Node | null) => (node instanceof Element ? `${node.localName}.${node.classList[0] ?? ''}` : (node?.nodeName ?? 'gone'));
+    const text = (node: Node | null) => (node?.textContent ?? '').trim().slice(0, 30);
+    new PerformanceObserver((list) =>
+      (list.getEntries() as LayoutShift[])
+        .filter(({ hadRecentInput }) => !hadRecentInput)
+        .forEach(({ value, startTime, sources }) =>
+          shifts.push({ value, at: Math.round(startTime), moved: sources.map(({ node, previousRect, currentRect }) => `${name(node)} "${text(node)}" ${box(previousRect)} > ${box(currentRect)}`) }),
+        ),
+    ).observe({ type: 'layout-shift', buffered: true });
+  });
+
+  return async () => {
+    const shifts = await page.evaluate(() => (window as unknown as { shifts: Shift[] }).shifts);
+
+    return {
+      total: shifts.reduce((sum, { value }) => sum + value, 0),
+      said: ['what moved, [x y width height]:', ...shifts.map(({ value, at, moved }) => `${value.toFixed(4)} at ${at} ms\n  ${moved.join('\n  ')}`)].join('\n'),
+    };
+  };
 };

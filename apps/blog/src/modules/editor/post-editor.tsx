@@ -1,34 +1,53 @@
 'use client';
 
-import { Button, Drawer, Modal, Textarea } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { Button, Textarea, VisuallyHidden } from '@mantine/core';
+import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconPalette, IconPhotoOff, IconSearch, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import type { JSONContent } from '@tiptap/core';
-import { EditorContent, useEditor } from '@tiptap/react';
+import type { EditorView } from '@tiptap/pm/view';
+import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
-import { plainBody } from './body-images';
+import { type Action, ActionsMenu } from './actions-menu';
+import { BlockHandle, type HandleKeys } from './block-handle';
+import { type TextBlock, clearFormatting, edgeNear, inText, itemAt, placeBlocks, toggleKind } from './blocks';
+import { plainBody, withLastLine } from './body-images';
 import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { DeskPost, EditorCover, EditorError, StepResult, TaxonomyOptions, TermOption, TrashResult, WithdrawResult } from './dto';
+import { EditorBar } from './editor-bar';
 import bar from './editor-bar.module.css';
 import { editorExtensions } from './editor-extensions';
-import { DockedToolbar, SelectionMenu } from './format-menu';
+import { CountLine } from './count-line';
+import { DeskToolbar } from './desk-toolbar';
+import { FindBar } from './find-bar';
 import { HistorySection } from './history-section';
 import { ImageWithdraw } from './image-withdraw';
 import { type InsertKeys, InsertMenu } from './insert-menu';
 import { LinkDialog } from './link-dialog';
+import { LinkMenu } from './link-menu';
+import { Notices } from './notices';
+import { ownKeys } from './own-keys';
+import { cleanPaste } from './paste';
 import { PhotoContext } from './photo-context';
 import { type UploadPhoto, createPhotoStore } from './photo-store';
 import styles from './post-editor.module.css';
+import { PhoneToolbar } from './phone-toolbar';
 import { type Details, PropertiesPanel } from './properties-panel';
-import panel from './properties-panel.module.css';
 import { type Blocker, PublishDialog } from './publish-dialog';
+import { announcePublished, forgetPublished, usePublished } from './published-news';
 import { missingFor } from './readiness';
+import { Sheet } from './sheet';
+import { smallIcon } from './sheet';
 import { SheetCover } from './sheet-cover';
+import { ShortcutsSheet } from './shortcuts-sheet';
+import { SidePanel } from './side-panel';
 import { deriveSummary } from './summary';
+import { TextFacts } from './text-facts';
 import { useAutosave } from './use-autosave';
+import { useBlockActions } from './use-block-actions';
+import { useCompact, useMedia } from './use-compact';
 import { linesOf } from './version-text';
 
 type Props = {
@@ -48,6 +67,7 @@ type Props = {
   links: { desk: string; trashed: string; self: string; preview: string; live: string; signIn: string };
 };
 
+type Panel = 'properties' | 'versions' | 'illustrations' | 'withdraw';
 type Fields = Details & { title: string; summary: string; cover?: { mediaId: string; alt: string } | null };
 type Draft = Parameters<typeof missingFor>[0] & { id: string; summary: string; format: Details['format']; cover?: Fields['cover'] };
 
@@ -98,18 +118,29 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [changed, setChanged] = useState(post.unpublishedChanges || post.changedSinceSubmit);
   const [started, setStarted] = useState(post.version !== null);
   const [derived, setDerived] = useState(() => deriveSummary(post.body));
-  const wide = useMediaQuery('(min-width: 62em)');
-  const [propertiesOpen, setPropertiesOpen] = useState(false);
-  const [open, setOpen] = useState<'link' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
+  const wide = useMedia('(min-width: 62em)');
+  // A phone: its own toolbar over the keyboard
+  const compact = useCompact();
+  const [panel, setPanel] = useState<Panel | null>(null);
+  // It fades out with what it had
+  const [lastPanel, setLastPanel] = useState<Panel>('properties');
+  const [open, setOpen] = useState<'link' | 'shortcuts' | 'submit' | 'publish' | 'unpublish' | 'trash' | null>(null);
+  const [finding, setFinding] = useState(false);
+  const published = usePublished(post.id);
   const [blockers, setBlockers] = useState<Blocker[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<EditorError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [droppedSeen, setDroppedSeen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<'cover' | 'body'>('body');
   const insertKeys = useRef<InsertKeys>(null);
+  const handleKeys = useRef<HandleKeys>(null);
+  const textArea = useRef<HTMLDivElement>(null);
+  // Heard and not seen: what a command did to the text
+  const [said, setSaid] = useState('');
   const titleInput = useRef<HTMLTextAreaElement>(null);
-  const [extensions] = useState(() => editorExtensions(t('body.placeholder')));
+  const [extensions] = useState(() => editorExtensions({ placeholder: t('body.placeholder'), emptyTask: t('emptyTask') }));
 
   const draftOf = (body: JSONContent): Draft => {
     const { labels: chosen, territoryIds, authorIds, ...rest } = fields.current;
@@ -123,22 +154,42 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     };
   };
 
-  const editor = useEditor({
+  const kind = (to: TextBlock) => () => editor && toggleKind(editor, to);
+  const pressKey = (view: EditorView, event: KeyboardEvent) => ownKeys({
+    text: kind('text'),
+    h2: kind('h2'),
+    h3: kind('h3'),
+    bullets: kind('bullets'),
+    numbers: kind('numbers'),
+    tasks: kind('tasks'),
+    quote: kind('quote'),
+    strike: () => editor && inText(editor).toggleStrike().run(),
+    link: () => setOpen('link'),
+    clear: () => editor && clearFormatting(editor),
+    indent: () => editor?.chain().sinkListItem(itemAt(editor.state)).run(),
+    outdent: () => editor?.chain().liftListItem(itemAt(editor.state)).run(),
+    moveUp: () => blocks.move('up'),
+    moveDown: () => blocks.move('down'),
+    duplicate: () => blocks.duplicate(),
+    block: () => handleKeys.current?.open(),
+    find: () => setFinding(true),
+    help: () => setOpen('shortcuts'),
+    toolbar: () => document.querySelector<HTMLElement>('[role="toolbar"] [data-tool][tabindex="0"]')?.focus(),
+  })(view, event);
+
+  const [opening] = useState(() => withLastLine(post.body));
+  const editor: Editor | null = useEditor({
     extensions,
-    content: post.body,
+    content: opening,
     editable: post.can.edit,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: { class: `${styles.prose} t-body-lg`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
-      handleKeyDown: (_view, event) => {
-        if (insertKeys.current?.onKeyDown(event)) return true;
-        if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return false;
-        event.preventDefault();
-        setOpen('link');
-
-        return true;
-      },
+      // The caret stays clear of the bars over the text and of the toolbar over the keyboard
+      scrollThreshold: { top: 120, right: 0, bottom: 72, left: 0 },
+      scrollMargin: { top: 136, right: 0, bottom: 88, left: 0 },
+      attributes: { id: 'post-body', class: `${styles.prose} t-body-lg`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
+      handleKeyDown: (view, event) => insertKeys.current?.onKeyDown(event) || pressKey(view, event),
       handlePaste: (_view, event) => {
         // A copied photo comes as a file; text copied with its pictures (a document, a web page) comes as HTML, and its words are what matters
         const files = imagesOf(event.clipboardData?.files);
@@ -155,18 +206,11 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
 
         return true;
       },
-      // A picture of another page cannot come with its text: it is left out, and the person is told, never in silence
       transformPastedHTML: (html) => {
-        let lost = 0;
-        const kept = html.replace(/<img\b[^>]*>/gi, (tag) => {
-          const own = /\sdata-media-id="[0-9a-f-]{36}"/i.test(tag) || photos.get(/\ssrc="(blob:[^"]*)"/i.exec(tag)?.[1] ?? '') !== undefined;
-          if (!own) lost += 1;
+        const pasted = cleanPaste(html, (image) => image.matches('[data-media-id]') || photos.get(image.getAttribute('src') ?? '') !== undefined);
+        if (pasted.lostPhotos > 0) setNotice(t('pastedPhotos', { count: pasted.lostPhotos }));
 
-          return own ? tag : '';
-        });
-        if (lost > 0) setNotice(t('pastedPhotos', { count: lost }));
-
-        return kept;
+        return pasted.html;
       },
     },
     onUpdate: ({ editor: current }) => {
@@ -175,6 +219,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       touch(body);
     },
   });
+
+  const blocks = useBlockActions({ editor, say: setSaid });
 
   function touch(body: JSONContent) {
     setChanged(true);
@@ -201,17 +247,14 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     edit(patch);
   };
 
-  function insertPhotos(files: File[], at?: number) {
-    if (!editor) return;
-    let to = at;
-    for (const file of files) {
-      const { name, done } = photos.add(file);
-      const picture = { type: 'image', attrs: { src: name } };
-      if (to === undefined) editor.chain().focus().insertContent(picture).run();
-      else editor.chain().focus().insertContentAt(to, picture).run();
-      to = undefined;
-      void done.then((image) => image && !editor.isDestroyed && touch(editor.getJSON()));
-    }
+  // Whole, one under the other, between two blocks: under the one the caret is in, or at the edge nearest to where they were let go
+  function insertPhotos(files: File[], letGoAt?: number) {
+    if (!editor || files.length === 0) return;
+    const added = files.map((file) => photos.add(file));
+    const pictures = added.map(({ name }) => ({ type: 'image', attrs: { src: name } }));
+    const edge = letGoAt === undefined ? undefined : edgeNear(editor.state.doc, letGoAt);
+    placeBlocks(editor, pictures, edge === undefined ? undefined : { from: edge, to: edge });
+    added.forEach(({ done }) => void done.then((image) => image && !editor.isDestroyed && touch(editor.getJSON())));
   }
   const setPendingCover = (name: string | null) => {
     awaited.current = name;
@@ -296,14 +339,14 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   };
   const fix = (item: Blocker) => {
     setOpen(null);
-    if (item === 'authors') setPropertiesOpen(true);
+    if (item === 'authors') openPanel('properties');
     // After the dialog has let go of the focus
     setTimeout(() => {
-      const empty = (selector: string) => [...document.querySelectorAll<HTMLInputElement>(selector)].find((input) => !input.value.trim());
       if (item === 'title') titleInput.current?.focus();
       if (item === 'body') editor?.commands.focus('end');
-      if (item === 'alt') empty('[data-photo-alt]')?.focus();
-      if (item === 'coverAlt') empty('[data-cover-alt]')?.focus();
+      // The badge of the first picture without one opens its field
+      if (item === 'alt') document.querySelector<HTMLElement>('[data-missing="photo"]')?.click();
+      if (item === 'coverAlt') document.querySelector<HTMLElement>('[data-missing="cover"]')?.click();
       if (item === 'authors') document.querySelector<HTMLElement>('[data-authors] input, [data-authors] button')?.focus();
     }, 250);
   };
@@ -323,83 +366,95 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
     else setProblem(result.error);
     setBusy(false);
   };
+  const leaveTo = (href: string) => void autosave.flush().then((saved) => saved && window.location.assign(href));
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
-    void autosave.flush().then((saved) => saved && window.location.assign(href));
+    leaveTo(href);
+  };
+
+  const openPanel = (next: Panel) => {
+    setLastPanel(next);
+    setPanel(next);
   };
 
   const live = status === 'published';
+  const SaveIcon = autosave.state === 'saved' ? IconCloudCheck : autosave.state === 'saving' || autosave.state === 'unsaved' ? IconCloudUp : IconCloudOff;
   const frozen = !post.can.edit || autosave.state === 'conflict' || autosave.state === 'trashed';
   const liveLink = live && slug ? links.live.replace('slug-placeholder', slug) : null;
   // The one thing to do next: nothing but reading it when what is live is what is here
   const primary = live && (!changed || !post.can.publish) ? 'view' : post.can.publish ? 'publish' : 'submit';
   const primaryLabel = { publish: live ? t('actions.republish') : t('actions.publish'), submit: status === 'in_review' ? t('actions.submitAgain') : t('actions.submit'), view: t('actions.viewLive') }[primary];
 
+  // The narrowest phones have room for one word: both are there and the stylesheet chooses, so it is right in the server's own page. The button's name is the whole one
+  const primaryWords = (
+    <>
+      <span className={bar.long}>{primaryLabel}</span>
+      <span className={bar.short} data-word={t(`actions.short.${primary}`)} />
+    </>
+  );
+
   const tools = useMemo(
-    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover }),
-    // setCover only touches refs and setters
+    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover, actions: blocks.onPhoto }),
+    // setCover and the actions only touch refs, setters and the editor
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [photos, post, cover?.mediaId, editor],
   );
 
   const bylines = details.authorIds.flatMap((id) => options.authors.find((author) => author.id === id)?.name ?? []);
   const shownProblem = problem ?? (autosave.state === 'failed' ? autosave.error : null);
-  const properties = (
-    <PropertiesPanel
-      details={details}
-      labels={labels}
-      options={options}
-      viewer={post.viewer}
-      summary={summary}
-      derivedSummary={derived}
-      disabled={frozen}
-      labelProblem={labelProblem}
-      onChange={changeDetails}
-      onLabels={(names) => void changeLabels(names)}
-      onSummary={(value) => {
-        setSummary(value);
-        edit({ summary: value });
-      }}
-    >
-      {started && (
-        <HistorySection postId={post.id} settle={async () => ((await autosave.flush()) ? autosave.version() : null)} onRestored={() => window.location.reload()} />
-      )}
-      {illustrations}
-      {post.can.withdrawImage && (
-        // The server rewrites the draft (the picture is out of it, the version moved): the screen starts over from what is saved
-        <ImageWithdraw images={post.withdrawable} postId={post.id} action={withdrawImageAction} settle={autosave.flush} onWithdrawn={() => window.location.reload()} />
-      )}
-      {started && (
-        <div className={panel.section}>
-          {!wide && (
-            <Button component="a" size="sm" href={links.preview} variant="default" onClick={(event: MouseEvent<HTMLAnchorElement>) => follow(event, links.preview)}>
-              {t('actions.preview')}
-            </Button>
-          )}
-          {status === 'in_review' && post.can.submit && (
-            <Button type="button" size="sm" variant="default" loading={busy} onClick={() => void move(withdrawPost)}>
-              {t('actions.withdraw')}
-            </Button>
-          )}
-          {live && post.can.publish && (
-            <Button type="button" size="sm" variant="default" onClick={() => setOpen('unpublish')}>
-              {t('actions.unpublish')}
-            </Button>
-          )}
-          {(live ? post.can.publish : post.can.trash) && (
-            <Button type="button" size="sm" variant="default" onClick={() => (live ? setOpen('trash') : void trash())}>
-              {t('actions.trash')}
-            </Button>
-          )}
-        </div>
-      )}
-    </PropertiesPanel>
-  );
+  const panels: Record<Panel, { title: string; content: () => ReactNode }> = {
+    properties: {
+      title: t('actions.properties'),
+      content: () => (
+        <PropertiesPanel
+          details={details}
+          labels={labels}
+          options={options}
+          viewer={post.viewer}
+          facts={editor && <TextFacts editor={editor} />}
+          summary={summary}
+          derivedSummary={derived}
+          disabled={frozen}
+          labelProblem={labelProblem}
+          onChange={changeDetails}
+          onLabels={(names) => void changeLabels(names)}
+          onSummary={(value) => {
+            setSummary(value);
+            edit({ summary: value });
+          }}
+        />
+      ),
+    },
+    versions: { title: t('history.title'), content: () => <HistorySection postId={post.id} settle={async () => ((await autosave.flush()) ? autosave.version() : null)} onRestored={() => window.location.reload()} /> },
+    illustrations: { title: t('actions.illustrations'), content: () => illustrations },
+    // The server rewrites the draft (the picture is out of it, the version moved): the screen starts over from what is saved
+    withdraw: { title: t('withdraw.title'), content: () => <ImageWithdraw images={post.withdrawable} postId={post.id} action={withdrawImageAction} settle={autosave.flush} onWithdrawn={() => window.location.reload()} /> },
+  };
+  const opens = (which: Panel, icon: Action['icon']): Action => ({ id: which, icon, label: panels[which].title, run: () => openPanel(which) });
+  const when = (condition: unknown, action: Action) => (condition ? [action] : []);
+  const more: Action[][] = [
+    [
+      ...when(!wide, opens('properties', IconAdjustmentsHorizontal)),
+      ...when(!wide && started, { id: 'preview', icon: IconEye, label: t('actions.preview'), run: () => leaveTo(links.preview) }),
+    ],
+    [
+      ...when(started, opens('versions', IconHistory)),
+      ...when(illustrations, opens('illustrations', IconPalette)),
+      ...when(post.can.withdrawImage && post.withdrawable.length > 0, opens('withdraw', IconPhotoOff)),
+      ...when(post.can.edit, { id: 'find', icon: IconSearch, label: t('find.title'), shortcut: 'find' as const, run: () => setFinding(true) }),
+      ...when(!compact && post.can.edit, { id: 'shortcuts', icon: IconKeyboard, label: t('shortcuts.title'), shortcut: 'help' as const, run: () => setOpen('shortcuts') }),
+    ],
+    [
+      ...when(started && status === 'in_review' && post.can.submit, { id: 'withdrawPost', icon: IconArrowBackUp, label: t('actions.withdraw'), off: busy, run: () => void move(withdrawPost) }),
+      ...when(started && live && post.can.publish, { id: 'unpublish', icon: IconWorldOff, label: t('actions.unpublish'), run: () => setOpen('unpublish') }),
+      ...when(started && (live ? post.can.publish : post.can.trash), { id: 'trash', icon: IconTrash, label: t('actions.trash'), danger: true, off: busy, run: () => (live ? setOpen('trash') : void trash()) }),
+    ],
+  ];
 
   return (
     <div
       className={styles.page}
-      data-properties={(wide && propertiesOpen) || undefined}
+      data-panel={(wide && panel !== null) || undefined}
       // A photo let go beside the sheet must not make the browser leave the page and open it
       onDragOver={(event) => isFileDrag(event) && event.preventDefault()}
       onDrop={(event) => {
@@ -408,36 +463,70 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         if (!frozen) insertPhotos(imagesOf(event.dataTransfer.files), editor?.state.doc.content.size);
       }}
     >
-      <header className={bar.bar}>
-        <a className={`${bar.back} t-label`} href={links.desk} onClick={(event) => follow(event, links.desk)}>
-          {t('actions.back')}
-        </a>
-        <span className={`${bar.status} t-body-sm`} data-status={status}>
-          {t(`status.${status}`)}
-        </span>
-        <span role="status" aria-live="polite" className={`${bar.save} t-body-sm`} data-testid="save-state" data-state={autosave.state} data-error={autosave.error ?? undefined}>
-          {started && t(`save.${autosave.state}`)}
-        </span>
-        <span className={bar.end}>
-          <Button type="button" variant="subtle" aria-expanded={propertiesOpen} onClick={() => setPropertiesOpen((before) => !before)}>
-            {t('actions.properties')}
-          </Button>
-          <Button component="a" href={links.preview} variant="subtle" className={styles.preview} data-disabled={!started || undefined} aria-disabled={!started || undefined} onClick={(event) => (started ? follow(event, links.preview) : event.preventDefault())}>
-            {t('actions.preview')}
-          </Button>
-          {primary === 'view' ? (
-            liveLink && (
-              <Button component="a" href={liveLink} data-testid="primary">
-                {primaryLabel}
+      <EditorBar
+        back={links.desk}
+        onBack={(event) => follow(event, links.desk)}
+        status={status}
+        changed={live && changed}
+        actions={
+          <>
+            {wide && (
+              <>
+                <Button type="button" variant="subtle" aria-expanded={panel === 'properties'} onClick={() => (panel === 'properties' ? setPanel(null) : openPanel('properties'))}>
+                  {t('actions.properties')}
+                </Button>
+                {started && (
+                  <Button component="a" href={links.preview} variant="subtle" onClick={(event) => follow(event, links.preview)}>
+                    {t('actions.preview')}
+                  </Button>
+                )}
+              </>
+            )}
+            <ActionsMenu name={t('actions.more')} groups={more} about={!wide && editor && <CountLine editor={editor} />} />
+            {primary === 'view' ? (
+              liveLink && (
+                <Button component="a" href={liveLink} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+                  {primaryWords}
+                </Button>
+              )
+            ) : (
+              <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+                {primaryWords}
               </Button>
-            )
-          ) : (
-            <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} data-testid="primary">
-              {primaryLabel}
-            </Button>
+            )}
+          </>
+        }
+        tools={
+          (!compact || finding) &&
+          post.can.edit &&
+          editor && (
+            <div className={styles.tools}>
+              {!compact && <DeskToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+              {finding && <FindBar editor={editor} onClose={() => setFinding(false)} say={setSaid} />}
+            </div>
+          )
+        }
+      >
+        <span role="status" aria-live="polite" className={`${bar.save} t-body-sm`} data-testid="save-state" data-state={autosave.state} data-error={autosave.error ?? undefined}>
+          {started && (
+            <>
+              <SaveIcon size={smallIcon} aria-hidden="true" />
+              {t.rich(`save.${autosave.state}`, { more: (words) => <span className={bar.more}>{words}</span> })}
+            </>
           )}
         </span>
-      </header>
+        {wide && editor && <CountLine editor={editor} className={bar.count} />}
+      </EditorBar>
+
+      <Notices
+        problem={shownProblem && open !== 'publish' ? t(`errors.${shownProblem}`) : null}
+        notice={notice ?? (autosave.droppedImages > 0 && !droppedSeen ? t('droppedPhotos', { count: autosave.droppedImages }) : null)}
+        onClose={() => {
+          setNotice(null);
+          setProblem(null);
+          setDroppedSeen(true);
+        }}
+      />
 
       <main className={styles.sheet}>
         {autosave.state === 'signedOut' && (
@@ -463,30 +552,19 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             </span>
           </div>
         )}
-        {shownProblem && open !== 'publish' && (
-          <p role="alert" className={`${styles.alert} t-body-md`}>
-            {t(`errors.${shownProblem}`)}
-          </p>
-        )}
         {post.note && status === 'draft' && (
           <aside className={`${styles.note} t-body-md`} aria-label={t('returned')}>
             <p className="t-title">{t('returned')}</p>
             <p>{post.note}</p>
           </aside>
         )}
-        {(notice || autosave.droppedImages > 0) && (
-          <p role="status" className={`${styles.note} t-body-md`}>
-            {notice ?? t('droppedPhotos', { count: autosave.droppedImages })}
-          </p>
-        )}
-
         <SheetCover cover={cover} pending={pendingCover} store={photos} disabled={frozen} onPick={() => pick('cover')} onDrop={uploadCover} onAlt={(alt) => cover && setCover({ ...cover, alt })} onRemove={() => (pendingCover ? setPendingCover(null) : setCover(null))} />
-        <button type="button" className={`${styles.label} t-overline`} onClick={() => setPropertiesOpen(true)}>
+        <button type="button" className={`${styles.label} t-overline`} onClick={() => openPanel('properties')}>
           {details.labels[0]?.name ?? t('addLabel')}
         </button>
         <Textarea
           ref={titleInput}
-          classNames={{ input: `${styles.title} t-display-lg` }}
+          classNames={{ input: `${styles.title} story-title` }}
           variant="unstyled"
           autosize
           minRows={1}
@@ -507,36 +585,46 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         />
         {bylines.length > 0 && <p className={`${styles.byline} t-body-sm`}>{t('card.by', { names: format.list(bylines) })}</p>}
         <PhotoContext value={tools}>
-          <div className={styles.body}>
+          <div ref={textArea} className={styles.body}>
             <EditorContent editor={editor} />
             {post.can.edit && editor && (
               <>
-                <SelectionMenu editor={editor} onLink={() => setOpen('link')} />
-                <InsertMenu editor={editor} onPhoto={() => pick('body')} keys={insertKeys} />
+                <LinkMenu editor={editor} onEdit={() => setOpen('link')} />
+                {!compact && <BlockHandle editor={editor} area={textArea} actions={blocks.actions} keys={handleKeys} />}
+                <InsertMenu editor={editor} compact={compact} say={setSaid} onPhoto={() => pick('body')} keys={insertKeys} />
               </>
             )}
           </div>
         </PhotoContext>
-        {post.can.edit && editor && <DockedToolbar editor={editor} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+        {compact && post.can.edit && editor && <PhoneToolbar editor={editor} actions={blocks.actions} onLink={() => setOpen('link')} onPhoto={() => pick('body')} />}
+        <VisuallyHidden aria-live="polite">{said}</VisuallyHidden>
         <input ref={picker} type="file" accept={accept} multiple hidden onChange={picked} data-testid="photo-file" />
       </main>
 
-      {wide ? (
-        propertiesOpen && (
-          <aside className={styles.properties} aria-label={t('actions.properties')}>
-            {properties}
-          </aside>
-        )
-      ) : (
-        <Drawer opened={propertiesOpen} onClose={() => setPropertiesOpen(false)} position="right" title={t('actions.properties')}>
-          {properties}
-        </Drawer>
-      )}
+      <SidePanel
+        opened={panel !== null}
+        wide={wide}
+        title={panels[lastPanel].title}
+        onClose={() => {
+          setPanel(null);
+          editor?.view.focus();
+        }}
+      >
+        {panels[lastPanel].content()}
+      </SidePanel>
 
+      <ShortcutsSheet
+        opened={open === 'shortcuts'}
+        onClose={() => {
+          setOpen(null);
+          editor?.view.focus();
+        }}
+      />
       {editor && <LinkDialog editor={editor} opened={open === 'link'} onClose={() => setOpen(null)} />}
       <PublishDialog
-        opened={open === 'submit' || open === 'publish'}
+        opened={open === 'submit' || open === 'publish' || published !== null}
         onClose={() => {
+          forgetPublished();
           setOpen(null);
           setProblem(null);
         }}
@@ -547,9 +635,15 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         busy={busy}
         error={problem && problem !== 'incomplete' ? t(`errors.${problem}`) : null}
         settled={autosave.flush}
-        onConfirm={() => void move(publishAction, () => setChanged(false))}
+        onConfirm={() =>
+          void move(publishAction, ({ slug: address }) => {
+            setChanged(false);
+            if (address) announcePublished(post.id, title, links.live, address);
+          })
+        }
+        published={published}
       />
-      <Modal opened={open === 'unpublish' || open === 'trash'} onClose={() => setOpen(null)} title={t(open === 'trash' ? 'trashDialog.title' : 'unpublishDialog.title')} centered>
+      <Sheet opened={open === 'unpublish' || open === 'trash'} onClose={() => setOpen(null)} title={t(open === 'trash' ? 'trashDialog.title' : 'unpublishDialog.title')}>
         <div className={dialog.body}>
           <p className="t-body-md">{t(open === 'trash' ? 'trashDialog.text' : 'unpublishDialog.text')}</p>
           <div className={dialog.row}>
@@ -558,7 +652,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             </Button>
           </div>
         </div>
-      </Modal>
+      </Sheet>
       <CompareDialog
         opened={autosave.state === 'conflict'}
         title={t('conflict.title')}

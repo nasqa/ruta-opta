@@ -1,4 +1,7 @@
+import { Mark, Node, markInputRule, mergeAttributes } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
 import { isAllowedLinkHref } from './uri';
 
@@ -32,13 +35,53 @@ export const imageExtension = Image.extend({
   },
 }).configure({ inline: false, allowBase64: false });
 
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    highlight: { toggleHighlight: () => ReturnType };
+  }
+}
+
+// One colour, the design's, so there is nothing to store but the mark (Tiptap's own extension is for choosing among several)
+const highlight = Mark.create({
+  name: 'highlight',
+  parseHTML: () => [{ tag: 'mark' }],
+  renderHTML: ({ HTMLAttributes }) => ['mark', mergeAttributes(HTMLAttributes), 0],
+  addCommands() {
+    return { toggleHighlight: () => ({ commands }) => commands.toggleMark(this.name) };
+  },
+  addInputRules() {
+    return [markInputRule({ find: /(?:^|\s)(==(?!\s)([^=]+)(?<!\s)==)$/, type: this.type })];
+  },
+});
+
+// Something said apart from the text: a notice, a date, an address. Paragraphs and lists, so it is never a page within the page
+const callout = Node.create({
+  name: 'callout',
+  group: 'block',
+  content: '(paragraph | bulletList | orderedList | taskList)+',
+  defining: true,
+  parseHTML: () => [{ tag: 'div[data-callout]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-callout': '', role: 'note' }), 0],
+});
+
+// A cell holds paragraphs, so a table is data and never a page inside the page. No width and no alignment: the columns share the room by what they hold
+const cell = { content: 'paragraph+', addAttributes: () => ({ colspan: { default: 1 }, rowspan: { default: 1 } }) };
+// The box around it is what scrolls when the table is wider than the screen
+const table = Table.extend({
+  renderHTML: () => ['div', { 'data-table': '' }, ['table', ['tbody', 0]]],
+  // Tiptap's own view is for columns that are dragged wider: without it the editor draws what is above
+  addNodeView: () => null,
+});
+
+// On its own as well: the editor gives its box a name in the writer's language
+export const taskItemExtension = TaskItem.configure({ nested: true });
+
 export const richTextExtensions = [
   StarterKit.configure({
     // The post's title is the page's only h1
     heading: { levels: headingLevels },
     code: false,
     codeBlock: false,
-    strike: false,
     underline: false,
     link: {
       openOnClick: false,
@@ -48,4 +91,12 @@ export const richTextExtensions = [
     },
   }),
   imageExtension,
+  highlight,
+  callout,
+  TaskList,
+  taskItemExtension,
+  table,
+  TableRow,
+  TableHeader.extend(cell),
+  TableCell.extend(cell),
 ];

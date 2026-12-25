@@ -40,6 +40,17 @@ export const normalizeImages = (doc: JSONContent, facts: ReadonlyMap<string, Ass
   return { body, dropped };
 };
 
+const isEmptyLine = (node: JSONContent | undefined) => node?.type === 'paragraph' && !node.content?.length;
+// The editor keeps a line after the last photo, table or list, to go on writing. It is put there before the text is opened: added by the editor later it would be a
+// change nobody made, saved on its own
+export const withLastLine = (doc: JSONContent): JSONContent => (doc.content?.at(-1)?.type === 'paragraph' ? doc : { ...doc, content: [...(doc.content ?? []), { type: 'paragraph' }] });
+// And it is not the text's: no empty line at the end is stored
+export const withoutLastLines = (doc: JSONContent): JSONContent => {
+  const last = doc.content?.findLastIndex((node) => !isEmptyLine(node)) ?? 0;
+
+  return { ...doc, content: doc.content?.slice(0, Math.max(last, 0) + 1) };
+};
+
 // Plain text of a body, for the readiness check and the OG card's fallback
 export const textOf = (doc: JSONContent): string => (doc.type === 'text' ? (doc.text ?? '') : doc.type === 'hardBreak' ? ' ' : (doc.content ?? []).map(textOf).join(doc.type === 'paragraph' || doc.type === 'heading' ? '' : ' '));
 

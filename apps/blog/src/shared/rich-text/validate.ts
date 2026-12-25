@@ -18,6 +18,7 @@ const schemaOf = () => (schema ??= getSchema(richTextExtensions));
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const hasOnly = (value: Record<string, unknown>, allowed: string[]) => Object.keys(value).every((key) => allowed.includes(key));
 const isDimension = (value: unknown) => value === null || value === undefined || (Number.isInteger(value) && Number(value) > 0 && Number(value) <= 10_000);
+const isSpan = (value: unknown) => value === undefined || (Number.isInteger(value) && Number(value) > 0 && Number(value) <= 100);
 const isTextOrNull = (value: unknown, max: number) => value === null || value === undefined || (typeof value === 'string' && value.length <= max);
 
 // What each attribute may hold once it is declared. Anything else is an unknown value for a known attribute
@@ -31,6 +32,8 @@ const attributeProblem = (kind: 'node' | 'mark', name: string, attrs: Record<str
     return isTextOrNull(attrs.alt, 1000) && isTextOrNull(attrs.caption, 1000) && isTextOrNull(attrs.title, 1000) && isDimension(attrs.width) && isDimension(attrs.height) ? null : 'image attributes';
   }
   if (kind === 'node' && name === 'orderedList') return attrs.start === undefined || Number.isInteger(attrs.start) ? null : 'list start';
+  if (kind === 'node' && name === 'taskItem') return attrs.checked === undefined || typeof attrs.checked === 'boolean' ? null : 'a checked that is neither true nor false';
+  if (kind === 'node' && (name === 'tableCell' || name === 'tableHeader')) return isSpan(attrs.colspan) && isSpan(attrs.rowspan) ? null : 'cell span';
   if (kind === 'mark' && name === 'link') {
     if (!isAllowedLinkHref(attrs.href)) return 'link href is not https:, mailto: or tel:';
     const { target, rel, class: className, title } = attrs;
@@ -91,4 +94,13 @@ export const parseRichText = (input: unknown): RichTextResult => {
   }
 
   return { ok: true, doc: input as JSONContent };
+};
+
+// The body with every attribute the schema gives a default, so two that say the same are the same text. One the schema refuses stays as it is
+export const fullBody = (doc: JSONContent): JSONContent => {
+  try {
+    return ProseNode.fromJSON(schemaOf(), doc).toJSON() as JSONContent;
+  } catch {
+    return doc;
+  }
 };

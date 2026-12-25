@@ -20,7 +20,7 @@ test('the header logo links to the landing home and the Blog label to the blog l
   const header = page.getByRole('banner');
   const logo = header.getByRole('link', { name: es.SiteShell.home, exact: true });
   await expect(logo).toHaveAttribute('href', '/es');
-  await expect(logo.locator('picture img')).toBeVisible();
+  await expect(logo.locator('span')).toHaveCSS('background-image', /opta-horizontal/);
   await expect(header.getByRole('link', { name: es.Common.blog, exact: true })).toHaveAttribute('href', '/es/blog');
   await expect(header.getByRole('link')).toHaveCount(3);
 });
@@ -48,16 +48,47 @@ test('the paper horizon is shown in light and hidden in dark, where it would be 
   await (testInfo.project.name.endsWith('dark') ? expect(page.locator('footer > div').first()).toBeHidden() : expect(horizon).toBeVisible());
 });
 
-test('the header logo swaps to the paper wordmark in dark', async ({ page }, testInfo) => {
+test('the header logo swaps to the paper wordmark in dark, and a dark page never fetches the other', async ({ page }, testInfo) => {
+  const files: string[] = [];
+  page.on('response', (response) => response.ok() && /opta-horizontal/.test(response.url()) && files.push(response.url()));
   await page.goto('/es/blog');
-  const logo = page.locator('header picture img');
-  const dark = testInfo.project.name.endsWith('dark');
-  await expect.poll(() => logo.evaluate((element: HTMLImageElement) => element.currentSrc.includes('opta-horizontal-light'))).toBe(dark);
+  const drawn = testInfo.project.name.endsWith('dark') ? /opta-horizontal-light/ : /opta-horizontal-mono/;
+  const logo = page.getByRole('banner').getByRole('link', { name: es.SiteShell.home, exact: true }).locator('span');
+  await expect(logo).toHaveCSS('background-image', drawn);
+  // The box keeps the drawing's own proportions
+  const box = await logo.boundingBox();
+  expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(698.3 / 258.5, 1);
+  await expect.poll(() => files.some((file) => drawn.test(file))).toBe(true);
+  // The footer, dark in both schemes, draws the paper one in light too; nothing in a dark page draws the mono
+  if (testInfo.project.name.endsWith('dark')) expect(files.filter((file) => !drawn.test(file))).toEqual([]);
 });
 
 test('the secondary buttons keep their contrast in both schemes: the action link is outlined, not Mantine default', async ({ page }) => {
-  await page.goto('/es/blog/stories-from-the-river');
-  const back = page.getByRole('link', { name: es.Post.all });
+  await page.goto('/es/blog/@lena-brook');
+  const back = page.getByRole('link', { name: es.Author.all });
   await expect(back).toBeVisible();
   expect(await back.evaluate((element) => getComputedStyle(element).borderTopWidth)).not.toBe('0px');
+});
+
+test('the header has an edge only while the page passes under it', async ({ page }) => {
+  await page.goto('/es/blog');
+  const opacity = () =>
+    page.getByRole('banner').evaluate((element) => {
+      const pixel = document.createElement('canvas').getContext('2d');
+      if (!pixel) return null;
+      pixel.fillStyle = getComputedStyle(element).borderBottomColor;
+      pixel.fillRect(0, 0, 1, 1);
+
+      return pixel.getImageData(0, 0, 1, 1).data[3];
+    });
+  expect(await opacity()).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(opacity).toBe(255);
+});
+
+test('the band that ends a post is against the footer, on a screen taller than the post too', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 2400 });
+  await page.goto('/es/blog/field-note-07');
+  const bandEnd = await page.locator('[data-band]').evaluate((element) => element.getBoundingClientRect().bottom + window.scrollY);
+  expect(bandEnd).toBeCloseTo(2400, 0);
 });

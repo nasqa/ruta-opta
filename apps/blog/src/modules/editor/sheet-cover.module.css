@@ -1,6 +1,8 @@
 .empty {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   width: 100%;
   min-height: var(--space-9);
   padding: var(--space-5);
@@ -9,6 +11,21 @@
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
+}
+
+/* A phone has nothing to drag: the server draws the page without knowing the width, so both are there */
+.onPhone {
+  display: none;
+}
+
+@media (max-width: 48em) {
+  .onPhone {
+    display: inline;
+  }
+
+  .onDesktop {
+    display: none;
+  }
 }
 
 .empty:hover,
@@ -39,13 +56,18 @@
   border-radius: var(--shape-container);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 .failed {
   margin: 0;
   color: var(--color-danger-text);
+}
+
+/* A line and not a box: on a phone it would take the place of the title */
+@media (max-width: 48em) {
+  .empty {
+    justify-self: start;
+    width: auto;
+    min-height: var(--control-height-lg);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--shape-item);
+  }
 }

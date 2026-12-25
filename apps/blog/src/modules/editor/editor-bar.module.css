@@ -1,18 +1,43 @@
-/* One line at the top of the writing screens, always in view: where you are on the left, what you can do on the right */
-.bar {
+/* Always in view at the top of the writing screens, where the public header leaves (site-header.module.css): whether the text is saved and what publishes it
+   are here. The bar and, under it, the tools are one surface with one edge, at its foot */
+.top {
   position: sticky;
   top: 0;
   z-index: var(--mantine-z-index-app);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: var(--space-8);
-  padding: var(--space-2) var(--space-inset-page);
   border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
   background: var(--color-surface-canvas);
 }
 
+/* The edge is there only while the text passes under it, as in the blog's header (site-header.module.css) */
+@supports (animation-timeline: scroll()) {
+  .top {
+    border-bottom-color: transparent;
+    animation: edge var(--motion-effect) linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 var(--space-4);
+  }
+}
+
+@keyframes edge {
+  to {
+    border-bottom-color: var(--color-border-subtle);
+  }
+}
+
+/* One line: where you are on the left, what you can do on the right. It is as tall as its buttons and a little air: 48 px, and 56 with a touch screen's */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--space-7);
+  padding: var(--space-1) var(--space-inset-page);
+}
+
 .back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--color-text-primary);
   text-decoration: none;
 }
@@ -26,33 +51,28 @@
   outline-offset: var(--focus-offset);
 }
 
-.status {
+/* The state, and beside it whether the text is saved */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.save {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
-/* A small square says the state by its fill; the word beside it says it to everyone */
-.status::before {
-  content: '';
-  width: var(--space-2);
-  height: var(--space-2);
-  border: var(--border-width-hairline) solid currentcolor;
+/* Not saved: the words say it, and the colour makes them seen */
+.save:is([data-state='failed'], [data-state='conflict'], [data-state='signedOut'], [data-state='trashed']) {
+  color: var(--color-danger-text-low);
 }
 
-.status[data-status='in_review']::before {
-  border-color: var(--color-warning-solid);
-  background: var(--color-warning-solid);
-}
-
-.status[data-status='published']::before {
-  border-color: var(--color-success-solid);
-  background: var(--color-success-solid);
-}
-
-.save {
+.count {
   color: var(--color-text-secondary);
   white-space: nowrap;
 }
@@ -64,19 +84,91 @@
   margin-inline-start: auto;
 }
 
+/* What is another thing on a narrower screen is there twice, and this chooses: the server draws the page without knowing the width (use-compact.ts) */
+.onDesktop {
+  display: contents;
+}
+
+.onPhone,
+.short {
+  display: none;
+}
+
+/* One row on a phone too: the arrow alone goes back, and the state and the save are two short lines */
 @media (max-width: 48em) {
   .bar {
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
-    padding-inline: var(--space-4);
+    gap: var(--space-1);
+    padding-inline: var(--space-1) var(--space-3);
+  }
+
+  .backName {
+    display: none;
+  }
+
+  .meta {
+    container: state / inline-size;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .onPhone {
+    display: contents;
+  }
+
+  .onDesktop {
+    display: none;
+  }
+
+  /* The words that say it is not saved are enough where the line is short */
+  .more {
+    display: none;
+  }
+
+  .meta > * {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .end {
-    flex: 1 0 100%;
-    justify-content: flex-end;
+    flex: none;
+    gap: var(--space-1);
+  }
+}
+
+/* The long words of the button would leave the state cut, on a phone of 390 to 414 px too */
+@media (max-width: 26em) {
+  .long {
+    display: none;
   }
 
-  .end > :first-child {
-    margin-inline-end: auto;
+  .short {
+    display: inline;
+  }
+
+  .short::before {
+    content: attr(data-word);
+  }
+
+  .primary {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* Where the button leaves the state less room than the longest one takes, it keeps its word whole, and its colour, without the icon that repeats it */
+@container state (max-width: 8.25em) {
+  .meta [data-status] > svg {
+    display: none;
+  }
+}
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .back {
+    justify-content: center;
+    min-width: var(--control-height-lg);
+    min-height: var(--control-height-lg);
   }
 }

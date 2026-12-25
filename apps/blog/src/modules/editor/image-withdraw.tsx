@@ -1,12 +1,13 @@
 'use client';
 
-import { Button, Image, Modal, Radio } from '@mantine/core';
+import { Button, Image, Radio } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { type WithdrawReason, withdrawReasons } from './constants';
 import type { WithdrawResult, WithdrawableImage } from './dto';
 import dialog from './dialog.module.css';
 import styles from './properties-panel.module.css';
+import { Sheet } from './sheet';
 
 type Props = {
   images: WithdrawableImage[];
@@ -27,7 +28,6 @@ export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: P
   const [reason, setReason] = useState<WithdrawReason>('consent_withdrawn');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  if (images.length === 0) return null;
 
   const close = () => {
     if (busy) return;
@@ -46,10 +46,7 @@ export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: P
   };
 
   return (
-    <section className={styles.section} aria-labelledby="withdraw-title">
-      <h2 id="withdraw-title" className="t-title">
-        {t('title')}
-      </h2>
+    <div className={styles.panel}>
       <ul className={styles.list}>
         {images.map((image) => (
           <li key={image.mediaId} className={styles.author}>
@@ -64,7 +61,7 @@ export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: P
           </li>
         ))}
       </ul>
-      <Modal opened={chosen !== null} onClose={close} centered title={t('dialogTitle')}>
+      <Sheet opened={chosen !== null} onClose={close} title={t('dialogTitle')}>
         <div className={dialog.body}>
           <p className="t-body-md">{t('dialogText')}</p>
           <Radio.Group label={t('reason.label')} value={reason} onChange={(value) => setReason(withdrawReasons.find((each) => each === value) ?? 'other')}>
@@ -88,7 +85,7 @@ export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: P
             </Button>
           </div>
         </div>
-      </Modal>
-    </section>
+      </Sheet>
+    </div>
   );
 };

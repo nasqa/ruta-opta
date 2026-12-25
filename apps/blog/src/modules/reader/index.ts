@@ -1,7 +1,8 @@
 export { ActionLink } from './action-link';
+export { ArticleOpening } from './article-opening';
 export { Breadcrumb, type Crumb } from './breadcrumb';
 export { CoverPicture } from './cover-picture';
-export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostFormat, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
+export type { AuthorProfile, Byline, Cover, FeedEntry, PostDetail, PostFormat, PostListItem, PostPage, PostSummary, PostTerm, SitemapEntry, TermLabel, TermPage } from './dto';
 export { rssFeed, sitemapXml } from './feeds';
 export { JsonLd } from './json-ld';
 export { summaryLeads } from './lead';
@@ -9,4 +10,4 @@ export { Pagination } from './pagination';
 export { PostList } from './post-list';
 export { PostMeta } from './post-meta';
 export { breadcrumbList, collectionPage, listingMetadata, pageAlternates, postMetadata, postStructuredData, profilePage } from './seo';
-export { TermChips } from './term-chips';
+export { TermLine } from './term-line';

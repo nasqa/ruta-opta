@@ -1,9 +1,43 @@
 /* The reading column: as wide as the pages' text container, centred, on the canvas */
 .main {
   display: grid;
+  flex: 1 0 auto;
   gap: var(--space-7);
+  width: 100%;
   max-width: var(--mantine-breakpoint-md);
   margin-inline: auto;
   padding: var(--space-7) var(--space-inset-page);
   align-content: start;
+}
+
+/* The home is as wide as the header: its first post and its cards need the room */
+.main:has(> [data-wide]) {
+  gap: var(--space-5);
+  max-width: var(--mantine-breakpoint-lg);
+}
+
+/* A post ends in a band as wide as the screen: the page's children keep their own margins then ([slug]/_components/view.module.css), and
+   the band is always at the foot, against the footer, even when the post is shorter than the screen. The article says it, not the band: the browser may
+   draw the page before the end of it has arrived, and a layout that waits for the band would move the whole post */
+.main:has(> [data-full]) {
+  gap: var(--space-8);
+  grid-template-rows: 1fr auto;
+  align-content: stretch;
+  max-width: none;
+  padding-inline: 0;
+  padding-block-end: 0;
+}
+
+/* A phone's first screen is short: the header takes some of it already */
+@media (max-width: 47.99em) {
+  .main {
+    padding-block-start: var(--space-5);
+  }
+}
+
+/* A post that opens with its cover from edge to edge has it against the header (modules/reader/article-opening.module.css) */
+@media (max-width: 35.99em) {
+  .main:has([data-bleed]) {
+    padding-block-start: 0;
+  }
 }

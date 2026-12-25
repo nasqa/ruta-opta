@@ -40,11 +40,12 @@ export const IndexView = async ({ locale, page }: { locale: Locale; page: number
   return (
     <>
       <JsonLd data={collection} />
-      <header className={styles.head}>
-        <h1 className="t-display-lg">{t('title')}</h1>
-        <p className="t-body-lg">{t('intro')}</p>
+      {/* The page's name is a label over its stories: the first one's title is the largest text. The attribute asks the layout for the wide column */}
+      <header className={styles.head} data-wide="">
+        <h1 className="t-overline">{t('title')}</h1>
+        <p className="t-body-sm">{t('intro')}</p>
       </header>
-      {posts.length > 0 ? <PostList posts={posts} /> : <p className="t-body-lg">{t('empty')}</p>}
+      {posts.length > 0 ? <PostList posts={posts} layout="home" lead={page === 1} /> : <p className="t-body-lg">{t('empty')}</p>}
       <Pagination page={page} pageCount={pageCount} hrefOf={(target) => paths.indexPage(locale, target)} />
     </>
   );

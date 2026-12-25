@@ -1,0 +1,11 @@
+/* The theme's sage, a step or two over the band's own: a cover, and never as loud as a photo beside it. The tokens carry it to dark */
+.field {
+  display: block;
+  width: 100%;
+  background: var(--color-accent-el-active);
+  forced-color-adjust: none;
+}
+
+.field path {
+  fill: var(--color-accent-solid);
+}

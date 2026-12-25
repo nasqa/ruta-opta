@@ -50,6 +50,8 @@ export const useCaptcha = (options: SignInOptions['captcha'] | null) => {
         id = turnstile.render(target, {
           sitekey: siteKey,
           appearance: 'interaction-only',
+          // The page's scheme, which the reader may have chosen against the system
+          theme: document.documentElement.dataset.theme,
           callback: (token: string) => setTurnstileToken(token),
           'expired-callback': () => setTurnstileToken(null),
           'error-callback': () => setFailed(true),

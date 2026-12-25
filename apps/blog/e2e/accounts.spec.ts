@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import es from '../messages/es.json';
-import { address, grantRole, grantRoleToExisting, mailsAfter, makeWriter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
+import { address, codeOf, fixtures, grantRole, grantRoleToExisting, mailsAfter, makeWriter, outboxMark, requestCode, signIn, signInOnThisPage, standInDir, waitForMail, withDb } from './support';
 
 const origin = (baseURL: string | undefined) => ({ Origin: new URL(baseURL ?? '').origin });
 const captcha = { 'x-captcha-response': 'stand-in-captcha-token' };
@@ -36,10 +36,14 @@ test.describe('sign-in', () => {
     expect(session).toMatchObject({ httpOnly: true, path: '/', sameSite: 'Lax' });
   });
 
-  test('someone already in who opens "Entrar" lands on their own page: a reader on the account, a contributor on the desk', async ({ page }, info) => {
+  test('"Entrar" leads to a person\'s own page, on signing in and when already in: a reader to the account, a contributor to the desk', async ({ page }, info) => {
     const reader = address(info, 'returner');
     await signIn(page, reader);
-    await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).click();
+    await expect(page).toHaveURL(/\/es\/blog\/cuenta$/);
+    await page.goto('/es/blog');
+    // The header knows who is in: it leads there itself and no longer offers a way in (account-link.tsx)
+    await expect(page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true })).toHaveCount(0);
+    await page.getByRole('banner').getByRole('link', { name: es.Account.title, exact: true }).click();
     await page.waitForURL('**/es/blog/cuenta');
     await expect(page.getByRole('main').getByText(reader)).toBeVisible();
     // The account page is never listed either
@@ -52,6 +56,7 @@ test.describe('sign-in', () => {
     await makeWriter(writer, 'contributor', `Columnist ${info.project.name}`);
     await page.context().clearCookies();
     await signIn(page, writer);
+    await expect(page).toHaveURL(/\/es\/blog\/escritorio$/);
     await page.goto('/es/blog/entrar');
     await page.waitForURL('**/es/blog/escritorio');
     await expect(page.getByRole('heading', { level: 1, name: es.Desk.posts })).toBeVisible();
@@ -59,11 +64,198 @@ test.describe('sign-in', () => {
     await expect(page.getByRole('link', { name: es.SiteShell.signIn, exact: true })).toHaveCount(0);
   });
 
+  // A slow phone shows the form long before the scripts that run it: what is typed and pressed then must count. Held back, the scripts stand for that moment every time
+  const holdScripts = async (page: Page) => {
+    const held: (() => void)[] = [];
+    let holding = true;
+    await page.route('**/blog-static/_next/static/**/*.js', async (route) => {
+      if (holding) await new Promise<void>((resolve) => held.push(resolve));
+      await route.continue();
+    });
+
+    return () => {
+      holding = false;
+      held.forEach((release) => release());
+    };
+  };
+
+  test('an address typed before the page has its scripts stays in the field, and Enter sends it', async ({ page }, info) => {
+    const email = address(info, 'typist');
+    const mark = outboxMark();
+    const release = await holdScripts(page);
+    await page.goto('/es/blog/entrar', { waitUntil: 'commit' });
+    const field = page.getByRole('textbox', { name: es.SignIn.fields.email.label });
+    await field.fill(email);
+    release();
+    // React has the field once it gives it a handler
+    await expect.poll(() => field.evaluate((input) => Object.keys(input).some((key) => key.startsWith('__reactProps')))).toBe(true);
+    await page.waitForLoadState('load');
+    await expect(field).toHaveValue(email);
+    await field.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    await waitForMail(email, mark);
+  });
+
+  test('Enter before the page has its scripts is kept: the code is sent once, the address never reaches the URL, and the way back is not lost', async ({ page }, info) => {
+    const email = address(info, 'hasty');
+    const mark = outboxMark();
+    const urls: string[] = [];
+    page.on('request', (request) => urls.push(request.url()));
+    const release = await holdScripts(page);
+    await page.goto('/es/blog/entrar?next=%2Fes%2Fblog%2Fcuenta', { waitUntil: 'commit' });
+    const field = page.getByRole('textbox', { name: es.SignIn.fields.email.label });
+    await field.fill(email);
+    await field.press('Enter');
+    // Nothing seems to happen, so it is pressed again
+    await field.press('Enter');
+    release();
+    const first = page.getByRole('textbox', { name: 'Dígito 1 de 6' });
+    await expect(first).toBeVisible();
+    const code = codeOf(await waitForMail(email, mark));
+    expect(urls.filter((url) => url.endsWith('/email-otp/send-verification-otp'))).toHaveLength(1);
+    await first.pressSequentially(code);
+    await page.waitForURL('**/es/blog/cuenta');
+    expect(urls.filter((url) => /[?&]email=/.test(url))).toEqual([]);
+  });
+
+  // The addresses a code was asked for, each answered as sent
+  const askedFor = async (page: Page) => {
+    const asked: string[] = [];
+    await page.route('**/api/auth/email-otp/send-verification-otp', async (route) => {
+      asked.push(String(route.request().postDataJSON().email));
+      await route.fulfill({ json: { success: true } });
+    });
+
+    return asked;
+  };
+
+  test('an address corrected after an Enter that came before the scripts is not the one that was pressed: nothing goes out until Enter again', async ({ page }) => {
+    const asked = await askedFor(page);
+    const release = await holdScripts(page);
+    await page.goto('/es/blog/entrar', { waitUntil: 'commit' });
+    const field = page.getByRole('textbox', { name: es.SignIn.fields.email.label });
+    await field.fill('ana@gmial.example.test');
+    await field.press('Enter');
+    await field.fill('ana@example.test');
+    release();
+    await page.waitForLoadState('load');
+    // React runs what it kept once the form is its own, and takes it off its list
+    await expect.poll(() => page.evaluate(() => (document as unknown as { $$reactFormReplay?: unknown[] }).$$reactFormReplay?.length)).toBe(0);
+    await expect(field).toHaveValue('ana@example.test');
+    expect(asked).toEqual([]);
+    await field.press('Enter');
+    await expect(page.getByText(es.SignIn.code.sent.replace('{email}', 'ana@example.test'))).toBeVisible();
+    expect(asked).toEqual(['ana@example.test']);
+  });
+
+  // Cloudflare's widget, answering when the test says so. The server's stand-in takes only its own token
+  const sheetWithCaptcha = async (page: Page) => {
+    await page.route('**/api/auth/sign-in-options', (route) => route.fulfill({ json: { google: false, email: true, captcha: { kind: 'turnstile', siteKey: 'a-site-key' } } }));
+    await page.route('https://challenges.cloudflare.com/**', (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: "window.turnstile = { render: (_, options) => { window.answer = options.callback; window.fail = options['error-callback']; return 'widget'; }, reset: () => {}, remove: () => {} }" }),
+    );
+    await page.goto(`/es/blog/${fixtures.posts.first}`);
+    await page.getByRole('button', { name: es.Reactions.label }).click();
+    const sheet = page.getByRole('dialog', { name: es.SignIn.sheetTitle });
+    await expect(sheet.getByText(es.SignIn.captcha.checking)).toBeVisible();
+    await page.waitForFunction(() => 'answer' in window);
+
+    return {
+      sheet,
+      field: sheet.getByRole('textbox', { name: es.SignIn.fields.email.label }),
+      answer: (token = captcha['x-captcha-response']) => page.evaluate((given) => (window as unknown as { answer: (token: string) => void }).answer(given), token),
+      fail: () => page.evaluate(() => (window as unknown as { fail: () => void }).fail()),
+    };
+  };
+
+  test('Enter before the captcha has answered is kept, and what the server refuses leaves the address in the field', async ({ page }, info) => {
+    const email = address(info, 'waiting');
+    const { sheet, field, answer } = await sheetWithCaptcha(page);
+    await field.fill(email);
+    await field.press('Enter');
+    const mark = outboxMark();
+
+    await page.route('**/api/auth/email-otp/send-verification-otp', (route) => route.fulfill({ status: 429, json: {} }), { times: 1 });
+    await answer();
+    await expect(sheet.getByRole('alert').filter({ hasText: es.SignIn.errors.tooMany })).toBeVisible();
+    await expect(field).toHaveValue(email);
+    await field.press('Enter');
+    await answer();
+    await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    await waitForMail(email, mark);
+  });
+
+  test('an address corrected while the captcha answers is the only one a code goes to', async ({ page }) => {
+    const asked = await askedFor(page);
+    const { sheet, field, answer } = await sheetWithCaptcha(page);
+    await field.fill('ana@gmial.example.test');
+    await field.press('Enter');
+    const button = sheet.getByRole('button', { name: es.SignIn.sendCode });
+    await expect(button).toBeDisabled();
+    await field.fill('ana@example.test');
+    // The press was for the other address: the button waits for one of its own
+    await expect(button).toBeEnabled();
+    await answer();
+    await expect(sheet.getByText(es.SignIn.captcha.checking)).toHaveCount(0);
+    await expect(field).toHaveValue('ana@example.test');
+    expect(asked).toEqual([]);
+    await field.press('Enter');
+    await expect(sheet.getByText(es.SignIn.code.sent.replace('{email}', 'ana@example.test'))).toBeVisible();
+    expect(asked).toEqual(['ana@example.test']);
+  });
+
+  test('a captcha that failed ends the press: a token that comes later sends nothing by itself', async ({ page }) => {
+    const asked = await askedFor(page);
+    const { sheet, field, answer, fail } = await sheetWithCaptcha(page);
+    await field.fill('ana@example.test');
+    await field.press('Enter');
+    await fail();
+    await expect(sheet.getByRole('alert').filter({ hasText: es.SignIn.captcha.failed })).toBeVisible();
+    const button = sheet.getByRole('button', { name: es.SignIn.sendCode });
+    await expect(button).toBeDisabled();
+    await answer();
+    await expect(button).toBeEnabled();
+    await expect(field).toHaveValue('ana@example.test');
+    expect(asked).toEqual([]);
+    await field.press('Enter');
+    await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    expect(asked).toEqual(['ana@example.test']);
+  });
+
+  test('one press sends one request, though the captcha renews its token while the request is on its way', async ({ page }, info) => {
+    const email = address(info, 'waiting');
+    const { sheet, field, answer } = await sheetWithCaptcha(page);
+    const sent: string[] = [];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/auth/email-otp/send-verification-otp', async (route) => {
+      sent.push(route.request().headers()['x-captcha-response'] ?? '');
+      await held;
+      await route.fulfill({ json: { success: true } });
+    });
+    await field.fill(email);
+    await field.press('Enter');
+    await answer();
+    await expect.poll(() => sent.length).toBe(1);
+    // The address on its way is the one in sight until the answer comes
+    await expect(field).not.toBeEditable();
+    await answer('a-renewed-token');
+    await answer('and-renewed-again');
+    await expect(field).not.toBeEditable();
+    release();
+    await expect(sheet.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+    expect(sent).toEqual([captcha['x-captcha-response']]);
+    // The next press is a request of its own
+    await answer('for-the-second-code');
+    await sheet.getByRole('button', { name: es.SignIn.code.resend }).click();
+    await expect.poll(() => sent).toEqual([captcha['x-captcha-response'], 'for-the-second-code']);
+  });
+
   test('an address with capitals is stored lowercase, and only hashes and nothing about the browser are kept', async ({ page }, info) => {
     const email = address(info, 'capitals');
     await page.goto('/es/blog/entrar');
     await signInOnThisPage(page, email.replace(/^[a-z]/, (letter) => letter.toUpperCase()).replace('@example', '@Example'));
-    await page.waitForURL('**/es/blog');
+    await page.waitForURL('**/es/blog/cuenta');
     await withDb(async (db) => {
       const user = await db.query('select id, email, name, image, role, email_verified from users where email = $1', [email]);
       expect(user.rows).toEqual([expect.objectContaining({ email, name: '', image: null, role: 'reader', email_verified: true })]);

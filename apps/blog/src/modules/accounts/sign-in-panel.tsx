@@ -2,7 +2,7 @@
 
 import { Button, PinInput, Skeleton, TextInput } from '@mantine/core';
 import { useLocale, useTranslations } from 'next-intl';
-import { type FormEvent, Suspense, use, useState } from 'react';
+import { Suspense, use, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { paths } from '@/shared/paths';
 import styles from './sign-in-panel.module.css';
 import type { SignInOptions } from './sign-in-options';
@@ -45,28 +45,53 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
   const [wrongCode, setWrongCode] = useState(false);
   const [error, setError] = useState<SignInErrorKey | null>(initialError ?? (options ? null : 'unavailable'));
   const [busy, setBusy] = useState(false);
+  // The address a code was asked for. A press that comes before the captcha's token waits here without one, and with one its request is on its way
+  const [asked, setAsked] = useState<{ address: string; token?: string } | null>(null);
+  const onItsWay = Boolean(asked?.token);
+  // What waits is the address in sight: the token sends it, and a captcha that fails ends the press, so that a later token sends nothing by itself
+  if (asked && !asked.token) {
+    if (token) setAsked({ ...asked, token });
+    else if (captchaFailed) setAsked(null);
+  }
+  // One press is one request, though React runs the effect again: a second code would leave the first one useless
+  const requested = useRef(false);
+  const field = useRef<HTMLInputElement | null>(null);
+  // An address typed before the page had its handlers is in the field and not in the state: it is read once, when the field gets them
+  const typedEarly = useCallback((input: HTMLInputElement | null) => {
+    field.current = input;
+    if (input) setEmail(input.value);
+  }, []);
 
-  const send = async () => {
-    if (!token) return;
-    setBusy(true);
+  const ask = (address: string) => {
     setError(null);
-    const result = await sendCode(email.trim(), token, fetch, invite);
-    renew();
-    setBusy(false);
+    setAsked((now) => (now?.token ? now : { address }));
+  };
+
+  const answered = useEffectEvent((result: SendCodeResult) => {
+    requested.current = false;
+    setAsked(null);
     if (result === 'sent') {
       setStep('code');
       setPin('');
       setWrongCode(false);
-      return;
-    }
-    setError(sendErrors[result]);
-  };
+    } else setError(sendErrors[result]);
+    renew();
+  });
+  useEffect(() => {
+    if (!asked?.token || requested.current) return;
+    requested.current = true;
+    void sendCode(asked.address, asked.token, fetch, invite).then(answered);
+  }, [asked, invite]);
 
-  const submitEmail = (event: FormEvent) => {
-    event.preventDefault();
-    const valid = looksLikeEmail(email.trim());
+  // The form's action and not its onSubmit: React keeps a press made before the page has its scripts, and runs the action with it once it does
+  const submitEmail = (data: FormData) => {
+    const typed = String(data.get('email') ?? '').trim();
+    // Pressed before the page had its scripts, and corrected since: the address in sight has not been sent
+    if (typed !== field.current?.value.trim()) return;
+    const valid = looksLikeEmail(typed);
+    setEmail(typed);
     setEmailInvalid(!valid);
-    if (valid) void send();
+    if (valid) ask(typed);
   };
 
   const submitCode = async (code: string) => {
@@ -112,14 +137,15 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
       {options && step === 'email' && (
         <>
           {options.google && (
-            <Button variant="default" fullWidth disabled={!token || busy} onClick={() => void google()}>
+            <Button variant="default" fullWidth disabled={!token || busy || asked !== null} onClick={() => void google()}>
               {t('google')}
             </Button>
           )}
           {options.google && options.email && <p className={`${styles.or} t-caption`}>{t('or')}</p>}
           {options.email && (
-            <form className={styles.form} noValidate onSubmit={submitEmail}>
+            <form className={styles.form} noValidate action={submitEmail}>
               <TextInput
+                ref={typedEarly}
                 name="email"
                 type="email"
                 inputMode="email"
@@ -127,12 +153,16 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
                 label={t('fields.email.label')}
                 placeholder={t('fields.email.placeholder')}
                 value={email}
-                onChange={(event) => setEmail(event.currentTarget.value)}
+                readOnly={onItsWay}
+                onChange={(event) => {
+                  setEmail(event.currentTarget.value);
+                  setAsked(null);
+                }}
                 error={emailInvalid && t('fields.email.error')}
                 required
                 withAsterisk={false}
               />
-              <Button type="submit" fullWidth loading={busy} disabled={!token}>
+              <Button type="submit" fullWidth loading={busy || asked !== null} disabled={captchaFailed && !token}>
                 {t('sendCode')}
               </Button>
             </form>
@@ -155,7 +185,7 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
               setWrongCode(false);
             }}
             onComplete={(code) => void submitCode(code)}
-            disabled={busy}
+            disabled={busy || asked !== null}
             error={wrongCode}
             aria-label={t('code.label')}
             getInputProps={(index) => ({ 'aria-label': t('code.digit', { n: index + 1 }) })}
@@ -168,10 +198,17 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
           )}
           {busy && <p className="t-caption">{t('code.checking')}</p>}
           <div className={styles.row}>
-            <Button variant="default" disabled={!token || busy} onClick={() => void send()}>
+            <Button variant="default" disabled={!token || busy || asked !== null} onClick={() => ask(email.trim())}>
               {t('code.resend')}
             </Button>
-            <Button variant="subtle" disabled={busy} onClick={() => setStep('email')}>
+            <Button
+              variant="subtle"
+              disabled={busy || onItsWay}
+              onClick={() => {
+                setAsked(null);
+                setStep('email');
+              }}
+            >
               {t('code.change')}
             </Button>
           </div>

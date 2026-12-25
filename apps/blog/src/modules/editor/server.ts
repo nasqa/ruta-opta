@@ -1,6 +1,6 @@
 import 'server-only';
 import type { JSONContent } from '@tiptap/core';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
 import { z } from 'zod';
 import { routing } from '@/i18n/routing';
@@ -12,8 +12,9 @@ import { canonicalVariant, previewFile } from '@/shared/media-variants';
 import { paths } from '@/shared/paths';
 import { imageNodes, mediaIdsOf } from './body-images';
 import { withdrawReasons } from './constants';
+import { selectDesk, selectTrash } from './desk-list';
 import { coverAltOf, failure, isEditorial, latestSubmitted, loadPost, missingFrom, ownerOf } from './drafts';
-import type { DeskItem, DeskPost, PostStatus, PostVersion, StepResult, TaxonomyOptions, TrashItem, TrashResult, WithdrawResult } from './dto';
+import type { DeskPost, PostStatus, PostVersion, StepResult, TaxonomyOptions, TrashResult, WithdrawResult } from './dto';
 import type { MediaPort } from './media-port';
 import { publish, unpublish } from './publish';
 import { missingFor } from './readiness';
@@ -27,53 +28,17 @@ export type { MediaPort } from './media-port';
 
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
 const locale = 'es';
-// More than the blog will hold for years; the list is filtered in the browser
-const listLimit = 500;
 
-const mine = (actor: Actor) =>
-  actor.authorId
-    ? sql`(${posts.createdById} = ${actor.userId} or ${posts.draftTaxonomy}->'authorIds' @> ${JSON.stringify([actor.authorId])}::jsonb)`
-    : eq(posts.createdById, actor.userId);
-
-// The posts this person works with, newest change first: every one for editors and admins, their own for a contributor
-export const listDesk = async (): Promise<DeskItem[] | null> => {
+// The posts this person works with, and the ones they may still bring back (desk-list.ts)
+export const listDesk = async () => {
   const actor = await getActor();
-  if (!actor || !can(actor, 'post:create')) return null;
-  const rows = await db()
-    .select({ id: posts.id, title: posts.title, status: posts.status, updatedAt: posts.updatedAt, createdById: posts.createdById, taxonomy: posts.draftTaxonomy })
-    .from(posts)
-    .where(and(isNull(posts.deletedAt), isEditorial(actor) ? undefined : mine(actor)))
-    .orderBy(desc(posts.updatedAt))
-    .limit(listLimit);
-  const authorIds = [...new Set(rows.flatMap((row) => row.taxonomy.authorIds))];
-  const labelIds = [...new Set(rows.flatMap((row) => row.taxonomy.primaryTopicId ?? []))];
-  const [names, labels] = await Promise.all([
-    authorIds.length === 0 ? [] : db().select({ id: authors.id, name: authors.displayName }).from(authors).where(inArray(authors.id, authorIds)),
-    labelIds.length === 0 ? [] : db().select({ id: termTranslations.termId, name: termTranslations.name }).from(termTranslations).where(and(inArray(termTranslations.termId, labelIds), eq(termTranslations.locale, locale))),
-  ]);
-  const nameOf = new Map([...names, ...labels].map((row) => [row.id, row.name]));
 
-  return rows.map(({ taxonomy, createdById, updatedAt, ...row }) => ({
-    ...row,
-    updatedAt: updatedAt.toISOString(),
-    label: nameOf.get(taxonomy.primaryTopicId ?? '') ?? null,
-    bylines: taxonomy.authorIds.flatMap((id) => nameOf.get(id) ?? []),
-    canTrash: can(actor, 'post:trash', { createdById, authorIds: taxonomy.authorIds, published: row.status === 'published' }),
-  }));
+  return actor && selectDesk(actor);
 };
-
-// What this person may still bring back
-export const listTrash = async (): Promise<TrashItem[]> => {
+export const listTrash = async () => {
   const actor = await getActor();
-  if (!actor || !can(actor, 'post:create')) return [];
-  const rows = await db()
-    .select({ id: posts.id, title: posts.title, deletedAt: posts.deletedAt })
-    .from(posts)
-    .where(and(isNotNull(posts.deletedAt), isEditorial(actor) ? undefined : eq(posts.createdById, actor.userId)))
-    .orderBy(desc(posts.deletedAt))
-    .limit(listLimit);
 
-  return rows.flatMap(({ deletedAt, ...row }) => (deletedAt ? [{ ...row, deletedAt: deletedAt.toISOString() }] : []));
+  return actor && selectTrash(actor);
 };
 
 // Active labels and territories in the post's language, and the authors a byline can name

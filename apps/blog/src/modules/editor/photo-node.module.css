@@ -4,11 +4,19 @@
   margin: 0;
 }
 
+.picture {
+  position: relative;
+  justify-self: center;
+  max-width: 100%;
+}
+
+/* Never taller than the text is wide: about the size the published page gives an upright photo (modules/reader/picture-shape.module.css) */
 .image {
   display: block;
   width: auto;
   max-width: 100%;
   height: auto;
+  max-height: calc(var(--text-body-lg-font-size) * 36);
   border-radius: var(--shape-item);
 }
 
@@ -17,21 +25,61 @@
   outline-offset: var(--focus-offset);
 }
 
+/* Over the picture, on a surface of its own: a photo can be any colour */
+.badge {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-hairline) solid var(--color-warning-border);
+  border-radius: var(--shape-item);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  cursor: pointer;
+}
+
+.badge[data-done] {
+  border-color: var(--color-border-subtle);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-secondary);
+}
+
+.badge:hover {
+  color: var(--color-text-primary);
+}
+
+.badge:focus-visible,
+.words:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.actions {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+}
+
 .fields {
   display: grid;
   gap: var(--space-2);
 }
 
-.actions,
+.fields:empty {
+  display: none;
+}
+
 .failed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
-}
-
-.failed {
   color: var(--color-danger-text);
 }
 
@@ -40,4 +88,14 @@
   border-color: transparent;
   background: transparent;
   color: var(--color-text-secondary);
+}
+
+/* The caption as it is read */
+.words {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  text-align: start;
+  cursor: text;
 }

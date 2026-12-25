@@ -72,7 +72,19 @@ test("the blog's netlify.toml holds no secret, no context override and no redire
   const toml = (await read('apps/blog/netlify.toml')).split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
   // The landing's rewrites target this site's *.netlify.app host: sending it to www would loop the mount
   assert.doesNotMatch(toml, /\[\[redirects\]\]/);
-  assert.doesNotMatch(toml, /\[context|\[build\.environment|\[template\.environment|\[\[headers\]\]/);
+  assert.doesNotMatch(toml, /\[context|\[build\.environment|\[template\.environment/);
+});
+
+// The copy of .next/static under the assetPrefix is a plain public file to Netlify, so it needs the header the runtime gives only to /_next/static.
+// The path comes from next.config.ts: a new prefix without its rule would bring back a check of every font on every page load
+test('only the hashed files under the assetPrefix are cached for good, and no page is', async () => {
+  const toml = (await read('apps/blog/netlify.toml')).split('\n').filter((line) => !line.trim().startsWith('#')).join('\n');
+  const prefix = /^\s*assetPrefix: '(.+)',$/m.exec(await read('apps/blog/next.config.ts'))[1];
+  const rules = toml.split('[[headers]]').slice(1).map((rule) => rule.split(/^\[(?!headers\.values)/m)[0]);
+  assert.equal(rules.length, 1);
+  const [, path] = /^\s*for = "(.+)"$/m.exec(rules[0]);
+  assert.equal(path, `${prefix}/_next/static/*`);
+  assert.deepEqual([...rules[0].matchAll(/^\s*([\w-]+) = "(.+)"$/gm)].map(([, name, value]) => [name, value]), [['for', path], ['Cache-Control', 'public, max-age=31536000, immutable']]);
 });
 
 test('R2 CORS lets only the blog origin PUT, with the header the presigned upload signs', async () => {

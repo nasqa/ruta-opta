@@ -15,7 +15,8 @@ const posts = {
 const postsOf = (project: string) => posts[project.startsWith('phone') ? 'phone' : 'desktop'];
 const pathOf = (slug: string) => `/es/blog/${slug}`;
 
-const button = (page: Page) => page.getByRole('button', { name: es.Reactions.label, exact: true });
+// Its name is the word and, from the first one on, the number
+const button = (page: Page) => page.getByRole('button', { name: new RegExp(`^${es.Reactions.label}( ?[\\d.]+)?$`) });
 // A tap, until the page has shown the wanted state and the write has come back (the button answers `aria-disabled` while one is out, and a
 // second tap in that time is ignored on purpose)
 const tap = async (page: Page, pressedAfter: boolean) => {
@@ -23,12 +24,8 @@ const tap = async (page: Page, pressedAfter: boolean) => {
   await expect(button(page)).toHaveAttribute('aria-pressed', String(pressedAfter));
   await expect(button(page)).toHaveAttribute('aria-disabled', 'false');
 };
-// The count line is the page's one status element; the copy is a plural, so the number is read off it
-const shownCount = async (page: Page) => {
-  const text = (await page.locator('main').getByRole('status').innerText()).trim();
-
-  return /^\d+/.test(text) ? Number(text.match(/^\d+/)?.[0]) : 0;
-};
+// The number in the button; none is shown while there is none
+const shownCount = async (page: Page) => Number((await button(page).locator('[data-count]').allInnerTexts())[0] ?? 0);
 // What a visitor sees after the next view: the page is rebuilt behind a stale one, so tests read it again until it settles
 const reloadedCount = async (page: Page) => {
   await page.reload();
@@ -37,6 +34,9 @@ const reloadedCount = async (page: Page) => {
 };
 const countInDb = (slug: string) =>
   withDb(async (db) => Number((await db.query('select count(*) from reactions r join posts p on p.id = r.post_id where p.slug = $1', [slug])).rows[0].count));
+// The limit counts by the database's clock, in windows that start on the minute: a burst that crosses into the next one is two short ones, and none is refused
+const secondsLeftInWindow = () =>
+  withDb(async (db) => Number((await db.query('select $1::int - extract(epoch from now()) % $1::int as left', [burst.windowSeconds])).rows[0].left));
 const userIdOf = (email: string) => withDb(async (db) => (await db.query<{ id: string }>('select id from users where email = $1', [email])).rows[0]?.id);
 
 // The page's own read of the reader's state: the POST the island makes to the page's address once it is near the screen
@@ -62,10 +62,32 @@ test('a signed-out tap opens the sheet, and signing in comes back to the same po
   await expect(button(page)).toHaveAttribute('aria-disabled', 'false');
   await expect.poll(() => shownCount(page)).toBe(before + 1);
   expect(await countInDb(slug)).toBe(before + 1);
+  // In sight, under the header that stays at the top
+  expect((await button(page).boundingBox())?.y ?? 0).toBeGreaterThanOrEqual((await page.getByRole('banner').boundingBox())?.height ?? 0);
   await withDb(async (db) => {
     const rows = await db.query('select r.kind from reactions r join users u on u.id = r.user_id join posts p on p.id = r.post_id where u.email = $1 and p.slug = $2', [email, slug]);
     expect(rows.rows).toEqual([{ kind: 'apoyo' }]);
   });
+});
+
+test('closing the sheet gives the focus back to the button, and a sheet that does not arrive is said and leaves the post whole', async ({ page }, info) => {
+  const slug = postsOf(info.project.name).main;
+  await page.goto(pathOf(slug));
+  await button(page).click();
+  await expect(page.getByRole('dialog', { name: es.SignIn.sheetTitle })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(button(page)).toBeFocused();
+
+  // Nothing else of the page is asked for once it is still: what fails is the sheet
+  await page.goto(pathOf(slug));
+  await button(page).scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+  await button(page).click();
+  await expect(page.getByRole('alert').filter({ hasText: es.Reactions.errors.failed })).toBeVisible();
+  await expect(button(page)).toHaveAttribute('aria-disabled', 'false');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
 test('it toggles off and on, the count follows, and the state survives a reload', async ({ page }, info) => {
@@ -74,8 +96,12 @@ test('it toggles off and on, the count follows, and the state survives a reload'
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
   const base = await countInDb(slug);
 
+  // Nothing is said on arrival, and what a tap did is
+  const said = page.getByRole('group', { name: es.Share.group }).getByRole('status').first();
+  await expect(said).toBeEmpty();
   await tap(page, true);
   await expect.poll(() => shownCount(page)).toBe(base + 1);
+  await expect(said).toContainText(String(base + 1));
   await page.reload();
   await expect(button(page)).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => shownCount(page)).toBe(base + 1);
@@ -156,11 +182,13 @@ test('a session that ended while the page was open turns the tap into the sign-i
 });
 
 test('a burst of taps hits the limit, says so, and counts nothing past it; the limiter keeps a user id and no address', async ({ page }, info) => {
+  test.slow();
   const slug = postsOf(info.project.name).main;
   const email = address(info, 'speeder');
   await signIn(page, email, pathOf(slug));
   await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
 
+  await expect.poll(secondsLeftInWindow, { message: 'room in this minute for the whole burst', timeout: 25_000 }).toBeGreaterThan(20);
   // Every tap up to the limit lands; the state flips each time
   for (let count = 1; count <= burst.max; count += 1) await tap(page, count % 2 === 1);
   await button(page).click();

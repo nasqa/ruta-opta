@@ -1,0 +1,455 @@
+.row {
+  display: flex;
+  align-items: center;
+  background: var(--color-surface-canvas);
+}
+
+.head {
+  display: none;
+}
+
+.cell {
+  color: var(--color-text-secondary);
+}
+
+/* Figures line up by their last digit, and neither they nor a date are ever broken or cut */
+.cell[data-end] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.when {
+  white-space: nowrap;
+}
+
+.author {
+  overflow-wrap: anywhere;
+}
+
+.room {
+  display: none;
+}
+
+/* What the header says, where there is none */
+.unit {
+  display: none;
+}
+
+/* The cover and the title are one link. The cover leads: a post is found by its photo before its words */
+.title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.title:hover .lines {
+  text-decoration: underline;
+}
+
+.title:focus-visible,
+.cut:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.lines {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* Two lines are as tall as the cover, so every row of the list is as tall as the next */
+  font-size: var(--text-body-md-font-size);
+  line-height: var(--text-body-md-line-height);
+}
+
+.cover {
+  width: calc(var(--space-8) + var(--space-2));
+  aspect-ratio: 3 / 2;
+  border-radius: var(--shape-item);
+  object-fit: cover;
+}
+
+/* No cover yet: its place, drawn as something still to be filled, like the outline of a draft's circle */
+.cover[data-none] {
+  display: grid;
+  place-items: center;
+  border: var(--border-width-hairline) dashed var(--color-border-interactive);
+  color: var(--color-border-focus);
+}
+
+.tip {
+  max-width: calc(var(--space-9) * 4);
+}
+
+/* For a screen reader: where a column went */
+.said {
+  position: absolute;
+  overflow: hidden;
+  width: var(--border-width-hairline);
+  height: var(--border-width-hairline);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Under the desk's bar, when a page is turned on a phone */
+.scroller {
+  scroll-margin-block-start: var(--space-8);
+}
+
+@media (width > 48em) {
+  /* The one box that moves, down through the rows and sideways through the columns. What the focus reaches stops short of the headers and of the two columns that stay
+     (WCAG 2.4.11) */
+  .scroller {
+    overflow: auto;
+    isolation: isolate;
+    scroll-padding-block-start: var(--space-8);
+    scroll-padding-inline: calc(var(--space-9) * 2.75) var(--space-8);
+  }
+
+  /* One grid for the headers and the rows, and the widths are its own work. A column is never narrower than its header, so no name lies over the next one, nor than its
+     states, figures and dates. It grows with the window up to all that its longest cell says, and then the title takes what is left over. There are more tracks than
+     columns, as a stylesheet cannot count them: one without a cell is 0 wide */
+  .table {
+    display: grid;
+    grid-template-columns: minmax(auto, 1fr) repeat(24, minmax(auto, max-content)) max-content;
+  }
+
+  .head,
+  .room,
+  .body,
+  .row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: var(--mantine-z-index-app);
+    border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+    background: var(--color-surface-canvas);
+  }
+
+  .body {
+    isolation: isolate;
+  }
+
+  .row {
+    align-items: stretch;
+  }
+
+  .body .row:hover {
+    background: var(--color-surface-subtle);
+  }
+
+  .cell {
+    display: grid;
+    align-items: center;
+    padding: var(--space-2);
+  }
+
+  .cell[data-end] {
+    justify-items: end;
+  }
+
+  /* The row that gives the columns their room (post-table.tsx): the names and the labels, as long as somebody made them, have a limit, and give some of it back in a
+     window that is short of it. Then they are cut, on one line */
+  .room {
+    grid-column: 2 / -1;
+    overflow: hidden;
+    height: 0;
+    visibility: hidden;
+  }
+
+  .room .cell[data-cut]:not([data-sized]) {
+    min-width: calc(var(--space-9) * 1.5);
+    max-width: calc(var(--space-9) * 2.5);
+  }
+
+  /* A width set by hand (use-column-width.ts) asks nobody how long the names are */
+  .room .cell[data-cut][data-sized] {
+    max-width: 0;
+  }
+
+  .cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The cells of a page take the room there is and ask for none */
+  .body .cut {
+    contain: inline-size;
+  }
+
+  /* Two states, one under the other, are no taller than a row */
+  .body .cell[data-column='status'] {
+    padding-block: 0;
+  }
+
+  /* The name of the row and what can be done with it stay at either edge when the rest goes sideways */
+  .cell[data-column='title'],
+  .cell[data-column='end'] {
+    position: sticky;
+    z-index: calc(var(--mantine-z-index-app) + 1);
+    background: inherit;
+  }
+
+  .cell[data-column='title'] {
+    inset-inline-start: 0;
+    min-width: calc(var(--space-9) * 2.75);
+    padding-inline-start: 0;
+  }
+
+  .cell[data-column='end'] {
+    grid-column: -2 / -1;
+    inset-inline-end: 0;
+    justify-items: end;
+    padding-inline: var(--space-1) 0;
+  }
+
+  /* A header: what sorts, and after it the grip. Over figures they are the other way round, so that the name ends where the figures do */
+  .header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-block: var(--space-1);
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .header[data-end] {
+    flex-direction: row-reverse;
+  }
+
+  .header[data-column='end'] {
+    justify-content: flex-end;
+  }
+
+  .header[data-movable] {
+    cursor: grab;
+  }
+
+  /* The arrows are always there: two of them where the list could be sorted, one where it is, with the name in the ink of the text */
+  .sort {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--control-height-sm);
+    margin-inline-start: calc(-1 * var(--space-1));
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--shape-item);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+
+  .header[data-end] .sort {
+    flex-direction: row-reverse;
+    margin-inline: 0 calc(-1 * var(--space-1));
+  }
+
+  .sort svg {
+    flex: none;
+  }
+
+  .sort:hover {
+    background: var(--color-surface-element-hover);
+    color: var(--color-text-primary);
+  }
+
+  .sort[data-active] {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .sort[data-active] svg {
+    color: var(--color-action-solid);
+  }
+
+  .sort:focus-visible {
+    outline: var(--focus-width-normal) solid var(--color-focus-ring);
+    outline-offset: calc(-1 * var(--focus-offset));
+  }
+
+  .grip {
+    flex: none;
+    width: var(--space-5);
+    min-width: var(--space-5);
+    color: var(--color-text-secondary);
+    cursor: grab;
+  }
+
+  /* The edge between two headers makes the first one wider or narrower. Nothing is drawn until the pointer or the focus is on the header, and it lies in the room between
+     what sorts in one and in the next, so it is in the way of neither */
+  .edge {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(-0.5 * var(--space-2));
+    z-index: var(--mantine-z-index-app);
+    display: grid;
+    place-items: center;
+    width: var(--space-2);
+    cursor: col-resize;
+  }
+
+  .edge::after {
+    content: '';
+    width: var(--focus-width-normal);
+    height: var(--space-5);
+    border-radius: var(--radius-full);
+    background: var(--color-border-interactive);
+    opacity: 0;
+    transition: opacity var(--motion-effect) var(--motion-easing-enter);
+  }
+
+  .header:hover .edge::after,
+  .header:has(:focus-visible) .edge::after {
+    opacity: 0.5;
+  }
+
+  .header .edge:hover::after,
+  .table[data-sizing] .edge:active::after {
+    background: var(--color-action-solid);
+    opacity: 1;
+  }
+
+  /* One thing at a time */
+  .table[data-moving] .edge,
+  .table[data-sizing] .header:hover .edge:not(:active)::after {
+    opacity: 0;
+  }
+
+  /* How many are hidden, beside the "+" that brings them back */
+  .more {
+    gap: var(--space-1);
+    width: auto;
+    padding-inline: var(--space-1);
+    color: var(--color-text-secondary);
+  }
+
+  /* A column on its way (use-column-drag.ts): a block of its own over the rest, dimmed, while the others slide to leave it the place where it would land */
+  .table[data-moving],
+  .table[data-moving] * {
+    cursor: grabbing;
+  }
+
+  .table[data-moving] .cell {
+    transition: translate var(--motion-effect) var(--motion-easing-enter);
+  }
+
+  .table[data-moving] .cell[data-dragged] {
+    position: relative;
+    z-index: var(--mantine-z-index-app);
+    background: var(--color-surface-element);
+    transition: none;
+  }
+
+  .cell[data-dragged] > * {
+    opacity: 0.5;
+  }
+}
+
+/* Where all the columns fit, the title has the first word on what is left (a laptop of 1440 px) */
+@media (width > 85em) {
+  .cell[data-column='title'] {
+    min-width: calc(var(--space-9) * 3.5);
+  }
+
+  .room .cell[data-cut]:not([data-sized]) {
+    min-width: calc(var(--space-9) * 1.4);
+  }
+}
+
+@media (width > 48em) and (prefers-reduced-motion: reduce) {
+  .table[data-moving] .cell {
+    transition: none;
+  }
+}
+
+@media (max-width: 48em) {
+  /* A row is a card: the cover and the title, and under them everything that was a column, in the same order */
+  /* Five posts are in sight at once, and there is far more room between two of them than between a title and its figures: that is what tells one card from the next */
+  .row {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    padding-block: var(--space-2);
+  }
+
+  .cell {
+    min-width: 0;
+  }
+
+  .cell[data-column='title'] {
+    flex: 1 0 100%;
+    margin-block-end: var(--space-1);
+    padding-inline-end: calc(var(--control-height-lg) + var(--space-2));
+  }
+
+  /* No cover: the title takes its place, as a phone has no width to give to an empty one. A table keeps it, so that every title starts at the same edge */
+  .cover[data-none] {
+    display: none;
+  }
+
+  .title:has([data-none]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cell:empty,
+  .cell[data-same],
+  .table[data-usual] .cell[data-extra] {
+    display: none;
+  }
+
+  /* Never seen: the names of all the states, one under another, with the room a pill has around them (modules/editor/post-state.module.css) */
+  .cell[data-states]::after {
+    content: attr(data-states);
+    display: block;
+    overflow: hidden;
+    height: 0;
+    padding-inline-start: calc(var(--space-2) + var(--space-4) + var(--space-1) + var(--space-3));
+    visibility: hidden;
+    white-space: pre;
+  }
+
+  .cell[data-column='end'] {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline-end: 0;
+  }
+
+  .unit {
+    display: inline;
+  }
+}
+
+/* A thumb-sized target (app/[locale]/touch.css has the buttons and the fields) */
+@media (max-width: 48em), (pointer: coarse) {
+  .title {
+    min-height: var(--control-height-lg);
+  }
+}
+
+/* A table under a finger: the arrows and the grip are each a thumb wide, and the columns grow with them */
+@media (width > 48em) and (pointer: coarse) {
+  .sort {
+    min-height: var(--control-height-lg);
+  }
+
+  .grip {
+    width: var(--control-height-lg);
+  }
+
+  /* A finger has the header's menu for this */
+  .edge {
+    display: none;
+  }
+}

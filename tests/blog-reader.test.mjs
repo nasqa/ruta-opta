@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { eq, ne } from 'drizzle-orm';
 import './support/next-resolution.mjs';
 
 const blog = join(import.meta.dirname, '../apps/blog');
 const { rssFeed, sitemapXml } = await import(join(blog, 'src/modules/reader/feeds.ts'));
 const { toCover } = await import(join(blog, 'src/modules/reader/cover.ts'));
+
+const { coverPlace, photoShapeOf, shapeOf } = await import(join(blog, 'src/modules/reader/picture-shape.ts'));
+const { markCrops } = await import(join(blog, 'src/modules/reader/mark-crops.ts'));
+const { relatedOrder } = await import(join(blog, 'src/modules/reader/related-order.ts'));
+const { readingMinutes } = await import(join(blog, 'src/modules/reader/reading-time.ts'));
 
 const absolute = (path) => `https://blog.example.org${path}`;
 const entry = (overrides = {}) => ({
@@ -121,4 +127,111 @@ test('a format the page does not know never reaches it, and no address means no 
   assert.equal(toCover({ alt: '', variants: [variant('a.jxl', 960, 'jxl')] }, urlOf), null);
   assert.equal(toCover({ alt: '', variants: [] }, urlOf), null);
   assert.equal(toCover({ alt: '', variants: [variant('a.jpg', 960, 'jpeg')] }, () => null), null);
+});
+
+const text = (value, marks) => ({ type: 'text', text: value, ...(marks && { marks }) });
+const block = (type, ...content) => ({ type, content });
+const words = (count) => Array.from({ length: count }, () => 'camino').join(' ');
+
+test('the minutes of reading come from the words of the body, at 200 a minute, and are never less than one', () => {
+  const doc = (...content) => block('doc', ...content);
+  assert.equal(readingMinutes(doc()), 1);
+  assert.equal(readingMinutes(doc(block('paragraph', text('Hola')))), 1);
+  assert.equal(readingMinutes(doc(block('paragraph', text(words(400))))), 2);
+  // Lists, quotes and headings count too; a word split by a mark is one word, and blocks do not run into each other
+  assert.equal(readingMinutes(doc(block('heading', text(words(100))), block('blockquote', block('paragraph', text(words(100)))), block('bulletList', block('listItem', block('paragraph', text(words(100))))))), 2);
+  const split = doc(...Array.from({ length: 300 }, () => block('paragraph', text('ca'), text('mino', [{ type: 'bold' }]))));
+  assert.equal(readingMinutes(split), 2);
+  // A stored body is read as it is: what is not text, or not a body, is no words
+  for (const odd of [null, undefined, 'text', 7, [], { type: 'doc', content: 'x' }, { type: 'doc', content: [null, { type: 'image', attrs: { alt: words(900) } }] }]) assert.equal(readingMinutes(odd), 1);
+});
+
+test('a photo is drawn by its shape: a camera\'s 4:3 is landscape however it was rounded, and an upright one is never as wide as the text', () => {
+  assert.deepEqual([[1600, 900], [1600, 1200], [1024, 769]].map(([w, h]) => shapeOf(w, h)), ['landscape', 'landscape', 'landscape']);
+  assert.deepEqual([[1000, 1000], [1600, 1648]].map(([w, h]) => shapeOf(w, h)), ['square', 'square']);
+  assert.deepEqual([[1200, 1600], [1600, 2400], [1080, 1920]].map(([w, h]) => shapeOf(w, h)), ['portrait', 'portrait', 'tall']);
+});
+
+test('a cover is the largest box of its own shape that its place, a laptop\'s screen and its own pixels allow: under the title when landscape, beside it otherwise', () => {
+  const boxOf = (width, height) => {
+    const { place, tall, width: w, height: h } = coverPlace(width, height);
+    return [place, tall, w, h];
+  };
+  // As wide as the header, unless that would make it taller than 720
+  assert.deepEqual(boxOf(1600, 900), ['wide', false, 1152, 648]);
+  assert.deepEqual(boxOf(1600, 1200), ['wide', false, 960, 720]);
+  // Never enlarged
+  assert.deepEqual(boxOf(960, 540), ['wide', false, 960, 540]);
+  assert.deepEqual(boxOf(1600, 1600), ['beside', false, 720, 720]);
+  assert.deepEqual(boxOf(1600, 2133), ['beside', false, 540, 720]);
+  assert.deepEqual(boxOf(640, 853), ['beside', false, 540, 720]);
+  // Taller than a phone's own photo: the only one a phone does not show from edge to edge
+  assert.deepEqual(boxOf(1080, 1920), ['beside', true, 405, 720]);
+  // The box keeps the photo's shape to the pixel, so nothing is cropped or stretched
+  for (const [width, height] of [[1600, 900], [1600, 1067], [1600, 1648], [1200, 1600], [1080, 1920]]) {
+    const box = coverPlace(width, height);
+    assert.ok(Math.abs(box.width - (box.height * width) / height) <= 0.5, `${width}x${height}`);
+  }
+  // What the browser is told: the screen's width on a phone, then the box, or its place where the place is smaller
+  assert.equal(coverPlace(1600, 900).sizes, '(max-width: 35.99em) 100vw, (min-width: 1200px) 1152px, calc(100vw - 48px)');
+  assert.equal(coverPlace(1600, 2133).sizes, '(max-width: 35.99em) 100vw, (max-width: 587px) calc(100vw - 48px), (max-width: 61.99em) 540px, (min-width: 1128px) 540px, calc(50vw - 24px)');
+  assert.equal(coverPlace(1600, 1600).sizes, '(max-width: 35.99em) 100vw, (max-width: 695px) calc(100vw - 48px), (max-width: 61.99em) 648px, (min-width: 1200px) 576px, calc(50vw - 24px)');
+  assert.ok(coverPlace(1080, 1920).sizes.startsWith('(max-width: 35.99em) calc(80vw - 38px), '));
+});
+
+test('a photo clearly narrower than the text keeps its size, one almost as wide fills the column, and one of unknown size takes it', () => {
+  assert.equal(photoShapeOf(320, 200), 'small');
+  assert.equal(photoShapeOf(600, 400), 'landscape');
+  assert.equal(photoShapeOf(null, null), 'landscape');
+});
+
+test('the cover of a post without a photo is always the same crop of the mark, and no two beside each other are alike', () => {
+  const ids = Array.from({ length: 300 }, (_, index) => `0199a000-0000-7000-8000-${String(index * 7919).padStart(12, '0')}`);
+  const own = ids.map((id) => markCrops([id])[0]);
+  assert.deepEqual(ids.map((id) => markCrops([id])[0]), own);
+  assert.ok(new Set(own).size >= 6, 'the posts of the blog do not all look alike');
+  for (let index = 0; index + 3 <= ids.length; index += 1) {
+    const crops = markCrops(ids.slice(index, index + 3));
+    assert.equal(crops[0], own[index], 'the first keeps its own');
+    assert.equal(new Set(crops).size, 3, 'three in a row are three crops');
+  }
+  assert.equal(markCrops(ids).length, ids.length, 'a list longer than the crops there are still gets one each');
+});
+
+test('what follows a post: its topic first, then what shares its other topics and places, then the newest', async () => {
+  const { makePost, openDatabase, world } = await import('./support/media-world.mjs');
+  const { posts, postTerms, terms } = world.schema;
+  const { client, db } = await openDatabase();
+  try {
+    const [learning, tourism, stories, quindio, choco] = (
+      await db.insert(terms).values([{ kind: 'topic' }, { kind: 'topic' }, { kind: 'topic' }, { kind: 'territory', divipolaCode: '63' }, { kind: 'territory', divipolaCode: '27' }]).returning()
+    ).map((term) => term.id);
+    const names = new Map();
+    // `day` is when it was published: a higher one is newer
+    const post = async (name, day, termIds, { primary = termIds[0] ?? null, ...change } = {}) => {
+      const { id } = await makePost(db);
+      if (termIds.length > 0) await db.insert(postTerms).values(termIds.map((termId) => ({ postId: id, termId })));
+      const publishedAt = new Date(Date.UTC(2026, 10, day));
+      await db.update(posts).set({ slug: name, primaryTopicId: primary, firstPublishedAt: publishedAt, lastPublishedAt: publishedAt, ...change }).where(eq(posts.id, id));
+      names.set(id, name);
+      return id;
+    };
+    const read = await post('read', 1, [learning, tourism, quindio]);
+    await post('same-topic-older', 2, [learning]);
+    await post('same-topic-newer', 3, [learning, choco]);
+    await post('shares-a-topic-and-a-place', 4, [tourism, quindio]);
+    await post('shares-a-place', 5, [stories, quindio]);
+    await post('shares-nothing', 6, [stories, choco]);
+    await post('no-topic-at-all', 7, []);
+    const after = async (id) => (await db.select({ id: posts.id }).from(posts).where(ne(posts.id, id)).orderBy(...relatedOrder(id))).map((row) => names.get(row.id));
+    assert.deepEqual(await after(read), ['same-topic-newer', 'same-topic-older', 'shares-a-topic-and-a-place', 'shares-a-place', 'no-topic-at-all', 'shares-nothing']);
+    // One with a place and no topic leads on to its place
+    const placed = await post('placed', 0, [quindio], { primary: null });
+    assert.deepEqual((await after(placed)).slice(0, 3), ['shares-a-place', 'shares-a-topic-and-a-place', 'read']);
+    // A post with no topic has nothing to share: the newest, and no other topicless post is taken for a relative
+    const bare = await post('bare', 8, []);
+    assert.deepEqual((await after(bare)).slice(0, 3), ['no-topic-at-all', 'shares-nothing', 'shares-a-place']);
+  } finally {
+    await client.close();
+  }
 });

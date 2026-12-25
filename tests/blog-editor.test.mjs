@@ -18,7 +18,7 @@ const { linkAddress } = await editor('link-address.ts');
 const { linesOf } = await editor('version-text.ts');
 const { createPhotoStore } = await editor('photo-store.ts');
 const { summaryLeads } = await import(join(blog, 'src/modules/reader/lead.ts'));
-const { mediaIdsOf, normalizeImages, plainBody, textOf } = await editor('body-images.ts');
+const { mediaIdsOf, normalizeImages, plainBody, textOf, withLastLine, withoutLastLines } = await editor('body-images.ts');
 const { differs, revisionColumns } = await editor('revision-columns.ts');
 const { bodyPicture, coverPicture } = await import(join(blog, 'src/modules/reader/cover.ts'));
 
@@ -371,4 +371,20 @@ test('each save says which draft arrived, so what goes only once is not sent aga
   answer = { status: 'ok', version: 'v1', missing: [], droppedImages: 0 };
   assert.equal(await saver.flush(), true);
   assert.deepEqual(arrived, ['with a cover']);
+});
+
+test('the line the editor keeps at the end is not the text, and a default attribute is not a change', () => {
+  const line = { type: 'paragraph' };
+  const quote = { type: 'blockquote', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Fin' }] }] };
+  const of = (...content) => ({ type: 'doc', content });
+  assert.deepEqual(withLastLine(of(quote)), of(quote, line));
+  assert.deepEqual(withLastLine(of(quote, line)), of(quote, line));
+  assert.deepEqual(withoutLastLines(of(quote, line, line)), of(quote));
+  assert.deepEqual(withoutLastLines(of(line, quote)), of(line, quote), 'only at the end');
+  assert.deepEqual(withoutLastLines(of(line, line)), of(line), 'a text is never without a line');
+  const kept = { title: 'Uno', summary: 'Sí', format: 'story', coverMediaId: null, coverAlt: null, taxonomy: { authorIds: [], termIds: [], primaryTopicId: null } };
+  const linked = (attrs) => ({ type: 'paragraph', content: [{ type: 'text', text: 'a', marks: [{ type: 'link', attrs: { href: 'https://example.org', ...attrs } }] }] });
+  assert.equal(differs({ ...kept, body: of(quote, line) }, { ...kept, body: of(quote) }), false);
+  assert.equal(differs({ ...kept, body: of(linked({ title: null })) }, { ...kept, body: of(linked({})) }), false);
+  assert.equal(differs({ ...kept, body: of(linked({ href: 'https://example.com' })) }, { ...kept, body: of(linked({})) }), true);
 });

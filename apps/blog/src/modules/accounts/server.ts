@@ -15,6 +15,8 @@ import { isInviteToken } from './invite-token';
 import { selectMembers } from './team';
 import { type SignInOptions, signInOptionsFrom } from './sign-in-options';
 
+export { getViewer } from './viewer';
+
 // The browser asks for these at request time: the Turnstile site key is public, and the stand-in's token is only ever served to dev and e2e
 export const getSignInOptions = (): SignInOptions => signInOptionsFrom(env());
 

@@ -2,12 +2,13 @@
   min-height: 100%;
 }
 
-/* The writing column is the reading column of a published post (one measure for the text), on a sheet with margins of its own */
+/* The writing column is the reading column of a published post, 36 times the size of its text, so a line breaks here where it will break there. The sheet has margins of its
+   own */
 .sheet {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: calc(var(--mantine-breakpoint-xs) + var(--space-7) * 2);
+  max-width: calc(var(--text-body-lg-font-size) * 36 + var(--space-7) * 2);
   margin-inline: auto;
   padding: var(--space-7) var(--space-7) var(--space-9);
 }
@@ -16,20 +17,13 @@
   margin: 0;
 }
 
-/* The properties sit beside the sheet, which stays centred in what is left */
-.page[data-properties] .sheet {
-  margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6 + max(0 * var(--space-1), (100% - var(--mantine-breakpoint-xs) * 1.6 - var(--space-7) * 2) / 2));
+/* A panel sits beside the toolbar and the sheet, which stays centred in what is left (side-panel.module.css) */
+.page[data-panel] .tools {
+  margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6);
 }
 
-.properties {
-  position: fixed;
-  inset-block: var(--space-8) 0;
-  inset-inline-end: 0;
-  width: calc(var(--mantine-breakpoint-xs) * 0.6);
-  overflow-y: auto;
-  padding: var(--space-5);
-  border-inline-start: var(--border-width-hairline) solid var(--color-border-subtle);
-  background: var(--color-surface-canvas);
+.page[data-panel] .sheet {
+  margin-inline-end: calc(var(--mantine-breakpoint-xs) * 0.6 + max(0 * var(--space-1), (100% - var(--mantine-breakpoint-xs) * 0.6 - var(--text-body-lg-font-size) * 36 - var(--space-7) * 2) / 2));
 }
 
 .label {
@@ -105,7 +99,8 @@
   gap: var(--space-3);
 }
 
-/* The text as the public page sets it (modules/reader/post-body.module.css) */
+/* The text as the public page sets it (modules/reader/post-body.module.css): what the writer sees is what the reader gets. The title's size is the shared
+   .story-title (app/[locale]/reading-type.css) */
 .prose {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -118,31 +113,48 @@
 }
 
 .prose > *,
-.prose li > * {
+.prose li > *,
+.prose [data-callout] > * {
   margin: 0;
 }
 
 .prose h2,
 .prose h3 {
-  margin-block-start: var(--space-4);
+  margin-block: var(--space-5) calc(-1 * var(--space-3));
   color: var(--post-title-fg);
   text-wrap: balance;
 }
 
 .prose h2 {
-  font: var(--text-heading-lg-font-weight) var(--text-heading-lg-font-size) / var(--text-heading-lg-line-height) var(--text-heading-lg-font-family);
-  letter-spacing: var(--text-heading-lg-letter-spacing);
+  font: var(--text-heading-md-font-weight) var(--text-heading-md-font-size) / var(--text-heading-md-line-height) var(--text-heading-md-font-family);
+  letter-spacing: var(--text-heading-md-letter-spacing);
 }
 
 .prose h3 {
-  font: var(--text-heading-md-font-weight) var(--text-heading-md-font-size) / var(--text-heading-md-line-height) var(--text-heading-md-font-family);
-  letter-spacing: var(--text-heading-md-letter-spacing);
+  margin-block-start: var(--space-3);
+  color: var(--color-accent-text-low);
+  font: var(--text-heading-sm-font-weight) var(--text-heading-sm-font-size) / var(--text-heading-sm-line-height) var(--text-heading-sm-font-family);
+  letter-spacing: var(--text-heading-sm-letter-spacing);
+}
+
+.prose > :first-child {
+  margin-block-start: 0;
 }
 
 .prose a {
   color: var(--color-action-text);
   text-decoration-thickness: var(--border-width-hairline);
   text-underline-offset: var(--space-1);
+}
+
+.prose mark {
+  background: var(--color-warning-el-active);
+  color: var(--color-text-primary);
+}
+
+/* A link stays the colour of a link */
+.prose a mark {
+  color: inherit;
 }
 
 .prose blockquote {
@@ -153,11 +165,103 @@
   color: var(--color-text-secondary);
 }
 
+.prose [data-callout] {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-accent-line);
+  border-radius: var(--shape-container);
+  background: var(--color-accent-bg-subtle);
+}
+
 .prose ul,
 .prose ol {
   display: grid;
   gap: var(--space-2);
   padding-inline-start: var(--space-5);
+}
+
+/* As the reader draws it, with a box that can be pressed */
+.prose ul[data-type='taskList'] {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.prose li[data-checked] {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.prose li[data-checked] > label {
+  display: grid;
+  place-items: center;
+  height: calc(var(--text-body-lg-font-size) * var(--text-body-lg-line-height));
+}
+
+.prose li[data-checked] input {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  accent-color: var(--color-accent-text);
+}
+
+.prose li[data-checked] input:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.prose li[data-checked] > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.prose li[data-checked] > div > * {
+  margin: 0;
+}
+
+.prose [data-table] {
+  overflow-x: auto;
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text-primary);
+  font-size: var(--text-body-md-font-size);
+  line-height: var(--text-body-md-line-height);
+}
+
+.prose th,
+.prose td {
+  min-width: calc(var(--space-9) * 1.1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+
+.prose th {
+  background: var(--color-surface-subtle);
+  font-weight: var(--text-label-font-weight);
+}
+
+.prose td > *,
+.prose th > * {
+  margin: 0;
+}
+
+.prose td > * + *,
+.prose th > * + * {
+  margin-block-start: var(--space-2);
+}
+
+/* Several cells chosen at once */
+.prose :global(.selectedCell) {
+  background: var(--color-action-bg-subtle);
+  outline: var(--border-width-state) solid var(--color-action-solid);
+  outline-offset: calc(-1 * var(--border-width-state));
 }
 
 .prose hr {
@@ -179,8 +283,35 @@
   .sheet {
     padding: var(--space-5) var(--space-4) var(--space-9);
   }
+}
 
-  .preview {
-    display: none;
+/* One line of the title is as tall as a thumb needs */
+@media (max-width: 48em), (pointer: coarse) {
+  .sheet textarea.title {
+    min-height: var(--control-height-lg);
+  }
+
+  /* The box is pressed with a thumb, and its line is as tall as that */
+  .prose ul[data-type='taskList'] {
+    gap: 0;
+  }
+
+  .prose li[data-checked] {
+    grid-template-columns: var(--control-height-lg) minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .prose li[data-checked] > label {
+    justify-items: start;
+    height: var(--control-height-lg);
+  }
+
+  .prose li[data-checked] input {
+    width: var(--space-5);
+    height: var(--space-5);
+  }
+
+  .prose li[data-checked] > div {
+    padding-block: calc((var(--control-height-lg) - var(--text-body-lg-font-size) * var(--text-body-lg-line-height)) / 2);
   }
 }

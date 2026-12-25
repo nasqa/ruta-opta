@@ -453,7 +453,9 @@ test('withdrawing an image tombstones it, removes its bytes and its place in eve
   const kept = await makeUpload(db, storage, { owner: writer });
   const first = await makePost(db, { createdBy: writer, body: bodyWith(kept.id, asset.id) });
   const second = await makePost(db, { createdBy: writer, body: bodyWith(asset.id), coverMediaId: asset.id });
-  const before = (await db.select({ updatedAt: schema.posts.updatedAt }).from(schema.posts).where(eq(schema.posts.id, first.id)))[0].updatedAt;
+  // An hour ago: two writes can share a millisecond
+  const before = new Date(Date.now() - 3_600_000);
+  await db.update(schema.posts).set({ updatedAt: before }).where(eq(schema.posts.id, first.id));
 
   const result = await withdraw.withdrawImage(withdrawing(media), editor, { postId: first.id, mediaId: asset.id, reason: 'consent_withdrawn' });
   assert.deepEqual(result, { status: 'ok', republish: false });
@@ -503,6 +505,31 @@ test('a published post that showed the image keeps its revision but loses the by
   assert.equal(after.status, 'published', 'the post stays up; the next publish writes a revision without the picture');
   assert.equal(after.publishedRevisionId, revision.id);
   assert.equal(invalidated.length > 0, true, 'the cached page is read again');
+});
+
+test('a withdrawn cover leaves every list that shows its post, before the storage is asked for anything', async () => {
+  const { storage, media } = setup();
+  const writer = await makeUser(db);
+  const editor = await makeUser(db, 'editor');
+  const asset = await makeUpload(db, storage, { owner: writer });
+  const post = await makePost(db, { createdBy: writer, coverMediaId: asset.id });
+  await promote(media, [asset.id]);
+  await publishPost(db, post);
+  const authorId = randomUUID();
+  const termIds = [randomUUID(), randomUUID()];
+  await db.insert(schema.authors).values({ id: authorId, handle: `lists-${authorId.slice(0, 8)}`, displayName: 'Lena Brook' });
+  await db.insert(schema.postAuthors).values({ postId: post.id, authorId, position: 0 });
+  await db.insert(schema.terms).values([{ id: termIds[0], kind: 'topic' }, { id: termIds[1], kind: 'territory', divipolaCode: '63' }]);
+  await db.insert(schema.postTerms).values(termIds.map((termId) => ({ postId: post.id, termId })));
+
+  const order = [];
+  const watched = { ...media, process: async (rows) => (order.push('storage'), media.process(rows)) };
+  const result = await withdraw.withdrawImage(withdrawing(watched, { invalidate: (tags) => order.push(tags) }), editor, { postId: post.id, mediaId: asset.id, reason: 'consent_withdrawn' });
+  assert.deepEqual(result, { status: 'ok', republish: true });
+  assert.equal(order.length, 2);
+  assert.equal(order[1], 'storage');
+  // The index and the related posts; the post; its author's list; its topic's and its territory's (modules/reader/server.ts tags each list with one of these)
+  assert.deepEqual([...order[0]].sort(), ['blog:list', 'blog:feed', 'blog:sitemap', 'blog:slugs', `post:${post.id}`, `author-posts:${authorId}`, ...termIds.map((id) => `term-posts:${id}`)].sort());
 });
 
 test('a post that does not show the image cannot be used to withdraw it', async () => {

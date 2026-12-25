@@ -1,7 +1,14 @@
 .cover {
   display: block;
-  width: 100%;
   height: auto;
   border-radius: var(--shape-container);
   background: var(--color-surface-subtle);
+}
+
+.fill {
+  width: 100%;
+}
+
+.fit {
+  max-width: 100%;
 }

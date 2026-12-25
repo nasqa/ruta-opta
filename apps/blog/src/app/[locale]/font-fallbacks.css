@@ -1,0 +1,32 @@
+/* What the text is drawn with until its font arrives, as wide as that font, so the lines break in the same places and nothing moves when it does. The theme
+   declares these two families (fonts.css) from Arial alone, which Linux and Android do not have, and with the widths of one size and weight of each font.
+   Here: the fonts of those systems too (the first two are made to Arial's widths, and Roboto is 0.2 % from them), and the widths of the text the blog
+   draws, line by line: titles in Comfortaa 700, text in Inter 400 at 16 and 18 px, and the capitals of the line over a title in Inter 600. The first two
+   say no font-weight, as in the theme: with a range, the theme's own would still be used for 400. It belongs in the theme: once it is there, this goes */
+@font-face {
+  font-family: 'Comfortaa Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Arimo'), local('Roboto');
+  size-adjust: 120%;
+  ascent-override: 73.41%;
+  descent-override: 19.50%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Arimo'), local('Roboto');
+  size-adjust: 104.8%;
+  ascent-override: 92.44%;
+  descent-override: 23.02%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 600;
+  src: local('Arial'), local('Liberation Sans'), local('Arimo'), local('Roboto');
+  size-adjust: 101.8%;
+  ascent-override: 95.17%;
+  descent-override: 23.69%;
+  line-gap-override: 0%;
+}

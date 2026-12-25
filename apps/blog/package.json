@@ -2,6 +2,9 @@
   "name": "blog",
   "version": "0.1.0",
   "private": true,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "scripts": {
     "dev": "next dev --port 3200",
     "build": "next build",
@@ -19,8 +22,11 @@
     "@mantine/hooks": "^9.8.2",
     "@nasqa/trama-react": "^0.1.2",
     "@nasqa/trama-theme-opta": "^0.1.2",
+    "@tabler/icons-react": "3.61.0",
     "@tiptap/core": "3.35.3",
     "@tiptap/extension-image": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
     "@tiptap/extensions": "3.35.3",
     "@tiptap/pm": "3.35.3",
     "@tiptap/react": "3.35.3",

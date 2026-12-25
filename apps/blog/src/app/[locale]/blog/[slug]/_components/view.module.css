@@ -18,7 +18,25 @@
   margin: 0;
 }
 
-.meta {
+/* The line over the title belongs to it, and who wrote it and when is apart */
+.post .head {
+  gap: var(--space-2);
+}
+
+.post .summary {
+  margin-block-start: var(--space-1);
+}
+
+.post .head > :last-child {
+  margin-block-start: var(--space-3);
+}
+
+.summary {
+  text-wrap: pretty;
+}
+
+.meta,
+.summary {
   color: var(--color-text-secondary);
 }
 
@@ -26,32 +44,63 @@
   color: inherit;
 }
 
-.share {
-  display: grid;
-  gap: var(--space-3);
-  padding-block-start: var(--space-5);
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
+/* As wide as the pages' container, inside a main that a band makes as wide as the screen (blog/layout.module.css) */
+.post,
+.next {
+  width: 100%;
+  max-width: var(--mantine-breakpoint-md);
+  margin-inline: auto;
+  padding-inline: var(--space-inset-page);
 }
 
-.share > * {
+/* The post itself is as wide as the header, for its cover: the text keeps its own measure in the middle (app/[locale]/reading-grid.css). Its rows stay
+   together at the top: spread over the screen, they would move while the rest of the post arrives */
+.post {
+  align-content: start;
+  max-width: var(--mantine-breakpoint-lg);
+}
+
+.band {
+  padding-block: var(--space-7);
+  background: var(--color-accent-el);
+}
+
+.next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.next > *,
+.lead > * {
   margin: 0;
 }
 
-.related {
-  display: grid;
-  gap: var(--space-4);
-  padding-block-start: var(--space-5);
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
-}
-
-.related > * {
-  margin: 0;
-}
-
-.actions {
+.lead {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+}
+
+.all {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-lg);
+  color: var(--color-action-text-low);
+  text-decoration: none;
+}
+
+.all:hover {
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width-hairline);
+  text-underline-offset: var(--space-1);
+}
+
+.all:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .view > a:last-child {

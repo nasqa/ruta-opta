@@ -1,0 +1,60 @@
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-1);
+}
+
+/* With the bar's own gap, the space after a group is four times the one inside it, and no wider than desk-toolbar.tsx counts for it */
+.group {
+  display: flex;
+  gap: var(--space-1);
+  padding-inline-end: var(--space-2);
+}
+
+.tool {
+  flex: none;
+  color: var(--color-text-primary);
+}
+
+.tool[aria-pressed='true'] {
+  color: var(--color-action-text);
+}
+
+.tool[data-disabled] {
+  background: transparent;
+  color: var(--color-text-secondary);
+  opacity: 0.5;
+}
+
+.picker {
+  flex: none;
+  width: calc(var(--space-9) * 1.75);
+  color: var(--color-text-primary);
+}
+
+.tip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Over the keyboard on a phone, whose height use-keyboard-inset.ts follows. The text always passes under it, so it is a surface of its own; forced colours
+   drop it and paint the transparent edge */
+.docked {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: var(--mantine-z-index-app);
+  display: flex;
+  padding: var(--space-1);
+  border-top: var(--border-width-hairline) solid transparent;
+  background: var(--color-surface-element);
+}
+
+/* The whole width in equal parts, down to the 44 px each has at 320 */
+.docked > .tool {
+  flex: 1 1 0;
+  min-width: 0;
+}

@@ -1,25 +1,34 @@
-/* The reading column: one measure for the whole body, in the em of the body text (the breakpoint token is a length in em). It shares the
-   left edge of the title and the byline above it */
+/* The text of a post. Its measure is the page's (app/[locale]/reading-grid.css) */
 .body {
   display: grid;
   /* minmax(0, ...): an image's own width must not widen the column when it arrives (a plain auto track grows to it and shifts the text) */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
-  max-width: var(--mantine-breakpoint-xs);
   color: var(--color-text-primary);
   overflow-wrap: break-word;
 }
 
 .body > *,
-.body li > * {
+.body li > *,
+.body [data-callout] > * {
   margin: 0;
 }
 
+/* A heading belongs to what follows it: more space above than below. The third level is close to the text in size, so its colour tells it apart too */
 .body h2,
 .body h3 {
-  margin-block-start: var(--space-4);
+  margin-block: var(--space-5) calc(-1 * var(--space-3));
   color: var(--post-title-fg);
   text-wrap: balance;
+}
+
+.body h3 {
+  margin-block-start: var(--space-3);
+  color: var(--color-accent-text-low);
+}
+
+.body > :first-child {
+  margin-block-start: 0;
 }
 
 .body p {
@@ -41,6 +50,16 @@
   outline-offset: var(--focus-offset);
 }
 
+.body mark {
+  background: var(--color-warning-el-active);
+  color: var(--color-text-primary);
+}
+
+/* A link stays the colour of a link */
+.body a mark {
+  color: inherit;
+}
+
 .body blockquote {
   display: grid;
   gap: var(--space-3);
@@ -49,11 +68,100 @@
   color: var(--color-text-secondary);
 }
 
+.body [data-callout] {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-accent-line);
+  border-radius: var(--shape-container);
+  background: var(--color-accent-bg-subtle);
+}
+
 .body ul,
 .body ol {
   display: grid;
   gap: var(--space-2);
   padding-inline-start: var(--space-5);
+}
+
+.body .tasks {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.tasks > li {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.box {
+  width: var(--space-5);
+  /* As tall as a line of the text, so the box is in the middle of the first one */
+  height: calc(var(--text-body-lg-font-size) * var(--text-body-lg-line-height));
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.box[data-done] {
+  stroke: var(--color-surface-canvas);
+  stroke-width: 2;
+}
+
+.box[data-done] rect {
+  fill: var(--color-accent-text);
+}
+
+.task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.task > * {
+  margin: 0;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.scroll:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text-primary);
+}
+
+.table th,
+.table td {
+  min-width: calc(var(--space-9) * 1.1);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table th {
+  background: var(--color-surface-subtle);
+  font-weight: var(--text-label-font-weight);
+}
+
+.table td > *,
+.table th > * {
+  margin: 0;
+}
+
+.table td > * + *,
+.table th > * + * {
+  margin-block-start: var(--space-2);
 }
 
 .body hr {
@@ -70,12 +178,14 @@
   border-radius: var(--shape-item);
 }
 
-.figure {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* A photo is in the middle of the column, never against its left edge, as wide as its shape says (picture-shape.module.css) */
+.picture {
   gap: var(--space-2);
 }
 
-.figure figcaption {
+/* The caption keeps the photo's two edges: it never makes a small one's frame wider */
+.picture figcaption {
+  width: 0;
+  min-width: 100%;
   color: var(--color-text-secondary);
 }

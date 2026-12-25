@@ -23,7 +23,8 @@ const SignInContent = async ({ searchParams }: { searchParams: PageProps<'/[loca
   const [locale, t, query, account] = await Promise.all([getLocale(), getTranslations('SignIn'), searchParams, getMyAccount()]);
 
   // Someone already in has nothing to do here: the header's static "Entrar" doubles as the way to their own page, the desk for anyone who
-  // publishes. ?next= only ever comes from a signed-out guard (the desk, the account page), so it is not in play here
+  // publishes. Signing in without a ?next= comes back through here too, so the header's link leads to the same place either way. ?next= only ever
+  // comes from a signed-out guard (the desk, the account page), so it is not in play here
   if (account) return redirect({ href: account.role === 'reader' ? '/blog/account' : '/blog/desk', locale });
 
   const error = first(query.error);
@@ -37,7 +38,7 @@ const SignInContent = async ({ searchParams }: { searchParams: PageProps<'/[loca
       <p className="t-body-lg">{t(options.email ? 'intro' : 'introGoogle')}</p>
       <NextIntlClientProvider messages={{ SignIn }}>
         <SignInPanel
-          next={safeNextPath(first(query.next), paths.index(locale))}
+          next={safeNextPath(first(query.next), paths.signIn(locale))}
           options={options}
           error={error ? (Object.hasOwn(errorKeys, error) ? errorKeys[error] : 'generic') : undefined}
         />

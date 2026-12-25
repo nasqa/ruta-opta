@@ -654,6 +654,26 @@
       "blocks": null,
       "status": "open",
       "workbook": "#7-retention-or-how-long-the-database-lasts"
+    },
+    {
+      "id": "blog-theme-choice-storage",
+      "title": "The blog's header has a switch for light or dark (Automático, Claro, Oscuro) that keeps the choice in the visitor's browser: one localStorage key, ruta-opta.theme, only \"light\" or \"dark\", never sent, removed on Automático. growth-opta rule 8 allows no storage without the owner's yes: the owner approved this one on 2026-12-24. What remains: the policy does not mention it, so the next policy version should, in wording the owner approves.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#4-a-new-script-cookie-storage-embed-or-analytics-event"
+    },
+    {
+      "id": "blog-desk-view-storage",
+      "title": "The desk's list of posts remembers how a writer left it in that writer's browser: one localStorage key, ruta-opta.desk-view, a text with a version that holds only which columns the list has, their order, which are in sight, what it is sorted by, how many posts a page has and, for a column somebody made wider or narrower, how wide it is. Never a search, a filter, a title, a name or an address. It is never sent: a script of the desk's page reads it, the address wins over it, and \"Restablecer la vista\" removes the key, as does leaving the list as it comes. growth-opta rule 8 allows no storage without the owner's yes: the owner approved this one on 2026-12-24. What remains: the policy does not mention it, so the next policy version should, in wording the owner approves.",
+      "owner": "Santiago",
+      "due": null,
+      "repeat": null,
+      "blocks": null,
+      "status": "open",
+      "workbook": "#4-a-new-script-cookie-storage-embed-or-analytics-event"
     }
   ]
 }

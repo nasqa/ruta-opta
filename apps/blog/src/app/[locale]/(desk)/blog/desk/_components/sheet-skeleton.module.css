@@ -1,12 +1,12 @@
+/* The real bar's height with its edge, which is not drawn at the top of the page */
 .bar {
-  height: var(--space-8);
-  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+  height: calc(var(--space-8) + var(--border-width-hairline));
 }
 
 .sheet {
   display: grid;
   gap: var(--space-4);
-  max-width: calc(var(--mantine-breakpoint-xs) + var(--space-7) * 2);
+  max-width: calc(var(--text-body-lg-font-size) * 36 + var(--space-7) * 2);
   margin-inline: auto;
   padding: var(--space-7);
 }

@@ -3,13 +3,12 @@ import type { Locale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
 import {
-  ActionLink,
+  ArticleOpening,
   Breadcrumb,
-  CoverPicture,
   JsonLd,
   PostList,
   PostMeta,
-  TermChips,
+  TermLine,
   breadcrumbList,
   postMetadata as buildPostMetadata,
   postStructuredData,
@@ -19,8 +18,7 @@ import {
 import { PostBody, findCurrentSlug, getPostBySlug, listRelatedPosts } from '@/modules/reader/server';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
-import { ReactionsSlot } from './reactions-slot';
-import { ShareLinks } from './share-links';
+import { PostActions } from './post-actions';
 import styles from './view.module.css';
 
 const absolute = (path: string) => new URL(path, siteUrl()).href;
@@ -51,7 +49,7 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
     getTranslations('Post'),
     getTranslations('BlogIndex'),
     getTranslations('Site'),
-    listRelatedPosts(locale, post.id, primary?.id ?? null),
+    listRelatedPosts(locale, post.id),
   ]);
   const path = paths.post(locale, post.slug);
   const blog = { name: tSite('name'), url: absolute(paths.index(locale)) };
@@ -63,31 +61,38 @@ export const PostView = async ({ slug, locale }: { slug: string; locale: Locale 
   ];
 
   return (
-    <article className={styles.view}>
+    <>
+    <article className={`${styles.post} reading-grid`} data-full="">
       <JsonLd data={postStructuredData(post, { locale, absolute, authorPath: (handle) => paths.author(locale, handle), path, publisher: { name: t('publisher'), url: absolute('/') }, blog })} />
       <JsonLd data={breadcrumbList(crumbs, absolute)} />
-      <Breadcrumb crumbs={crumbs} />
-      <header className={styles.head}>
-        <p className={`${styles.meta} t-overline`}>{t(`formats.${post.format}`)}</p>
-        <h1 className="t-display-lg">{post.title}</h1>
-        {summaryLeads(post.summary, post.body) && <p className="t-body-lg">{post.summary}</p>}
-        <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} labelled />
-        <TermChips terms={post.terms} />
-      </header>
-      {post.cover && <CoverPicture cover={post.cover} />}
+      <ArticleOpening cover={post.cover} name={post.id}>
+        <Breadcrumb crumbs={crumbs} />
+        <header className={styles.head}>
+          {/* The trail over it already names the primary topic when it has a page */}
+          <TermLine format={t(`formats.${post.format}`)} terms={post.terms} inTrail={primary?.live ? primary.id : undefined} />
+          <h1 className="story-title">{post.title}</h1>
+          {summaryLeads(post.summary, post.body) && <p className={`${styles.summary} t-body-lg`}>{post.summary}</p>}
+          <PostMeta authors={post.authors} publishedAt={post.publishedAt} updatedAt={post.updatedAt} minutes={post.minutes} labelled />
+        </header>
+      </ArticleOpening>
       {post.body ? <PostBody doc={post.body} images={post.images} /> : <p className="t-body-lg">{t('bodyRefused')}</p>}
-      <ReactionsSlot postId={post.id} path={path} />
-      <ShareLinks title={post.title} url={absolute(path)} />
-      {/* Plain links to other posts, so every post leads on even while its topic is too thin to have a page */}
-      {related.length > 0 && (
-        <section aria-labelledby="related-heading" className={styles.related}>
+      <PostActions postId={post.id} path={path} title={post.title} url={absolute(path)} />
+    </article>
+    {/* The post is over and this is the blog again: a surface of its own from edge to edge says so, with no line. Plain links to other posts, so every post leads on
+        even while its topic is too thin to have a page */}
+    <section data-band="" aria-labelledby="related-heading" className={styles.band}>
+      <div className={styles.next}>
+        <div className={styles.lead}>
           <h2 id="related-heading" className="t-heading-md">
             {t('related')}
           </h2>
-          <PostList posts={related} headingLevel={3} />
-        </section>
-      )}
-      <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>
-    </article>
+          <a href={paths.index(locale)} className={`${styles.all} t-label`}>
+            {t('all')}
+          </a>
+        </div>
+        {related.length > 0 && <PostList posts={related} headingLevel={3} layout="related" />}
+      </div>
+    </section>
+    </>
   );
 };

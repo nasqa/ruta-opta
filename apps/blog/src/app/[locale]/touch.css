@@ -1,0 +1,35 @@
+/* What a touch screen needs of every control on every screen, whatever its size prop: the first half of the query is a phone, the second a phone on
+   its side or a tablet. :where() has no specificity, so these beat Mantine's layered sizes and give way to any rule of a component's own.
+   A link that works as a control is not told apart from a link in the text here: its own stylesheet gives it the height */
+@media (max-width: 48em), (pointer: coarse) {
+  /* iOS zooms the page into a focused field set under 16 px and leaves it off the right edge. The title and the text keep their larger styles */
+  :where(input, textarea, select, [contenteditable='true']) {
+    font-size: var(--text-body-md-font-size);
+  }
+
+  /* 44 px is the least a thumb hits without looking; the theme's height past it is the large control's */
+  :where(button, select, input:not([type='radio'], [type='checkbox']), [role='option'], .mantine-Button-root, .mantine-Pill-root, .mantine-PinInput-pinInput, .mantine-Radio-label) {
+    min-height: var(--control-height-lg);
+  }
+
+  :where(button, .mantine-Button-root) {
+    min-width: var(--control-height-lg);
+  }
+
+  :where([role='option'], .mantine-Pill-label, .mantine-Radio-label) {
+    align-content: center;
+  }
+
+  /* The button that empties a field, inside it: the room it takes at the end of the field is its own width */
+  :where(.mantine-Input-section:has(button)) {
+    min-width: var(--control-height-lg);
+  }
+
+  :where(.mantine-Input-wrapper:has(.mantine-Input-section button) .mantine-Input-input) {
+    padding-inline-end: var(--control-height-lg);
+  }
+
+  :where(.mantine-Radio-body) {
+    align-items: center;
+  }
+}

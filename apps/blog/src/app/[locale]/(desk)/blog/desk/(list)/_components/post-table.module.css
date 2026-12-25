@@ -1,14 +1,32 @@
+/* Its children are the page's own rows (page.module.css): this only carries the sign of the script that makes the list wait */
+.desk {
+  display: contents;
+}
+
+/* What depends on the view is out of sight, in its place, until the view this browser kept is known (post-table.tsx) */
+.desk[data-waits] .look,
+.desk[data-waits] .posts,
+.desk[data-waits] .foot {
+  visibility: hidden;
+}
+
 .tools {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-4);
+}
+
+.heading {
+  margin: 0;
 }
 
 .tabs {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .search {
@@ -35,14 +53,25 @@
   color: var(--color-text-primary);
 }
 
-.tab:focus-visible,
-.title:focus-visible {
+.tab:focus-visible {
   outline: var(--focus-width-normal) solid var(--color-focus-ring);
   outline-offset: var(--focus-offset);
 }
 
-.bin {
-  justify-self: start;
+/* Forced colours drop the surface that says which one is chosen */
+@media (forced-colors: active) {
+  .tab[aria-pressed='true'] {
+    text-decoration: underline;
+    text-underline-offset: var(--space-1);
+  }
+}
+
+/* The trash, and which posts are in sight */
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .list {
@@ -50,12 +79,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
+/* The trash */
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1.2fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-4);
   padding-block: var(--space-3);
@@ -68,58 +97,23 @@
   min-width: 0;
 }
 
-.title {
-  color: var(--color-text-primary);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.title:hover {
-  text-decoration: underline;
-}
-
 .quiet {
   color: var(--color-text-secondary);
-}
-
-.author {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .restore {
   grid-column: -2;
 }
 
-/* A small square says the state by its fill; the word beside it says it to everyone */
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.status::before {
-  content: '';
-  flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  border: var(--border-width-hairline) solid currentcolor;
-}
-
-.status[data-status='in_review']::before {
-  border-color: var(--color-warning-solid);
-  background: var(--color-warning-solid);
-}
-
-.status[data-status='published']::before {
-  border-color: var(--color-success-solid);
-  background: var(--color-success-solid);
-}
-
 .empty {
   margin: 0;
   padding-block: var(--space-6);
+  color: var(--color-text-secondary);
+}
+
+.note {
+  flex: 1;
+  margin: 0;
   color: var(--color-text-secondary);
 }
 
@@ -132,14 +126,15 @@
   color: var(--alert-danger-fg);
 }
 
+/* At the end of the list and stuck to the window's edge: it takes its own room there, however tall its words are, so the foot of the list can always be scrolled clear of it */
 .toast {
-  position: fixed;
+  position: sticky;
   inset-block-end: var(--space-5);
-  inset-inline: 0;
   z-index: var(--mantine-z-index-overlay);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   width: fit-content;
   margin-inline: auto;
   padding: var(--space-3) var(--space-4);
@@ -147,6 +142,12 @@
   border-radius: var(--shape-overlay);
   background: var(--color-surface-overlay);
   box-shadow: var(--shadow-overlay);
+}
+
+/* Its word is whole, and it is in sight already: without the margin the scroll padding would move the page when it takes the focus */
+.toast > button {
+  flex: none;
+  scroll-margin-block-end: calc(var(--space-9) * -2);
 }
 
 .dialog {
@@ -159,21 +160,117 @@
   margin: 0;
 }
 
+/* A desktop has the headers for the view, and its title is one more word of the line, as the height is for the rows */
+@media (width > 48em) {
+  .look {
+    display: none;
+  }
+
+  .tools .heading {
+    font-size: var(--text-heading-md-font-size);
+    line-height: var(--text-heading-md-line-height);
+    letter-spacing: var(--text-heading-md-letter-spacing);
+  }
+
+  .search {
+    max-width: calc(var(--space-9) * 4);
+  }
+
+  .write {
+    margin-inline-start: auto;
+  }
+
+}
+
+/* What is scrolled in the window of layout.module.css, whatever is shown: the paginator is always in the same place */
+@media (width > 48em) and (height > 30em) {
+  .posts,
+  .list,
+  .empty {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .list {
+    align-content: start;
+    overflow: auto;
+  }
+
+  /* Over the paginator, which does not move for it */
+  .toast {
+    position: fixed;
+    inset-block-end: calc(var(--space-8) + var(--space-3));
+    inset-inline: 0;
+  }
+}
+
 @media (max-width: 48em) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-1) var(--space-3);
+  /* The title, then the search and how the list is ordered, and then the filters */
+  .heading,
+  .search,
+  .look {
+    order: -1;
   }
 
-  .what {
-    grid-column: 1 / -1;
+  .heading {
+    flex: 1 0 100%;
   }
 
-  .author {
-    grid-column: 1 / -1;
+  /* The button says what the list is sorted by, in as many letters as that takes: the search gives it the room, down to the narrowest phone */
+  .search {
+    min-width: var(--space-9);
   }
 
-  .row time {
-    grid-column: 1;
+  /* Under the list, over its pages: what is above it is for the posts */
+  .foot {
+    flex-wrap: wrap;
+  }
+
+  .note {
+    flex: 1 0 100%;
+  }
+
+  /* All of them in sight, each with its count under the name. With a larger text they take a second row */
+  .tabs {
+    flex: 1 0 100%;
+    gap: 0;
+  }
+
+  .tabs .tab {
+    flex: 1 0 auto;
+    padding: var(--space-1);
+  }
+
+  .count {
+    display: block;
+  }
+
+  /* Where the thumb is, on every length of the list */
+  .write {
+    position: fixed;
+    inset-block-end: var(--space-5);
+    inset-inline-end: var(--space-inset-page);
+    z-index: var(--mantine-z-index-app);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  .toast {
+    inset-block-end: calc(var(--space-5) + var(--control-height-lg) + var(--space-3));
+  }
+
+  :global(html):has(.desk .toast) {
+    scroll-padding-block-end: calc(var(--space-9) * 2);
+  }
+}
+
+/* The narrowest phones: two rows of two, with the count beside the name */
+@media (max-width: 22em) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .count {
+    display: inline;
   }
 }

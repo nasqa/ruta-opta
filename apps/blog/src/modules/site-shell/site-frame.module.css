@@ -1,14 +1,18 @@
 /* The curtain: an opaque layer at least one viewport tall (svh, so iOS Safari's toolbar does not uncover the footer early) */
 .content {
   position: relative;
+  display: flex;
+  flex-direction: column;
   z-index: var(--mantine-z-index-app);
   min-height: 100svh;
+  /* The header's room: it is fixed over the page (site-header.module.css) */
+  padding-block-start: calc(var(--space-7) + var(--space-2));
   background: var(--color-surface-canvas);
 }
 
-/* The footer re-resolves the tokens to dark (data-theme), so its text colour is declared here, inside that scope */
-.footer {
-  color: var(--color-text-secondary);
+/* What an anchor or the focus brings to the top stops under the header and some air, whether the header is in sight or not (WCAG 2.4.11) */
+:global(html):has(.content) {
+  scroll-padding-block-start: calc(var(--space-7) + var(--space-5));
 }
 
 /* Sticky, not fixed: it waits at the bottom of the viewport under the content and is uncovered in the last footer-height of
@@ -46,17 +50,33 @@
 }
 
 /* The art is painted on cream paper and its sky fades into the page: in light that is the page itself, in dark it would be a pale
-   band between the dark page and the dark footer. Until there is a dark version of the art, dark has none (the band keeps its top edge) */
+   band between the dark page and the dark footer. Until there is a dark version of the art, dark has none, and the band is a
+   surface of its own there */
 :global(html[data-theme='dark']) .horizon {
   display: none;
 }
 
-.band {
-  background: var(--color-surface-canvas);
+/* The end of a post is a surface of its own as wide as the page ([data-band], in the colour of the cards): the sky fades into it, and no strip of the page
+   is left between them */
+.content:has([data-band]) + .footer .horizon {
+  background: var(--color-accent-el);
 }
 
+/* The band re-resolves the tokens to dark (data-theme), so its text colour is declared here, inside that scope */
+.band {
+  background: var(--color-surface-canvas);
+  color: var(--color-text-secondary);
+}
+
+/* On a dark page the band would be the page's own black, so it takes the colour of the cards, unless what is right above it has it already. Forced colours
+   drop both and paint the transparent edge */
 :global(html[data-theme='dark']) .band {
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-top: var(--border-width-hairline) solid transparent;
+  background: var(--color-accent-el);
+}
+
+:global(html[data-theme='dark']) .content:has([data-band]) + .footer .band {
+  background: var(--color-surface-canvas);
 }
 
 /* Brand first, then three link columns; lined up with the pages' widest container */
@@ -128,11 +148,10 @@
   white-space: nowrap;
 }
 
-/* The hairline spans the columns' content, not their padding (on a box without a text style: the breakpoint is in em) */
+/* Lined up with the columns' content, on a box without a text style: the breakpoint is in em. Its distance and its small type set it apart */
 .rights {
   margin: 0 max(var(--space-inset-page), calc((100% - var(--mantine-breakpoint-lg)) / 2 + var(--space-inset-page)));
   padding-block: var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
-  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
 .rights > p {
