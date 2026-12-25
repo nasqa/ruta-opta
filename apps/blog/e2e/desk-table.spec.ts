@@ -19,6 +19,8 @@ const open = async (page: Page, query = '') => {
   await expect(page.getByRole('table')).toBeVisible();
   // The server's table is on screen before React has taken it: a press does nothing yet, and a name changed by a test makes React draw the table again
   await expect.poll(() => page.getByRole('table').evaluate((each) => Object.keys(each).some((key) => key.startsWith('__reactProps')))).toBe(true);
+  // When the browser draws the list before the server's copy of it is put in place, that copy stays in the page for a moment, hidden (React's own <div hidden id="S:…">)
+  await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
 };
 const still = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState !== 'finished').length)).toBe(0);
 // What a post went through, `days` ago
