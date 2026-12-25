@@ -53,6 +53,13 @@ export const handle = async (request: Request, ip: string | undefined, send: typ
   return upstream instanceof Response ? upstream : toBrowser(await send(upstream));
 };
 
-const proxy = (request: Request, context: { ip?: string }) => handle(request, context.ip);
+// Only production counts visits: an event sent to staging or to a deploy preview answers 404 and goes nowhere. GET and HEAD still pass there, since
+// they send no event and are the runbook's probe (docs/analytics.md). A context Netlify does not name counts as production, so a change on its
+// side never stops the measurement in silence
+type NetlifyContext = { ip?: string; deploy?: { context?: string } };
+const sendsEvents = ({ deploy }: NetlifyContext) => (deploy?.context ?? 'production') === 'production';
+
+const proxy = (request: Request, context: NetlifyContext) =>
+  request.method === 'POST' && !sendsEvents(context) ? new Response('Not found', { status: 404, headers: plainText }) : handle(request, context.ip);
 
 export default proxy;

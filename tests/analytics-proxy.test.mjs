@@ -208,6 +208,22 @@ test('the Netlify entry point takes the client address from the context and send
   assert.equal(await answer.text(), 'ok');
 });
 
+test('an event leaves only from production; the probe works in every context', async (t) => {
+  const sent = [];
+  t.mock.method(globalThis, 'fetch', async (request) => {
+    sent.push(request);
+    return new Response(null, { status: 202 });
+  });
+  for (const context of ['branch-deploy', 'deploy-preview', 'dev']) {
+    assert.equal((await edgeFunction(post(), { ip: clientIp, deploy: { context } })).status, 404, context);
+  }
+  assert.equal(sent.length, 0);
+  assert.equal((await edgeFunction(get('/o/e'), { ip: clientIp, deploy: { context: 'branch-deploy' } })).status, 202);
+  assert.equal(sent.length, 1);
+  for (const deploy of [{ context: 'production' }, {}, undefined]) assert.equal((await edgeFunction(post(), { ip: clientIp, deploy })).status, 202);
+  assert.equal(sent.length, 4);
+});
+
 test('the table has the two paths and nothing else', () => {
   assert.deepEqual(Object.keys(routes).toSorted(), ['/o/e', '/o/s.js']);
 });
