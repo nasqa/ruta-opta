@@ -12,8 +12,8 @@ import { can } from '@/shared/auth/policy';
 import { paths } from '@/shared/paths';
 import { AskBylineAlone, deskActor } from '../_components/desk-access';
 import { publishReviewedPost } from '../_components/desk-actions';
-import { deskTheme } from '../_components/desk-theme';
-import { editorLinks } from '../_components/editor-links';
+import { deskTheme, reviewTheme } from '../_components/desk-theme';
+import { editorLanguage, editorLinks } from '../_components/editor-links';
 import { PostEditorIsland } from '../_components/post-editor-island';
 import { SheetSkeleton } from '../_components/sheet-skeleton';
 import { VersionView } from './_components/version-view';
@@ -38,13 +38,14 @@ const PostContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/d
   if (!actor.authorId) return <AskBylineAlone />;
   const { Editor, Media, Illustrations } = await getMessages();
   const links = editorLinks(locale, id);
+  const language = await editorLanguage(locale, id, editar === '1' ? '?editar=1' : '');
 
   const submitted = can(actor, 'post:publish') && editar !== '1' ? await getVersion(id, 'submitted') : null;
   if (submitted?.revisionId) {
     return (
       <>
         <NextIntlClientProvider messages={{ Editor }}>
-          <ReviewBar postId={id} revisionId={submitted.revisionId} title={submitted.title} everPublished={submitted.publishedAt !== null} publishAction={publishReviewedPost} theme={deskTheme} links={{ desk: links.desk, edit: `${links.self}?editar=1`, live: links.live }} />
+          <ReviewBar postId={id} revisionId={submitted.revisionId} title={submitted.title} everPublished={submitted.publishedAt !== null} publishAction={publishReviewedPost} theme={reviewTheme} language={language} links={{ desk: links.desk, edit: `${links.self}?editar=1`, live: links.live }} />
         </NextIntlClientProvider>
         <VersionView version={submitted} />
       </>
@@ -56,7 +57,7 @@ const PostContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/d
 
   return (
     <NextIntlClientProvider messages={{ Editor, Media, Illustrations }}>
-      <PostEditorIsland post={post} options={options} illustrations={panel && <IllustrationsPanel initial={panel} />} theme={deskTheme} tabTitle={site('titleTemplate', { page: '%s' })} links={links} />
+      <PostEditorIsland post={post} options={options} illustrations={panel && <IllustrationsPanel initial={panel} />} theme={deskTheme} language={language} tabTitle={site('titleTemplate', { page: '%s' })} links={links} />
     </NextIntlClientProvider>
   );
 };

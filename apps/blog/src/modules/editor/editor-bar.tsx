@@ -11,6 +11,8 @@ import { iconSize } from './sheet';
 
 // Light and dark, which another module draws and the route hands in: a button for the bar, and the same as a row for a phone's sheet
 export type ThemeSlots = { button: ReactNode; row: ReactNode };
+// The other language: its name in itself, and this same screen in it
+export type OtherLanguage = { language: string; name: string; self: string; blank: string };
 type Props = {
   back: string;
   onBack?: (event: MouseEvent<HTMLAnchorElement>) => void;

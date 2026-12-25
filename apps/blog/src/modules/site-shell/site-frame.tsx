@@ -4,12 +4,13 @@ import type { ReactNode } from 'react';
 import horizon from './assets/footer-horizon.webp';
 import horizonDark from './assets/footer-horizon-dark.webp';
 import logo from './assets/opta-horizontal-light.svg';
+import { paths } from '@/shared/paths';
 import { currentYear } from './year';
 import styles from './site-frame.module.css';
 
 // DUPLICATED from apps/landing/src/modules/site-shell (site-frame.tsx and its CSS): the footer and its reveal. Promoting it to packages/ so
 // both apps share one copy needs Santiago's approval (AGENTS.md); until then a change to the landing's footer is made here too.
-// Differences from the landing's: no language switch or mobile menu (one locale, a one-line header), no floating WhatsApp button, no
+// Differences from the landing's: no mobile menu (a one-line header, with the language switch in it at every width), no floating WhatsApp button, no
 // analytics attributes (the blog measures nothing), no hairlines (a tone in dark, space over the rights), the dark tokens on the band and
 // not on the whole footer (the sky fades into the end of a post), a night drawing of the horizon (the landing is light only), and the links to the landing are literal paths because the two apps do not share routing
 
@@ -22,7 +23,6 @@ const { props: horizonDarkProps } = getImageProps({ src: horizonDark, alt: '', s
 // The landing's home sections, in page order. /{locale}#{section} is the landing's address, not this app's: no next-intl Link here, which
 // would build a blog URL. Plain anchors also never prefetch from a footer that is always in the viewport
 const sections = ['about', 'how', 'tourism', 'infancia', 'allies'] as const;
-const landingPrivacy = (locale: string) => `/${locale}/privacidad`;
 
 const SiteFooter = async () => {
   const [locale, t, year] = await Promise.all([getLocale(), getTranslations('SiteShell'), currentYear()]);
@@ -84,7 +84,7 @@ const SiteFooter = async () => {
             <h2 className="t-overline">{t('footer.legal')}</h2>
             <ul role="list" className="t-body-md">
               <li>
-                <a href={landingPrivacy(locale)}>{t('footer.privacy')}</a>
+                <a href={paths.privacy(locale)}>{t('footer.privacy')}</a>
               </li>
               <li>
                 <a href={`mailto:${t('footer.email')}`}>{t('footer.email')}</a>

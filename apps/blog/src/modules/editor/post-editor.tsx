@@ -1,12 +1,13 @@
 'use client';
 
 import { Button, Textarea, VisuallyHidden } from '@mantine/core';
-import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconPalette, IconPhotoOff, IconSearch, IconTrash, IconWorldOff } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconLanguage, IconPalette, IconPhotoOff, IconSearch, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import type { JSONContent } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { contentLocale } from '@/i18n/routing';
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
 import type { Action } from './actions-menu';
 import { BlockHandle, type HandleKeys } from './block-handle';
@@ -16,7 +17,7 @@ import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { DeskPost, EditorCover, EditorError, StepResult, TaxonomyOptions, TermOption, TrashResult, WithdrawResult } from './dto';
-import { EditorBar, type ThemeSlots } from './editor-bar';
+import { EditorBar, type OtherLanguage, type ThemeSlots } from './editor-bar';
 import bar from './editor-bar.module.css';
 import { editorExtensions } from './editor-extensions';
 import { CountLine } from './count-line';
@@ -64,6 +65,7 @@ type Props = {
   // The illustrations panel, rendered by the route (another module's component): shown in the properties when the person may use it
   illustrations?: ReactNode;
   theme: ThemeSlots;
+  language: OtherLanguage;
   // What the browser's tab says of a post, with `%s` where its title goes
   tabTitle: string;
   // `live` has `slug-placeholder` where the post's slug goes: it is only known after the first publish, and addresses come from paths.ts
@@ -87,9 +89,9 @@ const toDetails = ({ format, taxonomy }: DeskPost, { labels, territories }: Taxo
 
 const imagesOf = (files: FileList | undefined | null) => [...(files ?? [])].filter((file) => file.type.startsWith('image/'));
 const isFileDrag = (event: DragEvent) => event.dataTransfer.types.includes('Files');
-const sameName = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0;
+const sameName = (a: string, b: string) => a.localeCompare(b, contentLocale, { sensitivity: 'base' }) === 0;
 
-export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, theme, tabTitle, links }: Props) => {
+export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, theme, language, tabTitle, links }: Props) => {
   const t = useTranslations('Editor');
   const format = useFormatter();
   // The post as it was when the screen opened. A Server Action may render the route again, and a blank sheet would then come with another id
@@ -193,7 +195,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       // The caret stays clear of the bars over the text and of the toolbar over the keyboard
       scrollThreshold: { top: 120, right: 0, bottom: 72, left: 0 },
       scrollMargin: { top: 136, right: 0, bottom: 88, left: 0 },
-      attributes: { id: 'post-body', class: `${styles.prose} t-body-lg`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
+      attributes: { id: 'post-body', class: `${styles.prose} t-body-lg`, lang: contentLocale, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
       handleKeyDown: (view, event) => insertKeys.current?.onKeyDown(event) || pressKey(view, event),
       handlePaste: (_view, event) => {
         // A copied photo comes as a file; text copied with its pictures (a document, a web page) comes as HTML, and its words are what matters
@@ -455,6 +457,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       ...when(started && live && post.can.publish, { id: 'unpublish', icon: IconWorldOff, label: t('actions.unpublish'), run: () => setOpen('unpublish') }),
       ...when(started && (live ? post.can.publish : post.can.trash), { id: 'trash', icon: IconTrash, label: t('actions.trash'), danger: true, off: busy, run: () => (live ? setOpen('trash') : void trash()) }),
     ],
+    // It leaves this document: what is written is saved first, and it stays if that fails
+    [{ id: 'language', icon: IconLanguage, label: language.name, lang: language.language, run: () => leaveTo(started ? language.self : language.blank) }],
   ];
 
   return (
@@ -571,6 +575,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         </button>
         <Textarea
           ref={titleInput}
+          // The browser checks the spelling of the post in the post's language
+          lang={title ? contentLocale : undefined}
           classNames={{ input: `${styles.title} story-title` }}
           variant="unstyled"
           autosize

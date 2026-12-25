@@ -10,7 +10,7 @@ import type { ShortcutId } from './shortcuts';
 import { useCompact } from './use-compact';
 
 // `current` is the choice in force among the ones beside it (how a list is sorted). One that `stays` is pressed many times in a row (a column, wider and wider)
-export type Action = { id: string; icon: Icon; label: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; current?: boolean; stays?: boolean; run: () => void };
+export type Action = { id: string; icon: Icon; label: string; lang?: string; shortcut?: ShortcutId; off?: boolean; danger?: boolean; current?: boolean; stays?: boolean; run: () => void };
 type Props = { name: string; groups: Action[][]; about?: ReactNode; foot?: ReactNode; onOpen?: () => void; variant?: 'subtle' | 'default'; icon?: Icon; small?: boolean; className?: string; under?: { selector: string; end?: boolean }; tool?: boolean };
 
 // Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by space, never a line; `about` is
@@ -52,11 +52,12 @@ export const ActionsMenu = ({ name, groups, about, foot, onOpen, variant = 'subt
       <Sheet opened={opened} onClose={close} title={name} returnFocus={false}>
         {shown.map((group, index) => (
           <div key={group[0]?.id} className={index > 0 ? `${sheet.list} ${sheet.divided}` : sheet.list}>
-            {group.map(({ id, icon, label, off, danger, current, stays, run }) => (
+            {group.map(({ id, icon, label, lang, off, danger, current, stays, run }) => (
               <SheetItem
                 key={id}
                 icon={icon}
                 label={label}
+                lang={lang}
                 off={off}
                 danger={danger}
                 pressed={current}
@@ -75,9 +76,10 @@ export const ActionsMenu = ({ name, groups, about, foot, onOpen, variant = 'subt
       <Menu.Dropdown aria-describedby={about ? aboutId : undefined}>
         {shown.map((group, index) => (
           <div key={group[0]?.id} role="group" className={index > 0 ? sheet.apart : undefined}>
-            {group.map(({ id, icon: Icon, label, shortcut, off, danger, current, stays, run }) => (
+            {group.map(({ id, icon: Icon, label, lang, shortcut, off, danger, current, stays, run }) => (
               <Menu.Item
                 key={id}
+                lang={lang}
                 leftSection={<Icon size={iconSize} aria-hidden="true" />}
                 rightSection={current ? <IconCheck size={smallIcon} aria-hidden="true" /> : shortcut && <ShortcutKeys id={shortcut} />}
                 aria-current={current || undefined}
