@@ -255,12 +255,16 @@ test('a link that takes the focus is never under it, on the way up either', asyn
 
 test('nothing on the page moves with it (layout shift is 0)', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium measures it');
-  await page.addInitScript(() => {
+  await open(page);
+  // A font that comes late may move the text by a hair, which is not the bar's doing (post.spec.ts measures it): the count starts once the page is drawn with
+  // its fonts, and from there on every shift counts
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
     const shifts: number[] = [];
     Object.assign(window, { shifts });
-    new PerformanceObserver((list) => list.getEntries().forEach((entry) => shifts.push((entry as PerformanceEntry & { value: number }).value))).observe({ type: 'layout-shift', buffered: true });
+    new PerformanceObserver((list) => list.getEntries().forEach((entry) => shifts.push((entry as PerformanceEntry & { value: number }).value))).observe({ type: 'layout-shift' });
   });
-  await open(page);
   for (const by of [500, -60, 400, -60]) {
     await scroll(page, by);
     await page.waitForTimeout(600);
