@@ -11,7 +11,9 @@ export type AuthorOption = { id: string; handle: string; name: string };
 export type TaxonomyOptions = { labels: TermOption[]; territories: TermOption[]; authors: AuthorOption[] };
 
 // `thumbnail` is the cover's smallest variant at the desk's private address; `updatedAt` is the version an action on the post answers for. `words` counts the draft,
-// and `changed` says that a published post has something its readers do not see yet
+// and `changed` says that a published post has something its readers do not see yet. `submittedAt` is the last time it was sent to the editors, `returned` that they gave
+// that one back with a note, and `publishedAt` and `republishedAt` the first and the last time it went out. `unpublishedAt` is only of a post that is down. A date that
+// should be there and is not was never written down: no other one takes its place
 export type DeskItem = {
   id: string;
   title: string;
@@ -19,10 +21,15 @@ export type DeskItem = {
   slug: string | null;
   label: string | null;
   bylines: string[];
+  createdAt: string;
   updatedAt: string;
+  submittedAt: string | null;
   publishedAt: string | null;
+  republishedAt: string | null;
+  unpublishedAt: string | null;
   words: number;
   changed: boolean;
+  returned: boolean;
   thumbnail: string | null;
   canUnpublish: boolean;
   canTrash: boolean;
