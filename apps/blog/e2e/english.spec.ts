@@ -4,7 +4,7 @@ import es from '../messages/es.json';
 import { enterAs } from './desk-support';
 import { expectEnglish, leaksOf } from './english-support';
 import { make, visitsIn } from './every-page';
-import { address, bodyOf, codeOf, expect, fixtures, makeWriter, mailsAfter, newVisitor, outboxMark, requestCode, signInOnThisPage, test, titleOf, waitForMail, withDb } from './support';
+import { address, bodyOf, codeOf, expect, fixtures, grantRole, makeWriter, mailsAfter, newVisitor, outboxMark, requestCode, signInOnThisPage, test, titleOf, waitForMail, withDb } from './support';
 
 const { posts, topics, territories, authors, oldAtBuild } = fixtures;
 const switchOf = (page: Page) => page.getByRole('navigation', { name: /^(Idioma|Language)$/ }).filter({ visible: true });
@@ -236,17 +236,19 @@ test.describe('what is asked once', () => {
     const accept = visitor.page.getByRole('button', { name: en.Invite.accept });
     await expect(accept).toBeVisible();
     await expectEnglish(visitor.page, 'an invitation, signed in');
-    await visitor.page.getByRole('textbox', { name: en.Byline.label }).fill('Invented Guest');
+    await visitor.page.getByRole('textbox', { name: en.Byline.label }).fill(`Invented Guest ${info.repeatEachIndex}${info.retry}`);
     await accept.click();
     await visitor.page.waitForURL(/\/en\/blog\/desk/);
     await visitor.context.close();
   });
 
   test('a first name, signing out and deleting the account stay in English', async ({ page, baseURL }, info) => {
-    const { nameless } = await make(page, info);
+    // Its own: the account goes, and the other tests share theirs
+    const nameless = `english-leaves-${info.repeatEachIndex}-${info.retry}@example.test`;
+    grantRole(nameless, 'contributor');
     await enterAs(page, nameless, baseURL ?? '');
     await page.goto('/en/blog/desk');
-    await page.getByRole('textbox', { name: en.Byline.label }).fill('Invented Name');
+    await page.getByRole('textbox', { name: en.Byline.label }).fill(`Invented Name ${info.repeatEachIndex}${info.retry}`);
     await page.getByRole('button', { name: en.Byline.submit }).click();
     await expect(page.getByRole('searchbox', { name: en.Desk.search }).or(page.getByRole('textbox', { name: en.Desk.search })).first()).toBeVisible();
     await expect(page).toHaveURL(/\/en\/blog\/desk$/);
@@ -254,7 +256,7 @@ test.describe('what is asked once', () => {
 
     await page.goto('/en/blog/account');
     await page.getByRole('button', { name: en.Account.signOut }).click();
-    await page.waitForURL(/\/en\/blog(\/|$)/);
+    await page.waitForURL(/\/en\/blog$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
     await enterAs(page, nameless, baseURL ?? '');
