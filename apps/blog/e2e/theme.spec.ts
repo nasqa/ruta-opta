@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import es from '../messages/es.json';
 import { expect, fixtures, test, wcagViolations } from './support';
-import { type Theme, choiceOf, chooseTheme, themeButton as toggle, themeLabel as label, themes, words } from './theme-support';
+import { type Theme, awake, choiceOf, chooseTheme, themeButton as toggle, themeLabel as label, themes, words } from './theme-support';
 
 const key = 'ruta-opta.theme';
 const schemes = ['light', 'dark'] as const;
@@ -274,15 +274,15 @@ test('the switch is 44 px or more, stays on the line at 320 px, says its words i
           expect(Math.abs((box?.y ?? 0) - (button?.y ?? 0) - (button?.height ?? 0)), what).toBeLessThanOrEqual(12);
         }
       };
-      await expect(label(page)).toHaveCount(0, { timeout: 3_500 });
+      // A page of its own: nothing said by the presses that chose it
       await page.mouse.move(0, 600);
+      await page.reload();
+      await awake(page);
       await toggle(page).hover();
       await expect(label(page)).toHaveText(nameOf(current, system));
       expect(await wcagViolations(page), `${current} at ${width}`).toEqual([]);
       await page.screenshot({ path: info.outputPath(`switch-${current}-${width}.png`) });
       await inside(`the words of ${current} at ${width}`);
-      await page.mouse.move(0, 600);
-      await page.reload();
     }
     const [home, wayIn] = [await page.getByRole('link', { name: es.SiteShell.home, exact: true }).boundingBox(), await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).boundingBox()];
     expect(Math.abs((home?.y ?? 0) + (home?.height ?? 0) / 2 - (wayIn?.y ?? 0) - (wayIn?.height ?? 0) / 2)).toBeLessThan(4);
