@@ -1,0 +1,9 @@
+/* In the flow, so it covers nothing and leaves with the scroll: the page under test keeps its own geometry */
+.notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-inset-page);
+  background: var(--color-accent-el);
+  color: var(--color-text-primary);
+  text-align: center;
+  text-wrap: balance;
+}

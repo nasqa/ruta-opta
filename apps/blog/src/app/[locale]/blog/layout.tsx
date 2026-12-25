@@ -1,4 +1,5 @@
 import { SiteFrame, SiteHeader } from '@/modules/site-shell';
+import { StagingNotice } from './_components/staging-notice';
 import './transitions.css';
 import styles from './layout.module.css';
 
@@ -7,6 +8,7 @@ import styles from './layout.module.css';
 const BlogLayout = ({ children }: LayoutProps<'/[locale]/blog'>) => (
   <SiteFrame>
     <SiteHeader />
+    <StagingNotice />
     <main className={styles.main}>{children}</main>
   </SiteFrame>
 );

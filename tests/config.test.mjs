@@ -39,6 +39,20 @@ test('next.config.ts throws for a deploy preview or branch deploy with WAITLIST_
   await withEnv({ CONTEXT: 'deploy-preview', WAITLIST_ADAPTER: 'fake' }, () => assert.doesNotReject(load()));
 });
 
+test('next.config.ts inlines the deploy context, which tells staging from production', async () => {
+  const inlined = async (env) => {
+    let value;
+    await withEnv(env, async () => {
+      value = (await load()).default.env.DEPLOY_CONTEXT;
+    });
+    return value;
+  };
+  assert.equal(await inlined({ CONTEXT: 'branch-deploy', WAITLIST_ADAPTER: 'fake' }), 'branch-deploy');
+  assert.equal(await inlined({ CONTEXT: 'production', WAITLIST_ADAPTER: 'live' }), 'production');
+  // Never undefined: Next would skip it and the runtime environment would answer instead
+  assert.equal(await inlined({ CONTEXT: undefined, WAITLIST_ADAPTER: undefined }), '');
+});
+
 test('next.config.ts inlines the address of the deploy context as SITE_URL', async () => {
   const urls = { URL: 'https://www.rutaopta.org', DEPLOY_PRIME_URL: 'https://deploy-preview-12--rutaopta.netlify.app' };
   const siteUrl = async (env) => {
