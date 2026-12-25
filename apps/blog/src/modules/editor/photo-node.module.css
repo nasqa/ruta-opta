@@ -16,8 +16,8 @@
 .picture[data-stage] {
   align-content: center;
   justify-content: center;
-  min-width: min(100%, var(--space-9) * 2.75);
-  min-height: calc(var(--control-height-lg) * 2 + var(--space-2) * 3);
+  min-inline-size: min(100%, var(--space-9) * 2.75);
+  min-block-size: calc(var(--control-height-lg) * 2 + var(--space-2) * 3);
   border-radius: var(--shape-item);
 }
 
@@ -25,7 +25,7 @@
   align-content: stretch;
   justify-content: stretch;
   /* And the words that say it did not load, between the two */
-  min-height: calc(var(--control-height-lg) * 2 + var(--space-2) * 4 + var(--space-7));
+  min-block-size: calc(var(--control-height-lg) * 2 + var(--space-2) * 4 + var(--space-7));
 }
 
 .photo[data-selected] .image {

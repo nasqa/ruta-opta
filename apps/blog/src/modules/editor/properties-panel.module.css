@@ -69,5 +69,5 @@
 
 .thumb {
   flex: none;
-  max-width: var(--space-8);
+  max-inline-size: var(--space-8);
 }
