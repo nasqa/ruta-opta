@@ -95,7 +95,8 @@ const pressOnce = async (page: Page, bar: boolean) => {
 };
 
 const make = async (page: Page, info: TestInfo): Promise<Made & Record<'writer' | 'editor' | 'nameless', string>> => {
-  const emailOf = (who: string) => `${info.project.name}-everywhere-${who}-${info.retry}-${info.repeatEachIndex}@example.test`;
+  // What tells them apart comes first: makeWriter cuts a handle at 30 signs
+  const emailOf = (who: string) => `${info.retry}-${info.repeatEachIndex}-${who}-${info.project.name}@example.test`;
   const [writer, editor, nameless] = [emailOf('writer'), emailOf('editor'), emailOf('nameless')];
   await makeWriter(writer, 'contributor', 'Persona de Prueba');
   await makeWriter(editor, 'editor', 'Otra Persona');

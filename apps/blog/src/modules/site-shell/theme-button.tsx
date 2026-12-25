@@ -30,6 +30,7 @@ const following = (): Theme => {
   return { auto: other, [other]: same, [same]: 'auto' }[chosen()] as Theme;
 };
 const server = () => 'auto' as const;
+const serverNext = () => 'dark' as const;
 
 type Words = { icon: ReactNode; now: string; row: string; press: Record<Theme, string> };
 
@@ -37,15 +38,21 @@ type Words = { icon: ReactNode; now: string; row: string; press: Record<Theme, s
 // speaks to a screen reader: the button has the focus when its name changes, so a live region would say it a second time, and the label beside it is only for the eye
 export const ThemeButton = ({ row, words }: { row: boolean; words: Record<Theme, Words> }) => {
   const current = useSyncExternalStore(subscribe, chosen, server);
-  const next = useSyncExternalStore(subscribe, following, server);
+  const next = useSyncExternalStore(subscribe, following, serverNext);
   const label = useRef<HTMLSpanElement>(null);
   const timer = useRef<number>(undefined);
   const [note, setNote] = useState<'now' | 'press' | null>(null);
+  // The same, for a handler that runs before the next render: a pointer and a press may come together
+  const saying = useRef(note);
 
+  const say = (what: typeof note) => {
+    saying.current = what;
+    setNote(what);
+  };
   const show = (what: typeof note, after = 0) => {
     clearTimeout(timer.current);
-    if (after) timer.current = window.setTimeout(() => setNote(what), after);
-    else setNote(what);
+    if (after) timer.current = window.setTimeout(() => say(what), after);
+    else say(what);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -56,8 +63,12 @@ export const ThemeButton = ({ row, words }: { row: boolean; words: Record<Theme,
     // Escape takes it away, and so does going on with the page: a pointer that happens to rest here must not hold the bar over the text (site-header.module.css)
     const listening = new AbortController();
     const { signal } = listening;
-    document.addEventListener('keydown', ({ key }) => key === 'Escape' && setNote(null), { signal });
-    window.addEventListener('scroll', () => setNote(null), { passive: true, signal });
+    const dismiss = () => {
+      saying.current = null;
+      setNote(null);
+    };
+    document.addEventListener('keydown', ({ key }) => key === 'Escape' && dismiss(), { signal });
+    window.addEventListener('scroll', dismiss, { passive: true, signal });
     return () => listening.abort();
   }, [note]);
 
@@ -65,10 +76,10 @@ export const ThemeButton = ({ row, words }: { row: boolean; words: Record<Theme,
     window.dispatchEvent(new CustomEvent('themechoice', { detail: following() }));
     if (row) return;
     show('now');
-    timer.current = window.setTimeout(() => setNote(null), said);
+    show(null, said);
   };
   // What was just said has its time: neither a pointer that stays nor one that goes cuts it short
-  const hint = (what: 'press' | null, after = 0) => void (note !== 'now' && show(what, after));
+  const hint = (what: 'press' | null, after = 0) => void (saying.current !== 'now' && show(what, after));
 
   const button = (
     <button
@@ -92,7 +103,7 @@ export const ThemeButton = ({ row, words }: { row: boolean; words: Record<Theme,
   return (
     <span className={styles.switch} onPointerEnter={({ pointerType }) => pointerType !== 'touch' && hint('press', rest)} onPointerLeave={() => hint(null, rest)}>
       {button}
-      <span ref={label} popover="manual" aria-hidden="true" data-note={note ?? undefined} onPointerDown={() => setNote(null)} className={`${styles.label} t-body-sm`}>
+      <span ref={label} popover="manual" aria-hidden="true" data-note={note ?? undefined} onPointerDown={() => show(null)} className={`${styles.label} t-body-sm`}>
         {note === 'press' ? words[current].press[next] : words[current].now}
       </span>
     </span>

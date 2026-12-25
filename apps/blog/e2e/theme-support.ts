@@ -13,8 +13,12 @@ export const themeLabel = (page: Page) => page.locator('[popover]').filter({ vis
 export const choiceOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.themeChoice as Theme);
 export const schemeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
 
+// A press does nothing until React has taken the button
+export const awake = (page: Page) => expect.poll(() => themeButton(page).evaluate((button) => Object.keys(button).some((name) => name.startsWith('__reactProps')))).toBe(true);
+
 // No state is further than two presses
 export const chooseTheme = async (page: Page, wanted: Theme) => {
+  await awake(page);
   for (let presses = 0; (await choiceOf(page)) !== wanted; presses += 1) {
     expect(presses, `${wanted} is within two presses`).toBeLessThan(2);
     const before = await choiceOf(page);
