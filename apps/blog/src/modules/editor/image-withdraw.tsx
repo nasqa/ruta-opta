@@ -1,11 +1,12 @@
 'use client';
 
-import { Button, Image, Radio } from '@mantine/core';
+import { Button, Radio } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { type WithdrawReason, withdrawReasons } from './constants';
 import type { WithdrawResult, WithdrawableImage } from './dto';
 import dialog from './dialog.module.css';
+import { Picture } from './picture';
 import styles from './properties-panel.module.css';
 import { Sheet } from './sheet';
 
@@ -52,7 +53,7 @@ export const ImageWithdraw = ({ images, postId, action, settle, onWithdrawn }: P
           <li key={image.mediaId} className={styles.author}>
             <span className={styles.row}>
               {/* The picture is shown at the desk's private address, so a thumbnail never reaches the public site's cache */}
-              <Image className={styles.thumb} src={image.src} alt="" loading="lazy" />
+              <Picture className={styles.thumb} src={image.src} alt="" size={image.size} fit="wide" lazy />
               <span className="t-body-sm">{image.alt}</span>
             </span>
             <Button type="button" size="compact-sm" variant="default" onClick={() => setChosen(image)} aria-label={t('openLabel', { alt: image.alt })}>

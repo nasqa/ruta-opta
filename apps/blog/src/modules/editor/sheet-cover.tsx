@@ -1,6 +1,6 @@
 'use client';
 
-import { ActionIcon, Button, Image, Progress, TextInput } from '@mantine/core';
+import { ActionIcon, Button, Progress, TextInput } from '@mantine/core';
 import { IconPhoto, IconTrash } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 import { type DragEvent, useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import type { EditorCover } from './dto';
 import { usePhoto } from './photo-context';
 import photoStyles from './photo-node.module.css';
 import type { PhotoStore } from './photo-store';
+import { Picture } from './picture';
 import { iconSize } from './sheet';
 import styles from './sheet-cover.module.css';
 
@@ -29,6 +30,7 @@ type Props = {
 // The same as a photo of the text: the picture at rest, a badge for its description, and what can be done with it on the picture
 export const SheetCover = ({ cover, pending, store, disabled, onPick, onDrop, onAlt, onRemove }: Props) => {
   const t = useTranslations('Editor.cover');
+  const tPhoto = useTranslations('Editor.photo');
   const photo = usePhoto(store, pending);
   const [over, setOver] = useState(false);
   // The description is on the screen from the press on its badge until the focus leaves the cover
@@ -69,8 +71,8 @@ export const SheetCover = ({ cover, pending, store, disabled, onPick, onDrop, on
 
   return (
     <div className={styles.cover} {...zone} onBlur={(event) => event.currentTarget.contains(event.relatedTarget) || setInside(false)}>
-      <div className={photoStyles.picture}>
-        <Image className={styles.image} src={shown} alt={cover?.alt ?? ''} data-testid="cover" />
+      <div className={photoStyles.picture} data-stage={!disabled || undefined}>
+        <Picture className={styles.image} src={shown} alt={cover?.alt ?? ''} size={pending ? undefined : cover?.size} fit="wide" missing={tPhoto('missing')} testId="cover" />
         {!disabled && cover && !pending && !inside && (
           <DescriptionBadge
             done={Boolean(cover.alt.trim())}

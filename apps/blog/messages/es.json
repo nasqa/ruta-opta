@@ -515,6 +515,7 @@
       "isCover": "Es la portada",
       "remove": "Quitar foto",
       "described": "Con descripción",
+      "missing": "No se pudo cargar la foto",
       "undescribed": "Falta la descripción",
       "more": "Más opciones de la foto"
     },

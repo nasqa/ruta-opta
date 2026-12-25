@@ -70,7 +70,6 @@
   width: calc(var(--space-8) + var(--space-2));
   aspect-ratio: 3 / 2;
   border-radius: var(--shape-item);
-  object-fit: cover;
 }
 
 /* No cover yet: its place, drawn as something still to be filled, like the outline of a draft's circle */

@@ -12,12 +12,12 @@ const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1280, height:
 const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 
 // Light and dark, on a desktop and a phone: the page follows prefers-color-scheme. The accounts and smoke specs say nothing about colour, and
-// reactions.spec.ts and illustrations.spec.ts check both schemes themselves, so the dark pair does not run them. editor.spec.ts and writer.spec.ts
+// reactions.spec.ts, illustrations.spec.ts and theme-everywhere.spec.ts check both schemes themselves, so the dark pair does not run them. editor.spec.ts and writer.spec.ts
 // publish posts, which every list and feed the other specs read would then show: they run on their own two projects, with text-tools.spec.ts (the desk again), once the four above have finished
 // header-scroll.spec.ts is how the bars move, and an iPhone's screen in WebKit runs it too
 const scrollSpec = '**/header-scroll.spec.ts';
-const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts', '**/illustrations.spec.ts', scrollSpec];
-const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts', '**/text-tools.spec.ts', '**/formats.spec.ts'];
+const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts', '**/illustrations.spec.ts', '**/theme-everywhere.spec.ts', scrollSpec];
+const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts', '**/text-tools.spec.ts', '**/formats.spec.ts', '**/desk-pictures.spec.ts', '**/desk-title.spec.ts'];
 // touch.spec.ts holds the sizes a finger and iOS need, on WebKit with an iPhone's screen, and leaves drafts behind: a project of its own, after the four too
 const touchSpec = '**/touch.spec.ts';
 // What a document leaves in the clipboard is read by the browser's own parser: checked in Chromium and in WebKit
@@ -42,7 +42,7 @@ export default defineConfig({
   // CI uploads the report and the failure traces (test-results/) when a run fails; open: 'never' keeps a local failure from blocking
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { baseURL, trace: 'retain-on-failure' },
-  projects: [...projects, ...editorProjects, { name: 'iphone', use: iphone, testMatch: [touchSpec, pasteSpec, scrollSpec, '**/formats.spec.ts'], dependencies: afterThose }],
+  projects: [...projects, ...editorProjects, { name: 'iphone', use: iphone, testMatch: [touchSpec, pasteSpec, scrollSpec, '**/formats.spec.ts', '**/theme-everywhere.spec.ts', '**/desk-pictures.spec.ts'], dependencies: afterThose }],
   webServer: {
     command: 'node scripts/test-server.mjs',
     url: `${baseURL}/es/blog`,

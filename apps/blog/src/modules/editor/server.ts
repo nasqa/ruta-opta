@@ -71,7 +71,7 @@ const imagesFor = async (postId: string, mediaIds: string[]) => {
 
   return rows.flatMap((row) => {
     const widest = canonicalVariant(row.variants);
-    return widest ? [{ id: row.id, alt: row.alt, upload: row.kind === 'upload', src: paths.deskMedia(routing.defaultLocale, postId, previewFile(row.id, widest)) }] : [];
+    return widest ? [{ id: row.id, alt: row.alt, upload: row.kind === 'upload', size: { width: widest.width, height: widest.height }, src: paths.deskMedia(routing.defaultLocale, postId, previewFile(row.id, widest)) }] : [];
   });
 };
 
@@ -134,7 +134,7 @@ const publishedVersion = async (postId: string) => {
 // A post to edit, or null when it does not exist or the person may not edit it: the page answers both with the same 404
 export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
   const actor = await getActor();
-  if (!actor || !can(actor, 'post:create')) return null;
+  if (!actor || !can(actor, 'post:create') || !z.uuid().safeParse(id).success) return null;
   const row = await loadPost(id);
   if (!row || !can(actor, 'post:edit', ownerOf(row))) return null;
   const [live, submitted, coverAlt] = await Promise.all([publishedVersion(id), latestSubmitted(id), coverAltOf(row)]);
@@ -153,15 +153,15 @@ export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
     format: row.format,
     body: row.body,
     taxonomy: row.draftTaxonomy,
-    cover: cover ? { mediaId: cover.id, src: cover.src, alt: coverAlt ?? '' } : null,
+    cover: cover ? { mediaId: cover.id, src: cover.src, size: cover.size, alt: coverAlt ?? '' } : null,
     version: row.updatedAt.toISOString(),
     slug: row.slug,
     everPublished: row.firstPublishedAt !== null,
     unpublishedChanges: live !== null && differs(draft, live),
     changedSinceSubmit: row.status === 'in_review' && submitted !== null && differs(draft, submitted),
     note: row.status === 'draft' ? (submitted?.note ?? null) : null,
-    images: Object.fromEntries(pictures.map((picture) => [picture.id, { src: picture.src, alt: picture.alt }])),
-    withdrawable: permissions.withdrawImage ? pictures.filter((picture) => picture.upload).map((picture) => ({ mediaId: picture.id, src: picture.src, alt: alts.get(picture.id) || picture.alt })) : [],
+    images: Object.fromEntries(pictures.map((picture) => [picture.id, { src: picture.src, size: picture.size, alt: picture.alt }])),
+    withdrawable: permissions.withdrawImage ? pictures.filter((picture) => picture.upload).map((picture) => ({ mediaId: picture.id, src: picture.src, size: picture.size, alt: alts.get(picture.id) || picture.alt })) : [],
     viewer: viewerOf(actor),
     can: permissions,
     missing: await missingFrom(draft),

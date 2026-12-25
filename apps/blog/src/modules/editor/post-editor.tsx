@@ -269,7 +269,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const uploadCover = (file: File) => {
     const { name, done } = photos.add(file);
     setPendingCover(name);
-    void done.then((image) => image && awaited.current === name && setCover({ mediaId: image.mediaId, src: name, alt: '' }));
+    void done.then((image) => image && awaited.current === name && setCover({ mediaId: image.mediaId, src: name, alt: '', size: { width: image.width, height: image.height } }));
   };
   const pick = (what: 'cover' | 'body') => {
     picking.current = what;
@@ -394,7 +394,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   );
 
   const tools = useMemo(
-    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover, actions: blocks.onPhoto }),
+    () => ({ store: photos, imageOf: (mediaId: string) => post.images[mediaId], coverId: cover?.mediaId ?? null, setCover, actions: blocks.onPhoto }),
     // setCover and the actions only touch refs, setters and the editor
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [photos, post, cover?.mediaId, editor],
