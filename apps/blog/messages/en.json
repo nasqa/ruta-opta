@@ -299,7 +299,7 @@
       "preheader": "Accept the invitation within 7 days.",
       "heading": "You've been invited to the Ruta Opta blog",
       "intro": "Someone on the team invited you to write for the blog. Your role: {role}.",
-      "accept": "Open it and sign in with the account you prefer. The link lasts 7 days and works only once: don't share it.",
+      "accept": "Open the invitation and sign in with the account you prefer. The link lasts 7 days and works only once: don't share it.",
       "ignore": "If you weren't expecting this invitation, ignore this message.",
       "action": "Accept the invitation",
       "fallback": "Button not working? Copy this link into your browser:",
@@ -401,7 +401,7 @@
       "admin": "Admin"
     },
     "form": {
-      "email": "The person's email",
+      "email": "Email address",
       "role": "Role",
       "submit": "Send invitation",
       "submitLink": "Create invitation"

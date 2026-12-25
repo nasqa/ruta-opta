@@ -42,7 +42,7 @@ export const Cut = ({ text, children }: { text: string; children: ReactNode }) =
 
 // The cover leads the row, for the eye that looks for a post by its photo: the title beside it says what it is, and both are the link. The address is
 // private and never optimised. A post without one keeps the place, so every title starts at the same edge
-export const PostLink = ({ href, name, thumbnail }: { href: string; name: string; thumbnail: string | null }) => {
+export const PostLink = ({ href, name, lang, thumbnail }: { href: string; name: string; lang?: string; thumbnail: string | null }) => {
   const { cut, watch } = useCut();
 
   return (
@@ -55,7 +55,7 @@ export const PostLink = ({ href, name, thumbnail }: { href: string; name: string
             <IconPhoto size={20} aria-hidden="true" />
           </span>
         )}
-        <span ref={watch} className={table.lines}>
+        <span ref={watch} lang={lang} className={table.lines}>
           {name}
         </span>
       </a>

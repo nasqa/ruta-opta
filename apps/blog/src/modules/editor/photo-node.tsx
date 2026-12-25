@@ -2,7 +2,7 @@
 
 import { Button, Progress, TextInput } from '@mantine/core';
 import { type NodeViewProps, NodeViewWrapper } from '@tiptap/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { type FocusEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ActionsMenu } from './actions-menu';
@@ -16,6 +16,8 @@ import { Picture } from './picture';
 // with it. The description and the caption are the node's own attributes, so they travel, undo and save with the text. Enter in one goes back to the text
 export const PhotoNode = ({ node, editor, selected, updateAttributes, getPos }: NodeViewProps) => {
   const t = useTranslations('Editor.photo');
+  // The controls are the page's, inside a text that says its own language
+  const locale = useLocale();
   const { store, imageOf, coverId, setCover, actions } = usePhotoTools();
   // Writing in a field changes the node, and the text's own selection leaves it: the focus tells that the photo is still being worked on
   const [inside, setInside] = useState(false);
@@ -51,7 +53,7 @@ export const PhotoNode = ({ node, editor, selected, updateAttributes, getPos }: 
   };
 
   return (
-    <NodeViewWrapper as="figure" className={styles.photo} data-selected={active || undefined} onFocus={(event: FocusEvent<HTMLElement>) => event.target.closest('[data-opens]') || setInside(true)} onBlur={(event: FocusEvent<HTMLElement>) => event.currentTarget.contains(event.relatedTarget) || setInside(false)}>
+    <NodeViewWrapper lang={locale} as="figure" className={styles.photo} data-selected={active || undefined} onFocus={(event: FocusEvent<HTMLElement>) => event.target.closest('[data-opens]') || setInside(true)} onBlur={(event: FocusEvent<HTMLElement>) => event.currentTarget.contains(event.relatedTarget) || setInside(false)}>
       <div className={styles.picture} contentEditable={false} data-stage={editor.isEditable || undefined}>
         <Picture className={styles.image} src={shown} alt={alt} size={size} fit="own" missing={t('missing')} mediaId={mediaId ?? undefined} handle />
         {editor.isEditable && !active && <DescriptionBadge done={Boolean(alt.trim())} data-missing={alt.trim() ? undefined : 'photo'} onOpen={() => open(description)} />}
