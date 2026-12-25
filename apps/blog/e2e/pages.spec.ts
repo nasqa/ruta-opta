@@ -35,9 +35,10 @@ for (const { name, path } of routes) {
   });
 }
 
-test('a made-up address answers 404 and its page has no WCAG 2.2 AA violations', async ({ page }) => {
+test('a made-up address answers 404, and its page is light or dark as the others and has no WCAG 2.2 AA violations', async ({ page }, info) => {
   const response = await page.goto('/es/blog/a-post-nobody-wrote');
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(es.NotFound.title);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', info.project.name.endsWith('dark') ? 'dark' : 'light');
   expect(await wcagViolations(page)).toEqual([]);
 });

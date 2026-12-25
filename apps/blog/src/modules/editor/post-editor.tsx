@@ -8,7 +8,7 @@ import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
-import { type Action, ActionsMenu } from './actions-menu';
+import type { Action } from './actions-menu';
 import { BlockHandle, type HandleKeys } from './block-handle';
 import { type TextBlock, clearFormatting, edgeNear, inText, itemAt, placeBlocks, toggleKind } from './blocks';
 import { plainBody, withLastLine } from './body-images';
@@ -16,7 +16,7 @@ import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { DeskPost, EditorCover, EditorError, StepResult, TaxonomyOptions, TermOption, TrashResult, WithdrawResult } from './dto';
-import { EditorBar } from './editor-bar';
+import { EditorBar, type ThemeSlots } from './editor-bar';
 import bar from './editor-bar.module.css';
 import { editorExtensions } from './editor-extensions';
 import { CountLine } from './count-line';
@@ -63,6 +63,7 @@ type Props = {
   trashAction: (input: unknown) => Promise<TrashResult>;
   // The illustrations panel, rendered by the route (another module's component): shown in the properties when the person may use it
   illustrations?: ReactNode;
+  theme: ThemeSlots;
   // `live` has `slug-placeholder` where the post's slug goes: it is only known after the first publish, and addresses come from paths.ts
   links: { desk: string; trashed: string; self: string; preview: string; live: string; signIn: string };
 };
@@ -86,7 +87,7 @@ const imagesOf = (files: FileList | undefined | null) => [...(files ?? [])].filt
 const isFileDrag = (event: DragEvent) => event.dataTransfer.types.includes('Files');
 const sameName = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0;
 
-export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, links }: Props) => {
+export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, theme, links }: Props) => {
   const t = useTranslations('Editor');
   const format = useFormatter();
   // The post as it was when the screen opened. A Server Action may render the route again, and a blank sheet would then come with another id
@@ -119,6 +120,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [started, setStarted] = useState(post.version !== null);
   const [derived, setDerived] = useState(() => deriveSummary(post.body));
   const wide = useMedia('(min-width: 62em)');
+  // Where the bar has room for the length of the text too: under this it is behind the "…"
+  const roomy = useMedia('(min-width: 80em)');
   // A phone: its own toolbar over the keyboard
   const compact = useCompact();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -468,33 +471,34 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         onBack={(event) => follow(event, links.desk)}
         status={status}
         changed={live && changed}
+        theme={theme}
         actions={
-          <>
-            {wide && (
-              <>
-                <Button type="button" variant="subtle" aria-expanded={panel === 'properties'} onClick={() => (panel === 'properties' ? setPanel(null) : openPanel('properties'))}>
-                  {t('actions.properties')}
+          wide && (
+            <>
+              <Button type="button" variant="subtle" aria-expanded={panel === 'properties'} onClick={() => (panel === 'properties' ? setPanel(null) : openPanel('properties'))}>
+                {t('actions.properties')}
+              </Button>
+              {started && (
+                <Button component="a" href={links.preview} variant="subtle" onClick={(event) => follow(event, links.preview)}>
+                  {t('actions.preview')}
                 </Button>
-                {started && (
-                  <Button component="a" href={links.preview} variant="subtle" onClick={(event) => follow(event, links.preview)}>
-                    {t('actions.preview')}
-                  </Button>
-                )}
-              </>
-            )}
-            <ActionsMenu name={t('actions.more')} groups={more} about={!wide && editor && <CountLine editor={editor} />} />
-            {primary === 'view' ? (
-              liveLink && (
-                <Button component="a" href={liveLink} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
-                  {primaryWords}
-                </Button>
-              )
-            ) : (
-              <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+              )}
+            </>
+          )
+        }
+        menu={{ groups: more, about: !roomy && editor && <CountLine editor={editor} /> }}
+        primary={
+          primary === 'view' ? (
+            liveLink && (
+              <Button component="a" href={liveLink} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
                 {primaryWords}
               </Button>
-            )}
-          </>
+            )
+          ) : (
+            <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+              {primaryWords}
+            </Button>
+          )
         }
         tools={
           (!compact || finding) &&
@@ -515,7 +519,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             </>
           )}
         </span>
-        {wide && editor && <CountLine editor={editor} className={bar.count} />}
+        {roomy && editor && <CountLine editor={editor} className={bar.count} />}
       </EditorBar>
 
       <Notices

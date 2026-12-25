@@ -10,8 +10,9 @@ import { IllustrationsPanel } from '@/modules/illustrations';
 import { loadIllustrationsPanel } from '@/modules/illustrations/server';
 import { can } from '@/shared/auth/policy';
 import { paths } from '@/shared/paths';
-import { AskByline, deskActor } from '../_components/desk-access';
+import { AskBylineAlone, deskActor } from '../_components/desk-access';
 import { publishReviewedPost } from '../_components/desk-actions';
+import { deskTheme } from '../_components/desk-theme';
 import { editorLinks } from '../_components/editor-links';
 import { PostEditorIsland } from '../_components/post-editor-island';
 import { SheetSkeleton } from '../_components/sheet-skeleton';
@@ -30,7 +31,7 @@ const PostContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/d
   const actor = await deskActor(paths.deskPost(locale, id));
   // Not a post id, not a post, or not yours: all the same 404
   if (!z.uuid().safeParse(id).success) notFound();
-  if (!actor.authorId) return <AskByline />;
+  if (!actor.authorId) return <AskBylineAlone />;
   const { Editor, Media, Illustrations } = await getMessages();
   const links = editorLinks(locale, id);
 
@@ -39,7 +40,7 @@ const PostContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/d
     return (
       <>
         <NextIntlClientProvider messages={{ Editor }}>
-          <ReviewBar postId={id} revisionId={submitted.revisionId} title={submitted.title} everPublished={submitted.publishedAt !== null} publishAction={publishReviewedPost} links={{ desk: links.desk, edit: `${links.self}?editar=1`, live: links.live }} />
+          <ReviewBar postId={id} revisionId={submitted.revisionId} title={submitted.title} everPublished={submitted.publishedAt !== null} publishAction={publishReviewedPost} theme={deskTheme} links={{ desk: links.desk, edit: `${links.self}?editar=1`, live: links.live }} />
         </NextIntlClientProvider>
         <VersionView version={submitted} />
       </>
@@ -51,7 +52,7 @@ const PostContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/d
 
   return (
     <NextIntlClientProvider messages={{ Editor, Media, Illustrations }}>
-      <PostEditorIsland post={post} options={options} illustrations={panel && <IllustrationsPanel initial={panel} />} links={links} />
+      <PostEditorIsland post={post} options={options} illustrations={panel && <IllustrationsPanel initial={panel} />} theme={deskTheme} links={links} />
     </NextIntlClientProvider>
   );
 };

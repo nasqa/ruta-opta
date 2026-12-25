@@ -16,15 +16,29 @@ const chosen = () => choices.find((choice) => choice === document.documentElemen
 const server = () => 'auto' as const;
 const choose = (detail: ThemeChoice) => window.dispatchEvent(new CustomEvent('themechoice', { detail }));
 
-type ThemeChoicesProps = { title: string; options: Record<ThemeChoice, { label: string; state: string; icon: ReactNode }> };
+type ThemeChoicesProps = { open: boolean; title: string; options: Record<ThemeChoice, { label: string; state: string; icon: ReactNode }> };
 
 // The browser's own popover: it opens, closes with Escape or a tap outside and gives the focus back with no code of ours. The button shows the icon of
 // the choice from the stylesheet, so the first paint is already right, and its name says the choice in words
-export const ThemeChoices = ({ title, options }: ThemeChoicesProps) => {
+export const ThemeChoices = ({ open, title, options }: ThemeChoicesProps) => {
   const id = useId();
   const choice = useSyncExternalStore(subscribe, chosen, server);
 
-  return (
+  const menu = choices.map((each) => (
+    <button key={each} type="button" {...(!open && { popoverTarget: id, popoverTargetAction: 'hide' })} aria-pressed={each === choice} onClick={() => choose(each)} className={`${styles.option} t-label`}>
+      {options[each].icon}
+      {options[each].label}
+    </button>
+  ));
+
+  return open ? (
+    <div role="group" aria-labelledby={id} className={styles.open}>
+      <span id={id} className={`${styles.title} t-label`}>
+        {title}
+      </span>
+      {menu}
+    </div>
+  ) : (
     <div className={styles.switch}>
       <button type="button" popoverTarget={id} aria-label={options[choice].state} className={styles.toggle}>
         {choices.map((each) => (
@@ -34,12 +48,7 @@ export const ThemeChoices = ({ title, options }: ThemeChoicesProps) => {
         ))}
       </button>
       <div id={id} popover="auto" role="group" aria-label={title} className={styles.menu}>
-        {choices.map((each) => (
-          <button key={each} type="button" popoverTarget={id} popoverTargetAction="hide" aria-pressed={each === choice} onClick={() => choose(each)} className={`${styles.option} t-label`}>
-            {options[each].icon}
-            {options[each].label}
-          </button>
-        ))}
+        {menu}
       </div>
     </div>
   );

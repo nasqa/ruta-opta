@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Skeleton } from '@mantine/core';
 import { getMyAccount } from '@/modules/accounts/server';
+import { ThemeSwitch } from '@/modules/site-shell';
 import { getActor } from '@/shared/auth/actor';
 import { can } from '@/shared/auth/policy';
 import { paths } from '@/shared/paths';
@@ -30,6 +31,7 @@ const ListLayout = ({ children }: { children: React.ReactNode }) => (
       <Suspense fallback={<Skeleton className={styles.waiting} />}>
         <Bar />
       </Suspense>
+      <ThemeSwitch />
     </header>
     <main className={styles.main}>{children}</main>
   </div>

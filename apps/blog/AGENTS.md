@@ -138,12 +138,12 @@ The landing answers every path the rewrite does not send here, so nothing the bl
 
 ## Light and dark, no cookie
 
-- The page follows `prefers-color-scheme` until the reader picks Claro or Oscuro in the header (`ThemeSwitch`, `modules/site-shell`). The choice is the one localStorage key of the blog, `ruta-opta.theme`: only `light` or `dark`, never sent, removed on Automático. Any other storage or cookie needs the owner's yes (`docs/privacy/workbook.md`, case 4).
+- The page follows `prefers-color-scheme` until the reader picks Claro or Oscuro in the switch (`ThemeSwitch`, `modules/site-shell`). The choice is the one localStorage key of the blog, `ruta-opta.theme`: only `light` or `dark`, never sent, removed on Automático. Any other storage or cookie needs the owner's yes (`docs/privacy/workbook.md`, case 4).
 - `theme-script.ts`, inline in `[locale]/layout.tsx`, is the only code that decides and stores: while the HTML parses, before first paint, it writes `data-theme` (Trama's tokens), `data-mantine-color-scheme` and `data-theme-choice` on `<html>`, and again when the system, the switch or another tab changes them. The switch and `_components/theme-provider.tsx` (Mantine's context) read those attributes. Mantine's attribute reads `light` for a few milliseconds while hydrating a dark page, and no computed style differs.
 - `routing.localeCookie` is `false`: next-intl would otherwise write `NEXT_LOCALE`.
-- Never style or pick a file with `prefers-color-scheme`: the page may be set against it. Use `html[data-theme='dark']`. A logo or art with a fixed ink needs a dark counterpart: the header's is a background per scheme. Check a new asset in both.
-- Styles follow `data-theme`, never a `prefers-color-scheme` media query of their own. The light/dark/automatic switch of the public header has its place in the desk too: the end of the list's bar, with the profile (`(list)/layout.tsx`), not in the writing bar.
-- A logo or art with a fixed ink needs a dark counterpart: the header picks its file with `<picture><source media="(prefers-color-scheme: dark)">`. Check a new asset in both schemes.
+- Never style or pick a file with `prefers-color-scheme`: the page may be set against it. Use `html[data-theme='dark']`. A logo or art with a fixed ink needs a dark counterpart: the header's logo is a background per `data-theme` (`site-shell/site-header.module.css`). Check a new asset in both.
+- Every page has the switch, and it is always `ThemeSwitch`: the public header, the end of the desk list's bar, the preview's bar, the writing and review bars, and `PlainBar` (`[locale]/_components`) on a screen with no bar of its own. A module cannot import it, so the route hands it to the editor as a slot (`_components/desk-theme.tsx`). On a phone the writing and review bars have no room for it: `<ThemeSwitch open />` shows the three choices at the end of their "…". A new `page.tsx` goes in the table of `e2e/theme-everywhere.spec.ts`, which fails without it.
+- React never runs a script it creates in the browser, and a 404 thrown while a page is drawn is drawn there whole: `ThemeRerun` runs `theme-script.ts` on those pages.
 
 ## Indexing
 

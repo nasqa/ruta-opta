@@ -22,3 +22,5 @@ addEventListener('themechoice', ({ detail }) => { keep(detail); show(detail); })
 addEventListener('storage', (event) => { if (event.key === key || event.key === null) show(kept()); });
 addEventListener('pageshow', ({ persisted }) => { if (persisted) show(kept()); });
 })()`;
+
+export const themeScriptId = 'theme-script';

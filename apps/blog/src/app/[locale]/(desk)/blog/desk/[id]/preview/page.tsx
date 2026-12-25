@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { Button } from '@mantine/core';
 import { z } from 'zod';
 import { getVersion } from '@/modules/editor/server';
+import { ThemeSwitch } from '@/modules/site-shell';
 import { paths } from '@/shared/paths';
 import { deskActor } from '../../_components/desk-access';
 import { SheetSkeleton } from '../../_components/sheet-skeleton';
@@ -29,9 +30,12 @@ const PreviewContent = async ({ params }: { params: PageProps<'/[locale]/blog/de
     <>
       <header className={styles.bar}>
         <span className="t-body-sm">{t('title')}</span>
-        <Button component="a" href={`${paths.deskPost(locale, id)}?editar=1`} variant="default">
-          {t('back')}
-        </Button>
+        <div className={styles.end}>
+          <ThemeSwitch />
+          <Button component="a" href={`${paths.deskPost(locale, id)}?editar=1`} variant="default">
+            {t('back')}
+          </Button>
+        </div>
       </header>
       <VersionView version={version} />
     </>

@@ -5,7 +5,8 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { blankPost, getTaxonomyOptions } from '@/modules/editor/server';
 import { paths } from '@/shared/paths';
-import { AskByline, deskActor } from '../_components/desk-access';
+import { AskBylineAlone, deskActor } from '../_components/desk-access';
+import { deskTheme } from '../_components/desk-theme';
 import { PostEditorIsland } from '../_components/post-editor-island';
 import { SheetSkeleton } from '../_components/sheet-skeleton';
 import { editorLinks } from '../_components/editor-links';
@@ -20,13 +21,13 @@ export const generateMetadata = async (): Promise<Metadata> => {
 const NewContent = async () => {
   const locale = await getLocale();
   const actor = await deskActor(paths.deskNew(locale));
-  if (!actor.authorId) return <AskByline />;
+  if (!actor.authorId) return <AskBylineAlone />;
   const [post, options, { Editor, Media }] = await Promise.all([blankPost(), getTaxonomyOptions(), getMessages()]);
   if (!post) notFound();
 
   return (
     <NextIntlClientProvider messages={{ Editor, Media }}>
-      <PostEditorIsland post={post} options={options} links={editorLinks(locale, post.id)} />
+      <PostEditorIsland post={post} options={options} theme={deskTheme} links={editorLinks(locale, post.id)} />
     </NextIntlClientProvider>
   );
 };

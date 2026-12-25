@@ -9,8 +9,9 @@ const paths = {
   dark: 'M20 14.5A8.5 8.5 0 0 1 9.5 4A8.5 8.5 0 1 0 20 14.5z',
 };
 
-// Automatic, light or dark, in one control of 44 px for any header of the blog. It stays hidden where the root layout's script did not run
-export const ThemeSwitch = () => {
+// Automatic, light or dark, in one control of 44 px for any bar of the blog, or with `open` the three choices in sight, for a sheet or a menu that has room for them. It
+// stays hidden where the root layout's script did not run
+export const ThemeSwitch = ({ open = false }: { open?: boolean }) => {
   const t = useTranslations('SiteShell.theme');
   const option = (choice: ThemeChoice) => ({
     label: t(choice),
@@ -22,5 +23,5 @@ export const ThemeSwitch = () => {
     ),
   });
 
-  return <ThemeChoices title={t('title')} options={{ auto: option('auto'), light: option('light'), dark: option('dark') }} />;
+  return <ThemeChoices open={open} title={t('title')} options={{ auto: option('auto'), light: option('light'), dark: option('dark') }} />;
 };

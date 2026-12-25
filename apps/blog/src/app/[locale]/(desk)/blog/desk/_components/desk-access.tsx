@@ -6,6 +6,7 @@ import { BylineForm } from '@/modules/accounts';
 import { saveByline } from '@/modules/accounts/actions';
 import { getMyAccount } from '@/modules/accounts/server';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
+import { PlainBar } from '../../../../_components/plain-bar';
 import styles from './desk-access.module.css';
 
 // The door of every desk page. Not signed in: to the sign-in page and back. No part in the desk: the same 404 as a path that does not exist (what each
@@ -32,3 +33,12 @@ export const AskByline = async () => {
   );
 };
 
+// The same question on an address that is a screen of its own, with nothing of the desk's around it
+export const AskBylineAlone = () => (
+  <>
+    <PlainBar />
+    <main>
+      <AskByline />
+    </main>
+  </>
+);

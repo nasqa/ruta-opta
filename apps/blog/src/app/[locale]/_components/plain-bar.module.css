@@ -1,0 +1,8 @@
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: calc(var(--space-7) + var(--space-2));
+  /* The icon ends where the page's content does */
+  padding-inline: calc(var(--space-inset-page) - var(--space-3));
+}
