@@ -435,11 +435,9 @@
     "home": "Ruta Opta, inicio",
     "signIn": "Entrar",
     "theme": {
-      "title": "Tema",
-      "state": "Tema: {choice}",
-      "auto": "Automático",
-      "light": "Claro",
-      "dark": "Oscuro"
+      "press": "Tema: {current, select, auto {Automático} light {Claro} other {Oscuro}}. Cambiar a {next, select, auto {Automático} light {Claro} other {Oscuro}}",
+      "now": "{current, select, auto {Automático: como tu dispositivo} light {Claro} other {Oscuro}}",
+      "row": "Tema: {current, select, auto {Automático} light {Claro} other {Oscuro}}"
     },
     "footer": {
       "initiative": "Ruta Opta es una iniciativa de la Fundación Embajadores de la Paz.",

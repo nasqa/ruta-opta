@@ -14,7 +14,7 @@ export type Action = { id: string; icon: Icon; label: string; shortcut?: Shortcu
 type Props = { name: string; groups: Action[][]; about?: ReactNode; foot?: ReactNode; onOpen?: () => void; variant?: 'subtle' | 'default'; icon?: Icon; small?: boolean; className?: string; children?: ReactNode };
 
 // Everything else that can be done, behind one "…": a menu on a desktop, a sheet with the same words on a phone. `groups` are told apart by space, never a line; `about` is
-// something to read under them, and `foot` something else to choose at the end of a phone's sheet, which a desktop has in sight. Another `icon` opens it where the dots would say too little (a column's grip), with `children` beside it (how many are hidden)
+// something to read under them, and `foot` a last row for a phone's sheet, which a desktop has in sight. Another `icon` opens it where the dots would say too little (a column's grip), with `children` beside it (how many are hidden)
 export const ActionsMenu = ({ name, groups, about, foot, onOpen, variant = 'subtle', icon: Opener = IconDots, small, className, children }: Props) => {
   const compact = useCompact();
   const [opened, setOpened] = useState(false);

@@ -18,7 +18,7 @@
   view-transition-name: site-header;
 }
 
-/* Never while a keyboard is in it or its menu is open. A pointer leaves the focus on what it pressed, which is no reason to stay over the text, whether
+/* Never while a keyboard is in it or the theme's button is saying something. A pointer leaves the focus on what it pressed, which is no reason to stay over the text, whether
    the browser shows that focus or not (data-pointed, site-bar.tsx) */
 .header[data-away]:not(:has(:popover-open)):is([data-pointed], :not(:has(:focus-visible))) {
   translate: 0 -100%;

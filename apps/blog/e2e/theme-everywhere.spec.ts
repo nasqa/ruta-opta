@@ -5,10 +5,10 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
 import { addPost, enterAs, openPost, paragraph } from './desk-support';
 import { bodyOf, expect, fixtures, grantRole, makeWriter, test, titleOf, withDb } from './support';
+import { choiceOf, schemeOf, themeButton, themeLabel, words } from './theme-support';
 
 // Every page of the blog lets the person choose light or dark, the desk as much as the reader's pages. The pages are the page.tsx files themselves: a new one
 // that this table does not visit fails the first test
-const { theme } = es.SiteShell;
 const desk = '/es/blog/escritorio';
 
 type Made = { own: string; sent: string };
@@ -59,35 +59,39 @@ const visits: Record<string, Visit[]> = {
 const root = join(__dirname, '..', 'src', 'app', '[locale]');
 const pageFiles = globSync('**/page.tsx', { cwd: root }).map((file) => file.split(sep).slice(0, -1).join('/'));
 
-const toggles = (page: Page) => page.getByRole('button', { name: /^Tema:/ }).filter({ visible: true });
-const choices = (page: Page) => page.getByRole('group', { name: theme.title }).filter({ visible: true });
-const scheme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
-
-// On a phone the writing bars keep it in their "…", where the three choices are in sight; anywhere else it is a button that opens them
-const openSwitch = async (page: Page, bar: boolean) => {
-  if (bar && (page.viewportSize()?.width ?? 0) <= 768) {
-    await expect(toggles(page)).toHaveCount(0);
+// On a phone the writing bars keep it in their "…", as a row with its words in sight; anywhere else it is a button of the bar that says them for a moment
+const inSheet = (page: Page, bar: boolean) => bar && (page.viewportSize()?.width ?? 0) <= 768;
+const reach = async (page: Page, bar: boolean) => {
+  if (inSheet(page, bar)) {
+    await expect(themeButton(page)).toHaveCount(0);
     await page.getByRole('button', { name: es.Editor.actions.more }).click();
-  } else {
-    await expect(toggles(page)).toHaveCount(1);
-    const box = await toggles(page).boundingBox();
-    expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
-    await toggles(page).click();
   }
-  await expect(choices(page)).toHaveCount(1);
+  await expect(themeButton(page)).toHaveCount(1);
 };
-const insideTheWindow = async (page: Page) => {
+const whole = async (page: Page, what: Locator) => {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-  await expect(choices(page).getByRole('button')).toHaveCount(3);
-  // A sheet with more than fits a short phone scrolls, and is on its way up for a moment
-  await choices(page).getByRole('button').last().scrollIntoViewIfNeeded();
   await expect
     .poll(async () => {
-      const boxes = await choices(page).getByRole('button').evaluateAll((all) => all.map((each) => each.getBoundingClientRect().toJSON() as DOMRect));
-
-      return boxes.filter((box) => box.left < 0 || box.top < 0 || box.right > width || box.bottom > height || box.height < 44 || box.width < 44);
+      const box = await what.boundingBox();
+      // A bar's hairline may leave half a pixel over the edge
+      return box !== null && box.x >= -1 && box.y >= -1 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1;
     })
-    .toEqual([]);
+    .toBe(true);
+};
+// One press, and what is seen, said and named goes with it
+const pressOnce = async (page: Page, bar: boolean) => {
+  const before = await choiceOf(page);
+  // A sheet with more than fits a short phone scrolls
+  await themeButton(page).scrollIntoViewIfNeeded();
+  await whole(page, themeButton(page));
+  const box = await themeButton(page).boundingBox();
+  expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  await themeButton(page).click();
+  await expect.poll(() => choiceOf(page)).not.toBe(before);
+  const current = await choiceOf(page);
+  if (inSheet(page, bar)) return expect(themeButton(page)).toHaveText(words('row', { current }));
+  await expect(themeLabel(page)).toHaveText(words('now', { current }));
+  await whole(page, themeLabel(page));
 };
 
 const make = async (page: Page, info: TestInfo): Promise<Made & Record<'writer' | 'editor' | 'nameless', string>> => {
@@ -122,14 +126,16 @@ test('every page has one switch, whole in the window, that changes the page', as
         if (as) await enterAs(page, made[as], baseURL ?? '');
         await page.goto(path);
         await expect(shows(page)).toBeVisible({ timeout: 15_000 });
-        for (const [name, wanted] of [[theme.dark, 'dark'], [theme.light, 'light']] as const) {
-          await openSwitch(page, Boolean(bar));
-          await insideTheWindow(page);
-          await choices(page).getByRole('button', { name, exact: true }).click();
-          await expect.poll(() => scheme(page)).toBe(wanted);
-          if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape');
-          await expect(choices(page)).toHaveCount(0);
+        await reach(page, Boolean(bar));
+        // Three presses are the whole round, and the look is what the state says
+        const seen = [];
+        for (let presses = 0; presses < 3; presses += 1) {
+          await pressOnce(page, Boolean(bar));
+          const [choice, scheme] = [await choiceOf(page), await schemeOf(page)];
+          seen.push(choice);
+          expect(scheme).toBe(choice === 'auto' ? (info.project.use.colorScheme ?? 'light') : choice);
         }
+        expect(seen.toSorted()).toEqual(['auto', 'dark', 'light']);
       });
     }
   }
@@ -152,9 +158,10 @@ test('choosing it while a text is not saved yet neither reloads the page nor los
   await page.keyboard.type('Palabras sin guardar.');
   await titleOf(page).fill(`${title} cambiado`);
   await expect.poll(() => held).toBeGreaterThan(0);
-  await openSwitch(page, true);
-  await choices(page).getByRole('button', { name: theme.dark, exact: true }).click();
-  await expect.poll(() => scheme(page)).toBe('dark');
+  await reach(page, true);
+  // These projects have a light system: the first press is dark
+  await pressOnce(page, true);
+  expect(await schemeOf(page)).toBe('dark');
   expect(await page.evaluate(() => 'sameWindow' in window)).toBe(true);
   await expect(bodyOf(page)).toContainText('Palabras sin guardar.');
   await expect(titleOf(page)).toHaveValue(`${title} cambiado`);

@@ -1,25 +1,12 @@
-/* Only where the script that applies a choice has run (theme-script.ts), and where the browser knows popovers */
+/* Only where the script that applies a choice has run (theme-script.ts) */
 .switch,
-.open {
+.row {
   display: none;
 }
 
-/* Three across, each with its icon over its name: they fit the narrowest phone */
-:global(html[data-theme-choice]) .open {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.title {
-  grid-column: 1 / -1;
-  color: var(--color-text-secondary);
-}
-
-@supports selector(:popover-open) {
-  :global(html[data-theme-choice]) .switch {
-    display: block;
-  }
+:global(html[data-theme-choice]) .switch {
+  display: block;
+  anchor-scope: --theme-button;
 }
 
 .toggle {
@@ -35,27 +22,47 @@
   background: none;
   color: var(--color-text-secondary);
   cursor: pointer;
+  anchor-name: --theme-button;
 }
 
-.toggle:hover,
-.toggle:has(+ .menu:popover-open) {
-  background: var(--color-surface-element);
+/* As the other rows of a phone's sheet */
+:global(html[data-theme-choice]) .row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-height-lg);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-hairline) solid transparent;
+  border-radius: var(--shape-item);
+  background: none;
   color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* A finger leaves no pointer behind */
+@media (hover: hover) {
+  .toggle:hover,
+  .row:hover {
+    background: var(--color-surface-element);
+    color: var(--color-text-primary);
+  }
 }
 
 .toggle:focus-visible,
-.option:focus-visible {
+.row:focus-visible {
   outline: var(--focus-width-normal) solid var(--color-focus-ring);
   outline-offset: var(--focus-offset);
 }
 
-.toggle > * {
+.state {
   display: none;
 }
 
-:global(html[data-theme-choice='auto']) .toggle > [data-icon='auto'],
-:global(html[data-theme-choice='light']) .toggle > [data-icon='light'],
-:global(html[data-theme-choice='dark']) .toggle > [data-icon='dark'] {
+:global(html[data-theme-choice='auto']) .state[data-icon='auto'],
+:global(html[data-theme-choice='light']) .state[data-icon='light'],
+:global(html[data-theme-choice='dark']) .state[data-icon='dark'] {
   display: grid;
 }
 
@@ -64,75 +71,55 @@
   height: var(--space-5);
 }
 
-/* Under its button, with their right sides in line. A browser with popovers but no anchors has it under the header, at the page's end */
-.menu {
-  inset: calc(var(--control-height-lg) + var(--space-3)) var(--space-inset-page) auto auto;
+.row .icon {
+  width: calc(var(--space-4) + var(--space-1));
+  height: calc(var(--space-4) + var(--space-1));
+  color: var(--color-text-secondary);
+}
+
+/* What the button says, under it and with their ends in line, over the page: it takes no room. A browser that knows no anchors has it under the bar, at the page's end */
+.label {
+  display: none;
+  inset: auto;
+  inset-block-start: calc(var(--control-height-lg) + var(--space-3));
+  inset-inline-end: var(--space-inset-page);
+  max-width: calc(100% - 2 * var(--space-4));
   margin: 0;
-  padding: var(--space-1);
+  padding: var(--space-1) var(--space-3);
   border: var(--border-width-hairline) solid var(--color-border-subtle);
-  border-radius: var(--shape-container);
+  border-radius: var(--shape-item);
   background: var(--color-surface-overlay);
   color: var(--color-text-primary);
   box-shadow: var(--shadow-overlay);
+  text-wrap: balance;
+}
+
+/* What was just said is over in a moment, and is in nobody's way until then */
+.label[data-note='now'] {
+  pointer-events: none;
 }
 
 @supports (position-area: block-end span-inline-start) {
-  .menu {
+  .label {
     inset: auto;
-    margin-block-start: var(--space-1);
+    margin-block-start: var(--space-2);
+    position-anchor: --theme-button;
     position-area: block-end span-inline-start;
   }
 }
 
-.menu:popover-open {
-  display: grid;
+.label:popover-open {
+  display: block;
 }
 
-.option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--control-height-lg);
-  padding: 0 var(--space-4) 0 var(--space-3);
-  border: 0;
-  border-radius: var(--shape-item);
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .label {
+    transition: opacity var(--motion-effect) var(--motion-easing-enter);
+  }
 
-/* The one that is on has a mark, not only a colour (aria-pressed says it in words); the others keep its room */
-.option::after {
-  content: '✓' / '';
-  visibility: hidden;
-  margin-inline-start: auto;
-}
-
-.option[aria-pressed='true']::after {
-  visibility: visible;
-}
-
-.option:hover {
-  background: var(--color-surface-element);
-}
-
-.option[aria-pressed='true'] {
-  background: var(--color-accent-el);
-  color: var(--color-accent-text);
-}
-
-.open > .option {
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-1);
-  border: var(--border-width-hairline) solid var(--color-border-subtle);
-}
-
-.open > .option::after {
-  content: none;
-}
-
-.open > .option[aria-pressed='true'] {
-  border-color: var(--color-action-solid);
+  @starting-style {
+    .label:popover-open {
+      opacity: 0;
+    }
+  }
 }

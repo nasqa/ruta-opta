@@ -9,8 +9,8 @@ import styles from './editor-bar.module.css';
 import { PostState } from './post-state';
 import { iconSize } from './sheet';
 
-// Light and dark, which another module draws and the route hands in: a button that opens the choices for the bar, and the choices themselves for a phone's sheet
-export type ThemeSlots = { button: ReactNode; choices: ReactNode };
+// Light and dark, which another module draws and the route hands in: a button for the bar, and the same as a row for a phone's sheet
+export type ThemeSlots = { button: ReactNode; row: ReactNode };
 type Props = {
   back: string;
   onBack?: (event: MouseEvent<HTMLAnchorElement>) => void;
@@ -51,7 +51,7 @@ export const EditorBar = ({ back, onBack, status, changed = false, children, the
           <span className={styles.onDesktop}>{theme.button}</span>
           {actions}
           <span className={phoneOnly ? styles.onPhone : styles.always}>
-            <ActionsMenu name={t('actions.more')} {...menu} foot={theme.choices} />
+            <ActionsMenu name={t('actions.more')} {...menu} foot={theme.row} />
           </span>
           {primary}
         </div>

@@ -1,55 +1,100 @@
 'use client';
 
-import { type ReactNode, useId, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import styles from './theme-switch.module.css';
 
-const choices = ['auto', 'light', 'dark'] as const;
-export type ThemeChoice = (typeof choices)[number];
+const themes = ['auto', 'light', 'dark'] as const;
+export type Theme = (typeof themes)[number];
+
+const systemDark = '(prefers-color-scheme: dark)';
+// How long the new state is said, and how long a pointer rests before it is told what a press does (and may take to reach those words)
+const said = 2000;
+const rest = 300;
 
 // The root layout's script (theme-script.ts) owns the choice and writes it on <html>: this reads it there and asks for another
 const subscribe = (notify: () => void) => {
   const observer = new MutationObserver(notify);
   observer.observe(document.documentElement, { attributeFilter: ['data-theme-choice'] });
-  return () => observer.disconnect();
+  const system = matchMedia(systemDark);
+  system.addEventListener('change', notify);
+
+  return () => {
+    observer.disconnect();
+    system.removeEventListener('change', notify);
+  };
 };
-const chosen = () => choices.find((choice) => choice === document.documentElement.dataset.themeChoice) ?? 'auto';
+const chosen = () => themes.find((theme) => theme === document.documentElement.dataset.themeChoice) ?? 'auto';
+// From automatic, first the one the system is not in: a first press always changes what is seen
+const following = (): Theme => {
+  const [other, same] = matchMedia(systemDark).matches ? (['light', 'dark'] as const) : (['dark', 'light'] as const);
+  return { auto: other, [other]: same, [same]: 'auto' }[chosen()] as Theme;
+};
 const server = () => 'auto' as const;
-const choose = (detail: ThemeChoice) => window.dispatchEvent(new CustomEvent('themechoice', { detail }));
 
-type ThemeChoicesProps = { open: boolean; title: string; options: Record<ThemeChoice, { label: string; state: string; icon: ReactNode }> };
+type Words = { icon: ReactNode; now: string; row: string; press: Record<Theme, string> };
 
-// The browser's own popover: it opens, closes with Escape or a tap outside and gives the focus back with no code of ours. The button shows the icon of
-// the choice from the stylesheet, so the first paint is already right, and its name says the choice in words
-export const ThemeChoices = ({ open, title, options }: ThemeChoicesProps) => {
-  const id = useId();
-  const choice = useSyncExternalStore(subscribe, chosen, server);
+// The icon is the stylesheet's choice, so the first paint is already right. The button's name says the state and what a press does, and it is the one thing that
+// speaks to a screen reader: the button has the focus when its name changes, so a live region would say it a second time, and the label beside it is only for the eye
+export const ThemeButton = ({ row, words }: { row: boolean; words: Record<Theme, Words> }) => {
+  const current = useSyncExternalStore(subscribe, chosen, server);
+  const next = useSyncExternalStore(subscribe, following, server);
+  const label = useRef<HTMLSpanElement>(null);
+  const timer = useRef<number>(undefined);
+  const [note, setNote] = useState<'now' | 'press' | null>(null);
 
-  const menu = choices.map((each) => (
-    <button key={each} type="button" {...(!open && { popoverTarget: id, popoverTargetAction: 'hide' })} aria-pressed={each === choice} onClick={() => choose(each)} className={`${styles.option} t-label`}>
-      {options[each].icon}
-      {options[each].label}
+  const show = (what: typeof note, after = 0) => {
+    clearTimeout(timer.current);
+    if (after) timer.current = window.setTimeout(() => setNote(what), after);
+    else setNote(what);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // The browser's own popover, over everything and cut by nothing. A browser without it has the button and its name
+  useEffect(() => {
+    label.current?.togglePopover?.(note !== null);
+    if (note !== 'press') return;
+    // Escape takes it away, and so does going on with the page: a pointer that happens to rest here must not hold the bar over the text (site-header.module.css)
+    const listening = new AbortController();
+    const { signal } = listening;
+    document.addEventListener('keydown', ({ key }) => key === 'Escape' && setNote(null), { signal });
+    window.addEventListener('scroll', () => setNote(null), { passive: true, signal });
+    return () => listening.abort();
+  }, [note]);
+
+  const press = () => {
+    window.dispatchEvent(new CustomEvent('themechoice', { detail: following() }));
+    if (row) return;
+    show('now');
+    timer.current = window.setTimeout(() => setNote(null), said);
+  };
+  // What was just said has its time: neither a pointer that stays nor one that goes cuts it short
+  const hint = (what: 'press' | null, after = 0) => void (note !== 'now' && show(what, after));
+
+  const button = (
+    <button
+      type="button"
+      aria-label={words[current].press[next]}
+      className={row ? styles.row : styles.toggle}
+      onClick={press}
+      onFocus={(event) => !row && event.currentTarget.matches(':focus-visible') && hint('press')}
+      onBlur={() => hint(null)}
+    >
+      {themes.map((theme) => (
+        <span key={theme} className={styles.state} data-icon={theme}>
+          {words[theme].icon}
+        </span>
+      ))}
+      {row && words[current].row}
     </button>
-  ));
+  );
+  if (row) return button;
 
-  return open ? (
-    <div role="group" aria-labelledby={id} className={styles.open}>
-      <span id={id} className={`${styles.title} t-label`}>
-        {title}
+  return (
+    <span className={styles.switch} onPointerEnter={({ pointerType }) => pointerType !== 'touch' && hint('press', rest)} onPointerLeave={() => hint(null, rest)}>
+      {button}
+      <span ref={label} popover="manual" aria-hidden="true" data-note={note ?? undefined} onPointerDown={() => setNote(null)} className={`${styles.label} t-body-sm`}>
+        {note === 'press' ? words[current].press[next] : words[current].now}
       </span>
-      {menu}
-    </div>
-  ) : (
-    <div className={styles.switch}>
-      <button type="button" popoverTarget={id} aria-label={options[choice].state} className={styles.toggle}>
-        {choices.map((each) => (
-          <span key={each} data-icon={each}>
-            {options[each].icon}
-          </span>
-        ))}
-      </button>
-      <div id={id} popover="auto" role="group" aria-label={title} className={styles.menu}>
-        {menu}
-      </div>
-    </div>
+    </span>
   );
 };
