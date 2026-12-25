@@ -7,6 +7,8 @@ const withCover = [
   { list: 'the author', path: `/es/blog/@${authors.lena}` },
   { list: 'the topic', path: `/es/blog/tema/${topics.stories}` },
   { list: 'the territory', path: `/es/blog/territorio/${territories.choco}` },
+  { list: 'the English index', path: '/en/blog' },
+  { list: 'the English topic', path: `/en/blog/topic/${topics.stories}` },
   { list: 'the related posts', path: `/es/blog/${posts.broken}` },
 ];
 
@@ -44,7 +46,7 @@ for (const { list, path } of withCover) {
     // On a phone, and in any list but the home's, a row: the words first and the picture at their right. On the home's grid, the picture over the words
     const words = await item.getByRole('heading').boundingBox();
     const picture = await image.boundingBox();
-    if (!info.project.name.startsWith('phone') && (list === 'the index' || list === 'the related posts')) expect(words?.y ?? 0).toBeGreaterThan((picture?.y ?? 0) + (picture?.height ?? 0));
+    if (!info.project.name.startsWith('phone') && (list.endsWith(' index') || list === 'the related posts')) expect(words?.y ?? 0).toBeGreaterThan((picture?.y ?? 0) + (picture?.height ?? 0));
     else expect(picture?.x ?? 0).toBeGreaterThanOrEqual((words?.x ?? 0) + (words?.width ?? 0));
     // Under a post every card is made alike (the next test). Anywhere else one without a photo is a surface with words, never an empty box
     if (list === 'the related posts') return;

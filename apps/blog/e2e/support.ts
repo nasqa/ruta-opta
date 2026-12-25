@@ -7,6 +7,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, type BrowserContext, expect, type Locator, test as base, type Page, type TestInfo } from '@playwright/test';
 import pg from 'pg';
 import sharp from 'sharp';
+import en from '../messages/en.json';
+import es from '../messages/es.json';
 import { mediaBase } from '../scripts/e2e-data.mjs';
 
 export { expect };
@@ -97,19 +99,23 @@ export const mailsAfter = (to: string, mark: Set<string>) => readOutbox().filter
 
 export const codeOf = (mail: Mail) => mail.text.match(/\n(\d{6})\n/)?.[1] ?? '';
 
+const catalogs = { es, en };
+type Language = keyof typeof catalogs;
+
 // The sign-in form as a person uses it: the address, then the six digits that come to it
-export const requestCode = async (page: Page, to: string) => {
+export const requestCode = async (page: Page, to: string, locale: Language = 'es') => {
   const mark = outboxMark();
+  const { fields, code } = catalogs[locale].SignIn;
   // Nothing to wait for: what is typed and pressed before the page has its scripts counts too
-  await page.getByRole('textbox', { name: 'Tu correo' }).fill(to);
-  await page.getByRole('textbox', { name: 'Tu correo' }).press('Enter');
-  await expect(page.getByRole('textbox', { name: 'Dígito 1 de 6' })).toBeVisible();
+  await page.getByRole('textbox', { name: fields.email.label }).fill(to);
+  await page.getByRole('textbox', { name: fields.email.label }).press('Enter');
+  await expect(page.getByRole('textbox', { name: code.digit.replace('{n}', '1') })).toBeVisible();
   return codeOf(await waitForMail(to, mark));
 };
 
-export const signInOnThisPage = async (page: Page, to: string) => {
-  const code = await requestCode(page, to);
-  await page.getByRole('textbox', { name: 'Dígito 1 de 6' }).pressSequentially(code);
+export const signInOnThisPage = async (page: Page, to: string, locale: Language = 'es') => {
+  const code = await requestCode(page, to, locale);
+  await page.getByRole('textbox', { name: catalogs[locale].SignIn.code.digit.replace('{n}', '1') }).pressSequentially(code);
 };
 
 export const signIn = async (page: Page, to: string, next?: string) => {
@@ -194,8 +200,8 @@ export const photo = () =>
     .withMetadata({ orientation: 6, exif: { IFD0: { Make: 'PixelTest', ImageDescription: 'caption with a name' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '4/1 36/1 0/1', GPSLongitudeRef: 'W', GPSLongitude: '74/1 5/1 0/1' } } })
     .toBuffer();
 
-export const titleOf = (page: Page) => page.getByRole('textbox', { name: 'Título', exact: true });
-export const bodyOf = (page: Page) => page.getByRole('textbox', { name: 'Texto de la entrada' });
+export const titleOf = (page: Page, locale: Language = 'es') => page.getByRole('textbox', { name: catalogs[locale].Editor.title.label, exact: true });
+export const bodyOf = (page: Page, locale: Language = 'es') => page.getByRole('textbox', { name: catalogs[locale].Editor.body.label });
 export const primaryOf = (page: Page) => page.getByTestId('primary').filter({ visible: true });
 // Only the one on the screen: while React reveals a Suspense boundary the same markup also sits in a hidden container at the end of <body>
 export const saved = (page: Page) => expect(page.getByTestId('save-state').filter({ hasText: /./, visible: true })).toHaveAttribute('data-state', 'saved', { timeout: 15_000 });
