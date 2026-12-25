@@ -4,7 +4,7 @@ import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { z } from 'zod';
-import { getPostForEdit, getTaxonomyOptions, getVersion } from '@/modules/editor/server';
+import { getPostForEdit, getPostTitle, getTaxonomyOptions, getVersion } from '@/modules/editor/server';
 import { ReviewBar } from '@/modules/editor';
 import { IllustrationsPanel } from '@/modules/illustrations';
 import { loadIllustrationsPanel } from '@/modules/illustrations/server';
@@ -18,10 +18,11 @@ import { PostEditorIsland } from '../_components/post-editor-island';
 import { SheetSkeleton } from '../_components/sheet-skeleton';
 import { VersionView } from './_components/version-view';
 
-export const generateMetadata = async (): Promise<Metadata> => {
-  const t = await getTranslations('Editor');
+// A post that is not this person's has the title of one that does not exist
+export const generateMetadata = async ({ params }: PageProps<'/[locale]/blog/desk/[id]'>): Promise<Metadata> => {
+  const [t, missing, title] = await Promise.all([getTranslations('Editor.preview'), getTranslations('NotFound'), params.then(({ id }) => getPostTitle(id))]);
 
-  return { title: t('title.label'), robots: { index: false, follow: false } };
+  return { title: title === null ? missing('title') : title.trim() || t('untitled'), robots: { index: false, follow: false } };
 };
 
 // One address, two things to do there. Whoever publishes finds a post in review as it was submitted, to publish or to return, and goes on to the draft only by
@@ -47,12 +48,12 @@ const PostContent = async ({ params, searchParams }: PageProps<'/[locale]/blog/d
     );
   }
 
-  const [post, options, panel] = await Promise.all([getPostForEdit(id), getTaxonomyOptions(), loadIllustrationsPanel(id)]);
+  const [post, options, panel, site] = await Promise.all([getPostForEdit(id), getTaxonomyOptions(), loadIllustrationsPanel(id), getTranslations('Site')]);
   if (!post) notFound();
 
   return (
     <NextIntlClientProvider messages={{ Editor, Media, Illustrations }}>
-      <PostEditorIsland post={post} options={options} illustrations={panel && <IllustrationsPanel initial={panel} />} theme={deskTheme} links={links} />
+      <PostEditorIsland post={post} options={options} illustrations={panel && <IllustrationsPanel initial={panel} />} theme={deskTheme} tabTitle={site('titleTemplate', { page: '%s' })} links={links} />
     </NextIntlClientProvider>
   );
 };

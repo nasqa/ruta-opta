@@ -64,6 +64,8 @@ type Props = {
   // The illustrations panel, rendered by the route (another module's component): shown in the properties when the person may use it
   illustrations?: ReactNode;
   theme: ThemeSlots;
+  // What the browser's tab says of a post, with `%s` where its title goes
+  tabTitle: string;
   // `live` has `slug-placeholder` where the post's slug goes: it is only known after the first publish, and addresses come from paths.ts
   links: { desk: string; trashed: string; self: string; preview: string; live: string; signIn: string };
 };
@@ -87,7 +89,7 @@ const imagesOf = (files: FileList | undefined | null) => [...(files ?? [])].filt
 const isFileDrag = (event: DragEvent) => event.dataTransfer.types.includes('Files');
 const sameName = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0;
 
-export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, theme, links }: Props) => {
+export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, theme, tabTitle, links }: Props) => {
   const t = useTranslations('Editor');
   const format = useFormatter();
   // The post as it was when the screen opened. A Server Action may render the route again, and a blank sheet would then come with another id
@@ -237,6 +239,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const changeTitle = (typed: string) => {
     const value = typed.replace(/\n/g, ' ');
     setTitle(value);
+    document.title = tabTitle.replace('%s', () => value.trim() || t('preview.untitled'));
     edit({ title: value });
   };
   // On a slow phone a title can be typed on the blank sheet before the page has its handlers: it is in the field and nowhere else, until it is read here

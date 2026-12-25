@@ -2,6 +2,7 @@ import 'server-only';
 import type { JSONContent } from '@tiptap/core';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
+import { cache } from 'react';
 import { z } from 'zod';
 import { routing } from '@/i18n/routing';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
@@ -131,12 +132,23 @@ const publishedVersion = async (postId: string) => {
   return row ? { ...row, body: row.body as JSONContent } : null;
 };
 
-// A post to edit, or null when it does not exist or the person may not edit it: the page answers both with the same 404
-export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
+// The post and who asks for it, or null when it does not exist or the person may not edit it. Once per request: the page and its title ask for the same one
+const openForEdit = cache(async (id: string) => {
   const actor = await getActor();
   if (!actor || !can(actor, 'post:create') || !z.uuid().safeParse(id).success) return null;
   const row = await loadPost(id);
-  if (!row || !can(actor, 'post:edit', ownerOf(row))) return null;
+
+  return row && can(actor, 'post:edit', ownerOf(row)) ? { actor, row } : null;
+});
+
+// What the browser's tab says: null for a post the person may not edit, as for one that does not exist
+export const getPostTitle = async (id: string) => (await openForEdit(id))?.row.title ?? null;
+
+// A post to edit, or null: the page answers a post that does not exist and one that is not this person's with the same 404
+export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
+  const opened = await openForEdit(id);
+  if (!opened) return null;
+  const { actor, row } = opened;
   const [live, submitted, coverAlt] = await Promise.all([publishedVersion(id), latestSubmitted(id), coverAltOf(row)]);
   const permissions = permissionsOf(actor, row.status, ownerOf(row));
   const draft = { ...row, taxonomy: row.draftTaxonomy, coverAlt };
@@ -170,9 +182,8 @@ export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
 
 // A version of a post with everything its public page shows, for the person who may edit it: the draft as it is saved, or what was submitted
 export const getVersion = async (id: string, which: 'draft' | 'submitted'): Promise<PostVersion | null> => {
-  const actor = await getActor();
-  const row = actor && can(actor, 'post:create') ? await loadPost(id) : null;
-  if (!actor || !row || !can(actor, 'post:edit', ownerOf(row))) return null;
+  const row = (await openForEdit(id))?.row;
+  if (!row) return null;
   const submitted = which === 'submitted' ? await latestSubmitted(id) : null;
   if (which === 'submitted' && (!submitted || row.status !== 'in_review')) return null;
   const version = submitted ?? { ...row, id: null, taxonomy: row.draftTaxonomy, coverAlt: await coverAltOf(row) };

@@ -22,12 +22,12 @@ const NewContent = async () => {
   const locale = await getLocale();
   const actor = await deskActor(paths.deskNew(locale));
   if (!actor.authorId) return <AskBylineAlone />;
-  const [post, options, { Editor, Media }] = await Promise.all([blankPost(), getTaxonomyOptions(), getMessages()]);
+  const [post, options, { Editor, Media }, site] = await Promise.all([blankPost(), getTaxonomyOptions(), getMessages(), getTranslations('Site')]);
   if (!post) notFound();
 
   return (
     <NextIntlClientProvider messages={{ Editor, Media }}>
-      <PostEditorIsland post={post} options={options} theme={deskTheme} links={editorLinks(locale, post.id)} />
+      <PostEditorIsland post={post} options={options} theme={deskTheme} tabTitle={site('titleTemplate', { page: '%s' })} links={editorLinks(locale, post.id)} />
     </NextIntlClientProvider>
   );
 };
