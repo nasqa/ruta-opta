@@ -1,0 +1,111 @@
+.panel {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  width: 100%;
+}
+
+.quiet {
+  color: var(--color-text-secondary);
+}
+
+.list {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A column and what moves it are one row, marked under the pointer */
+.item {
+  display: flex;
+  align-items: center;
+  border-radius: var(--shape-item);
+  padding-inline-start: var(--space-2);
+}
+
+/* In a short window the columns go up and down between the title and the way back */
+@media (width > 48em) and (height <= 44em) {
+  .list {
+    overflow-y: auto;
+    max-height: calc(var(--space-9) * 2.5);
+  }
+}
+
+.item:hover {
+  background: var(--color-surface-element-hover);
+}
+
+.check {
+  flex: 1;
+  min-width: 0;
+}
+
+.field {
+  align-items: center;
+}
+
+.words {
+  flex: 1;
+}
+
+/* The whole row but its two buttons is what is pressed */
+.name {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  cursor: pointer;
+}
+
+.move {
+  color: var(--color-text-secondary);
+}
+
+.move[data-disabled] {
+  background: transparent;
+  color: var(--color-border-interactive);
+}
+
+.count {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+/* The bar over the list is one line down to the smallest laptop */
+@media (max-width: 80em) {
+  .count {
+    display: none;
+  }
+}
+
+@media (max-width: 48em), (pointer: coarse) {
+  .name {
+    min-height: var(--control-height-lg);
+  }
+}
+
+/* With a pointer, what moves a column is seen on its own row only */
+@media (hover: hover) and (width > 48em) {
+  .move {
+    opacity: 0;
+  }
+
+  .item:hover .move,
+  .item:focus-within .move {
+    opacity: 1;
+  }
+}

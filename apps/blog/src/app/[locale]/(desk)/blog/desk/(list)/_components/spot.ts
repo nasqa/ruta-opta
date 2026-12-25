@@ -1,19 +1,35 @@
 import type { DeskItem, DeskList } from '@/modules/editor';
-import type { View } from './view';
+import type { ColumnId } from './columns';
+import { defaultView, type View } from './view';
 
 // Where in the list a person is: the filter and the page. It is in the address, so a reload and the back button find it, and it is not remembered for the next visit
 // as the view is (view.ts). What is searched is in neither: it may be a name
 export const filters = {
-  all: { name: 'todas', states: null },
-  drafts: { name: 'borradores', states: ['draft', 'unpublished'] },
-  review: { name: 'en-revision', states: ['in_review'] },
-  published: { name: 'publicadas', states: ['published'] },
-} as const satisfies Record<string, { name: string; states: readonly DeskItem['status'][] | null }>;
+  all: { name: 'todas', states: null, about: null },
+  drafts: { name: 'borradores', states: ['draft'], about: null },
+  // Who has waited longest is first. Hardly any of them has been out: that date and the support would be two empty columns
+  review: { name: 'en-revision', states: ['in_review'], about: { date: 'submitted', descending: false, without: ['published', 'support'] } },
+  published: { name: 'publicadas', states: ['published'], about: { date: 'published', descending: true, without: [] } },
+  // Its own date takes the room of the support, which nobody can give to a post that is down, and of the time it takes to read, which the words say too
+  unpublished: { name: 'despublicadas', states: ['unpublished'], about: { date: 'unpublished', descending: true, without: ['reading', 'support'] } },
+} as const satisfies Record<string, { name: string; states: readonly DeskItem['status'][] | null; about: { date: ColumnId; descending: boolean; without: readonly ColumnId[] } | null }>;
 export type Filter = keyof typeof filters;
 export type Spot = { filter: Filter; page: number };
 
 export const filterIds = Object.keys(filters) as Filter[];
 export const passes = (item: Pick<DeskItem, 'status'>, filter: Filter) => filters[filter].states?.some((state) => state === item.status) ?? true;
+
+// The view as a filter shows it. While nobody has chosen the columns, the date the filter is about is one of them, and while nobody has chosen an order and that date is in
+// sight, it is the order. What a person chose is so in every filter. This is worked out each time and kept nowhere: neither the address nor the browser says it
+export const viewIn = (chosen: View, filter: Filter): View => {
+  const view = { ...chosen, ...(chosen.usual && { columns: defaultView.columns }), ...(chosen.usualSort && { sort: defaultView.sort, descending: defaultView.descending }) };
+  const about: { date: ColumnId; descending: boolean; without: readonly ColumnId[] } | null = filters[filter].about;
+  if (!about) return view;
+  const columns = view.usual ? view.columns.map(({ id, shown }) => ({ id, shown: id === about.date || (shown && !about.without.includes(id)) })) : view.columns;
+  const seen = columns.some(({ id, shown }) => shown && id === about.date);
+
+  return { ...view, columns, ...(view.usualSort && seen && { sort: about.date, descending: about.descending }) };
+};
 
 type Query = { mostrar?: string | string[]; pagina?: string | string[] };
 export const spotOf = ({ mostrar, pagina }: Query): Spot => ({

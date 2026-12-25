@@ -9,3 +9,4 @@ export { PostEditor } from './post-editor';
 export { PostState } from './post-state';
 export { ReviewBar } from './review-bar';
 export { minutesFor } from './text-count';
+export { useToolbarKeys } from './toolbar-keys';

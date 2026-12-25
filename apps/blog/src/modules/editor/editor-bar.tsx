@@ -42,7 +42,7 @@ export const EditorBar = ({ back, onBack, status, changed = false, children, the
           <span className={styles.backName}>{t('actions.back')}</span>
         </a>
         <div className={styles.meta}>
-          <PostState status={status} changed={changed && t('changedWhole')}>
+          <PostState state={changed ? 'changed' : status} whole={changed ? t('changedWhole') : undefined}>
             {t(`status.${changed ? 'changed' : status}`)}
           </PostState>
           {children}

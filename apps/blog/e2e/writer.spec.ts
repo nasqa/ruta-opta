@@ -422,7 +422,7 @@ test.describe('the desk', () => {
     const header = (name: string) => page.getByRole('columnheader', { name, exact: true });
     const headers = () => page.getByRole('columnheader').evaluateAll((all) => all.map((each) => each.getAttribute('data-column')));
     const grip = (name: string) => page.getByRole('button', { name: es.Desk.look.column.replace('{name}', name), exact: true });
-    const more = page.getByRole('button', { name: new RegExp(`^${es.Desk.look.add.split(':')[0]}:`) });
+    const more = page.getByRole('button', { name: new RegExp(`^${es.Desk.look.button.split(':')[0]}:`) });
     // An entry of a header's menu: open and still before it is pressed, and gone before anything else is opened, as a menu that is leaving still has its entries
     const choose = async (open: () => Promise<void>, name: string) => {
       await open();
@@ -431,18 +431,21 @@ test.describe('the desk', () => {
       await page.getByRole('menuitem', { name }).click();
       await expect(page.getByRole('menu')).toHaveCount(0);
     };
-    // Nothing to learn: every header that sorts shows it, before the pointer is anywhere near
-    for (const name of Object.values(columns).slice(0, 6)) await expect(header(name).getByRole('button', { name, exact: true }).locator('svg')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Vista', exact: true })).toHaveCount(0);
-    // Moved without a drag, from the header's own menu: the focus stays on the column, and where it went is said
+    // Moved without a drag, from the header's own menu, which stays open for the next step: the focus is still on the column when it closes, and where it went is said
     await grip(columns.reading).focus();
-    await choose(() => page.keyboard.press('Enter'), es.Desk.look.left);
+    await page.keyboard.press('Enter');
+    const left = page.getByRole('menuitem', { name: es.Desk.look.left });
+    await left.press('Enter');
+    await expect(left).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(grip(columns.reading)).toBeFocused();
     await expect(page.getByRole('status').getByText(`${columns.reading}: columna 2 de 8.`)).toBeAttached();
     // Hidden from the same menu: the focus goes to where it comes back from, which says how many are hidden
     await choose(() => grip(columns.author).click(), es.Desk.look.hide);
     await expect(more).toBeFocused();
-    await expect(more).toHaveAccessibleName(/1 oculta/);
+    await expect(more).toHaveAccessibleName(/5 ocultas/);
     await header(columns.words).getByRole('button', { name: columns.words, exact: true }).click();
     await expect(header(columns.words)).toHaveAttribute('aria-sort', 'descending');
     await expect.poll(async () => (await titles())[0]).toBe(title);
@@ -483,13 +486,14 @@ test.describe('the desk', () => {
     await expect(header(columns.words)).toHaveAttribute('aria-sort', 'ascending');
     expect((await titles())[0]).toBe(`Corta de ${title}`);
     // And with a drag of the header, which lands where its column has made itself room
-    await header(columns.updated).dragTo(header(columns.status), { targetPosition: { x: 4, y: 8 } });
+    await header(columns.updated).dragTo(header(columns.status), { targetPosition: { x: 8, y: 8 } });
     await expect.poll(headers).toEqual(['title', 'updated', 'status', 'words', 'reading', 'author', 'label', 'published', 'support', 'end']);
-    // A hidden column comes back from the end of the header row, and the same menu leaves the list as it comes and the browser with nothing
+    // A hidden column comes back to its place from "Columnas", which also leaves the list as it comes and the browser with nothing
     await choose(() => grip(columns.status).click(), es.Desk.look.hide);
-    await choose(() => more.click(), es.Desk.look.show.replace('{name}', columns.status));
-    await expect.poll(headers).toEqual(['title', 'updated', 'words', 'reading', 'author', 'label', 'published', 'support', 'status', 'end']);
-    await choose(() => more.click(), es.Desk.look.reset);
+    await more.click();
+    await page.getByRole('checkbox', { name: columns.status, exact: true }).check();
+    await expect.poll(headers).toEqual(['title', 'updated', 'status', 'words', 'reading', 'author', 'label', 'published', 'support', 'end']);
+    await page.getByRole('button', { name: es.Desk.look.reset }).click();
     await expect.poll(headers).toEqual(['title', 'status', 'words', 'reading', 'updated', 'author', 'label', 'published', 'support', 'end']);
     await expect(page).not.toHaveURL(/orden|columnas/);
     expect(await kept()).toBeNull();
@@ -534,7 +538,7 @@ test.describe('the desk', () => {
     page.getByRole('table').evaluate((table) => {
       const headers = [...table.querySelectorAll<HTMLElement>('[role="columnheader"][data-movable]')].map((header) => {
         const controls = [...header.querySelectorAll('button')].map((button) => button.getBoundingClientRect());
-        const name = header.querySelector('button > span') as HTMLElement;
+        const name = header.querySelector('[data-name]') as HTMLElement;
 
         return { id: header.dataset.column, end: 'end' in header.dataset, cell: header.getBoundingClientRect(), left: Math.min(...controls.map((box) => box.left)), right: Math.max(...controls.map((box) => box.right)), name: name.getBoundingClientRect(), cut: name.scrollWidth > name.clientWidth + 1 && getComputedStyle(name).display !== 'inline' };
       });
@@ -876,7 +880,9 @@ test.describe('the desk', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: /^Columnas:/ }).click();
-    await page.getByRole('menuitem', { name: look.reset }).click();
+    await page.getByRole('button', { name: look.reset }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
     expect(await boxes()).toEqual(usual);
     expect(await page.evaluate(() => localStorage.getItem('ruta-opta.desk-view'))).toBeNull();
 
@@ -918,7 +924,8 @@ test.describe('the desk', () => {
     });
     for (const [width, height] of [[1024, 768], [1440, 900], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
-      await page.goto('/es/blog/escritorio');
+      // Columns somebody chose: until then, each filter has its own
+      await page.goto('/es/blog/escritorio?columnas=estado,palabras,lectura,editada,autoria,etiqueta,publicada,apoyos');
       const foot = page.getByText(/^\d+–\d+ de \d+$/).filter({ visible: true });
       await expect(foot).toHaveText('1–25 de 60');
       const list = page.getByRole('table').locator('..');

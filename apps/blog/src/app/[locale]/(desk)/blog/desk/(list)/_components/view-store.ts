@@ -6,7 +6,8 @@ import { defaultView, isSize, sameView, type View } from './view';
 // is when somebody set it by hand. Never what was searched, a filter, a title or a name
 export const viewKey = 'ruta-opta.desk-view';
 // The shape of what the key holds: another number is read as nothing. The second one says the columns only when somebody chose them, and the size of a page. The first
-// one always said them, so one that says them as the list came then (`before`) is of somebody who chose none
+// one always said them, so one that says them as the list came then (`before`) is of somebody who chose none. The order is said only when somebody chose it, too: a text
+// from before that always has one, and it is read as chosen, so the list is as it was left
 const version = 2;
 const before = 'status,words,reading,updated,author,-label,-published,-support';
 
@@ -48,7 +49,7 @@ export const browserPlace: ViewPlace = {
 
 // The list as it comes is not kept: the key is gone, which is also what "Restablecer la vista" does
 export const viewText = (view: View) =>
-  sameView(view, defaultView) ? null : JSON.stringify({ v: version, ...(!view.usual && { columns: view.columns.map(({ id, shown }) => [id, shown]) }), sort: view.sort, descending: view.descending, size: view.size, ...(Object.keys(view.widths).length > 0 && { widths: view.widths }) });
+  sameView(view, defaultView) ? null : JSON.stringify({ v: version, ...(!view.usual && { columns: view.columns.map(({ id, shown }) => [id, shown]) }), ...(!view.usualSort && { sort: view.sort, descending: view.descending }), size: view.size, ...(Object.keys(view.widths).length > 0 && { widths: view.widths }) });
 
 const isColumn = (id: unknown): id is ColumnId => typeof id === 'string' && id !== 'title' && Object.hasOwn(byId, id);
 // Wider than any screen gives a column, or narrower than a letter, nobody left it
@@ -78,7 +79,7 @@ export const viewFrom = (text: string | null): View | null => {
     const widths = 'widths' in kept && typeof kept.widths === 'object' && kept.widths !== null ? Object.fromEntries(Object.entries(kept.widths).filter(([id, width]) => isSort(id) && isWidth(width))) : {};
     const size = 'size' in kept && isSize(kept.size) ? kept.size : defaultView.size;
 
-    return { ...defaultView, usual, columns, size, widths, ...(sort && { sort, descending: 'descending' in kept && kept.descending === true }) };
+    return { ...defaultView, usual, columns, size, widths, ...(sort && { usualSort: false, sort, descending: 'descending' in kept && kept.descending === true }) };
   } catch {
     return null;
   }
