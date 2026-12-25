@@ -7,7 +7,8 @@
   # netlify/edge-functions would name a folder at the root
   edge_functions = "apps/landing/netlify/edge-functions"
 
-# Staging: the only branch this site deploys besides main is `dev`, and there the blog's paths go to the staging blog (scripts/staging-redirects.mjs).
+# Staging is its own Netlify site, rutaopta-staging, which deploys only the branch `dev`; there the blog's paths go to the staging blog
+# (scripts/staging-redirects.mjs). The production site deploys only main.
 # Not [context.dev]: Netlify keeps that name for `netlify dev` on a laptop
 [context.branch-deploy]
   command = "node apps/landing/scripts/staging-redirects.mjs && npm run build -w apps/landing"
