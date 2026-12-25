@@ -56,7 +56,7 @@ const SiteFooter = ({ tracking }: { tracking: SiteTracking }) => {
                 </li>
               ))}
               <li>
-                <a {...tagged(tracking.blog)} href={blogHref} hrefLang="es">
+                <a {...tagged(tracking.blog)} href={blogHref(locale)}>
                   {t('sections.blog')}
                 </a>
               </li>

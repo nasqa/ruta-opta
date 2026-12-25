@@ -45,7 +45,7 @@ export const SiteHeader = ({ href, query, sections, tracking }: SiteHeaderProps)
                 </a>
               ))}
             </nav>
-            <a {...tagged(tracking.blog, `${styles.section} t-label`)} href={blogHref} hrefLang="es">
+            <a {...tagged(tracking.blog, `${styles.section} t-label`)} href={blogHref(locale)}>
               {t('sections.blog')}
             </a>
           </div>
@@ -70,7 +70,7 @@ export const SiteHeader = ({ href, query, sections, tracking }: SiteHeaderProps)
             </Fragment>
           ))}
         </nav>
-        {sections && <MobileMenu sections={sections} label={t('menu')} blog={{ label: t('sections.blog'), tracking: tracking.menuBlog }} />}
+        {sections && <MobileMenu sections={sections} label={t('menu')} blog={{ label: t('sections.blog'), href: blogHref(locale), tracking: tracking.menuBlog }} />}
       </div>
     </header>
   );

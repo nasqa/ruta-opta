@@ -178,6 +178,8 @@ describe('the destination policy', () => {
     '/es/blog/@ana',
     '/es/blog?x=1',
     '/ES/Blog',
+    '/en/blog',
+    '/en/blog/topic/a-topic',
     'https://www.rutaopta.org/es/blog',
     'https://rutaopta.org/es/blog/a-post',
   ];
@@ -190,7 +192,7 @@ describe('the destination policy', () => {
   });
 
   test('only the blog itself needs that event: lookalikes and other hosts are free', () => {
-    assertFree(untagged(['/es/blogger', '/en/blog', '/blog', '/es/privacidad/blog', 'https://example.org/es/blog', 'https://blog.rutaopta.org/es/blog']));
+    assertFree(untagged(['/es/blogger', '/en/blogger', '/fr/blog', '/blog', '/es/privacidad/blog', 'https://example.org/es/blog', 'https://blog.rutaopta.org/es/blog']));
   });
 
   const sections = [

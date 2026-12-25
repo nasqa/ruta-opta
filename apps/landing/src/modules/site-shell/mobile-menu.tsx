@@ -2,11 +2,10 @@
 
 import { Burger } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { blogHref } from './blog';
 import styles from './site-header.module.css';
 import { type Tracking, tagged } from './tracking';
 
-type MobileMenuProps = { sections: { id: string; label: string }[]; label: string; blog: { label: string; tracking: Tracking } };
+type MobileMenuProps = { sections: { id: string; label: string }[]; label: string; blog: { label: string; href: string; tracking: Tracking } };
 
 // Below 66em the section links do not fit on the header's line, so they wait behind this button in a panel under the header, with the blog's
 // link last. Each one is a plain link; the panel closes on a tap on one, on Escape and on a tap outside it
@@ -42,7 +41,7 @@ export const MobileMenu = ({ sections, label, blog }: MobileMenuProps) => {
             {text}
           </a>
         ))}
-        <a {...tagged(blog.tracking, `${styles.panelLink} t-body-md`)} href={blogHref} hrefLang="es" onClick={() => setOpen(false)}>
+        <a {...tagged(blog.tracking, `${styles.panelLink} t-body-md`)} href={blog.href} onClick={() => setOpen(false)}>
           {blog.label}
         </a>
       </nav>
