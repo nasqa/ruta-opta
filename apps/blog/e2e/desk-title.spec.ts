@@ -4,18 +4,18 @@ import { addPost, enterAs, openPost } from './desk-support';
 import { bodyOf, expect, makeWriter, saved, test, titleOf, withDb } from './support';
 
 // The tab says which post it is, to whoever may edit it and to nobody else
-const tab = (words: string) => es.Site.titleTemplate.replace('{page}', words);
+const tab = (words: string) => es.Site.titleTemplate.replace('{page}', () => words);
 const desk = '/es/blog/escritorio';
 const html = async (page: Page, path: string) => (await page.request.get(path)).text();
 
 test('the tab has the name of the post, follows it while it is typed, and has a name for a post without one', async ({ page, baseURL }, info) => {
   const { id, title } = await openPost(page, info, baseURL, 'tab');
   await expect(page).toHaveTitle(tab(title));
-  await titleOf(page).fill(`${title} al 50 % otro`);
-  await expect(page).toHaveTitle(tab(`${title} al 50 % otro`));
+  await titleOf(page).fill(`${title} $& otro`);
+  await expect(page).toHaveTitle(tab(`${title} $& otro`));
   await saved(page);
   await page.reload();
-  await expect(page).toHaveTitle(tab(`${title} al 50 % otro`));
+  await expect(page).toHaveTitle(tab(`${title} $& otro`));
   await titleOf(page).fill('');
   await expect(page).toHaveTitle(tab(es.Editor.preview.untitled));
   await withDb((db) => db.query("update posts set title = '' where id = $1", [id]));

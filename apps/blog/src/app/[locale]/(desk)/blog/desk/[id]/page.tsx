@@ -20,9 +20,12 @@ import { VersionView } from './_components/version-view';
 
 // A post that is not this person's has the title of one that does not exist
 export const generateMetadata = async ({ params }: PageProps<'/[locale]/blog/desk/[id]'>): Promise<Metadata> => {
-  const [t, missing, title] = await Promise.all([getTranslations('Editor.preview'), getTranslations('NotFound'), params.then(({ id }) => getPostTitle(id))]);
+  const [t, missing, site, title] = await Promise.all([getTranslations('Editor.preview'), getTranslations('NotFound'), getTranslations('Site'), params.then(({ id }) => getPostTitle(id))]);
 
-  return { title: title === null ? missing('title') : title.trim() || t('untitled'), robots: { index: false, follow: false } };
+  const page = title === null ? missing('title') : title.trim() || t('untitled');
+
+  // Whole, not through the layout's template: Next puts a title in it with String.replace, where a "$&" is not two signs
+  return { title: { absolute: site('titleTemplate', { page }) }, robots: { index: false, follow: false } };
 };
 
 // One address, two things to do there. Whoever publishes finds a post in review as it was submitted, to publish or to return, and goes on to the draft only by
