@@ -122,7 +122,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [started, setStarted] = useState(post.version !== null);
   const [derived, setDerived] = useState(() => deriveSummary(post.body));
   const wide = useMedia('(min-width: 62em)');
-  // Where the bar has room for the length of the text too: under this it is behind the "…"
+  // Where the bar has room for the length of the text and the preview too, in a language with longer words as well: under this they are behind the "…"
   const roomy = useMedia('(min-width: 80em)');
   // A phone: its own toolbar over the keyboard
   const compact = useCompact();
@@ -441,7 +441,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const more: Action[][] = [
     [
       ...when(!wide, opens('properties', IconAdjustmentsHorizontal)),
-      ...when(!wide && started, { id: 'preview', icon: IconEye, label: t('actions.preview'), run: () => leaveTo(links.preview) }),
+      ...when(!roomy && started, { id: 'preview', icon: IconEye, label: t('actions.preview'), run: () => leaveTo(links.preview) }),
     ],
     [
       ...when(started, opens('versions', IconHistory)),
@@ -481,7 +481,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
               <Button type="button" variant="subtle" aria-expanded={panel === 'properties'} onClick={() => (panel === 'properties' ? setPanel(null) : openPanel('properties'))}>
                 {t('actions.properties')}
               </Button>
-              {started && (
+              {roomy && started && (
                 <Button component="a" href={links.preview} variant="subtle" onClick={(event) => follow(event, links.preview)}>
                   {t('actions.preview')}
                 </Button>

@@ -186,11 +186,16 @@ test('the writing bar stays whole with its longest words: a published post with 
       await page.setViewportSize({ width, height: 760 });
       await expect(page.locator('header [data-status]').filter({ visible: true })).toContainText(es.Editor.status.changed);
       await expect(save).toHaveAttribute('data-state', state);
-      const { cut, over, met } = await page.locator('header').filter({ has: page.locator('[data-status]'), visible: true }).evaluate((bar) => {
+      const { cut, over, met, room } = await page.locator('header').filter({ has: page.locator('[data-status]'), visible: true }).evaluate((bar) => {
         const parts = [...bar.querySelectorAll<HTMLElement>('a, button, [data-status], [data-testid="save-state"], [data-testid="count"]')].filter((each) => each.checkVisibility() && each.getBoundingClientRect().width > 1);
         const boxes = parts.map((each) => each.getBoundingClientRect());
 
+        // On one line, what is left after the save's words, which change on every edit: they never reach the next control
+        const saved = boxes[parts.findIndex((each) => each.dataset.testid === 'save-state')];
+        const after = boxes.filter((box) => saved && box.left >= saved.left + 1 && box.top < saved.bottom && box.bottom > saved.top).map((box) => box.left - (saved?.right ?? 0));
+
         return {
+          room: Math.min(...after),
           cut: parts.filter((each) => each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== 'inline').map((each) => each.textContent),
           over: document.documentElement.scrollWidth - window.innerWidth + Math.max(0, ...boxes.map((box) => box.right - window.innerWidth)),
           met: parts.flatMap((one, a) => parts.slice(a + 1).flatMap((other, b) => {
@@ -200,6 +205,8 @@ test('the writing bar stays whole with its longest words: a published post with 
         };
       });
       expect({ cut, over, met }, `${state} at ${width}`).toEqual({ cut: [], over: 0, met: [] });
+      // Room for words 40% longer, those of another language, while there is only one row (the length of the text, from 80em, stands 12 px after them)
+      if (width >= 780 && width < 1280) expect(room, `room at ${width}, ${state}`).toBeGreaterThan(100);
     }
   };
   await whole('saved');
