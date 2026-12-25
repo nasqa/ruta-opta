@@ -84,7 +84,7 @@
   max-width: calc(var(--space-9) * 4);
 }
 
-/* For a screen reader: where a column went */
+/* For a screen reader: what the list is sorted by now, where a column went */
 .said {
   position: absolute;
   overflow: hidden;
@@ -166,8 +166,13 @@
   }
 
   .room .cell[data-cut]:not([data-sized]) {
-    min-width: calc(var(--space-9) * 1.5);
+    min-width: calc(var(--space-9) * 1.2);
     max-width: calc(var(--space-9) * 2.5);
+  }
+
+  /* No post has one: the header is all it needs */
+  .room .cell[data-cut]:empty {
+    min-width: 0;
   }
 
   /* A width set by hand (use-column-width.ts) asks nobody how long the names are */
@@ -199,6 +204,40 @@
     background: inherit;
   }
 
+  /* Columns out of sight at a side: the one that stays there has a shadow over them */
+  .cell[data-column='title']::after,
+  .cell[data-column='end']::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: var(--space-3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-effect) var(--motion-easing-enter);
+  }
+
+  .cell[data-column='title']::after {
+    inset-inline-start: 100%;
+    border-inline-start: var(--border-width-hairline) solid var(--color-border-subtle);
+    background: linear-gradient(to right, var(--color-surface-element-hover), transparent);
+  }
+
+  .cell[data-column='end']::after {
+    inset-inline-end: 100%;
+    border-inline-end: var(--border-width-hairline) solid var(--color-border-subtle);
+    background: linear-gradient(to left, var(--color-surface-element-hover), transparent);
+  }
+
+  /* A gradient has no logical direction */
+  .table:dir(rtl) .cell::after {
+    scale: -1 1;
+  }
+
+  .table[data-before] .cell[data-column='title']::after,
+  .table[data-after] .cell[data-column='end']::after {
+    opacity: 1;
+  }
+
   .cell[data-column='title'] {
     inset-inline-start: 0;
     min-width: calc(var(--space-9) * 2.75);
@@ -212,21 +251,17 @@
     padding-inline: var(--space-1) 0;
   }
 
-  /* A header: what sorts, and after it the grip. Over figures they are the other way round, so that the name ends where the figures do */
+  /* A header: its name, which sorts, and beside it the place of the button of its menu. In a window that is short of room a long name takes a second line, before any
+     column goes out of sight */
   .header {
     position: relative;
     display: flex;
     align-items: center;
     padding-block: var(--space-1);
-    white-space: nowrap;
     user-select: none;
   }
 
   .header[data-end] {
-    flex-direction: row-reverse;
-  }
-
-  .header[data-column='end'] {
     justify-content: flex-end;
   }
 
@@ -234,56 +269,84 @@
     cursor: grab;
   }
 
-  /* The arrows are always there: two of them where the list could be sorted, one where it is, with the name in the ink of the text */
+  /* The surface that the name and the button share, so that both are seen to be of one column. Its padding is in the cell's: the name starts where the cells do */
+  .label {
+    display: flex;
+    align-items: stretch;
+    min-height: var(--control-height-sm);
+    margin-inline: calc(-1 * var(--space-1));
+    border-radius: var(--shape-item);
+  }
+
+  .header:hover .label,
+  .label:has([aria-expanded='true']) {
+    background: var(--color-surface-element-hover);
+  }
+
   .sort {
     display: inline-flex;
-    flex: none;
     align-items: center;
-    gap: var(--space-1);
-    min-height: var(--control-height-sm);
-    margin-inline-start: calc(-1 * var(--space-1));
-    padding: var(--space-1);
+    padding: 0;
+    padding-inline-start: var(--space-1);
     border: 0;
     border-radius: var(--shape-item);
     background: transparent;
     color: var(--color-text-secondary);
+    text-align: start;
     cursor: pointer;
   }
 
   .header[data-end] .sort {
-    flex-direction: row-reverse;
-    margin-inline: 0 calc(-1 * var(--space-1));
+    padding-inline: 0 var(--space-1);
+    text-align: end;
   }
 
-  .sort svg {
-    flex: none;
+  /* As wide as its longest word, at any width of the window: a name of two lines that took all of its column would leave its button beside the next name */
+  .name {
+    width: min-content;
+    white-space: normal;
   }
 
-  .sort:hover {
-    background: var(--color-surface-element-hover);
+  .header:hover .sort,
+  .sort[data-active] {
     color: var(--color-text-primary);
   }
 
   .sort[data-active] {
-    color: var(--color-text-primary);
     font-weight: var(--font-weight-semibold);
   }
 
-  .sort[data-active] svg {
-    color: var(--color-action-solid);
-  }
-
-  .sort:focus-visible {
+  .sort:focus-visible,
+  .slot:focus-visible {
     outline: var(--focus-width-normal) solid var(--color-focus-ring);
-    outline-offset: calc(-1 * var(--focus-offset));
+    outline-offset: 0;
   }
 
-  .grip {
+  /* Its room is always there. It is seen on the column that sorts the list, as the arrow of the order, and on any other under the pointer or the focus */
+  .slot {
     flex: none;
     width: var(--space-5);
     min-width: var(--space-5);
-    color: var(--color-text-secondary);
-    cursor: grab;
+    height: auto;
+    min-height: 0;
+    color: var(--color-text-primary);
+    opacity: 0;
+  }
+
+  .sorted,
+  .header:hover .slot,
+  .header:has(:focus-visible) .slot,
+  .slot[aria-expanded='true'] {
+    opacity: 1;
+  }
+
+  /* Partly under the title or the actions: no button there to be pressed by halves. Pressed anywhere, the whole header comes into sight (column-headers.tsx) */
+  .header[data-behind] .slot {
+    opacity: 0;
+  }
+
+  .header[data-behind] .label {
+    pointer-events: none;
   }
 
   /* The edge between two headers makes the first one wider or narrower. Nothing is drawn until the pointer or the focus is on the header, and it lies in the room between
@@ -321,17 +384,10 @@
   }
 
   /* One thing at a time */
+  .table[data-moving] .slot:not(.sorted),
   .table[data-moving] .edge,
   .table[data-sizing] .header:hover .edge:not(:active)::after {
     opacity: 0;
-  }
-
-  /* How many are hidden, beside the "+" that brings them back */
-  .more {
-    gap: var(--space-1);
-    width: auto;
-    padding-inline: var(--space-1);
-    color: var(--color-text-secondary);
   }
 
   /* A column on its way (use-column-drag.ts): a block of its own over the rest, dimmed, while the others slide to leave it the place where it would land */
@@ -419,6 +475,12 @@
     white-space: pre;
   }
 
+  /* The longest state, a long text and the time it takes are one line on the usual phone */
+  .cell[data-column='status'],
+  .cell[data-column='words'] {
+    margin-inline-end: calc(-1 * var(--space-1));
+  }
+
   .cell[data-column='end'] {
     position: absolute;
     inset-block-start: var(--space-2);
@@ -437,14 +499,25 @@
   }
 }
 
-/* A table under a finger: the arrows and the grip are each a thumb wide, and the columns grow with them */
+/* A table under a finger, which rests on nothing: the button is always there, a thumb wide, and the columns grow with it */
 @media (width > 48em) and (pointer: coarse) {
-  .sort {
+  .label {
     min-height: var(--control-height-lg);
   }
 
-  .grip {
+  .slot {
     width: var(--control-height-lg);
+    padding-inline: var(--space-1);
+    opacity: 1;
+  }
+
+  /* The icon is against its own name, or it would be as near to the next one */
+  .slot > * {
+    justify-content: flex-start;
+  }
+
+  .header[data-end] .slot > * {
+    justify-content: flex-end;
   }
 
   /* A finger has the header's menu for this */

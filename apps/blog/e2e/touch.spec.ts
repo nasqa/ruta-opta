@@ -110,7 +110,7 @@ test('the desk and the team', async ({ page }, info) => {
     await page.reload();
     for (const name of names) await expect(page.getByRole('row').getByText(name, { exact: true }).first()).toBeVisible();
     const filters = await page.getByRole('group', { name: es.Desk.filter }).getByRole('button').evaluateAll(inside);
-    expect(filters).toHaveLength(4);
+    expect(filters).toHaveLength(5);
     expect(filters.filter(({ whole }) => !whole), `filters at ${width}`).toEqual([]);
     for (const name of names) expect((await page.getByRole('row').getByText(name, { exact: true }).evaluateAll(inside)).filter(({ whole, wide }) => !whole || !wide), `names at ${width}`).toEqual([]);
     await fits(page, info, `desk-${width}`);

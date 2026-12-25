@@ -6,15 +6,17 @@ import './support/next-resolution.mjs';
 import es from '../apps/blog/messages/es.json' with { type: 'json' };
 
 const list = join(import.meta.dirname, '../apps/blog/src/app/[locale]/(desk)/blog/desk/(list)/_components');
-const { cardFields, defaultView, hiddenIn, hideColumn, landing, moveColumn, parseView, placeAt, placeColumn, sameView, saysView, setWidth, shiftColumn, showColumn, shownIn, sizes, sortBy, sorted, toggleColumn, widthFor, withView } = await import(join(list, 'view.ts'));
-const { countOf, filters, pageOf, silence, spotOf, startsOver, withoutUndo, withSpot } = await import(join(list, 'spot.ts'));
+const { cardFields, defaultView, hiddenIn, hideColumn, landing, moveColumn, parseView, placeAt, placeColumn, sameView, saysView, setSort, setWidth, shiftColumn, shownIn, sizes, sortBy, sorted, toggleColumn, widthFor, withView } = await import(join(list, 'view.ts'));
+const { countOf, filters, pageOf, passes, silence, spotOf, startsOver, viewIn, withoutUndo, withSpot } = await import(join(list, 'spot.ts'));
 const { sayer } = await import(join(list, 'dates.ts'));
 const { columns, title } = await import(join(list, 'columns.ts'));
 const { browserPlace, viewFrom, viewKey, viewText } = await import(join(list, 'view-store.ts'));
 
-const item = (id, overrides = {}) => ({ id, title: id, status: 'draft', words: 0, changed: false, bylines: [], label: null, updatedAt: '2026-12-01T10:00:00Z', publishedAt: null, support: null, ...overrides });
+const item = (id, overrides = {}) => ({ id, title: id, status: 'draft', words: 0, changed: false, bylines: [], label: null, createdAt: '2026-11-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', submittedAt: null, publishedAt: null, republishedAt: null, unpublishedAt: null, returned: false, support: null, ...overrides });
 const order = (items, sort, descending = false) => sorted(items, { sort, descending }, 'es').map(({ id }) => id);
 const shown = shownIn;
+// The columns the list has always come with. The others wait until somebody asks for them
+const usual = ['status', 'words', 'reading', 'updated', 'author', 'label', 'published', 'support'];
 
 test('the list as it comes writes nothing in the address, and any other view comes back from it as it was', () => {
   assert.equal(withView('', defaultView), '');
@@ -43,7 +45,7 @@ test('a header sorts figures and dates from the most, words from the first lette
 test('the list sorts by what each column says: accents and capitals do not count, and what waits for a review comes first', () => {
   assert.deepEqual(order([item('Zorro'), item('águila'), item('Árbol 10'), item('árbol 2')], 'title'), ['águila', 'árbol 2', 'Árbol 10', 'Zorro']);
   assert.deepEqual(order([item('a', { words: 90 }), item('b', { words: 1200 })], 'words', true), ['b', 'a']);
-  assert.deepEqual(order([item('out', { status: 'published' }), item('draft'), item('waits', { status: 'in_review' }), item('changed', { status: 'published', changed: true })], 'status'), ['waits', 'draft', 'changed', 'out']);
+  assert.deepEqual(order([item('out', { status: 'published' }), item('draft'), item('waits', { status: 'in_review' }), item('changed', { status: 'published', changed: true }), item('back', { returned: true }), item('down', { status: 'unpublished' })], 'status'), ['waits', 'back', 'draft', 'changed', 'out', 'down']);
 });
 
 test('a post without the figure is last both ways round, and two alike stay with the last one edited first', () => {
@@ -54,7 +56,7 @@ test('a post without the figure is last both ways round, and two alike stay with
 });
 
 test('a column is one entry: it has a name on the screen, and the name it has in the address is the one saved links carry', () => {
-  assert.deepEqual([title, ...columns].map(({ name }) => name), ['titulo', 'estado', 'palabras', 'lectura', 'editada', 'autoria', 'etiqueta', 'publicada', 'apoyos']);
+  assert.deepEqual([title, ...columns].map(({ name }) => name), ['titulo', 'estado', 'palabras', 'lectura', 'editada', 'creada', 'enviada', 'autoria', 'etiqueta', 'publicada', 'republicada', 'despublicada', 'apoyos']);
   for (const { id, order } of [title, ...columns]) {
     assert.ok(es.Desk.look.columns[id], `${id} has no name in Desk.look.columns`);
     assert.ok(es.Desk.look[order].ascending && es.Desk.look[order].descending, `${id} is sorted in a way that has no words`);
@@ -78,16 +80,16 @@ test('a header moves one place among the columns in sight, whatever is hidden be
   assert.equal(placeColumn(view, 'words', { id: 'words', after: true }), view);
 });
 
-test('a hidden column comes back as the last one in sight, and hiding the one the list is sorted by leaves the list as it comes', () => {
+test('a hidden column comes back to its place, and hiding the one the list is sorted by leaves the list as it comes', () => {
   const hidden = hideColumn(sortBy(defaultView, 'words'), 'words');
   assert.deepEqual(hiddenIn(hidden).includes('words'), true);
-  assert.deepEqual([hidden.sort, hidden.descending], [defaultView.sort, defaultView.descending]);
+  assert.deepEqual([hidden.sort, hidden.descending, hidden.usualSort], [defaultView.sort, defaultView.descending, true]);
   assert.equal(hideColumn(sortBy(defaultView, 'words'), 'author').sort, 'words');
-  const back = showColumn(hidden, 'words');
-  assert.deepEqual(shown(back), ['status', 'reading', 'updated', 'author', 'label', 'published', 'support', 'words']);
-  assert.deepEqual(shown(showColumn(hideColumn(defaultView, 'status'), 'status')).at(-1), 'status');
-  const none = defaultView.columns.reduce((view, { id }) => hideColumn(view, id), defaultView);
-  assert.deepEqual(shown(showColumn(none, 'label')), ['label']);
+  const back = toggleColumn(hidden, 'words');
+  assert.deepEqual(shown(back), usual);
+  // Its place is the one it was left in, not the one it came with
+  const elsewhere = moveColumn(defaultView, 'words', 0);
+  assert.deepEqual(shown(toggleColumn(hideColumn(elsewhere, 'words'), 'words')), shown(elsewhere));
   assert.equal(new Set(back.columns.map(({ id }) => id)).size, defaultView.columns.length);
 });
 
@@ -113,7 +115,7 @@ test('what was kept is read with care: a column the list no longer has is left o
   const text = (kept) => JSON.stringify({ v: 1, ...kept });
   // Kept before "reading" and "label" existed, with a column that is gone and one named twice
   const old = viewFrom(text({ columns: [['words', true], ['gone', true], ['status', false], ['words', false], ['updated', true], ['author', true], ['published', true], ['support', false]], sort: 'words', descending: false }));
-  assert.deepEqual(old.columns.map(({ id }) => id), ['words', 'reading', 'status', 'updated', 'author', 'label', 'published', 'support']);
+  assert.deepEqual(old.columns.map(({ id }) => id), ['words', 'reading', 'status', 'updated', 'created', 'submitted', 'author', 'label', 'published', 'republished', 'unpublished', 'support']);
   assert.deepEqual(shown(old), ['words', 'reading', 'updated', 'author', 'label', 'published']);
   assert.equal(old.sort, 'words');
   // A sort the list does not know leaves it sorted as it comes, with the columns as they were kept
@@ -156,9 +158,9 @@ test('the address wins when it says anything about the view, right or wrong', ()
   assert.equal(saysView({ columnas: '' }), true);
 });
 
-test('every column is in sight until somebody hides one, and a link or a view saved when some came hidden still says what it said', () => {
-  assert.deepEqual(shown(defaultView), columns.map(({ id }) => id));
-  assert.deepEqual(hiddenIn(defaultView), []);
+test('the columns the list has always come with are in sight until somebody hides one, the others wait to be asked for, and a link or a view saved when some came hidden still says what it said', () => {
+  assert.deepEqual(shown(defaultView), usual);
+  assert.deepEqual(hiddenIn(defaultView), ['created', 'submitted', 'republished', 'unpublished']);
   const before = '{"v":1,"columns":[["status",true],["reading",true],["words",true],["updated",true],["author",false],["label",false],["published",false],["support",false]],"sort":"words","descending":true}';
   assert.deepEqual(shown(viewFrom(before)), ['status', 'reading', 'words', 'updated']);
   assert.deepEqual([viewFrom(before).sort, viewFrom(before).size], ['words', defaultView.size]);
@@ -262,7 +264,7 @@ test('columns nobody chose are not kept nor written, whatever else is, so the li
   // The first version kept them always. As the list came then, they were nobody's choice; any other way, they were
   const first = (...columns) => viewFrom(JSON.stringify({ v: 1, columns, sort: 'title', descending: false }));
   const came = [['status', true], ['words', true], ['reading', true], ['updated', true], ['author', true], ['label', false], ['published', false], ['support', false]];
-  assert.deepEqual(first(...came), { ...defaultView, sort: 'title', descending: false });
+  assert.deepEqual(first(...came), { ...defaultView, usualSort: false, sort: 'title', descending: false });
   assert.deepEqual(shown(first(came[1], came[0], ...came.slice(2))), ['words', 'status', 'reading', 'updated', 'author']);
   assert.deepEqual(shown(viewFrom(JSON.stringify({ v: 2, columns: came, sort: 'title' }))), ['status', 'words', 'reading', 'updated', 'author']);
 });
@@ -270,7 +272,11 @@ test('columns nobody chose are not kept nor written, whatever else is, so the li
 test('a phone\'s card starts without the extra fields, and shows all of them to whoever asks for them', () => {
   assert.deepEqual(shown(cardFields(defaultView)), ['status', 'words', 'reading', 'updated', 'author']);
   const all = ['label', 'published', 'support'].reduce((view, id) => toggleColumn(cardFields(view), id), defaultView);
-  assert.deepEqual(shown(cardFields(all)), columns.map(({ id }) => id));
+  assert.deepEqual(shown(cardFields(all)), usual);
+  // Its one date is the one the list is sorted by, when that is a date in the list
+  assert.deepEqual(shown(cardFields(sortBy(defaultView, 'published'))), ['status', 'words', 'reading', 'author', 'published']);
+  assert.deepEqual(shown(cardFields(sortBy(defaultView, 'words'))), ['status', 'words', 'reading', 'updated', 'author']);
+  assert.deepEqual(shown(cardFields(viewIn(defaultView, 'review'))), ['status', 'words', 'reading', 'submitted', 'author']);
 });
 
 test('a width set by hand is kept in the browser, only for that column and only if it can be one, and never in the address', () => {
@@ -278,7 +284,7 @@ test('a width set by hand is kept in the browser, only for that column and only 
   assert.deepEqual(wide.widths, { author: 240, title: 500 });
   assert.equal(wide.usual, true, 'a width chooses no columns');
   assert.equal(withView('', wide), '');
-  assert.deepEqual(JSON.parse(viewText(wide)), { v: 2, sort: 'updated', descending: true, size: 25, widths: { author: 240, title: 500 } });
+  assert.deepEqual(JSON.parse(viewText(wide)), { v: 2, size: 25, widths: { author: 240, title: 500 } });
   assert.deepEqual(viewFrom(viewText(wide)), wide);
   assert.ok(!sameView(wide, defaultView) && sameView(wide, setWidth(setWidth(defaultView, 'title', 500), 'author', 240)));
   // Given back, the list is as it comes and nothing is kept
@@ -317,5 +323,81 @@ test('what brings a post back leaves the address as it was, but for the offer to
 
 test('what the list did not bring is counted by the filter it would be under', () => {
   const beyond = [{ status: 'draft', count: 3 }, { status: 'unpublished', count: 2 }, { status: 'published', count: 10 }];
-  assert.deepEqual(['all', 'drafts', 'review', 'published'].map((filter) => countOf(beyond, filter)), [15, 5, 0, 10]);
+  assert.deepEqual(['all', 'drafts', 'review', 'published', 'unpublished'].map((filter) => countOf(beyond, filter)), [15, 3, 0, 10, 2]);
+});
+
+test('a filter shows the date it is about and is ordered by it, until somebody chooses otherwise', () => {
+  const as = (view, filter) => {
+    const { sort, descending } = viewIn(view, filter);
+
+    return [sort, descending];
+  };
+  assert.deepEqual(viewIn(defaultView, 'all'), defaultView);
+  assert.deepEqual(viewIn(defaultView, 'drafts'), defaultView);
+  assert.deepEqual(as(defaultView, 'review'), ['submitted', false], 'who has waited longest is first');
+  assert.deepEqual(as(defaultView, 'published'), ['published', true]);
+  assert.deepEqual(as(defaultView, 'unpublished'), ['unpublished', true]);
+  assert.deepEqual(shown(viewIn(defaultView, 'published')), usual);
+  for (const [filter, id] of [['review', 'submitted'], ['unpublished', 'unpublished']]) assert.ok(shown(viewIn(defaultView, filter)).includes(id), filter);
+  // Nothing of that is somebody's choice: neither the address nor the browser says it, and another filter does not inherit it
+  for (const filter of Object.keys(filters)) {
+    const view = viewIn(defaultView, filter);
+    assert.equal(withView('', view), '', filter);
+    assert.equal(viewText(view), null, filter);
+    assert.deepEqual(viewIn(view, 'all'), defaultView, filter);
+    assert.ok(sameView(view, defaultView), filter);
+  }
+  // A width or a size chooses neither the columns nor the order
+  const wide = setWidth({ ...viewIn(defaultView, 'review'), size: 50 }, 'author', 240);
+  assert.deepEqual(viewFrom(viewText(wide)), viewIn(wide, 'all'));
+  assert.deepEqual(as(viewFrom(viewText(wide)), 'review'), ['submitted', false]);
+});
+
+test('what a person chose is so in every filter, the order the list comes with too', () => {
+  for (const chosen of [sortBy(defaultView, 'words'), setSort(viewIn(defaultView, 'review'), 'updated', true)]) {
+    for (const filter of Object.keys(filters)) {
+      const { sort, descending } = viewIn(chosen, filter);
+      assert.deepEqual([sort, descending], [chosen.sort, chosen.descending], filter);
+    }
+    // And after a reload, and in the next visit
+    assert.deepEqual(viewIn(parseView(Object.fromEntries(new URLSearchParams(withView('', chosen)))), 'review'), viewIn(chosen, 'review'));
+    assert.deepEqual(viewIn(viewFrom(viewText(chosen)), 'review'), viewIn(chosen, 'review'));
+  }
+  assert.equal(withView('', setSort(defaultView, 'updated', true)), '?orden=-editada');
+  // Columns hidden in one filter are the person's columns in all of them, and its order stays while its date is in sight
+  const less = hideColumn(viewIn(defaultView, 'review'), 'label');
+  assert.deepEqual([less.usual, less.usualSort], [false, true]);
+  assert.deepEqual(shown(viewIn(less, 'published')), shown(less));
+  assert.equal(viewIn(less, 'review').sort, 'submitted');
+  assert.doesNotMatch(withView('', less), /orden/);
+  // Without it, nothing in the headers would say what the list is sorted by
+  assert.equal(viewIn(hideColumn(viewIn(defaultView, 'review'), 'submitted'), 'review').sort, 'updated');
+});
+
+test('in review, the first one sent stays first, whatever its writer goes on changing', () => {
+  const a = item('A', { status: 'in_review', submittedAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z' });
+  const b = item('B', { status: 'in_review', submittedAt: '2026-12-02T10:00:00Z', updatedAt: '2026-12-02T10:00:00Z' });
+  const inReview = (...items) => sorted(items, viewIn(defaultView, 'review'), 'es').map(({ id }) => id);
+  assert.deepEqual(inReview(b, a), ['A', 'B']);
+  assert.deepEqual(inReview({ ...a, updatedAt: '2026-12-03T10:00:00Z' }, b), ['A', 'B']);
+});
+
+test('what was taken down is a filter of its own, and leaves the drafts', () => {
+  const filtersOf = (status) => Object.keys(filters).filter((filter) => passes({ status }, filter));
+  assert.deepEqual(filtersOf('unpublished'), ['all', 'unpublished']);
+  assert.deepEqual(filtersOf('draft'), ['all', 'drafts']);
+  assert.equal(spotOf({ mostrar: 'despublicadas' }).filter, 'unpublished');
+});
+
+test('a date that should be there and was not written down is said to be unknown, and no other date stands in for it', () => {
+  const cell = (id, overrides) => columns.find((column) => column.id === id).cell(item('x', overrides));
+  const value = (id, overrides) => columns.find((column) => column.id === id).value(item('x', overrides));
+  for (const [id, status] of [['submitted', 'in_review'], ['published', 'published'], ['republished', 'published'], ['unpublished', 'unpublished']]) {
+    assert.equal(cell(id, { status }).kind, 'unknown', id);
+    assert.equal(value(id, { status }), null, id);
+    assert.equal(cell(id, {}), null, `a draft has no ${id}`);
+  }
+  assert.equal(cell('created', {}).at, '2026-11-01T10:00:00Z');
+  assert.equal(cell('submitted', { submittedAt: '2026-11-02T10:00:00Z' }).at, '2026-11-02T10:00:00Z');
+  assert.ok(es.Desk.unknownDate);
 });

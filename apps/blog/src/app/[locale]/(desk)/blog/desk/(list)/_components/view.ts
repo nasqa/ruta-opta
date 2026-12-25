@@ -9,15 +9,17 @@ export const isSize = (value: unknown): value is Size => sizes.some((size) => si
 // the writer's browser remembers the last one for an address that says nothing (view-store.ts). Nothing about it is kept on the server
 // `usual` is while nobody has chosen the columns: they are then the ones the list comes with, today's and any that is added, and neither the address nor the browser
 // says them
+// `usualSort` is the same of the order: nobody has chosen one, so each filter has its own (`viewIn` in spot.ts). An order that was chosen is so in all of them, and it is
+// said even when it is the one the list comes with
 // `widths` holds only the columns somebody has made wider or narrower by hand, in pixels: the rest are as wide as they need (table.module.css). It is a thing of one
 // person's screen, so the browser remembers it and the address does not say it
-export type View = { usual: boolean; columns: { id: ColumnId; shown: boolean }[]; sort: SortId; descending: boolean; size: Size; widths: Partial<Record<SortId, number>> };
+export type View = { usual: boolean; columns: { id: ColumnId; shown: boolean }[]; usualSort: boolean; sort: SortId; descending: boolean; size: Size; widths: Partial<Record<SortId, number>> };
 // Where a column goes: before or after another one
 export type Place = { id: ColumnId; after: boolean };
 
-// Every column is in sight, however wide the window is: where they do not all fit, the list goes sideways under its titles. So the list as it comes is the same for the
-// server, for every browser and in every link, and nothing is hidden that nobody hid. A phone's card is the one that starts with fewer (`cardFields`)
-export const defaultView: View = { usual: true, columns: columns.map(({ id }) => ({ id, shown: true })), sort: 'updated', descending: true, size: sizes[0], widths: {} };
+// The same columns are in sight however wide the window is: where they do not all fit, the list goes sideways under its titles. So the list as it comes is the same for
+// the server, for every browser and in every link. A phone's card is the one that starts with fewer (`cardFields`)
+export const defaultView: View = { usual: true, columns: columns.map((column) => ({ id: column.id, shown: !('hidden' in column) })), usualSort: true, sort: 'updated', descending: true, size: sizes[0], widths: {} };
 
 type Query = { columnas?: string | string[]; orden?: string | string[]; filas?: string | string[] };
 const named = <Id extends SortId>(all: readonly { id: Id; name: string }[], name: string) => all.find((column) => column.name === name)?.id;
@@ -35,38 +37,40 @@ export const parseView = ({ columnas, orden, filas }: Query): View => {
 
   const size = sizes.find((each) => String(each) === filas) ?? defaultView.size;
 
-  return { ...defaultView, usual: once.length === 0, columns: all, size, ...(sort && typeof orden === 'string' && { sort, descending: orden.startsWith('-') }) };
+  return { ...defaultView, usual: once.length === 0, columns: all, size, ...(sort && typeof orden === 'string' && { usualSort: false, sort, descending: orden.startsWith('-') }) };
 };
 
 // Whether the address says anything about the view, right or wrong: then it wins over what the browser kept
 export const saysView = ({ columnas, orden, filas }: Query) => [columnas, orden, filas].some((said) => typeof said === 'string');
 
-const columnsText = (view: View) => view.columns.map(({ id, shown }) => `${shown ? '' : '-'}${byId[id].name}`).join(',');
-const sortText = ({ sort, descending }: View) => `${descending ? '-' : ''}${byId[sort].name}`;
+const columnsText = (view: View) => (view.usual ? '' : view.columns.map(({ id, shown }) => `${shown ? '' : '-'}${byId[id].name}`).join(','));
+const sortText = ({ usualSort, sort, descending }: View) => (usualSort ? '' : `${descending ? '-' : ''}${byId[sort].name}`);
 
-// The rest of the address stays; what is as it comes is not written
+// The rest of the address stays; what nobody chose is not written
 export const withView = (search: string, view: View) => {
   const query = new URLSearchParams(search);
-  const write = (name: string, value: string, usual: boolean) => (usual ? query.delete(name) : query.set(name, value));
-  write('columnas', columnsText(view), view.usual);
-  write('orden', sortText(view), sortText(view) === sortText(defaultView));
-  write('filas', String(view.size), view.size === defaultView.size);
+  const write = (name: string, value: string) => (value ? query.set(name, value) : query.delete(name));
+  write('columnas', columnsText(view));
+  write('orden', sortText(view));
+  write('filas', view.size === defaultView.size ? '' : String(view.size));
   const text = query.toString().replaceAll('%2C', ',');
 
   return text ? `?${text}` : '';
 };
 
 const widthsText = ({ widths }: View) => Object.entries(widths).toSorted(([one], [other]) => one.localeCompare(other)).join();
-export const sameView = (one: View, other: View) => one.usual === other.usual && widthsText(one) === widthsText(other) && columnsText(one) === columnsText(other) && sortText(one) === sortText(other) && one.size === other.size;
+// What was chosen, and not what a filter puts in its place while nothing was
+export const sameView = (one: View, other: View) => widthsText(one) === widthsText(other) && columnsText(one) === columnsText(other) && sortText(one) === sortText(other) && one.size === other.size;
 
 export const shownIn = (view: View) => view.columns.flatMap(({ id, shown }) => (shown ? [id] : []));
 export const hiddenIn = (view: View) => view.columns.flatMap(({ id, shown }) => (shown ? [] : [id]));
 
 // Figures and dates are looked at from the most to the least, words from the first letter
 const mostFirst = (sort: SortId) => byId[sort].order === 'numbers' || byId[sort].order === 'dates';
+export const setSort = (view: View, sort: SortId, descending: boolean): View => ({ ...view, usualSort: false, sort, descending });
 // The column a header is pressed for: the other way round when the list is sorted by it already
-export const sortBy = (view: View, sort: SortId): View => ({ ...view, sort, descending: view.sort === sort ? !view.descending : mostFirst(sort) });
-// In its place, as a phone's list of fields does
+export const sortBy = (view: View, sort: SortId): View => setSort(view, sort, view.sort === sort ? !view.descending : mostFirst(sort));
+// Hidden or back, it keeps its place
 export const toggleColumn = (view: View, id: ColumnId): View => ({ ...view, usual: false, columns: view.columns.map((column) => (column.id === id ? { ...column, shown: !column.shown } : column)) });
 // `to` is the place it takes among all the columns, the hidden ones too
 export const moveColumn = (view: View, id: ColumnId, to: number): View => {
@@ -106,10 +110,16 @@ export const hideColumn = (view: View, id: ColumnId): View => ({
   ...view,
   usual: false,
   columns: view.columns.map((column) => (column.id === id ? { ...column, shown: false } : column)),
-  ...(view.sort === id && { sort: defaultView.sort, descending: defaultView.descending }),
+  ...(view.sort === id && { usualSort: true, sort: defaultView.sort, descending: defaultView.descending }),
 });
-// What a phone's card shows: until somebody chooses, all but the extra ones (columns.ts). `table.module.css` draws it so, as the server cannot know it is a phone
-export const cardFields = (view: View): View => (view.usual ? { ...view, columns: view.columns.map(({ id }) => ({ id, shown: !byId[id].extra })) } : view);
+// What a phone's card shows: until somebody chooses, all but the extra ones (columns.ts), and one date only, the one the list is sorted by when it is in the list.
+// `table.module.css` draws it so, as the server cannot know it is a phone
+export const cardFields = (view: View): View => {
+  if (!view.usual) return view;
+  const date = byId[view.sort].order === 'dates' && view.columns.some(({ id, shown }) => shown && id === view.sort) ? view.sort : defaultView.sort;
+
+  return { ...view, columns: view.columns.map(({ id, shown }) => ({ id, shown: shown && (byId[id].order === 'dates' ? id === date : !byId[id].extra) })) };
+};
 // `null` is as wide as it needs again
 export const setWidth = (view: View, id: SortId, width: number | null): View => ({
   ...view,
@@ -117,13 +127,6 @@ export const setWidth = (view: View, id: SortId, width: number | null): View => 
 });
 // As wide as somebody pulls it: up to `cap` (half the list), and never under `least`. One that is wider than that already is not cut down by a touch
 export const widthFor = ({ own, by, least, cap }: { own: number; by: number; least: number; cap: number }) => Math.max(least, Math.min(own + by, Math.max(own, cap)), 1);
-// It comes back as the last one in sight, beside the button that brought it
-export const showColumn = (view: View, id: ColumnId): View => {
-  const last = shownIn(view).filter((other) => other !== id).at(-1);
-  const placed = last ? placeColumn(view, id, { id: last, after: true }) : moveColumn(view, id, 0);
-
-  return { ...placed, columns: placed.columns.map((column) => (column.id === id ? { ...column, shown: true } : column)) };
-};
 
 // Whatever the way round, a post without the figure is at the end, and two alike stay with the last one edited first
 export const sorted = (items: readonly ListItem[], { sort, descending }: Pick<View, 'sort' | 'descending'>, locale: string) => {

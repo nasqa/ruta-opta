@@ -4,21 +4,23 @@ import { Button, TextInput } from '@mantine/core';
 import { useClipboard, useHotkeys } from '@mantine/hooks';
 import { IconCopy, IconExternalLink, IconPencil, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import { useFormatter, useLocale, useNow, useTimeZone, useTranslations } from 'next-intl';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActionsMenu, type DeskItem, type DeskList, minutesFor, PostState, Sheet, type TrashList } from '@/modules/editor';
 import { undoTrash } from '@/modules/editor/actions';
 import { trashPost, unpublishPost } from '../../_components/desk-actions';
 import { Cut, PostLink, Tip, When } from './cells';
 import { ColumnHeaders } from './column-headers';
-import { byId, type Cell, type ColumnId, type ListItem, widest } from './columns';
+import { ColumnsButton } from './columns-panel';
+import { byId, type Cell, type ColumnId, type ListItem, type State, stateOf, widest } from './columns';
 import { sayer } from './dates';
 import { Pages } from './pages';
 import { PhoneView } from './phone-view';
 import styles from './post-table.module.css';
 import { countOf, filterIds, pageOf, passes, silence, type Spot, withoutUndo } from './spot';
+import { watchEdges } from './table-edges';
 import table from './table.module.css';
 import { useView } from './use-view';
-import { shownIn, sorted, type View } from './view';
+import { cardFields, shownIn, sorted, type View } from './view';
 import { viewKey } from './view-store';
 
 type Props = {
@@ -50,12 +52,26 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
   const t = useTranslations('Desk');
   const format = useFormatter();
   const locale = useLocale();
-  const { view, look, spot, go, known } = useView({ view: initialView, addressed, spot: initialSpot });
+  const { view, look: keep, spot, go, known } = useView({ view: initialView, addressed, spot: initialSpot });
   // The server's own clock first, so that both draw the same words, and then the browser's, minute by minute
   const now = useNow({ updateInterval: 60_000 });
   const say = sayer(now, useTimeZone());
   const desk = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const watch = useCallback((element: HTMLDivElement | null) => {
+    scroller.current = element;
+
+    return element ? watchEdges(element) : undefined;
+  }, []);
+  // What was just done to the list, for a screen reader: one voice for the headers, their menus, "Columnas" and a phone's sheet. `time` makes the same words said again
+  const [said, setSaid] = useState({ text: '', time: 0 });
+  const tell = (text: string) => setSaid(({ time }) => ({ text, time: time + 1 }));
+  const look = (next: View) => {
+    keep(next);
+    if (next.sort !== view.sort || next.descending !== view.descending) tell(t('look.sorted', { name: t(`look.columns.${next.sort}`), way: t(`look.${byId[next.sort].order}.${next.descending ? 'descending' : 'ascending'}`) }));
+  };
+  const columnsButton = useRef<HTMLButtonElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
   // In the same commit that draws the list as it was kept
   useLayoutEffect(() => {
     if (known) desk.current?.removeAttribute('data-waits');
@@ -81,7 +97,14 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
   // Said of all there are, also of what is not here, but a search answers only for what is
   const more = (filter: Spot['filter']) => (wanted ? 0 : countOf(beyond, filter));
   const columns = shownIn(view);
+  // The one date a phone's card has, and the rest of what it leaves out until somebody asks for it
+  const card = new Set(shownIn(cardFields(view)));
   const room = useMemo(() => Object.fromEntries(Object.entries(byId).flatMap(([id, column]) => ('cell' in column ? [[id, widest(items, column)]] : []))) as Record<ColumnId, Cell[]>, [items]);
+  // The longest a date can be in the language of the page: of a day of each month, as it is written there, with its year
+  const longestDate = useMemo(
+    () => Array.from({ length: 12 }, (_, month) => format.dateTime(new Date(Date.UTC(2000, month, 28, 17)), { day: 'numeric', month: 'short', year: 'numeric' })).toSorted((one, other) => other.length - one.length)[0],
+    [format],
+  );
   // Another page is read from its first post. On a desktop the list moves in its own box, and on a phone the page does
   const turn = (to: number) => {
     go({ page: to }, wanted ? null : 'pushState');
@@ -111,7 +134,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
   const unpublish = async (item: DeskItem) => {
     const done = await settle(unpublishPost({ id: item.id, version: item.updatedAt }));
     if (!done) return;
-    setItems((all) => all.map((each) => (each.id === item.id ? { ...each, status: done.postStatus, updatedAt: done.version, changed: false, canUnpublish: false } : each)));
+    setItems((all) => all.map((each) => (each.id === item.id ? { ...each, status: done.postStatus, updatedAt: done.version, unpublishedAt: done.version, changed: false, canUnpublish: false } : each)));
     setNotice({ text: 'unpublished' });
   };
   const restore = async (id: string) => {
@@ -155,36 +178,34 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
     ];
   };
   const whole = (at: string) => format.dateTime(new Date(at), { dateStyle: 'long', timeStyle: 'short' });
-  const stateOf = ({ status, changed }: Pick<DeskItem, 'status' | 'changed'>) => t(`status.${changed ? 'changed' : status}`);
   // A phone's card gives every state the room of the longest one in the list, so none of them sends the figures after it to another line (table.module.css)
-  const states = [...new Set(room.status.map((cell) => (cell.kind === 'state' ? stateOf(cell) : '')))].join('\n');
-  // What a row says in short, whole
-  const about = (item: DeskItem) => (
-    <>
-      {item.changed && (
-        <>
-          {t('changedWhole')}
-          <br />
-        </>
-      )}
-      {t('whole', { name: t('look.columns.updated'), date: whole(item.updatedAt) })}
-      {item.publishedAt && (
-        <>
-          <br />
-          {t('whole', { name: t('look.columns.published'), date: whole(item.publishedAt) })}
-        </>
-      )}
-    </>
-  );
+  const states = [...new Set(room.status.map((cell) => (cell.kind === 'state' ? t(`status.${cell.state}`) : '')))].join('\n');
+  // What a state says in short, whole
+  const wholeOf: Partial<Record<State, string>> = { changed: t('changedWhole'), returned: t('returnedWhole') };
+  // What a row says in short, whole: its state, and the dates it has in sight, with the two that every row's menu says
+  const about = (item: ListItem) => {
+    const dates = (Object.keys(byId) as (keyof typeof byId)[]).flatMap((id) => {
+      const cell = id !== 'title' && (id === 'updated' || id === 'published' || columns.includes(id)) ? byId[id].cell(item) : null;
+
+      return cell?.kind === 'day' ? [t('whole', { name: t(`look.columns.${id}`), date: whole(cell.at) })] : [];
+    });
+
+    return [wholeOf[stateOf(item)], ...dates].filter(Boolean).map((line) => (
+      <Fragment key={line}>
+        {line}
+        <br />
+      </Fragment>
+    ));
+  };
   // One way to draw each kind of cell (columns.ts says which column holds which). A figure has its unit on a phone, where there is no header over it
   const unit = (text: React.ReactNode) => <span className={table.unit}>{text}</span>;
   const draw = (cell: Cell) => {
     switch (cell.kind) {
       case 'state':
         return (
-          <Tip label={t('changedWhole')} off={!cell.changed}>
-            <PostState status={cell.status} changed={cell.changed && t('changedWhole')}>
-              {stateOf(cell)}
+          <Tip label={wholeOf[cell.state] ?? ''} off={!wholeOf[cell.state]}>
+            <PostState state={cell.state} whole={wholeOf[cell.state]}>
+              {t(`status.${cell.state}`)}
             </PostState>
           </Tip>
         );
@@ -192,13 +213,13 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
         return t.rich(cell.unit, { [cell.unit]: cell.count, unit });
       case 'reading':
         return t('minutes', { minutes: minutesFor(cell.words) });
-      case 'day':
-        return (
-          <>
-            {cell.said && unit(`${t(cell.said)} `)}
-            <When at={cell.at} said={say(new Date(cell.at), !cell.recent)} now={now} />
-          </>
-        );
+      case 'day': {
+        const when = <When at={cell.at} said={say(new Date(cell.at), !cell.recent)} now={now} />;
+
+        return cell.said ? t.rich(`said.${cell.said}`, { unit, when: () => when }) : when;
+      }
+      case 'unknown':
+        return cell.said ? t.rich(`said.${cell.said}`, { unit, when: () => <span className={table.when}>{t('unknownDate')}</span> }) : <span className={table.when}>{t('unknownDate')}</span>;
       // A name never breaks in two: the line does between one and the next
       case 'names':
         return (
@@ -251,6 +272,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
           ))}
         </div>
         <TextInput
+          ref={searchField}
           className={styles.search}
           type="search"
           aria-label={t('search')}
@@ -262,7 +284,10 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
           }}
         />
         <div className={styles.look}>
-          <PhoneView view={view} onChange={look} />
+          <PhoneView view={view} onChange={look} tell={tell} />
+        </div>
+        <div className={styles.columns}>
+          <ColumnsButton ref={columnsButton} view={view} onChange={look} tell={tell} />
         </div>
         <Button className={styles.write} component="a" href={links.write} aria-keyshortcuts="N" title={t('writeHint')} leftSection={<IconPencil size={20} aria-hidden="true" />}>
           {t('write')}
@@ -277,14 +302,28 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
 
       {!showTrash &&
         (page.total === 0 ? (
-          <p className={`${styles.empty} t-body-md`}>{t(silence({ loaded: items.length, beyond, filter: spot.filter, searched: wanted !== '' }), { shown: items.length, count: countOf(beyond, spot.filter) })}</p>
+          <div className={`${styles.empty} t-body-md`}>
+            <p>{t(silence({ loaded: items.length, beyond, filter: spot.filter, searched: wanted !== '' }), { shown: items.length, count: countOf(beyond, spot.filter) })}</p>
+            {wanted && (
+              <Button
+                type="button"
+                variant="default"
+                onClick={() => {
+                  setSearch('');
+                  searchField.current?.focus();
+                }}
+              >
+                {t('clearSearch')}
+              </Button>
+            )}
+          </div>
         ) : (
           // A table to every reader of the screen, on a phone too, where each row is laid out as a card: the roles are written, as a card is not a table's own element.
           // The headers and the rows are in one box and on one grid (table.module.css), so a column is the same width in both, whatever it holds
-          <div ref={scroller} className={`${table.scroller} ${styles.posts}`}>
+          <div ref={watch} className={`${table.scroller} ${styles.posts}`}>
             <div role="table" className={table.table} aria-label={t('posts')} data-usual={view.usual || undefined}>
               <div role="rowgroup" className={table.head}>
-                <ColumnHeaders view={view} onChange={look} cell={table.cell} />
+                <ColumnHeaders view={view} onChange={look} tell={tell} onHide={() => columnsButton.current?.focus()} cell={table.cell} />
               </div>
               {/* Never seen: it gives each column the room of what the whole list has in it (`widest` in columns.ts) */}
               <div className={table.room} aria-hidden="true">
@@ -293,6 +332,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
                     {room[id].map((cell, index) => (
                       <Fragment key={index}>{draw(cell)}</Fragment>
                     ))}
+                    {byId[id].order === 'dates' && <span className={table.when}>{longestDate}</span>}
                   </div>
                 ))}
               </div>
@@ -309,7 +349,7 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
                         const cell = byId[id].cell(item);
 
                         return (
-                          <div key={id} role="cell" className={`${table.cell} t-body-sm`} data-column={id} data-cut={byId[id].cut} data-extra={byId[id].extra} data-states={id === 'status' ? states : undefined} data-end={byId[id].order === 'numbers' || undefined} data-same={(id === 'author' && oneAuthor) || undefined}>
+                          <div key={id} role="cell" className={`${table.cell} t-body-sm`} data-column={id} data-cut={byId[id].cut} data-extra={!card.has(id) || undefined} data-states={id === 'status' ? states : undefined} data-end={byId[id].order === 'numbers' || undefined} data-same={(id === 'author' && oneAuthor) || undefined}>
                             {cell && draw(cell)}
                           </div>
                         );
@@ -353,6 +393,9 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
         </div>
       )}
 
+      <div role="status" className={table.said}>
+        <span key={said.time}>{said.text}</span>
+      </div>
       <div role="status" className={notice ? styles.toast : undefined}>
         {notice && <span className="t-body-md">{t(notice.text)}</span>}
         {undo && (

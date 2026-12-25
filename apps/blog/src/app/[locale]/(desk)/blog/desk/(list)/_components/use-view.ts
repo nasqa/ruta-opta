@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { type Spot, spotOf, startsOver, withSpot } from './spot';
+import { type Spot, spotOf, startsOver, viewIn, withSpot } from './spot';
 import { browserPlace, viewFrom, viewText, type ViewPlace } from './view-store';
 import { type View, withView } from './view';
 
@@ -19,7 +19,9 @@ export const useView = (from: { view: View; addressed: boolean; spot: Spot }, pl
   const text = useSyncExternalStore(place.watch, place.read, unknown);
   const kept = useMemo(() => (text === undefined ? null : viewFrom(text)), [text]);
   // How wide a column was left is this person's, whatever link they came by
-  const view = useMemo(() => chosen ?? (from.addressed ? { ...from.view, widths: kept?.widths ?? {} } : (kept ?? from.view)), [chosen, from.addressed, from.view, kept]);
+  const own = useMemo(() => chosen ?? (from.addressed ? { ...from.view, widths: kept?.widths ?? {} } : (kept ?? from.view)), [chosen, from.addressed, from.view, kept]);
+  // What nobody chose is the filter's
+  const view = useMemo(() => viewIn(own, spot.filter), [own, spot.filter]);
   // The back button goes to the page or the filter there was before. The columns and the order stay as they are now, and that entry's address is told so
   useEffect(() => write(withView(window.location.search, view), 'replaceState'), [view, spot]);
   useEffect(() => {

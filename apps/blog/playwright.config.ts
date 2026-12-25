@@ -17,7 +17,7 @@ const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } };
 // header-scroll.spec.ts is how the bars move, and an iPhone's screen in WebKit runs it too
 const scrollSpec = '**/header-scroll.spec.ts';
 const colourBlind = ['**/accounts.spec.ts', '**/smoke.spec.ts', '**/reactions.spec.ts', '**/illustrations.spec.ts', '**/theme-everywhere.spec.ts', scrollSpec];
-const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts', '**/text-tools.spec.ts', '**/formats.spec.ts', '**/desk-pictures.spec.ts', '**/desk-title.spec.ts'];
+const editorSpecs = ['**/editor.spec.ts', '**/writer.spec.ts', '**/text-tools.spec.ts', '**/formats.spec.ts', '**/desk-pictures.spec.ts', '**/desk-title.spec.ts', '**/desk-table.spec.ts'];
 // touch.spec.ts holds the sizes a finger and iOS need, on WebKit with an iPhone's screen, and leaves drafts behind: a project of its own, after the four too
 const touchSpec = '**/touch.spec.ts';
 // What a document leaves in the clipboard is read by the browser's own parser: checked in Chromium and in WebKit
