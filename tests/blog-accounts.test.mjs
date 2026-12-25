@@ -119,6 +119,14 @@ test('on the invitation page the token travels in a header of our own requests, 
   assert.equal(seen.some(({ url, init }) => `${url}${init.body}`.includes('the-invite')), false);
 });
 
+test('sending a code says the language of the page it was asked from, in a header, so the e-mail comes in it', async () => {
+  const seen = [];
+  const spy = async (url, init) => (seen.push(init.headers['x-page-language']), new Response('{}', { status: 200 }));
+  await sendCode('a@example.test', 'cap', spy, undefined, 'en');
+  await sendCode('a@example.test', 'cap', spy);
+  assert.deepEqual(seen, ['en', undefined]);
+});
+
 test('checking a code tells a wrong or used-up code from a refusal and an outage', async () => {
   assert.equal(await verifyCode('a@example.test', '123456', reply(200, { token: 't', user: {} })), 'ok');
   assert.equal(await verifyCode('a@example.test', '123456', reply(400, { code: 'INVALID_OTP' })), 'wrong');

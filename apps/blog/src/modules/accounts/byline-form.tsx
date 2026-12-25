@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, TextInput } from '@mantine/core';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useActionState, useCallback, useState, useSyncExternalStore } from 'react';
 import styles from './byline-form.module.css';
 import { deriveHandle } from './handle';
@@ -23,6 +23,7 @@ const subscribeToNothing = () => () => {};
 // The one question of a first visit: how you sign. The @ is derived from the name and shown while it is typed, because it is permanent
 export const BylineForm = ({ action, suggestedName, submitLabel, token, signsAs }: Props) => {
   const t = useTranslations('Byline');
+  const locale = useLocale();
   const [state, submit, pending] = useActionState(action, initialBylineState);
   const [name, setName] = useState(suggestedName);
   // A name typed before the page had its handlers is in the field and not in the state: it is read once, when the field gets them
@@ -36,6 +37,7 @@ export const BylineForm = ({ action, suggestedName, submitLabel, token, signsAs 
 
   return (
     <form action={submit} className={styles.form}>
+      <input type="hidden" name="locale" value={locale} />
       {token && <input type="hidden" name="token" value={token} />}
       <input type="hidden" name="handle" value={handle} />
       {signsAs ? (

@@ -80,8 +80,8 @@ const SignInForm = ({ next, options, invite, error: initialError }: Omit<PanelPr
   useEffect(() => {
     if (!asked?.token || requested.current) return;
     requested.current = true;
-    void sendCode(asked.address, asked.token, fetch, invite).then(answered);
-  }, [asked, invite]);
+    void sendCode(asked.address, asked.token, fetch, invite, locale).then(answered);
+  }, [asked, invite, locale]);
 
   // The form's action and not its onSubmit: React keeps a press made before the page has its scripts, and runs the action with it once it does
   const submitEmail = (data: FormData) => {

@@ -1,5 +1,5 @@
 import { NextIntlClientProvider } from 'next-intl';
-import { getMessages, getTranslations } from 'next-intl/server';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { redirect } from '@/i18n/navigation';
 import { BylineForm } from '@/modules/accounts';
@@ -13,7 +13,7 @@ import styles from './desk-access.module.css';
 // page then shows is still decided in the data layer, by who is asking)
 export const deskActor = async (next: string): Promise<Actor> => {
   const actor = await getActor();
-  if (!actor) return redirect({ href: { pathname: '/blog/sign-in', query: { next } }, locale: 'es' });
+  if (!actor) return redirect({ href: { pathname: '/blog/sign-in', query: { next } }, locale: await getLocale() });
   if (!can(actor, 'post:create')) notFound();
 
   return actor;
