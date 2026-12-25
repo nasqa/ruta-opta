@@ -17,6 +17,8 @@ const spareOf = (page: Page) => page.getByRole('table').evaluate((table) => (tab
 const open = async (page: Page, query = '') => {
   await page.goto(`${desk}${query}`);
   await expect(page.getByRole('table')).toBeVisible();
+  // The server's table is on screen before React has taken it: a press does nothing yet, and a name changed by a test makes React draw the table again
+  await expect.poll(() => page.getByRole('table').evaluate((each) => Object.keys(each).some((key) => key.startsWith('__reactProps')))).toBe(true);
 };
 const still = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.playState !== 'finished').length)).toBe(0);
 // What a post went through, `days` ago
@@ -109,7 +111,11 @@ test.describe('on a laptop', () => {
     for (const width of [1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       await open(page);
+      const names = page.locator('[role="columnheader"] [data-name]');
+      const short = await names.allTextContents();
       await page.locator('[role="columnheader"] [data-name]').evaluateAll((all) => all.forEach((name) => { const text = name.textContent ?? ''; name.textContent = text + text.replaceAll(/\s/g, '').slice(0, Math.ceil(text.length * 0.4)); }));
+      const long = await names.allTextContents();
+      expect(long.every((name, at) => name.length > short[at].length)).toBe(true);
       for (const id of (await columnsOf(page)).slice(1, -1)) {
         const one = page.locator(`[role="columnheader"][data-column="${id}"]`);
         await one.scrollIntoViewIfNeeded();
@@ -121,6 +127,8 @@ test.describe('on a laptop', () => {
         });
         expect(wrong, `${id} at ${width}`).toBe(false);
       }
+      // They were the long ones all along
+      expect(await names.allTextContents()).toEqual(long);
     }
   });
 
