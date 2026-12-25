@@ -125,3 +125,5 @@ let cached: Env | undefined;
 // name here, not through the spread
 export const env = (): Env => (cached ??= parseEnv({ ...process.env, SITE_URL: process.env.SITE_URL, BLOG_DEPLOY_CONTEXT: process.env.BLOG_DEPLOY_CONTEXT, NODE_ENV: process.env.NODE_ENV }));
 export const siteUrl = () => new URL(env().SITE_URL);
+// Staging is the branch deploy of dev
+export const isStaging = () => env().BLOG_DEPLOY_CONTEXT === 'branch-deploy';

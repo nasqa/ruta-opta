@@ -6,6 +6,9 @@
   "Common": {
     "close": "Cerrar"
   },
+  "Staging": {
+    "notice": "Sitio de pruebas: los formularios no envían nada. El sitio real es www.rutaopta.org."
+  },
   "Prelaunch": {
     "metaTitle": "Ruta Opta · Talento y turismo comunitario en Colombia",
     "metaDescription": "Una ruta para reconocer el talento de familias rurales de seis territorios de Colombia y conectarlo con oportunidades. En construcción.",

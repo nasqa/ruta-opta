@@ -9,6 +9,9 @@
     "brand": "Ruta Opta",
     "blog": "Blog"
   },
+  "Staging": {
+    "notice": "Sitio de pruebas: los formularios no envían nada. El sitio real es www.rutaopta.org."
+  },
   "BlogIndex": {
     "title": "Blog",
     "intro": "Historias, noticias y guías desde los territorios donde trabaja Ruta Opta.",

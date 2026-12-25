@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   env: {
     // Next skips an undefined value, so src/shared/env.ts then reads the runtime environment and falls back to localhost
     SITE_URL: siteUrl,
+    // The running function does not see CONTEXT either; src/shared/env.ts tells staging from it. Never undefined, as below
+    DEPLOY_CONTEXT: context ?? '',
     // Analytics runs in production only. Never undefined: skipped by Next, the runtime environment of a Function would answer instead
     ANALYTICS_SCRIPT_SRC: context === 'production' ? (process.env.ANALYTICS_SCRIPT_SRC ?? '') : '',
   },

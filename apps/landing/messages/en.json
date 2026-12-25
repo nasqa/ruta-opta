@@ -6,6 +6,9 @@
   "Common": {
     "close": "Close"
   },
+  "Staging": {
+    "notice": "Test site: forms send nothing. The real site is www.rutaopta.org."
+  },
   "Prelaunch": {
     "metaTitle": "Ruta Opta · Talent and community tourism in Colombia",
     "metaDescription": "A route to recognize the talent of rural families in six territories of Colombia and connect it with opportunities. In progress.",
