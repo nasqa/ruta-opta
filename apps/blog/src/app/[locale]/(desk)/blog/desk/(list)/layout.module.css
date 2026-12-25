@@ -129,3 +129,14 @@
     align-content: center;
   }
 }
+
+/* The narrowest phones: what stands between the words gives its room to the person's name */
+@media (max-width: 24em) {
+  .bar {
+    gap: var(--space-3);
+  }
+
+  .profile {
+    min-width: var(--control-height-lg);
+  }
+}

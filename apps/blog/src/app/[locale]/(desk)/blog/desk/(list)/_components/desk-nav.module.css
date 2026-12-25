@@ -44,3 +44,10 @@
     align-content: center;
   }
 }
+
+/* The narrowest phones (../layout.module.css) */
+@media (max-width: 24em) {
+  .nav {
+    gap: var(--space-4);
+  }
+}
