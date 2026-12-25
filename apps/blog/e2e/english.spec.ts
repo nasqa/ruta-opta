@@ -93,16 +93,20 @@ test('the switch keeps the filter of the desk and where a sign-in was going, and
   await expect(switchOf(page).getByRole('link')).toHaveCount(info.project.name.startsWith('phone') ? 1 : 2);
 });
 
-test('the public bar stays whole in English for a person who is in, down to 320 px', async ({ page, baseURL }, info) => {
-  const { writer } = await make(page, info);
-  await enterAs(page, writer, baseURL ?? '');
+test('the bars stay whole in both languages for a person who is in, down to 320 px, with letters wider than here', async ({ page, baseURL }, info) => {
+  test.setTimeout(120_000);
+  // Who edits has one more link in the desk's bar
+  const { editor } = await make(page, info);
+  await enterAs(page, editor, baseURL ?? '');
   for (const locale of ['en', 'es'] as const) {
     for (const width of info.project.name.startsWith('phone') ? [320, 360, 390] : [780, 992, 1024, 1280]) {
       await page.setViewportSize({ width, height: 760 });
-      for (const path of [`/${locale}/blog`, visitsIn(locale)['blog/sign-in']?.[0]?.at({ own: '', sent: '' }) ?? '', visitsIn(locale)['(desk)/blog/desk/(list)']?.[0]?.at({ own: '', sent: '' }) ?? '']) {
+      for (const path of [`/${locale}/blog`, visitsIn(locale)['blog/account']?.[0]?.at({ own: '', sent: '' }) ?? '', visitsIn(locale)['(desk)/blog/desk/(list)']?.[0]?.at({ own: '', sent: '' }) ?? '']) {
         await page.goto(path);
         await expect(switchOf(page)).toBeVisible();
         if (path === `/${locale}/blog`) await expect(page.getByRole('banner').getByRole('link', { name: /^(Desk|Escritorio|My account|Mi cuenta)$/ })).toBeVisible();
+        // Linux draws the same words a little wider: some 5 % more
+        await page.addStyleTag({ content: 'header * { letter-spacing: 0.03em !important; }' });
         const { over, met } = await switchOf(page).evaluate((nav) => {
           const bar = nav.closest('header') ?? nav.parentElement?.parentElement ?? nav;
           const parts = [...bar.querySelectorAll('a, button')].filter((each) => each.checkVisibility()).map((each) => ({ name: each.textContent || each.getAttribute('aria-label'), box: each.getBoundingClientRect() }));
@@ -236,6 +240,31 @@ test.describe('what is asked once', () => {
     await accept.click();
     await visitor.page.waitForURL(/\/en\/blog\/desk/);
     await visitor.context.close();
+  });
+
+  test('a first name, signing out and deleting the account stay in English', async ({ page, baseURL }, info) => {
+    const { nameless } = await make(page, info);
+    await enterAs(page, nameless, baseURL ?? '');
+    await page.goto('/en/blog/desk');
+    await page.getByRole('textbox', { name: en.Byline.label }).fill('Invented Name');
+    await page.getByRole('button', { name: en.Byline.submit }).click();
+    await expect(page.getByRole('searchbox', { name: en.Desk.search }).or(page.getByRole('textbox', { name: en.Desk.search })).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/blog\/desk$/);
+    await expectEnglish(page, 'the desk after the first name');
+
+    await page.goto('/en/blog/account');
+    await page.getByRole('button', { name: en.Account.signOut }).click();
+    await page.waitForURL(/\/en\/blog(\/|$)/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    await enterAs(page, nameless, baseURL ?? '');
+    await page.goto('/en/blog/account');
+    await page.getByRole('button', { name: en.Account.delete.open }).click();
+    await expect(page.getByRole('dialog').getByText(en.Account.delete.confirmText)).toBeVisible();
+    await page.getByRole('button', { name: en.Account.delete.confirm }).click();
+    await page.waitForURL('**/en/blog/account?deleted=1');
+    await expect(page.getByText(en.Account.delete.done)).toBeVisible();
+    await expectEnglish(page, 'the account, deleted');
   });
 });
 
