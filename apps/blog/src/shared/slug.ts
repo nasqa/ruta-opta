@@ -5,7 +5,7 @@ export const slugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const reservedSlugs = new Set([
   'tema', 'temas', 'territorio', 'territorios', 'serie', 'series', 'autor', 'autores', 'pagina', 'feed', 'rss', 'buscar', 'escritorio', 'entrar',
   'salir', 'cuenta', 'invitacion', 'api', 'sitemap', 'topic', 'topics', 'territory', 'territories', 'page', 'author', 'search', 'desk',
-  'sign-in', 'account', 'invite', 'new', 'team', 'preview', 'illustrations', 'nuevo', 'equipo', 'vista-previa', 'ilustraciones', 'blog', 'admin', 'editor', 'ruta-opta', 'opta',
+  'sign-in', 'account', 'invite', 'new', 'labels', 'team', 'preview', 'illustrations', 'nuevo', 'etiquetas', 'equipo', 'vista-previa', 'ilustraciones', 'blog', 'admin', 'editor', 'ruta-opta', 'opta',
 ]);
 
 export const slugify = (value: string, maxLength = 80) =>

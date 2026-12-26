@@ -35,7 +35,7 @@ export type PostRow = {
 };
 export type LoadedPost = PostRow & { publishedAuthorIds: string[] };
 
-export const failure = (error: EditorError, missing?: Missing[]) => ({ status: 'error', error, ...(missing ? { missing } : {}) }) as const;
+export const failure = <E extends EditorError>(error: E, missing?: Missing[]) => ({ status: 'error', error, ...(missing ? { missing } : {}) }) as const;
 export const isEditorial = (actor: Actor) => actor.role === 'editor' || actor.role === 'admin';
 
 export const loadPost = async (id: string, { trashed = false } = {}): Promise<LoadedPost | null> => {

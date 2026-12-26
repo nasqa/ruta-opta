@@ -1223,9 +1223,9 @@ test.describe('the team', () => {
     // Forced colours paint what is transparent: only the section one is in has a line
     await page.emulateMedia({ forcedColors: 'active' });
     const sections = page.getByRole('navigation', { name: es.Desk.title }).getByRole('link');
-    await expect(sections).toHaveCount(2);
+    await expect(sections).toHaveCount(3);
     const lines = await sections.evaluateAll((links) => links.map((link) => ({ current: link.hasAttribute('aria-current'), line: Number.parseFloat(getComputedStyle(link).borderBlockEndWidth) > 0 })));
-    expect(lines).toEqual([{ current: false, line: false }, { current: true, line: true }]);
+    expect(lines).toEqual([{ current: false, line: false }, { current: false, line: false }, { current: true, line: true }]);
     await page.emulateMedia({ forcedColors: 'none' });
     const roleOf = (email: string) => withDb(async (db) => (await db.query('select role from users where email = $1', [email])).rows[0].role as string);
 
@@ -1329,6 +1329,9 @@ test.describe('without a mouse, and for everyone', () => {
       await page.goto('/es/blog/escritorio');
       await expect(page.getByRole('link', { name: 'Lo que cuenta el río' }).first()).toBeVisible();
       await check('desk');
+      await page.goto('/es/blog/escritorio/etiquetas');
+      await expect(page.getByRole('heading', { level: 1, name: es.Labels.title })).toBeVisible();
+      await check('labels');
       await page.goto('/es/blog/escritorio/equipo');
       await expect(page.getByRole('heading', { level: 1, name: es.Team.title })).toBeVisible();
       await check('team');

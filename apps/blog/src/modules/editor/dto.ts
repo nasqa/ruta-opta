@@ -91,6 +91,10 @@ export type StepResult = { status: 'ok'; version: string; postStatus: PostStatus
 export type WithdrawResult = { status: 'ok'; republish: boolean; warning?: 'cleanup' } | { status: 'error'; error: Extract<EditorError, 'signIn' | 'forbidden' | 'notFound' | 'invalid' | 'unavailable'> };
 export type PreviewResult = { status: 'ok'; dataUrl: string; address: string } | Failed;
 export type LabelResult = { status: 'ok'; label: TermOption } | Failed;
+// A label by its name in the language of the posts, and by its English one: empty while it has none
+export type LabelName = TermOption & { english: string };
+export type NameError = Extract<EditorError, 'signIn' | 'forbidden' | 'notFound' | 'invalid' | 'unavailable'> | 'taken';
+export type NameResult = { status: 'ok'; name: string } | { status: 'error'; error: NameError };
 export type TrashResult = { status: 'ok' } | Failed;
 
 export type RevisionItem = { id: string; kind: 'snapshot' | 'submitted' | 'published' | 'conflict'; at: string; by: string | null };

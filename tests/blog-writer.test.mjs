@@ -28,7 +28,7 @@ const at = (path) => import(join(blog, 'src/modules', path));
 const { deskLimit, selectDesk, selectTrash, trashLimit } = await at('editor/desk-list.ts');
 const { latestSubmitted, loadPost, moveStatus, returnToWriter, saveDraft, usableCover } = await at('editor/drafts.ts');
 const { listRevisions, readRevision, restoreRevision } = await at('editor/history.ts');
-const { createLabel } = await at('editor/labels.ts');
+const { createLabel, nameInEnglish, selectLabelNames } = await at('editor/labels.ts');
 const { publish, unpublish } = await at('editor/publish.ts');
 const { purgeTrash, restorePost, trashPost } = await at('editor/trash.ts');
 const { changeRole, selectMembers } = await at('accounts/team.ts');
@@ -186,6 +186,32 @@ test('a label is made once however it is typed, by whoever writes, and a flood i
   const answers = [];
   for (let index = 0; index < 42; index++) answers.push((await createLabel(flood, 'Educación rural')).error);
   assert.deepEqual([answers.slice(0, 40).every((error) => error === undefined), answers.at(-1)], [true, 'limit']);
+});
+
+test('the English name of a label is for editors: an address another label has or had is refused, its own comes back, and empty takes it away', async () => {
+  const [one, two] = await Promise.all(['Caminos de agua', 'Voces del río'].map(async (name) => (await createLabel(writer, name)).label.id));
+  const named = async (id) => (await selectLabelNames(editor)).find((label) => label.id === id).english;
+  for (const who of [reader, writer]) {
+    assert.equal((await nameInEnglish(who, one, 'Water paths')).error, 'forbidden');
+    assert.equal(await selectLabelNames(who), null);
+  }
+  assert.equal(await named(one), '');
+  assert.equal((await nameInEnglish(editor, one, 'Water paths')).status, 'ok');
+  assert.equal((await nameInEnglish(editor, one, 'Waterways')).status, 'ok');
+  assert.equal(await named(one), 'Waterways');
+  for (const name of ['Waterways', 'WATER paths', 'Caminos de agua']) assert.equal((await nameInEnglish(editor, two, name)).error, 'taken', name);
+  assert.equal((await nameInEnglish(editor, two, '¿?')).error, 'invalid');
+  assert.equal((await nameInEnglish(editor, randomUUID(), 'Nobody')).error, 'notFound');
+  assert.equal((await nameInEnglish(editor, one, 'Water paths')).status, 'ok', 'a name it had is its own');
+  assert.equal((await nameInEnglish(editor, two, 'Voces del rio')).status, 'ok', 'and so is its Spanish address');
+  assert.equal((await nameInEnglish(editor, one, '')).status, 'ok');
+  assert.equal(await named(one), '');
+  const label = (await createLabel(writer, 'Waterways')).label;
+  assert.notEqual(label.id, one, 'typed in Spanish it is a label of its own');
+  const [row] = await db.select().from(schema.termTranslations).where(eq(schema.termTranslations.termId, label.id));
+  assert.equal(row.slug, 'waterways-2');
+  const events = await db.select().from(schema.auditEvents).where(eq(schema.auditEvents.entityId, one));
+  assert.equal(events.filter((event) => event.action === 'term.translated').length, 4);
 });
 
 test('the trash: out of sight, back by undo, and gone after 30 days with the pictures nobody else shows', async () => {

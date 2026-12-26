@@ -35,6 +35,7 @@ export const paths = {
   account: (locale: Locale) => getPathname({ locale, href: '/blog/account' }),
   invite: (locale: Locale, token: string) => getPathname({ locale, href: { pathname: '/blog/invite/[token]', params: { token } } }),
   desk: (locale: Locale) => getPathname({ locale, href: '/blog/desk' }),
+  deskLabels: (locale: Locale) => getPathname({ locale, href: '/blog/desk/labels' }),
   deskTeam: (locale: Locale) => getPathname({ locale, href: '/blog/desk/team' }),
   deskIllustrations: (locale: Locale, postId: string) => getPathname({ locale, href: { pathname: '/blog/desk/[id]/illustrations', params: { id: postId } } }),
   deskNew: (locale: Locale) => getPathname({ locale, href: '/blog/desk/new' }),

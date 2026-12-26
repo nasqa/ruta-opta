@@ -66,6 +66,7 @@
   "Desk": {
     "title": "Desk",
     "posts": "Posts",
+    "labels": "Labels",
     "team": "Team",
     "write": "Write",
     "writeHint": "Shortcut: N",
@@ -390,6 +391,24 @@
       "invalid": "Check the details and try again.",
       "generic": "Something went wrong. Please try again.",
       "changed": "The description changed while you were looking at it. It's now up to date: read it and review it again."
+    }
+  },
+  "Labels": {
+    "title": "Labels",
+    "intro": "Write what each label is called on the English pages. If you leave it empty, they show it in Spanish.",
+    "empty": "There are no labels yet. They are created by typing them in a post.",
+    "field": "English name of {name}",
+    "placeholder": "English name",
+    "said": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "cleared": "Saved. The English pages will show the Spanish name.",
+      "taken": "Another label uses or used that name. Write a different one.",
+      "invalid": "Use 2 to 40 letters.",
+      "notFound": "This label no longer exists. Reload the page.",
+      "signIn": "Your session ended. Sign in again to save.",
+      "forbidden": "Your role cannot change labels.",
+      "unavailable": "We could not save. Try again."
     }
   },
   "Team": {

@@ -130,13 +130,53 @@
   }
 }
 
-/* The narrowest phones: what stands between the words gives its room to the person's name */
-@media (max-width: 24em) {
+/* A phone's bar has no room for a name beside three sections: the person is an icon there */
+.profile > svg {
+  display: none;
+}
+
+@media (max-width: 30em) {
   .bar {
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
 
   .profile {
-    min-width: var(--control-height-lg);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--control-height-lg);
+  }
+
+  .bar > .profile + :last-child {
+    margin-inline-start: 0;
+  }
+
+  .profile > span {
+    display: none;
+  }
+
+  .profile > svg {
+    display: block;
+  }
+}
+
+/* The narrowest phones: the sections are a row of their own, under the person, the language and the light and dark */
+@media (max-width: 24em) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+
+  .bar > :first-child:not(.settings) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .main {
+    margin-block-start: calc(var(--space-7) + var(--space-2) + var(--control-height-lg));
+  }
+
+  :global(html):has(.shell) {
+    scroll-padding-block-start: calc(var(--space-7) + var(--space-4) + var(--control-height-lg));
   }
 }
