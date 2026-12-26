@@ -26,6 +26,8 @@ const froms = redirects.map(({ from }) => from);
 const blogPaths = [
   { from: '/es/blog', target: '/es/blog' },
   { from: '/es/blog/*', target: '/es/blog/:splat' },
+  { from: '/en/blog', target: '/en/blog' },
+  { from: '/en/blog/*', target: '/en/blog/:splat' },
   { from: '/blog-static/*', target: '/blog-static/:splat' },
   { from: '/api/auth/*', target: '/api/auth/:splat' },
 ];
@@ -81,14 +83,12 @@ test('the blog rewrites sit together above every path rule', () => {
   for (const from of froms.slice(0, first)) assert.match(from, /^https:\/\//, `${from} is above the blog rewrites and could shadow them`);
 });
 
-// One hop to the one address the blog has, and no rule above it that could answer first: the default-hostname redirect is scoped to its host and the
-// four rewrites match none of these paths
-test('the addresses a person guesses go to /es/blog with a 301, and the proxy does not answer them first', () => {
+// One hop to the Spanish blog, and no rule above it that could answer first: the default-hostname redirect is scoped to its host and the
+// rewrites match none of these paths
+test('the addresses with no language go to /es/blog with a 301, and the proxy does not answer them first', () => {
   const guessed = [
     { from: '/blog', to: '/es/blog' },
     { from: '/blog/*', to: '/es/blog/:splat' },
-    { from: '/en/blog', to: '/es/blog' },
-    { from: '/en/blog/*', to: '/es/blog/:splat' },
   ];
   const first = froms.indexOf('/blog');
   assert.deepEqual(
@@ -99,7 +99,7 @@ test('the addresses a person guesses go to /es/blog with a 301, and the proxy do
   assert.deepEqual(pathRules, blogPaths.map(({ from }) => from));
   const covers = (rule, path) => (rule.endsWith('/*') ? path === rule.slice(0, -2) || path.startsWith(rule.slice(0, -1)) : path === rule);
   const matcher = new RegExp(`^${config.matcher}$`);
-  for (const path of ['/blog', '/blog/', '/blog/a-post', '/blog/@handle', '/blog/tema/a-topic', '/en/blog', '/en/blog/', '/en/blog/a-post']) {
+  for (const path of ['/blog', '/blog/', '/blog/a-post', '/blog/@handle', '/blog/tema/a-topic']) {
     assert.deepEqual(pathRules.filter((rule) => covers(rule, path)), [], path);
     assert.doesNotMatch(path, matcher, path);
   }
@@ -108,17 +108,17 @@ test('the addresses a person guesses go to /es/blog with a 301, and the proxy do
 // Netlify runs the proxy before the rewrites: a path it matched would get a locale (and NEXT_LOCALE) and never reach the blog
 test('the proxy leaves the blog zone to the rewrites', () => {
   const matcher = new RegExp(`^${config.matcher}$`);
-  const blogZone = ['/es/blog', '/es/blog/', '/es/blog/a-post', '/es/blog/@handle', '/blog-static/_next/image', '/blog-static/_next/static/chunks/a.js'];
+  const blogZone = ['/es/blog', '/es/blog/', '/es/blog/a-post', '/es/blog/@handle', '/en/blog', '/en/blog/', '/en/blog/topic/a-topic', '/en/blog/desk', '/blog-static/_next/image', '/blog-static/_next/static/chunks/a.js'];
   for (const path of [...blogZone, '/blog-static/x', '/api/auth/get-session']) assert.doesNotMatch(path, matcher, path);
   // A page that only starts with the same letters is still the landing's
   for (const path of ['/es/blogger', '/en/blogger', '/blogger', '/fr/blog', '/blog-statics', '/es/privacidad', '/en/privacy']) assert.match(path, matcher, path);
 });
 
-// The landing links to the blog by the path the first rewrite serves, and does not route it: a next-intl Link or a pathname here would
-// answer 404 inside the landing, where /es/blog is no page
-test('the landing links the blog by the rewritten path and keeps it out of its own routes', () => {
-  assert.equal(blogHref, blogPaths[0].from);
-  assert.ok(froms.includes(blogHref));
+// The landing links to the blog in the page's language by a path the rewrites serve, and does not route it: a next-intl Link or a pathname here would
+// answer 404 inside the landing, where neither address is a page
+test('the landing links the blog of each language by its rewritten path and keeps it out of its own routes', () => {
+  assert.deepEqual(routing.locales.map(blogHref), ['/es/blog', '/en/blog']);
+  for (const href of routing.locales.map(blogHref)) assert.ok(blogPaths.some(({ from }) => from === href), href);
   const routed = Object.values(routing.pathnames).flatMap((pathname) => (typeof pathname === 'string' ? [pathname] : Object.values(pathname)));
   assert.deepEqual(
     routed.filter((pathname) => pathname.includes('blog')),

@@ -69,10 +69,9 @@ for (const { locale, href, path } of pages) {
     for (const section of footerSections) {
       await expect(explore.getByRole('link', { name: SiteShell.sections[section], exact: true })).toHaveAttribute('href', `${pathFor(locale, '/')}#${section}`);
     }
-    // The blog is another app behind a Netlify rewrite: a plain anchor to its Spanish address from every page, with its own event
+    // The blog is another app behind a Netlify rewrite: a plain anchor to its address in this language from every page, with its own event
     const blog = explore.getByRole('link', { name: SiteShell.sections.blog, exact: true });
-    await expect(blog).toHaveAttribute('href', '/es/blog');
-    await expect(blog).toHaveAttribute('hreflang', 'es');
+    await expect(blog).toHaveAttribute('href', `/${locale}/blog`);
     expect(await goalOfElement(blog)).toBe(events['footer-blog'].goal);
     await expect(footer.getByRole('link', { name: SiteShell.footer.whatsapp, exact: true })).toHaveAttribute('href', `https://wa.me/${SiteShell.footer.whatsappNumber}`);
     await expect(footer.getByRole('link', { name: SiteShell.footer.infoEmail, exact: true })).toHaveAttribute('href', `mailto:${SiteShell.footer.infoEmail}`);

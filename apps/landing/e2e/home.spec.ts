@@ -75,8 +75,7 @@ for (const locale of locales) {
       // The blog is another page, not a section: a plain link beside the nav that says "on this page", with its own event and a full target
       const blog = header.getByRole('link', { name: SiteShell.sections.blog, exact: true });
       await expect(nav.getByRole('link', { name: SiteShell.sections.blog })).toHaveCount(0);
-      await expect(blog).toHaveAttribute('href', '/es/blog');
-      await expect(blog).toHaveAttribute('hreflang', 'es');
+      await expect(blog).toHaveAttribute('href', `/${locale}/blog`);
       expect(await goalOfElement(blog)).toBe(events['header-blog'].goal);
       expect((await blog.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
@@ -128,8 +127,7 @@ for (const locale of locales) {
       // The blog's link comes last: the same plain link, with the menu's own event
       await expect(panel.getByRole('link')).toHaveText([...sections.map((section) => SiteShell.sections[section]), SiteShell.sections.blog]);
       const blog = panel.getByRole('link', { name: SiteShell.sections.blog, exact: true });
-      await expect(blog).toHaveAttribute('href', '/es/blog');
-      await expect(blog).toHaveAttribute('hreflang', 'es');
+      await expect(blog).toHaveAttribute('href', `/${locale}/blog`);
       expect(await goalOfElement(blog)).toBe(events['menu-blog'].goal);
       expect((await blog.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 

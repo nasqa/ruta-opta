@@ -46,7 +46,7 @@ const misplacement = (event: (typeof events)[EventId], { tagName, href }: { tagN
     email: () => link.startsWith('mailto:'),
     instagram: () => link === messages[locale].SiteShell.footer.instagramUrl,
     form: () => tagName === 'FORM',
-    blog: () => link === '/es/blog',
+    blog: () => link === `/${locale}/blog`,
   };
   if (!fits[event.channel]()) return `is on the wrong element for intent "${event.intent}", channel "${event.channel}".`;
   if (event.channel !== 'whatsapp' && event.channel !== 'email') return undefined;

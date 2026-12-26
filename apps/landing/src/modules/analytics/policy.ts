@@ -13,8 +13,8 @@ const site = 'https://www.rutaopta.org';
 const siteHosts = ['rutaopta.org', 'www.rutaopta.org'];
 const homePath = /^\/(?:(?:es|en)\/?)?$/;
 const sections = ['#lista', '#allies'];
-// The blog is another app behind a rewrite (netlify.toml): /es/blog and everything under it
-const blogPath = /^\/es\/blog(?:\/|$)/i;
+// The blog is another app behind a rewrite (netlify.toml): /es/blog, /en/blog and everything under them
+const blogPath = /^\/(?:es|en)\/blog(?:\/|$)/i;
 const instagramHandle = new URL(instagramUrl).pathname.split('/')[1];
 
 // Escape by escape, so it never throws and a malformed one cannot hide the addresses around it
