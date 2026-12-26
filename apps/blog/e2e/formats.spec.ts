@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Locator, type Page, test, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import es from '../messages/es.json';
 import { autosaveDelayMs } from '../src/modules/editor/constants';
+import { test } from './arrived';
 import { addFromSheet, caretAfter, expectOutline, openPost, paragraph, postOf } from './desk-support';
 import { bodyOf, photo, primaryOf, saved, standInDir, wcagViolations, withDb } from './support';
 

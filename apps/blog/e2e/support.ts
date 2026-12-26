@@ -4,12 +4,13 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { type Browser, type BrowserContext, expect, type Locator, test as base, type Page, type TestInfo } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import pg from 'pg';
 import sharp from 'sharp';
 import en from '../messages/en.json';
 import es from '../messages/es.json';
 import { mediaBase } from '../scripts/e2e-data.mjs';
+import { test as base } from './arrived';
 
 export { expect };
 export { fixtures, mediaBase } from '../scripts/e2e-data.mjs';
