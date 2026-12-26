@@ -1,14 +1,15 @@
 'use client';
 
 import { Button, Textarea, VisuallyHidden } from '@mantine/core';
-import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconPalette, IconPhotoOff, IconSearch, IconTrash, IconWorldOff } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconArrowBackUp, IconEye, IconCloudCheck, IconCloudOff, IconCloudUp, IconHistory, IconKeyboard, IconLanguage, IconPalette, IconPhotoOff, IconSearch, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import type { JSONContent } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { type Editor, EditorContent, useEditor } from '@tiptap/react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ChangeEvent, type DragEvent, type MouseEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { contentLocale } from '@/i18n/routing';
 import { addLabel, savePost, submitPost, undoTrash, withdrawPost } from './actions';
-import { type Action, ActionsMenu } from './actions-menu';
+import type { Action } from './actions-menu';
 import { BlockHandle, type HandleKeys } from './block-handle';
 import { type TextBlock, clearFormatting, edgeNear, inText, itemAt, placeBlocks, toggleKind } from './blocks';
 import { plainBody, withLastLine } from './body-images';
@@ -16,7 +17,7 @@ import { CompareDialog } from './compare-dialog';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { DeskPost, EditorCover, EditorError, StepResult, TaxonomyOptions, TermOption, TrashResult, WithdrawResult } from './dto';
-import { EditorBar } from './editor-bar';
+import { EditorBar, type OtherLanguage, type ThemeSlots } from './editor-bar';
 import bar from './editor-bar.module.css';
 import { editorExtensions } from './editor-extensions';
 import { CountLine } from './count-line';
@@ -63,6 +64,10 @@ type Props = {
   trashAction: (input: unknown) => Promise<TrashResult>;
   // The illustrations panel, rendered by the route (another module's component): shown in the properties when the person may use it
   illustrations?: ReactNode;
+  theme: ThemeSlots;
+  language: OtherLanguage;
+  // What the browser's tab says of a post, with `%s` where its title goes
+  tabTitle: string;
   // `live` has `slug-placeholder` where the post's slug goes: it is only known after the first publish, and addresses come from paths.ts
   links: { desk: string; trashed: string; self: string; preview: string; live: string; signIn: string };
 };
@@ -84,9 +89,9 @@ const toDetails = ({ format, taxonomy }: DeskPost, { labels, territories }: Taxo
 
 const imagesOf = (files: FileList | undefined | null) => [...(files ?? [])].filter((file) => file.type.startsWith('image/'));
 const isFileDrag = (event: DragEvent) => event.dataTransfer.types.includes('Files');
-const sameName = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0;
+const sameName = (a: string, b: string) => a.localeCompare(b, contentLocale, { sensitivity: 'base' }) === 0;
 
-export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, links }: Props) => {
+export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publishAction, unpublishAction, withdrawImageAction, trashAction, illustrations, theme, language, tabTitle, links }: Props) => {
   const t = useTranslations('Editor');
   const format = useFormatter();
   // The post as it was when the screen opened. A Server Action may render the route again, and a blank sheet would then come with another id
@@ -119,6 +124,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const [started, setStarted] = useState(post.version !== null);
   const [derived, setDerived] = useState(() => deriveSummary(post.body));
   const wide = useMedia('(min-width: 62em)');
+  // Where the bar has room for the length of the text and the preview too, in a language with longer words as well: under this they are behind the "…"
+  const roomy = useMedia('(min-width: 80em)');
   // A phone: its own toolbar over the keyboard
   const compact = useCompact();
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -188,7 +195,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       // The caret stays clear of the bars over the text and of the toolbar over the keyboard
       scrollThreshold: { top: 120, right: 0, bottom: 72, left: 0 },
       scrollMargin: { top: 136, right: 0, bottom: 88, left: 0 },
-      attributes: { id: 'post-body', class: `${styles.prose} t-body-lg`, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
+      attributes: { id: 'post-body', class: `${styles.prose} t-body-lg`, lang: contentLocale, role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('body.label') },
       handleKeyDown: (view, event) => insertKeys.current?.onKeyDown(event) || pressKey(view, event),
       handlePaste: (_view, event) => {
         // A copied photo comes as a file; text copied with its pictures (a document, a web page) comes as HTML, and its words are what matters
@@ -234,6 +241,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const changeTitle = (typed: string) => {
     const value = typed.replace(/\n/g, ' ');
     setTitle(value);
+    document.title = tabTitle.replace('%s', () => value.trim() || t('preview.untitled'));
     edit({ title: value });
   };
   // On a slow phone a title can be typed on the blank sheet before the page has its handlers: it is in the field and nowhere else, until it is read here
@@ -269,7 +277,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const uploadCover = (file: File) => {
     const { name, done } = photos.add(file);
     setPendingCover(name);
-    void done.then((image) => image && awaited.current === name && setCover({ mediaId: image.mediaId, src: name, alt: '' }));
+    void done.then((image) => image && awaited.current === name && setCover({ mediaId: image.mediaId, src: name, alt: '', size: { width: image.width, height: image.height } }));
   };
   const pick = (what: 'cover' | 'body') => {
     picking.current = what;
@@ -394,7 +402,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   );
 
   const tools = useMemo(
-    () => ({ store: photos, sourceOf: (mediaId: string) => post.images[mediaId]?.src, coverId: cover?.mediaId ?? null, setCover, actions: blocks.onPhoto }),
+    () => ({ store: photos, imageOf: (mediaId: string) => post.images[mediaId], coverId: cover?.mediaId ?? null, setCover, actions: blocks.onPhoto }),
     // setCover and the actions only touch refs, setters and the editor
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [photos, post, cover?.mediaId, editor],
@@ -435,7 +443,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
   const more: Action[][] = [
     [
       ...when(!wide, opens('properties', IconAdjustmentsHorizontal)),
-      ...when(!wide && started, { id: 'preview', icon: IconEye, label: t('actions.preview'), run: () => leaveTo(links.preview) }),
+      ...when(!roomy && started, { id: 'preview', icon: IconEye, label: t('actions.preview'), run: () => leaveTo(links.preview) }),
     ],
     [
       ...when(started, opens('versions', IconHistory)),
@@ -449,6 +457,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
       ...when(started && live && post.can.publish, { id: 'unpublish', icon: IconWorldOff, label: t('actions.unpublish'), run: () => setOpen('unpublish') }),
       ...when(started && (live ? post.can.publish : post.can.trash), { id: 'trash', icon: IconTrash, label: t('actions.trash'), danger: true, off: busy, run: () => (live ? setOpen('trash') : void trash()) }),
     ],
+    // It leaves this document: what is written is saved first, and it stays if that fails
+    [{ id: 'language', icon: IconLanguage, label: language.name, lang: language.language, run: () => leaveTo(started ? language.self : language.blank) }],
   ];
 
   return (
@@ -468,33 +478,34 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         onBack={(event) => follow(event, links.desk)}
         status={status}
         changed={live && changed}
+        theme={theme}
         actions={
-          <>
-            {wide && (
-              <>
-                <Button type="button" variant="subtle" aria-expanded={panel === 'properties'} onClick={() => (panel === 'properties' ? setPanel(null) : openPanel('properties'))}>
-                  {t('actions.properties')}
+          wide && (
+            <>
+              <Button type="button" variant="subtle" aria-expanded={panel === 'properties'} onClick={() => (panel === 'properties' ? setPanel(null) : openPanel('properties'))}>
+                {t('actions.properties')}
+              </Button>
+              {roomy && started && (
+                <Button component="a" href={links.preview} variant="subtle" onClick={(event) => follow(event, links.preview)}>
+                  {t('actions.preview')}
                 </Button>
-                {started && (
-                  <Button component="a" href={links.preview} variant="subtle" onClick={(event) => follow(event, links.preview)}>
-                    {t('actions.preview')}
-                  </Button>
-                )}
-              </>
-            )}
-            <ActionsMenu name={t('actions.more')} groups={more} about={!wide && editor && <CountLine editor={editor} />} />
-            {primary === 'view' ? (
-              liveLink && (
-                <Button component="a" href={liveLink} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
-                  {primaryWords}
-                </Button>
-              )
-            ) : (
-              <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+              )}
+            </>
+          )
+        }
+        menu={{ groups: more, about: !roomy && editor && <CountLine editor={editor} /> }}
+        primary={
+          primary === 'view' ? (
+            liveLink && (
+              <Button component="a" href={liveLink} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
                 {primaryWords}
               </Button>
-            )}
-          </>
+            )
+          ) : (
+            <Button type="button" loading={busy} disabled={frozen || (primary === 'submit' && status === 'in_review' && !changed)} onClick={() => (primary === 'publish' ? askPublish() : submit())} className={bar.primary} aria-label={primaryLabel} data-testid="primary">
+              {primaryWords}
+            </Button>
+          )
         }
         tools={
           (!compact || finding) &&
@@ -515,7 +526,7 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
             </>
           )}
         </span>
-        {wide && editor && <CountLine editor={editor} className={bar.count} />}
+        {roomy && editor && <CountLine editor={editor} className={bar.count} />}
       </EditorBar>
 
       <Notices
@@ -564,6 +575,8 @@ export const PostEditor = ({ post: initial, options, uploadPhoto, accept, publis
         </button>
         <Textarea
           ref={titleInput}
+          // The browser checks the spelling of the post in the post's language
+          lang={title ? contentLocale : undefined}
           classNames={{ input: `${styles.title} story-title` }}
           variant="unstyled"
           autosize

@@ -7,6 +7,7 @@ import { Skeleton } from '@mantine/core';
 import { redirect } from '@/i18n/navigation';
 import { IllustrationsPanel } from '@/modules/illustrations';
 import { loadIllustrationsPanel } from '@/modules/illustrations/server';
+import { PlainBar } from '../../../../../_components/plain-bar';
 import { getActor } from '@/shared/auth/actor';
 import { paths } from '@/shared/paths';
 import styles from './page.module.css';
@@ -46,11 +47,14 @@ const IllustrationsSkeleton = () => (
 // Reads the session, so it renders per request behind a Suspense boundary. The desk's post editor mounts the same panel (see
 // modules/illustrations/index.ts); this page is its own address, for a link and for the e2e
 const IllustrationsPage = ({ params }: PageProps<'/[locale]/blog/desk/[id]/illustrations'>) => (
-  <main className={styles.page}>
-    <Suspense fallback={<IllustrationsSkeleton />}>
-      <IllustrationsContent params={params} />
-    </Suspense>
-  </main>
+  <>
+    <PlainBar />
+    <main className={styles.page}>
+      <Suspense fallback={<IllustrationsSkeleton />}>
+        <IllustrationsContent params={params} />
+      </Suspense>
+    </main>
+  </>
 );
 
 export default IllustrationsPage;

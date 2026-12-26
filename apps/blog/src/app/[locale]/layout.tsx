@@ -21,7 +21,7 @@ import { preload } from 'react-dom';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { routing } from '@/i18n/routing';
-import { themeScript } from '@/modules/site-shell';
+import { ThemeRerun, themeScript, themeScriptId } from '@/modules/site-shell';
 import { siteUrl } from '@/shared/env';
 import { ThemeProvider } from './_components/theme-provider';
 
@@ -61,9 +61,10 @@ const LocaleLayout = async ({ children }: LayoutProps<'/[locale]'>) => {
       <head>
         {/* Run while the HTML parses, before React hydrates */}
         <script dangerouslySetInnerHTML={{ __html: dropHeadWhitespace }} />
-        <script dangerouslySetInnerHTML={{ __html: themeScript(canvas) }} />
+        <script id={themeScriptId} dangerouslySetInnerHTML={{ __html: themeScript(canvas) }} />
       </head>
       <body>
+        <ThemeRerun />
         {/* Client islands get only the namespaces they use */}
         <NextIntlClientProvider messages={{ Common }}>
           <ThemeProvider theme={theme} labels={{ close: t('close') }}>

@@ -1,16 +1,14 @@
 import type { JSONContent } from '@tiptap/core';
 import { and, count, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import { routing } from '@/i18n/routing';
+import { contentLocale } from '@/i18n/routing';
 import { type Actor, can } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
-import { authors, mediaAssets, postRevisions, posts, termTranslations } from '@/shared/db/schema';
+import { auditEvents, authors, mediaAssets, postRevisions, posts, termTranslations } from '@/shared/db/schema';
 import { type MediaVariant, previewFile, smallestVariant } from '@/shared/media-variants';
 import { paths } from '@/shared/paths';
 import { isEditorial } from './drafts';
-import type { DeskList, TrashList } from './dto';
+import type { DeskList, PostStatus, TrashList } from './dto';
 import { differs } from './revision-columns';
-
-const locale = 'es';
 
 const mine = (actor: Actor) =>
   actor.authorId
@@ -20,7 +18,7 @@ const mine = (actor: Actor) =>
 const thumbnailOf = (postId: string, mediaId: string | null, variants: readonly MediaVariant[]) => {
   const smallest = smallestVariant(variants);
 
-  return mediaId && smallest ? paths.deskMedia(routing.defaultLocale, postId, previewFile(mediaId, smallest)) : null;
+  return mediaId && smallest ? paths.deskMedia(postId, previewFile(mediaId, smallest)) : null;
 };
 
 // The words of a stored body, counted where it is stored: the list never downloads a text to say how long it is. The same count as the editor's (text-count.ts) and the
@@ -54,7 +52,9 @@ export const selectDesk = async (actor: Actor, limit = deskLimit): Promise<DeskL
       status: posts.status,
       slug: posts.slug,
       updatedAt: posts.updatedAt,
+      createdAt: posts.createdAt,
       publishedAt: posts.firstPublishedAt,
+      republishedAt: posts.lastPublishedAt,
       createdById: posts.createdById,
       taxonomy: posts.draftTaxonomy,
       words,
@@ -72,15 +72,47 @@ export const selectDesk = async (actor: Actor, limit = deskLimit): Promise<DeskL
     .orderBy(desc(posts.updatedAt), desc(posts.id));
   const authorIds = [...new Set(rows.flatMap((row) => row.taxonomy.authorIds))];
   const labelIds = [...new Set(rows.flatMap((row) => row.taxonomy.primaryTopicId ?? []))];
-  const [names, labels] = await Promise.all([
+  const idsOf = (status?: PostStatus) => rows.filter((row) => !status || row.status === status).map(({ id }) => id);
+  const down = idsOf('unpublished');
+  const [names, labels, sent, taken] = await Promise.all([
     authorIds.length === 0 ? [] : db().select({ id: authors.id, name: authors.displayName }).from(authors).where(inArray(authors.id, authorIds)),
-    labelIds.length === 0 ? [] : db().select({ id: termTranslations.termId, name: termTranslations.name }).from(termTranslations).where(and(inArray(termTranslations.termId, labelIds), eq(termTranslations.locale, locale))),
+    labelIds.length === 0 ? [] : db().select({ id: termTranslations.termId, name: termTranslations.name }).from(termTranslations).where(and(inArray(termTranslations.termId, labelIds), eq(termTranslations.locale, contentLocale))),
+    // The newest version each writer sent to the editors, and whether they gave it back with a note
+    rows.length === 0
+      ? []
+      : db()
+          .selectDistinctOn([postRevisions.postId], { id: postRevisions.postId, at: postRevisions.createdAt, returned: isNotNull(postRevisions.note).mapWith(Boolean) })
+          .from(postRevisions)
+          .where(and(inArray(postRevisions.postId, idsOf()), eq(postRevisions.kind, 'submitted')))
+          .orderBy(postRevisions.postId, desc(postRevisions.createdAt), desc(postRevisions.id)),
+    // When a post that is down was taken down: only the log knows. The date alone is read, never who did it
+    down.length === 0
+      ? []
+      : db()
+          .select({ id: auditEvents.entityId, at: sql`max(${auditEvents.createdAt})`.mapWith(auditEvents.createdAt) })
+          .from(auditEvents)
+          .where(and(eq(auditEvents.entityType, 'post'), inArray(auditEvents.entityId, down), eq(auditEvents.action, 'post.unpublish')))
+          .groupBy(auditEvents.entityId),
   ]);
   const nameOf = new Map([...names, ...labels].map((row) => [row.id, row.name]));
 
-  const items = rows.map(({ taxonomy, createdById, updatedAt, publishedAt, coverId, variants, draft, live, sameBody, ...row }) => ({
+  const sentOf = new Map(sent.map((row) => [row.id, row]));
+  const takenOf = new Map(taken.map((row) => [row.id, row.at]));
+  // One from before the last time it was published is of another time: that this one was not written down is known, and nothing else stands in for it
+  const takenDown = (id: string, published: Date | null) => {
+    const at = takenOf.get(id);
+
+    return at && (!published || at > published) ? at.toISOString() : null;
+  };
+
+  const items = rows.map(({ taxonomy, createdById, createdAt, updatedAt, publishedAt, republishedAt, coverId, variants, draft, live, sameBody, ...row }) => ({
     ...row,
+    createdAt: createdAt.toISOString(),
+    submittedAt: sentOf.get(row.id)?.at.toISOString() ?? null,
     publishedAt: publishedAt?.toISOString() ?? null,
+    republishedAt: republishedAt?.toISOString() ?? null,
+    unpublishedAt: takenDown(row.id, republishedAt),
+    returned: row.status === 'draft' && (sentOf.get(row.id)?.returned ?? false),
     changed: row.status === 'published' && live !== null && (!sameBody || differs({ ...draft, taxonomy, body: noBody }, { ...live, body: noBody })),
     thumbnail: thumbnailOf(row.id, coverId, variants ?? []),
     canUnpublish: can(actor, 'post:unpublish') && row.status === 'published',

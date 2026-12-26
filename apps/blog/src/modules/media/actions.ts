@@ -6,7 +6,6 @@ import { ObjectTooLargeError } from '@/shared/adapters/ports';
 import { getActor } from '@/shared/auth/actor';
 import { can } from '@/shared/auth/policy';
 import { newId } from '@/shared/db/ids';
-import { routing } from '@/i18n/routing';
 import { paths } from '@/shared/paths';
 import { canonicalVariant, declaredTypeOf, previewFile, uploadKey } from '@/shared/media-variants';
 import { acceptedTypes, maxUploadBytes } from './constants';
@@ -95,7 +94,7 @@ export const finishUpload = async (input: unknown): Promise<FinishUploadResult> 
     // The original goes only after the row says it is ready: if this fails the object waits for the bucket's lifecycle rule on uploads/
     await store.delete(original).catch((error: unknown) => console.error(`media: an original was not deleted (${failureCode(error)})`));
 
-    return { status: 'ok', image: { mediaId: assetId, src: paths.deskMedia(routing.defaultLocale, postId, previewFile(assetId, widest)), width: processed.width, height: processed.height } };
+    return { status: 'ok', image: { mediaId: assetId, src: paths.deskMedia(postId, previewFile(assetId, widest)), width: processed.width, height: processed.height } };
   } catch (error) {
     if (error instanceof ImageRejected || error instanceof ObjectTooLargeError) {
       await rejectUpload(assetId);

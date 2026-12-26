@@ -1,15 +1,14 @@
 'use client';
 
 import { Button, Textarea } from '@mantine/core';
-import { IconArrowBackUp, IconPencil } from '@tabler/icons-react';
+import { IconArrowBackUp, IconLanguage, IconPencil } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { returnPost } from './actions';
-import { ActionsMenu } from './actions-menu';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { StepResult } from './dto';
-import { EditorBar } from './editor-bar';
+import { EditorBar, type OtherLanguage, type ThemeSlots } from './editor-bar';
 import bar from './editor-bar.module.css';
 import { PublishDialog } from './publish-dialog';
 import { announcePublished } from './published-news';
@@ -24,13 +23,15 @@ type Props = {
   publishAction: (input: unknown) => Promise<StepResult>;
   // `live` has `slug-placeholder` where the post's slug goes, known only once it is published
   links: { desk: string; edit: string; live: string };
+  theme: ThemeSlots;
+  language: OtherLanguage;
 };
 
 const ready = () => Promise.resolve(true);
 
 // The bar over a submitted text: publish exactly what is on the screen, or send it back with a note. Once published there is nothing to review, the route draws the editor
 // in its place, and that one gives the news
-export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAction, links }: Props) => {
+export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAction, links, theme, language }: Props) => {
   const t = useTranslations('Editor');
   const [open, setOpen] = useState<'publish' | 'return' | null>(null);
   const [note, setNote] = useState('');
@@ -61,31 +62,31 @@ export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAct
       <EditorBar
         back={links.desk}
         status="in_review"
+        theme={theme}
         actions={
-          <>
-            <span className={bar.onPhone}>
-              <ActionsMenu
-                name={t('actions.more')}
-                groups={[
-                  [
-                    { id: 'edit', icon: IconPencil, label: t('review.edit'), run: () => window.location.assign(links.edit) },
-                    { id: 'return', icon: IconArrowBackUp, label: t('review.return'), run: () => setOpen('return') },
-                  ],
-                ]}
-              />
-            </span>
-            <span className={bar.onDesktop}>
-              <Button component="a" href={links.edit} variant="subtle">
-                {t('review.edit')}
-              </Button>
-              <Button type="button" variant="default" onClick={() => setOpen('return')}>
-                {t('review.return')}
-              </Button>
-            </span>
-            <Button type="button" onClick={() => setOpen('publish')}>
-              {t('actions.publish')}
+          <span className={bar.onDesktop}>
+            <Button component="a" href={links.edit} variant="subtle">
+              {t('review.edit')}
             </Button>
-          </>
+            <Button type="button" variant="default" onClick={() => setOpen('return')}>
+              {t('review.return')}
+            </Button>
+          </span>
+        }
+        menu={{
+          phoneOnly: true,
+          groups: [
+            [
+              { id: 'edit', icon: IconPencil, label: t('review.edit'), run: () => window.location.assign(links.edit) },
+              { id: 'return', icon: IconArrowBackUp, label: t('review.return'), run: () => setOpen('return') },
+            ],
+            [{ id: 'language', icon: IconLanguage, label: language.name, lang: language.language, run: () => window.location.assign(language.self) }],
+          ],
+        }}
+        primary={
+          <Button type="button" onClick={() => setOpen('publish')}>
+            {t('actions.publish')}
+          </Button>
         }
       />
       <Sheet opened={open === 'return'} onClose={close} title={t('review.returnTitle')}>

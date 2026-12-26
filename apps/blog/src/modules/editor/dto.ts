@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import type { Locale } from 'next-intl';
 import type { Format } from './constants';
 import type { Missing } from './readiness';
 import type { DraftTaxonomy } from './taxonomy';
@@ -11,7 +12,9 @@ export type AuthorOption = { id: string; handle: string; name: string };
 export type TaxonomyOptions = { labels: TermOption[]; territories: TermOption[]; authors: AuthorOption[] };
 
 // `thumbnail` is the cover's smallest variant at the desk's private address; `updatedAt` is the version an action on the post answers for. `words` counts the draft,
-// and `changed` says that a published post has something its readers do not see yet
+// and `changed` says that a published post has something its readers do not see yet. `submittedAt` is the last time it was sent to the editors, `returned` that they gave
+// that one back with a note, and `publishedAt` and `republishedAt` the first and the last time it went out. `unpublishedAt` is only of a post that is down. A date that
+// should be there and is not was never written down: no other one takes its place
 export type DeskItem = {
   id: string;
   title: string;
@@ -19,10 +22,15 @@ export type DeskItem = {
   slug: string | null;
   label: string | null;
   bylines: string[];
+  createdAt: string;
   updatedAt: string;
+  submittedAt: string | null;
   publishedAt: string | null;
+  republishedAt: string | null;
+  unpublishedAt: string | null;
   words: number;
   changed: boolean;
+  returned: boolean;
   thumbnail: string | null;
   canUnpublish: boolean;
   canTrash: boolean;
@@ -32,11 +40,12 @@ export type TrashItem = { id: string; title: string; deletedAt: string };
 export type DeskList = { items: DeskItem[]; beyond: { status: PostStatus; count: number }[] };
 export type TrashList = { items: TrashItem[]; beyond: number };
 
-// An image as the editor needs to show it: the desk's private address of its widest variant, never a public one
-export type EditorImage = { src: string; alt: string };
+// An image as the editor needs to show it: the desk's private address of its widest variant, never a public one, and that file's size, so that its place is known before it
+// arrives. One that is still going up has none yet
+export type EditorImage = { src: string; alt: string; size?: { width: number; height: number } };
 // An image an editor may withdraw: any picture the draft or the live revision of the post shows
 export type WithdrawableImage = EditorImage & { mediaId: string };
-export type EditorCover = { mediaId: string; src: string; alt: string };
+export type EditorCover = EditorImage & { mediaId: string };
 
 export type DeskPost = {
   id: string;
@@ -98,6 +107,6 @@ export type PostVersion = {
   body: JSONContent;
   cover: { mediaId: string; alt: string } | null;
   authors: { id: string; handle: string; displayName: string }[];
-  terms: { id: string; kind: 'topic' | 'territory'; name: string; slug: string; primary: boolean }[];
+  terms: { id: string; kind: 'topic' | 'territory'; locale: Locale; name: string; slug: string; primary: boolean }[];
   publishedAt: string | null;
 };

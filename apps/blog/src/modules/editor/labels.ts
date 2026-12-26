@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { contentLocale as locale } from '@/i18n/routing';
 import { type Actor, can } from '@/shared/auth/policy';
 import { db } from '@/shared/db/client';
 import type { Transaction } from '@/shared/db/client';
@@ -9,7 +10,6 @@ import { limits } from './constants';
 import { failure } from './drafts';
 import type { LabelResult, TermOption } from './dto';
 
-const locale = 'es';
 const perHour = 40;
 const hour = 3_600_000;
 

@@ -1,6 +1,7 @@
 'use server';
 
 import { z } from 'zod';
+import { contentLocale } from '@/i18n/routing';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 import { formats, limits } from './constants';
@@ -9,7 +10,7 @@ import type { HistoryResult, LabelResult, PreviewResult, SaveResult, StepResult,
 import { listRevisions, readRevision, restoreRevision } from './history';
 import { createLabel, labelName } from './labels';
 import { previewCard } from './publish';
-import { cardText, locale, reviewStep, step, withActor } from './steps';
+import { cardText, reviewStep, step, withActor } from './steps';
 import { restorePost } from './trash';
 
 // Thin: every action reads the session itself, validates what it was sent, and leaves the rules to drafts.ts and its neighbours. Publishing, unpublishing,
@@ -63,7 +64,7 @@ export const previewOgCard = async (input: unknown): Promise<PreviewResult> => {
   if (!parsed.success) return failure('invalid');
   const text = await cardText();
 
-  return withActor<PreviewResult>((actor) => previewCard(actor, parsed.data, text, (slug) => new URL(paths.post(locale, slug), siteUrl()).href));
+  return withActor<PreviewResult>((actor) => previewCard(actor, parsed.data, text, (slug) => new URL(paths.post(contentLocale, slug), siteUrl()).href));
 };
 
 export const addLabel = async (input: unknown): Promise<LabelResult> => {

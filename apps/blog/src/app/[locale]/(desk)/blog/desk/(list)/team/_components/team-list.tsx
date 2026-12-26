@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Modal, Select } from '@mantine/core';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import type { InviteSummary, MemberSummary, TeamResult } from '@/modules/accounts';
 import { renewInvite, revokeInvite, setMemberRole } from '@/modules/accounts/actions';
@@ -14,6 +14,7 @@ const roles = ['contributor', 'editor', 'admin'] as const;
 // The lists are the server's: every action refreshes the route, so what is on the screen is what the database holds
 export const TeamList = ({ members, invites, manages }: Props) => {
   const t = useTranslations('Team');
+  const locale = useLocale();
   const format = useFormatter();
   const [pending, start] = useTransition();
   const [problem, setProblem] = useState<Extract<TeamResult, { status: 'error' }>['error'] | null>(null);
@@ -88,7 +89,7 @@ export const TeamList = ({ members, invites, manages }: Props) => {
                 </div>
                 {invite.canManage && (
                   <span className={styles.actions}>
-                    <Button type="button" size="sm" variant="default" disabled={pending} aria-label={t('list.linkLabel', { email: invite.email })} onClick={() => run(() => renewInvite({ id: invite.id }), ({ link }) => link && setRenewed({ id: invite.id, link }))}>
+                    <Button type="button" size="sm" variant="default" disabled={pending} aria-label={t('list.linkLabel', { email: invite.email })} onClick={() => run(() => renewInvite({ id: invite.id, locale }), ({ link }) => link && setRenewed({ id: invite.id, link }))}>
                       {t('list.link')}
                     </Button>
                     <Button type="button" size="sm" variant="default" disabled={pending} aria-label={t('list.cancelLabel', { email: invite.email })} onClick={() => run(() => revokeInvite({ id: invite.id }))}>

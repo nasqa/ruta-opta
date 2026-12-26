@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { paths } from '@/shared/paths';
 import { AccountLink } from './account-link';
+import { LanguageSwitch } from './language-switch';
 import { SiteBar } from './site-bar';
 import styles from './site-header.module.css';
 import { ThemeSwitch } from './theme-switch';
@@ -30,6 +31,7 @@ export const SiteHeader = () => {
       </div>
       {/* The page is cached and the same for everyone, so it leaves the server saying "Entrar"; the island asks who is there once the page has loaded */}
       <div className={styles.end}>
+        <LanguageSwitch />
         <ThemeSwitch />
         <AccountLink
           className={`${styles.account} t-label`}

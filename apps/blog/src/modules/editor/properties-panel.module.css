@@ -68,7 +68,6 @@
 }
 
 .thumb {
-  width: var(--space-8);
-  height: auto;
-  border-radius: var(--shape-item);
+  flex: none;
+  max-inline-size: var(--space-8);
 }

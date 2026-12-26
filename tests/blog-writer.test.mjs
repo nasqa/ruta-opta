@@ -329,3 +329,52 @@ test('the desk brings a bounded list and the true total, by the same rule of who
   assert.deepEqual(await selectTrash(author, 2).then((bin) => [titles(bin), bin.beyond]), [['Entrada 10', 'Entrada 9'], 1]);
   assert.deepEqual(await selectTrash(reader), { items: [], beyond: 0 });
 });
+
+test('each post brings the dates of its life, from what was written down as it happened, and never who did it', async () => {
+  const author = await person('contributor');
+  const day = (n) => new Date(Date.UTC(2026, 0, n));
+  const write = async (title, change = {}) => {
+    const post = await makePost(db, { createdBy: author, authorIds: [author.authorId] });
+    await db.update(schema.posts).set({ title, updatedAt: day(20), createdAt: day(1), ...change }).where(eq(schema.posts.id, post.id));
+
+    return post.id;
+  };
+  const sent = (postId, at, note = null) => db.insert(schema.postRevisions).values({ postId, kind: 'submitted', title: 'x', summary: '', body: doc('x'), format: 'story', taxonomy: { authorIds: [], termIds: [], primaryTopicId: null }, note, createdAt: at });
+  const event = (action, entityId, at) => db.insert(schema.auditEvents).values({ action, entityType: 'post', entityId, actorUserId: editor.userId, createdAt: at });
+
+  const waits = await write('waits', { status: 'in_review' });
+  await sent(waits, day(3), 'Falta algo.');
+  await sent(waits, day(5));
+  const returned = await write('returned');
+  await sent(returned, day(4));
+  await sent(returned, day(6), 'Falta algo.');
+  // Taken back by its writer: nobody returned it
+  const taken = await write('taken');
+  await sent(taken, day(6), 'Falta algo.');
+  await sent(taken, day(7));
+  const down = await write('down', { status: 'unpublished', firstPublishedAt: day(8), lastPublishedAt: day(9) });
+  await event('post.unpublish', down, day(8));
+  await event('post.unpublish', down, day(10));
+  await event('post.submit', down, day(11));
+  // Its last event is older than its last publication: when it was taken down was not written
+  const lost = await write('lost', { status: 'unpublished', firstPublishedAt: day(8), lastPublishedAt: day(12) });
+  await event('post.unpublish', lost, day(9));
+  // Sent again after it was taken down: it waits, and is not down any more
+  const again = await write('again', { status: 'in_review', firstPublishedAt: day(8), lastPublishedAt: day(8) });
+  await event('post.unpublish', again, day(9));
+  await sent(again, day(10));
+
+  const { items } = await selectDesk(author);
+  const life = Object.fromEntries(items.map(({ title, createdAt, submittedAt, publishedAt, republishedAt, unpublishedAt, returned: back }) => [title, [createdAt, submittedAt, publishedAt, republishedAt, unpublishedAt, back]]));
+  const iso = (n) => day(n).toISOString();
+  assert.deepEqual(life, {
+    waits: [iso(1), iso(5), null, null, null, false],
+    returned: [iso(1), iso(6), null, null, null, true],
+    taken: [iso(1), iso(7), null, null, null, false],
+    down: [iso(1), null, iso(8), iso(9), iso(10), false],
+    lost: [iso(1), null, iso(8), iso(12), null, false],
+    again: [iso(1), iso(10), iso(8), iso(8), null, false],
+  });
+  const text = JSON.stringify(items);
+  assert.ok(!text.includes(editor.userId) && !text.includes('Falta algo.'), 'who did it, and what the note says, stay in the server');
+});

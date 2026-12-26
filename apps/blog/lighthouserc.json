@@ -12,7 +12,13 @@
         "http://localhost:3400/es/blog/a-market-day-in-pictures",
         "http://localhost:3400/es/blog/@lena-brook",
         "http://localhost:3400/es/blog/tema/learning-paths",
-        "http://localhost:3400/es/blog/territorio/quindio"
+        "http://localhost:3400/es/blog/territorio/quindio",
+        "http://localhost:3400/en/blog",
+        "http://localhost:3400/en/blog/page/2",
+        "http://localhost:3400/en/blog/@lena-brook",
+        "http://localhost:3400/en/blog/topic/learning-paths",
+        "http://localhost:3400/en/blog/territory/quindio",
+        "http://localhost:3400/en/blog/sign-in"
       ],
       "numberOfRuns": 5
     },

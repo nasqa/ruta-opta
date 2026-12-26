@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { insertable } from '../src/modules/editor/blocks';
 import { type ShortcutId, shortcuts } from '../src/modules/editor/shortcuts';
 import es from '../messages/es.json';
+import { test } from './arrived';
 import { blockLabel, addFromSheet, caretAfter, describe, expectOutline, fromMore, openPost, openProperties, paragraph } from './desk-support';
 import { bodyOf, dropFile, photo, serveMedia } from './support';
 

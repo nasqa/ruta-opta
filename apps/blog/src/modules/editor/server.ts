@@ -2,8 +2,9 @@ import 'server-only';
 import type { JSONContent } from '@tiptap/core';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
+import { cache } from 'react';
 import { z } from 'zod';
-import { routing } from '@/i18n/routing';
+import { contentLocale } from '@/i18n/routing';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
 import { newId } from '@/shared/db/ids';
@@ -27,8 +28,6 @@ import { discardAccountUploads as discardUploads, withdrawImage } from './withdr
 export type { MediaPort } from './media-port';
 
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
-const locale = 'es';
-
 // The posts this person works with, and the ones they may still bring back (desk-list.ts)
 export const listDesk = async () => {
   const actor = await getActor();
@@ -41,13 +40,13 @@ export const listTrash = async () => {
   return actor && selectTrash(actor);
 };
 
-// Active labels and territories in the post's language, and the authors a byline can name
+// Active labels and territories in the language of the posts, and the authors a byline can name
 export const getTaxonomyOptions = async (): Promise<TaxonomyOptions> => {
   const [termRows, authorRows] = await Promise.all([
     db()
       .select({ id: terms.id, kind: terms.kind, name: termTranslations.name })
       .from(terms)
-      .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
+      .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, contentLocale)))
       .where(eq(terms.status, 'active'))
       .orderBy(asc(terms.sortOrder), asc(termTranslations.name)),
     db().select({ id: authors.id, handle: authors.handle, name: authors.displayName }).from(authors).where(isNull(authors.retiredAt)).orderBy(asc(authors.displayName)),
@@ -71,7 +70,7 @@ const imagesFor = async (postId: string, mediaIds: string[]) => {
 
   return rows.flatMap((row) => {
     const widest = canonicalVariant(row.variants);
-    return widest ? [{ id: row.id, alt: row.alt, upload: row.kind === 'upload', src: paths.deskMedia(routing.defaultLocale, postId, previewFile(row.id, widest)) }] : [];
+    return widest ? [{ id: row.id, alt: row.alt, upload: row.kind === 'upload', size: { width: widest.width, height: widest.height }, src: paths.deskMedia(postId, previewFile(row.id, widest)) }] : [];
   });
 };
 
@@ -131,12 +130,23 @@ const publishedVersion = async (postId: string) => {
   return row ? { ...row, body: row.body as JSONContent } : null;
 };
 
-// A post to edit, or null when it does not exist or the person may not edit it: the page answers both with the same 404
-export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
+// The post and who asks for it, or null when it does not exist or the person may not edit it. Once per request: the page and its title ask for the same one
+const openForEdit = cache(async (id: string) => {
   const actor = await getActor();
-  if (!actor || !can(actor, 'post:create')) return null;
+  if (!actor || !can(actor, 'post:create') || !z.uuid().safeParse(id).success) return null;
   const row = await loadPost(id);
-  if (!row || !can(actor, 'post:edit', ownerOf(row))) return null;
+
+  return row && can(actor, 'post:edit', ownerOf(row)) ? { actor, row } : null;
+});
+
+// What the browser's tab says: null for a post the person may not edit, as for one that does not exist
+export const getPostTitle = async (id: string) => (await openForEdit(id))?.row.title ?? null;
+
+// A post to edit, or null: the page answers a post that does not exist and one that is not this person's with the same 404
+export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
+  const opened = await openForEdit(id);
+  if (!opened) return null;
+  const { actor, row } = opened;
   const [live, submitted, coverAlt] = await Promise.all([publishedVersion(id), latestSubmitted(id), coverAltOf(row)]);
   const permissions = permissionsOf(actor, row.status, ownerOf(row));
   const draft = { ...row, taxonomy: row.draftTaxonomy, coverAlt };
@@ -153,15 +163,15 @@ export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
     format: row.format,
     body: row.body,
     taxonomy: row.draftTaxonomy,
-    cover: cover ? { mediaId: cover.id, src: cover.src, alt: coverAlt ?? '' } : null,
+    cover: cover ? { mediaId: cover.id, src: cover.src, size: cover.size, alt: coverAlt ?? '' } : null,
     version: row.updatedAt.toISOString(),
     slug: row.slug,
     everPublished: row.firstPublishedAt !== null,
     unpublishedChanges: live !== null && differs(draft, live),
     changedSinceSubmit: row.status === 'in_review' && submitted !== null && differs(draft, submitted),
     note: row.status === 'draft' ? (submitted?.note ?? null) : null,
-    images: Object.fromEntries(pictures.map((picture) => [picture.id, { src: picture.src, alt: picture.alt }])),
-    withdrawable: permissions.withdrawImage ? pictures.filter((picture) => picture.upload).map((picture) => ({ mediaId: picture.id, src: picture.src, alt: alts.get(picture.id) || picture.alt })) : [],
+    images: Object.fromEntries(pictures.map((picture) => [picture.id, { src: picture.src, size: picture.size, alt: picture.alt }])),
+    withdrawable: permissions.withdrawImage ? pictures.filter((picture) => picture.upload).map((picture) => ({ mediaId: picture.id, src: picture.src, size: picture.size, alt: alts.get(picture.id) || picture.alt })) : [],
     viewer: viewerOf(actor),
     can: permissions,
     missing: await missingFrom(draft),
@@ -170,9 +180,8 @@ export const getPostForEdit = async (id: string): Promise<DeskPost | null> => {
 
 // A version of a post with everything its public page shows, for the person who may edit it: the draft as it is saved, or what was submitted
 export const getVersion = async (id: string, which: 'draft' | 'submitted'): Promise<PostVersion | null> => {
-  const actor = await getActor();
-  const row = actor && can(actor, 'post:create') ? await loadPost(id) : null;
-  if (!actor || !row || !can(actor, 'post:edit', ownerOf(row))) return null;
+  const row = (await openForEdit(id))?.row;
+  if (!row) return null;
   const submitted = which === 'submitted' ? await latestSubmitted(id) : null;
   if (which === 'submitted' && (!submitted || row.status !== 'in_review')) return null;
   const version = submitted ?? { ...row, id: null, taxonomy: row.draftTaxonomy, coverAlt: await coverAltOf(row) };
@@ -184,7 +193,7 @@ export const getVersion = async (id: string, which: 'draft' | 'submitted'): Prom
       : db()
           .select({ id: terms.id, kind: terms.kind, name: termTranslations.name, slug: termTranslations.slug })
           .from(terms)
-          .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
+          .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, contentLocale)))
           .where(and(inArray(terms.id, termIds), eq(terms.status, 'active')))
           .orderBy(asc(terms.kind), asc(terms.sortOrder), asc(termTranslations.name)),
   ]);
@@ -198,7 +207,7 @@ export const getVersion = async (id: string, which: 'draft' | 'submitted'): Prom
     body: version.body,
     cover: version.coverMediaId ? { mediaId: version.coverMediaId, alt: version.coverAlt ?? '' } : null,
     authors: authorIds.flatMap((authorId) => authorRows.find((author) => author.id === authorId) ?? []),
-    terms: termRows.map((term) => ({ ...term, primary: term.id === primaryTopicId })).sort((a, b) => Number(b.primary) - Number(a.primary)),
+    terms: termRows.map((term) => ({ ...term, locale: contentLocale, primary: term.id === primaryTopicId })).sort((a, b) => Number(b.primary) - Number(a.primary)),
     publishedAt: row.firstPublishedAt?.toISOString() ?? null,
   };
 };

@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { ActionLink, Breadcrumb, JsonLd, Pagination, PostList, breadcrumbList, listingMetadata, profilePage, type Crumb } from '@/modules/reader';
 import { getAuthorByHandle, listAuthorPosts } from '@/modules/reader/server';
+import { contentLocale } from '@/i18n/routing';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 import styles from './view.module.css';
@@ -42,7 +43,7 @@ export const AuthorView = async ({ handle, locale, page = 1 }: { handle: string;
       <header className={styles.head}>
         <p className={`${styles.meta} t-overline`}>{t('overline')}</p>
         <h1 className="story-title">{author.displayName}</h1>
-        {author.bio && <p className="t-body-lg">{author.bio}</p>}
+        {author.bio && <p lang={locale === contentLocale ? undefined : contentLocale} className="t-body-lg">{author.bio}</p>}
       </header>
       <h2 className="t-heading-md">{t('postsHeading', { name: author.displayName })}</h2>
       {posts.length > 0 ? <PostList posts={posts} /> : <p className="t-body-lg">{t('empty', { name: author.displayName })}</p>}

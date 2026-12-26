@@ -12,6 +12,25 @@
   background: var(--color-surface-canvas);
 }
 
+/* Who it is, and the language and the light and dark, at the end: the second is there before the first is known, and its last icon ends where the page's content does */
+.settings {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.bar > :last-child {
+  margin-inline: auto calc(-1 * var(--space-3));
+}
+
+.bar > .profile {
+  margin-inline-start: auto;
+}
+
+.bar > .profile + :last-child {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+
 /* The edge is there only while the page passes under the bar, as in the blog's header (site-header.module.css) */
 @supports (animation-timeline: scroll()) {
   .bar {
@@ -35,7 +54,6 @@
 
 .profile {
   overflow: hidden;
-  margin-inline-start: auto;
   color: var(--color-text-secondary);
   text-decoration: none;
   text-overflow: ellipsis;
@@ -109,5 +127,16 @@
   .profile {
     min-height: var(--control-height-lg);
     align-content: center;
+  }
+}
+
+/* The narrowest phones: what stands between the words gives its room to the person's name */
+@media (max-width: 24em) {
+  .bar {
+    gap: var(--space-3);
+  }
+
+  .profile {
+    min-width: var(--control-height-lg);
   }
 }

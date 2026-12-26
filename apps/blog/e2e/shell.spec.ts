@@ -1,45 +1,50 @@
 import es from '../messages/es.json';
+import { catalogs, words } from './every-page';
 import { expect, fixtures, test } from './support';
 
-test('the footer links to the landing by literal paths', async ({ page }) => {
-  await page.goto('/es/blog');
+for (const locale of ['es', 'en'] as const) test(`the footer links to the landing by literal paths (${locale})`, async ({ page }) => {
+  const { sections, footer: copy } = catalogs[locale].SiteShell;
+  await page.goto(`/${locale}/blog`);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const footer = page.getByRole('contentinfo');
-  await expect(footer.getByRole('link', { name: es.SiteShell.sections.about })).toHaveAttribute('href', '/es#about');
-  await expect(footer.getByRole('link', { name: es.SiteShell.sections.allies })).toHaveAttribute('href', '/es#allies');
-  await expect(footer.getByRole('link', { name: es.SiteShell.footer.privacy })).toHaveAttribute('href', '/es/privacidad');
-  await expect(footer.getByRole('link', { name: es.SiteShell.footer.infoEmail })).toHaveAttribute('href', `mailto:${es.SiteShell.footer.infoEmail}`);
+  await expect(footer.getByRole('link', { name: sections.about })).toHaveAttribute('href', `/${locale}#about`);
+  await expect(footer.getByRole('link', { name: sections.allies })).toHaveAttribute('href', `/${locale}#allies`);
+  await expect(footer.getByRole('link', { name: copy.privacy })).toHaveAttribute('href', { es: '/es/privacidad', en: '/en/privacy' }[locale]);
+  await expect(footer.getByRole('link', { name: copy.infoEmail })).toHaveAttribute('href', `mailto:${copy.infoEmail}`);
   await expect(footer.getByText(String(new Date().getFullYear()))).toBeVisible();
   await expect(footer).toBeInViewport();
 });
 
 // A plain anchor, not next-intl's Link: /es is the landing's page, and the blog's Link would build a blog URL for it. The "Blog" label beside it
 // keeps the way to the list. Runs in light and dark: the logo is the same link in both, and only its file changes (next test)
-test('the header logo links to the landing home and the Blog label to the blog list', async ({ page }) => {
-  await page.goto('/es/blog');
+for (const locale of ['es', 'en'] as const) test(`the header logo links to the landing home and the Blog label to the blog list (${locale})`, async ({ page }, info) => {
+  await page.goto(`/${locale}/blog`);
   const header = page.getByRole('banner');
-  const logo = header.getByRole('link', { name: es.SiteShell.home, exact: true });
-  await expect(logo).toHaveAttribute('href', '/es');
+  const logo = header.getByRole('link', { name: catalogs[locale].SiteShell.home, exact: true });
+  await expect(logo).toHaveAttribute('href', `/${locale}`);
   await expect(logo.locator('span')).toHaveCSS('background-image', /opta-horizontal/);
-  await expect(header.getByRole('link', { name: es.Common.blog, exact: true })).toHaveAttribute('href', '/es/blog');
-  await expect(header.getByRole('link')).toHaveCount(3);
+  await expect(header.getByRole('link', { name: catalogs[locale].Common.blog, exact: true })).toHaveAttribute('href', `/${locale}/blog`);
+  // And the languages (a phone has the other one alone), and the way in
+  await expect(header.getByRole('link')).toHaveCount(info.project.name.startsWith('phone') ? 4 : 5);
 });
 
 // The way in is the same plain link on every reader page (no session read, so the pages stay cached), and it fits the line at 320 px
-test('every reader page has the way in at the end of the header, and it opens the sign-in sheet', async ({ page }) => {
+for (const locale of ['es', 'en'] as const) test(`every reader page has the way in at the end of the header, and it opens the sign-in page (${locale})`, async ({ page }) => {
   const { posts, authors, topics, territories } = fixtures;
-  for (const path of ['/es/blog', `/es/blog/${posts.cover}`, `/es/blog/@${authors.lena}`, `/es/blog/tema/${topics.learning}`, `/es/blog/territorio/${territories.valle}`]) {
+  const [t, w, blog] = [catalogs[locale], words[locale], `/${locale}/blog`];
+  // A post has one page, in the language it is written in
+  for (const path of [blog, ...(locale === 'es' ? [`${blog}/${posts.cover}`] : []), `${blog}/@${authors.lena}`, `${blog}/${w.topic}/${topics.learning}`, `${blog}/${w.territory}/${territories.valle}`]) {
     await page.goto(path);
-    const signIn = page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true });
-    await expect(signIn, path).toHaveAttribute('href', '/es/blog/entrar');
+    const signIn = page.getByRole('banner').getByRole('link', { name: t.SiteShell.signIn, exact: true });
+    await expect(signIn, path).toHaveAttribute('href', `${blog}/${w.signIn}`);
     await expect(signIn, path).toBeInViewport();
   }
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('banner').getByRole('link', { name: es.SiteShell.signIn, exact: true }).click();
-  await page.waitForURL('**/es/blog/entrar');
-  await expect(page.getByRole('heading', { level: 1, name: es.SignIn.title })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: es.SignIn.fields.email.label })).toBeVisible();
+  await page.getByRole('banner').getByRole('link', { name: t.SiteShell.signIn, exact: true }).click();
+  await page.waitForURL(`**${blog}/${w.signIn}`);
+  await expect(page.getByRole('heading', { level: 1, name: t.SignIn.title })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: t.SignIn.fields.email.label })).toBeVisible();
 });
 
 test('the horizon closes the page in both schemes, each with its own drawing and never fetching the other', async ({ page }, testInfo) => {

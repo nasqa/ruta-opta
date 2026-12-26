@@ -1,7 +1,10 @@
 import 'server-only';
 import type { JSONContent } from '@tiptap/core';
-import { and, asc, count, desc, eq, exists, inArray, isNull, max, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, isNull, max, ne, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { type Locale, hasLocale } from 'next-intl';
 import { cacheLife, cacheTag } from 'next/cache';
+import { contentLocale, routing } from '@/i18n/routing';
 import { tags } from '@/shared/cache-tags';
 import { db } from '@/shared/db/client';
 import { authors, mediaAssets, postAuthors, postRevisions, postTerms, posts, slugHistory, termTranslations, terms } from '@/shared/db/schema';
@@ -27,7 +30,23 @@ const relatedSize = 3;
 
 // Readers see the published revision (title, summary, format), never the post row's working draft. A post is public when it is published
 // and not deleted; its bylines are post_authors in position order
-const published = (locale: string) => and(eq(posts.locale, locale), eq(posts.status, 'published'), isNull(posts.deletedAt));
+const isPublic = and(eq(posts.status, 'published'), isNull(posts.deletedAt));
+// Written in `locale`: what has its page there, and what the feed and the sitemap name
+const publishedIn = (locale: string) => and(eq(posts.locale, locale), isPublic);
+// What a list in `locale` shows: its own posts, and beside them the ones in the language the blog is written in (each says which: PostSummary's locale)
+const published = (locale: string) => and(inArray(posts.locale, [locale, contentLocale]), isPublic);
+const localeOf = (value: string): Locale => (hasLocale(routing.locales, value) ? value : contentLocale);
+
+// A term's name in `locale` or, while nobody has translated it, in the language of the content
+const ownTranslation = alias(termTranslations, 'own_translation');
+const translationFor = (locale: string) =>
+  and(
+    eq(termTranslations.termId, terms.id),
+    or(
+      eq(termTranslations.locale, locale),
+      and(eq(termTranslations.locale, contentLocale), notExists(db().select({ one: sql`1` }).from(ownTranslation).where(and(eq(ownTranslation.termId, terms.id), eq(ownTranslation.locale, locale))))),
+    ),
+  );
 
 // An author is public only through a post: at least one published, non-deleted post in the locale. An invited publisher's name and handle stay
 // private until then
@@ -52,6 +71,7 @@ const mediaUrl = (key: string) => {
 
 const summaryColumns = {
   id: posts.id,
+  locale: posts.locale,
   slug: posts.slug,
   title: postRevisions.title,
   summary: postRevisions.summary,
@@ -60,7 +80,7 @@ const summaryColumns = {
   updatedAt: posts.lastPublishedAt,
 };
 
-type SummaryRow = { id: string; slug: string | null; title: string; summary: string; format: PostSummary['format']; publishedAt: Date | null; updatedAt: Date | null };
+type SummaryRow = { id: string; locale: string; slug: string | null; title: string; summary: string; format: PostSummary['format']; publishedAt: Date | null; updatedAt: Date | null };
 
 const bylinesOf = async (postIds: string[]) => {
   const byPost = new Map<string, Byline[]>();
@@ -78,6 +98,7 @@ const bylinesOf = async (postIds: string[]) => {
 // A published row always has its slug and first publish date (posts_published_complete, a CHECK); the types do not know it
 const toSummary = (row: SummaryRow, authorsOfPost: Byline[]): PostSummary => ({
   id: row.id,
+  locale: localeOf(row.locale),
   slug: row.slug ?? '',
   title: row.title,
   summary: row.summary,
@@ -153,10 +174,10 @@ export const listRelatedPosts = async (locale: string, postId: string): Promise<
 // The chips of a post: primary topic, the other topics, then territories. A term is `live` when its own page has enough posts to be indexed
 const termsOf = async (postId: string, primaryTopicId: string | null, locale: string): Promise<PostTerm[]> => {
   const rows = await db()
-    .select({ id: terms.id, kind: terms.kind, name: termTranslations.name, slug: termTranslations.slug })
+    .select({ id: terms.id, kind: terms.kind, locale: termTranslations.locale, name: termTranslations.name, slug: termTranslations.slug })
     .from(postTerms)
     .innerJoin(terms, and(eq(terms.id, postTerms.termId), eq(terms.status, 'active')))
-    .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
+    .innerJoin(termTranslations, translationFor(locale))
     .where(eq(postTerms.postId, postId))
     .orderBy(asc(terms.kind), asc(terms.sortOrder), asc(termTranslations.name));
   const counts = new Map(
@@ -173,7 +194,7 @@ const termsOf = async (postId: string, primaryTopicId: string | null, locale: st
   );
   // The enum is declared topic first, so asc lists topics before territories; the primary topic leads them
   return rows
-    .map((row) => ({ ...row, primary: row.id === primaryTopicId, live: (counts.get(row.id) ?? 0) >= minPostsForIndexing }))
+    .map((row) => ({ ...row, locale: localeOf(row.locale), primary: row.id === primaryTopicId, live: (counts.get(row.id) ?? 0) >= minPostsForIndexing }))
     .sort((a, b) => Number(b.primary) - Number(a.primary));
 };
 
@@ -256,7 +277,7 @@ export const getPostBySlug = async (locale: string, slug: string): Promise<PostD
     })
     .from(posts)
     .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
-    .where(and(published(locale), eq(posts.slug, slug)))
+    .where(and(publishedIn(locale), eq(posts.slug, slug)))
     .limit(1);
   if (!row) return null;
   const [{ summaries, authorIds }, postTermChips, cover, resolved] = await Promise.all([
@@ -325,10 +346,10 @@ export const getTermBySlug = async (locale: string, kind: TermPage['kind'], slug
   cacheLife('days');
   cacheTag(tags.slugs);
   const [row] = await db()
-    .select({ id: terms.id, kind: terms.kind, name: termTranslations.name, slug: termTranslations.slug, description: termTranslations.description })
-    .from(termTranslations)
-    .innerJoin(terms, eq(terms.id, termTranslations.termId))
-    .where(and(eq(terms.kind, kind), eq(terms.status, 'active'), eq(termTranslations.locale, locale), eq(termTranslations.slug, slug)))
+    .select({ id: terms.id, kind: terms.kind, locale: termTranslations.locale, name: termTranslations.name, slug: termTranslations.slug, description: termTranslations.description })
+    .from(terms)
+    .innerJoin(termTranslations, translationFor(locale))
+    .where(and(eq(terms.kind, kind), eq(terms.status, 'active'), eq(termTranslations.slug, slug)))
     .limit(1);
   if (!row) return null;
   cacheTag(tags.term(row.id), tags.termPosts(row.id));
@@ -338,7 +359,7 @@ export const getTermBySlug = async (locale: string, kind: TermPage['kind'], slug
     .innerJoin(posts, eq(posts.id, postTerms.postId))
     .where(and(eq(postTerms.termId, row.id), published(locale)));
 
-  return { ...row, postCount, indexable: postCount >= minPostsForIndexing };
+  return { ...row, locale: localeOf(row.locale), postCount, indexable: postCount >= minPostsForIndexing };
 };
 
 export const listTermPosts = async (locale: string, termId: string, page: number): Promise<PostPage> => {
@@ -374,20 +395,22 @@ export const findCurrentSlug = async (locale: string, entity: SlugEntity, slug: 
   'use cache';
   cacheLife('days');
   cacheTag(tags.slugs);
+  // A topic answers to the slug of any language, its own page's first; a post's address is of its language alone
   const [history] = await db()
     .select({ entityId: slugHistory.entityId })
     .from(slugHistory)
-    .where(and(eq(slugHistory.entityType, entity), eq(slugHistory.locale, locale), eq(slugHistory.slug, slug)))
+    .where(and(eq(slugHistory.entityType, entity), entity === 'post' ? eq(slugHistory.locale, locale) : undefined, eq(slugHistory.slug, slug)))
+    .orderBy(desc(sql`${slugHistory.locale} = ${locale}`))
     .limit(1);
   if (!history) return null;
   const [current] =
     entity === 'post'
-      ? await db().select({ slug: posts.slug }).from(posts).where(and(published(locale), eq(posts.id, history.entityId))).limit(1)
+      ? await db().select({ slug: posts.slug }).from(posts).where(and(publishedIn(locale), eq(posts.id, history.entityId))).limit(1)
       : await db()
           .select({ slug: termTranslations.slug })
-          .from(termTranslations)
-          .innerJoin(terms, eq(terms.id, termTranslations.termId))
-          .where(and(eq(terms.id, history.entityId), eq(terms.status, 'active'), eq(termTranslations.locale, locale)))
+          .from(terms)
+          .innerJoin(termTranslations, translationFor(locale))
+          .where(and(eq(terms.id, history.entityId), eq(terms.status, 'active')))
           .limit(1);
   if (history.entityId) cacheTag(entity === 'post' ? tags.post(history.entityId) : tags.term(history.entityId));
 
@@ -396,7 +419,7 @@ export const findCurrentSlug = async (locale: string, entity: SlugEntity, slug: 
 
 // For generateStaticParams, which runs at build and never per request: plain queries, not cached
 export const listPostSlugs = async (locale: string) =>
-  (await db().select({ slug: posts.slug }).from(posts).where(published(locale)).orderBy(desc(posts.lastPublishedAt))).flatMap(({ slug }) => (slug ? [slug] : []));
+  (await db().select({ slug: posts.slug }).from(posts).where(publishedIn(locale)).orderBy(desc(posts.lastPublishedAt))).flatMap(({ slug }) => (slug ? [slug] : []));
 
 // Old post slugs of posts that are still public: prerendered, so their 308 is part of the build
 export const listOldPostSlugs = async (locale: string) =>
@@ -405,7 +428,7 @@ export const listOldPostSlugs = async (locale: string) =>
       .select({ slug: slugHistory.slug })
       .from(slugHistory)
       .innerJoin(posts, eq(posts.id, slugHistory.entityId))
-      .where(and(eq(slugHistory.entityType, 'post'), eq(slugHistory.locale, locale), published(locale), ne(slugHistory.slug, posts.slug)))
+      .where(and(eq(slugHistory.entityType, 'post'), eq(slugHistory.locale, locale), publishedIn(locale), ne(slugHistory.slug, posts.slug)))
   ).map(({ slug }) => slug);
 
 export const listAuthorHandles = async (locale: string) =>
@@ -415,9 +438,9 @@ export const listTermSlugs = async (locale: string, kind: TermPage['kind']) =>
   (
     await db()
       .select({ slug: termTranslations.slug })
-      .from(termTranslations)
-      .innerJoin(terms, eq(terms.id, termTranslations.termId))
-      .where(and(eq(terms.kind, kind), eq(terms.status, 'active'), eq(termTranslations.locale, locale)))
+      .from(terms)
+      .innerJoin(termTranslations, translationFor(locale))
+      .where(and(eq(terms.kind, kind), eq(terms.status, 'active')))
       .orderBy(asc(terms.sortOrder))
   ).map(({ slug }) => slug);
 
@@ -427,8 +450,8 @@ export const listOldTermSlugs = async (locale: string, kind: TermPage['kind']) =
       .select({ slug: slugHistory.slug })
       .from(slugHistory)
       .innerJoin(terms, eq(terms.id, slugHistory.entityId))
-      .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
-      .where(and(eq(slugHistory.entityType, kind), eq(slugHistory.locale, locale), eq(terms.status, 'active'), ne(slugHistory.slug, termTranslations.slug)))
+      .innerJoin(termTranslations, translationFor(locale))
+      .where(and(eq(slugHistory.entityType, kind), inArray(slugHistory.locale, [locale, contentLocale]), eq(terms.status, 'active'), ne(slugHistory.slug, termTranslations.slug)))
   ).map(({ slug }) => slug);
 
 // The pages after the first of each listing that has more than one: the first page is the listing's own address
@@ -458,7 +481,7 @@ export const listTermPageParams = async (locale: string, kind: TermPage['kind'])
       .from(postTerms)
       .innerJoin(posts, eq(posts.id, postTerms.postId))
       .innerJoin(terms, eq(terms.id, postTerms.termId))
-      .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
+      .innerJoin(termTranslations, translationFor(locale))
       .where(and(published(locale), eq(terms.kind, kind), eq(terms.status, 'active')))
       .groupBy(termTranslations.slug)
       .having(({ total }) => sql`${total} > ${pageSize}`)
@@ -473,7 +496,7 @@ export const listFeedPosts = async (locale: string): Promise<FeedEntry[]> => {
     .select(summaryColumns)
     .from(posts)
     .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
-    .where(published(locale))
+    .where(publishedIn(locale))
     .orderBy(desc(posts.lastPublishedAt), desc(posts.id))
     .limit(feedSize);
   const { summaries, authorIds } = await withBylines(rows);
@@ -494,14 +517,14 @@ export const listSitemapEntries = async (locale: string): Promise<SitemapEntry[]
       .from(posts)
       .innerJoin(postRevisions, eq(postRevisions.id, posts.publishedRevisionId))
       .leftJoin(mediaAssets, and(eq(mediaAssets.id, postRevisions.coverMediaId), eq(mediaAssets.status, 'ready'), isNull(mediaAssets.deletedAt)))
-      .where(published(locale))
+      .where(publishedIn(locale))
       .orderBy(desc(posts.lastPublishedAt)),
     db()
       .select({ slug: authors.handle, lastModified: max(posts.lastPublishedAt) })
       .from(postAuthors)
       .innerJoin(authors, eq(authors.id, postAuthors.authorId))
       .innerJoin(posts, eq(posts.id, postAuthors.postId))
-      .where(published(locale))
+      .where(publishedIn(locale))
       .groupBy(authors.handle)
       .orderBy(asc(authors.handle)),
     db()
@@ -509,8 +532,8 @@ export const listSitemapEntries = async (locale: string): Promise<SitemapEntry[]
       .from(postTerms)
       .innerJoin(posts, eq(posts.id, postTerms.postId))
       .innerJoin(terms, eq(terms.id, postTerms.termId))
-      .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
-      .where(and(published(locale), eq(terms.status, 'active')))
+      .innerJoin(termTranslations, translationFor(locale))
+      .where(and(publishedIn(locale), eq(terms.status, 'active')))
       .groupBy(terms.kind, termTranslations.slug)
       .having(({ total }) => sql`${total} >= ${minPostsForIndexing}`)
       .orderBy(asc(terms.kind), asc(termTranslations.slug)),

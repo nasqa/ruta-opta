@@ -1,15 +1,14 @@
-import { hasLocale } from 'next-intl';
 import { sitemapXml } from '@/modules/reader';
 import { indexingOn, listSitemapEntries } from '@/modules/reader/server';
-import { routing } from '@/i18n/routing';
+import { contentLocale } from '@/i18n/routing';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 
-// A file named sitemap.xml is Next's metadata-route convention, which ignores generateStaticParams: this handler runs per request, and the
+// Only the language the posts are written in has a sitemap. A file named sitemap.xml is Next's metadata-route convention, which ignores generateStaticParams: this handler runs per request, and the
 // work in it is the cached read. Empty until BLOG_INDEXING is on: a sitemap that lists pages every response tells crawlers to drop would contradict itself
 export const GET = async (_request: Request, { params }: RouteContext<'/[locale]/blog/sitemap.xml'>) => {
   const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) return new Response(null, { status: 404 });
+  if (locale !== contentLocale) return new Response(null, { status: 404 });
   const entries = indexingOn() ? await listSitemapEntries(locale) : [];
   const body = sitemapXml({
     entries,

@@ -20,11 +20,12 @@ const spans = ({ colspan, rowspan }: Record<string, unknown>) => ({ colSpan: Num
 // editor's own (shared/rich-text), so what is drawn is exactly what can be written. Links, images, checklists and tables are drawn by hand, to decide every
 // attribute that reaches the page; the rest uses the extensions' own output. Anything the schema does not know throws: the validator has
 // refused it long before, and this is the second lock
-export const PostBody = async ({ doc, images = {} }: { doc: JSONContent; images?: Record<string, Cover> }) => {
+// `lang` is for a page in another language than the text: the desk's preview
+export const PostBody = async ({ doc, images = {}, lang }: { doc: JSONContent; images?: Record<string, Cover>; lang?: string }) => {
   const t = await getTranslations('Post');
 
   return (
-  <div className={`${styles.body} t-body-lg`}>
+  <div lang={lang} className={`${styles.body} t-body-lg`}>
     {renderToReactElement({
       extensions: richTextExtensions,
       content: doc,

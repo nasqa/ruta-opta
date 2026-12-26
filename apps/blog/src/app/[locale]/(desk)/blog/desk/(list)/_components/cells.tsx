@@ -1,7 +1,8 @@
-import { Image, Tooltip } from '@mantine/core';
+import { Tooltip } from '@mantine/core';
 import { IconPhoto } from '@tabler/icons-react';
 import { useFormatter, useLocale } from 'next-intl';
 import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
+import { Picture } from '@/modules/editor';
 import { type Said, spans } from './dates';
 import table from './table.module.css';
 
@@ -39,22 +40,22 @@ export const Cut = ({ text, children }: { text: string; children: ReactNode }) =
   );
 };
 
-// The cover leads the row, for the eye that looks for a post by its photo: the title beside it says what it is, and both are the link. A plain img, as the address is
+// The cover leads the row, for the eye that looks for a post by its photo: the title beside it says what it is, and both are the link. The address is
 // private and never optimised. A post without one keeps the place, so every title starts at the same edge
-export const PostLink = ({ href, name, thumbnail }: { href: string; name: string; thumbnail: string | null }) => {
+export const PostLink = ({ href, name, lang, thumbnail }: { href: string; name: string; lang?: string; thumbnail: string | null }) => {
   const { cut, watch } = useCut();
 
   return (
     <Tip label={name} off={!cut}>
       <a className={`${table.title} t-title`} href={href}>
         {thumbnail ? (
-          <Image className={table.cover} src={thumbnail} alt="" loading="lazy" />
+          <Picture className={table.cover} src={thumbnail} alt="" fit="crop" lazy />
         ) : (
           <span className={table.cover} data-none="">
             <IconPhoto size={20} aria-hidden="true" />
           </span>
         )}
-        <span ref={watch} className={table.lines}>
+        <span ref={watch} lang={lang} className={table.lines}>
           {name}
         </span>
       </a>

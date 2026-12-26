@@ -1,13 +1,10 @@
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
-import { routing } from '@/i18n/routing';
+import { contentLocale } from '@/i18n/routing';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { failure } from './drafts';
 
-// What actions.ts and the server-only publish share. The blog has one locale: a server action has no route, so next-intl cannot read it from the URL
-export const locale = routing.defaultLocale;
-
-// Nothing is trusted from the browser but the post's id and the version it last saw; the role comes from the database through getActor()
+// What actions.ts and the server-only publish share. Nothing is trusted from the browser but the post's id and the version it last saw; the role comes from the database through getActor()
 export const step = z.object({ id: z.uuid(), version: z.string().max(40) });
 export const reviewStep = z.object({ id: z.uuid(), revisionId: z.uuid() });
 export const publishInput = z.union([step, reviewStep]);
@@ -31,8 +28,10 @@ export const withActor = async <T extends { status: string }>(work: (actor: Acto
   }
 };
 
-// The text the share card draws comes from the messages like any other: the brand, and "Por Ana y Jorge"
+// The text the share card draws comes from the messages like any other: the brand, and "Por Ana y Jorge". The card is the post's, so it is in the post's language
+// and not in the one the person who publishes reads the desk in
 export const cardText = async () => {
+  const locale = contentLocale;
   const [t, common] = await Promise.all([getTranslations({ locale, namespace: 'Editor' }), getTranslations({ locale, namespace: 'Common' })]);
   const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
 

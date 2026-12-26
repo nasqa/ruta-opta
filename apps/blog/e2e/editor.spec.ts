@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page, test, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import sharp from 'sharp';
 import es from '../messages/es.json';
+import { test } from './arrived';
 import { closePublished, fromMore } from './desk-support';
 import { address, bodyOf, countingClicks, mailsAfter, makeWriter, newVisitor, outboxMark, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, waitForMail, withDb } from './support';
 import { cleanupToken, mediaBase } from '../scripts/e2e-data.mjs';

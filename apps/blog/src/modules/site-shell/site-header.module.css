@@ -18,7 +18,7 @@
   view-transition-name: site-header;
 }
 
-/* Never while a keyboard is in it or its menu is open. A pointer leaves the focus on what it pressed, which is no reason to stay over the text, whether
+/* Never while a keyboard is in it or the theme's button is saying something. A pointer leaves the focus on what it pressed, which is no reason to stay over the text, whether
    the browser shows that focus or not (data-pointed, site-bar.tsx) */
 .header[data-away]:not(:has(:popover-open)):is([data-pointed], :not(:has(:focus-visible))) {
   translate: 0 -100%;
@@ -139,5 +139,20 @@
 
   .logo {
     margin-inline-start: 0;
+  }
+}
+
+/* The two controls bring their own air (44 px around a small drawing), so on a small phone nothing else stands between them */
+@media (max-width: 24em) {
+  .header,
+  .end {
+    gap: 0;
+  }
+}
+
+/* The smallest ones (320 px) have the logo smaller, so the longest last word ("Escritorio", "My account") is whole */
+@media (max-width: 22em) {
+  .logo {
+    width: var(--space-8);
   }
 }

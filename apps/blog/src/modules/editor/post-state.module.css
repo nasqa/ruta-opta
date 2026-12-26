@@ -32,9 +32,8 @@
   color: var(--color-success-solid);
 }
 
-/* The two that wait for somebody are the only ones with a colour under them */
-.badge[data-status='in_review'],
-.badge[data-status='changed'] {
+/* The one that waits for somebody else is the only one with a colour under it: one amber in the list is one post to review */
+.badge[data-status='in_review'] {
   background: var(--color-warning-el);
   color: var(--color-warning-text);
 }

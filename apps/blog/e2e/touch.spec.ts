@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test, type TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import es from '../messages/es.json';
+import { test } from './arrived';
 import { addPost, describe, fromMore, fromRow, openPost, paragraph, sendBack } from './desk-support';
 import { bodyOf, dropFile, fixtures, grantRole, makeWriter, photo, primaryOf, requestCode, saved, serveMedia, signIn, signInOnThisPage, titleOf, withDb } from './support';
 
@@ -110,7 +111,7 @@ test('the desk and the team', async ({ page }, info) => {
     await page.reload();
     for (const name of names) await expect(page.getByRole('row').getByText(name, { exact: true }).first()).toBeVisible();
     const filters = await page.getByRole('group', { name: es.Desk.filter }).getByRole('button').evaluateAll(inside);
-    expect(filters).toHaveLength(4);
+    expect(filters).toHaveLength(5);
     expect(filters.filter(({ whole }) => !whole), `filters at ${width}`).toEqual([]);
     for (const name of names) expect((await page.getByRole('row').getByText(name, { exact: true }).evaluateAll(inside)).filter(({ whole, wide }) => !whole || !wide), `names at ${width}`).toEqual([]);
     await fits(page, info, `desk-${width}`);

@@ -16,6 +16,7 @@ import {
   type Crumb,
 } from '@/modules/reader';
 import { PostBody, findCurrentSlug, getPostBySlug, listRelatedPosts } from '@/modules/reader/server';
+import { contentLocale } from '@/i18n/routing';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 import { PostActions } from './post-actions';
@@ -38,8 +39,12 @@ const postOrRedirect = async (slug: string, locale: Locale) => {
   const post = await getPostBySlug(locale, slug);
   if (post) return post;
   const current = await findCurrentSlug(locale, 'post', slug);
+  if (current) return permanentRedirect(paths.post(locale, current));
+  if (locale === contentLocale) return notFound();
+  // Not written in this language: ONE 308 to the post where it is written, from an old slug too
+  const written = (await getPostBySlug(contentLocale, slug))?.slug ?? (await findCurrentSlug(contentLocale, 'post', slug));
 
-  return current ? permanentRedirect(paths.post(locale, current)) : notFound();
+  return written ? permanentRedirect(paths.post(contentLocale, written)) : notFound();
 };
 
 export const PostView = async ({ slug, locale }: { slug: string; locale: Locale }) => {

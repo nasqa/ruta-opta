@@ -1,4 +1,4 @@
-import es from '../messages/es.json';
+import { catalogs } from './every-page';
 import { expect, fixtures, test, wcagViolations } from './support';
 
 const { posts, authors, topics, territories } = fixtures;
@@ -20,6 +20,12 @@ const routes = [
   { name: 'a territory', path: `/es/blog/territorio/${territories.quindio}` },
   { name: 'a territory, page 2', path: `/es/blog/territorio/${territories.quindio}/pagina/2` },
   { name: 'a territory with fewer than 3 posts', path: `/es/blog/territorio/${territories.choco}` },
+  { name: 'the English index', path: '/en/blog' },
+  { name: 'the English index, page 2', path: '/en/blog/page/2' },
+  { name: 'an author, in English', path: `/en/blog/@${authors.lena}` },
+  { name: 'a topic, in English', path: `/en/blog/topic/${topics.learning}` },
+  { name: 'a topic with no posts, in English', path: `/en/blog/topic/${topics.quiet}` },
+  { name: 'a territory, in English', path: `/en/blog/territory/${territories.quindio}` },
 ];
 
 for (const { name, path } of routes) {
@@ -35,9 +41,10 @@ for (const { name, path } of routes) {
   });
 }
 
-test('a made-up address answers 404 and its page has no WCAG 2.2 AA violations', async ({ page }) => {
-  const response = await page.goto('/es/blog/a-post-nobody-wrote');
+for (const locale of ['es', 'en'] as const) test(`a made-up address answers 404 (${locale}), and its page is light or dark as the others and has no WCAG 2.2 AA violations`, async ({ page }, info) => {
+  const response = await page.goto(`/${locale}/blog/a-post-nobody-wrote`);
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(es.NotFound.title);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(catalogs[locale].NotFound.title);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', info.project.name.endsWith('dark') ? 'dark' : 'light');
   expect(await wcagViolations(page)).toEqual([]);
 });

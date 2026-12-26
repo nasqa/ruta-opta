@@ -1,6 +1,6 @@
 # Blog infrastructure: the consoles, the secrets, the backups
 
-What is in the repository and what is not. In the repository: `apps/blog/netlify.toml`, the R2 files in `apps/blog/infra/`, the three workflows (`check.yml`'s `blog` job, `blog-migrate.yml`, `blog-backup.yml`) and this runbook. In the consoles, by hand and only by the owner: everything below. Nothing here has been created yet: each section is a checklist, and the workflows stay inert (green, with a notice) until their secrets exist.
+What is in the repository and what is not. In the repository: `apps/blog/netlify.toml`, the R2 files in `apps/blog/infra/`, the three workflows (`check.yml`'s `blog` jobs, `blog-migrate.yml`, `blog-backup.yml`) and this runbook. In the consoles, by hand and only by the owner: everything below. Nothing here has been created yet: each section is a checklist, and the workflows stay inert (green, with a notice) until their secrets exist.
 
 Decision record: `docs/decisions/0007-blog-app.md`. The restore drill is `docs/runbooks/blog-restore-drill.md`. Media for the landing is `docs/media.md` and shares nothing with this.
 

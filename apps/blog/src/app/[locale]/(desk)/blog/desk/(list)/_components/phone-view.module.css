@@ -5,38 +5,21 @@
 .panel {
   display: grid;
   gap: var(--space-3);
-  justify-items: start;
 }
 
 .panel > * {
   margin: 0;
 }
 
+/* The name of the column is whole: where the two do not fit, what it is turned with takes the next line */
 .sort {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: var(--space-2);
   width: 100%;
 }
 
-/* Two to a row: eight fields are four lines, and the sheet leaves the list in sight over it */
-.fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 var(--space-4);
-  width: 100%;
-  padding: 0;
-  list-style: none;
-}
-
-/* A finger's worth of height for each one: the name is what is pressed */
-.field {
-  align-items: center;
-}
-
-.name {
-  display: flex;
-  align-items: center;
-  min-height: var(--control-height-lg);
+.sort > :first-child {
+  flex: 1 1 calc(var(--space-9) * 2);
 }
