@@ -5,6 +5,8 @@ import es from '../messages/es.json';
 import { enterAs } from './desk-support';
 import { expect, makeWriter, test, withDb } from './support';
 
+// In no other run either: a build that is used again still has the pages of the last one
+const ownName = () => randomUUID().slice(0, 8);
 // A label of this test alone, as typing it in a post makes it
 const addLabel = async (name: string, slug: string) => {
   const id = randomUUID();
@@ -20,8 +22,8 @@ const hop = async (page: Page, slug: string, locale = 'en') => {
   return [response.status(), response.headers().location?.split('/').at(-1)];
 };
 
-test('an editor gives a label its English name: the English pages have it at once, every address it had leads there, and empty goes back to Spanish', async ({ page, baseURL }, info) => {
-  const own = `${info.project.name}-${info.repeatEachIndex}-${info.retry}`;
+test('an editor gives a label its English name: the English pages have it at once, every address it had leads there, and empty goes back to Spanish', async ({ page, baseURL }) => {
+  const own = ownName();
   const [spanish, other, first, second] = [`senderos-${own}`, `oficios-${own}`, `trails-${own}`, `paths-${own}`];
   await addLabel(`Senderos ${own}`, spanish);
   await addLabel(`Oficios ${own}`, other);
@@ -71,4 +73,26 @@ test('an editor gives a label its English name: the English pages have it at onc
   await expect(page.getByRole('listitem').filter({ has: inEnglish }).getByRole('status')).toHaveText(en.Labels.said.cleared);
   expect(await hop(page, spanish)).toEqual([200, undefined]);
   expect(await hop(page, second)).toEqual([308, spanish]);
+});
+
+test('nothing can be typed in a field until the page can save it', async ({ page, baseURL }) => {
+  const own = ownName();
+  await addLabel(`Veredas ${own}`, `veredas-${own}`);
+  const email = `${own}-early@example.test`;
+  await makeWriter(email, 'editor', 'Persona de Prueba');
+  await enterAs(page, email, baseURL ?? '');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/_next/static/**/*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/es/blog/escritorio/etiquetas', { waitUntil: 'commit' });
+  const field = page.getByRole('textbox', { name: es.Labels.field.replace('{name}', `Veredas ${own}`) });
+  await expect(field).toBeVisible();
+  await expect(field).not.toBeEditable();
+  release();
+  await field.fill(`Lanes ${own}`);
+  await field.press('Enter');
+  await expect(page.getByRole('listitem').filter({ has: field }).getByRole('status')).toHaveText(es.Labels.said.saved);
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { TextInput } from '@mantine/core';
+import { useMounted } from '@mantine/hooks';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { LabelName, NameResult } from '@/modules/editor';
@@ -14,6 +15,8 @@ const fine: readonly Said[] = ['saving', 'saved', 'cleared'];
 // Leaving the field or pressing Enter saves it: there is no button. What could not be saved stays written, with the reason under it
 export const LabelRow = ({ label }: { label: LabelName }) => {
   const t = useTranslations('Labels');
+  // Nothing can be typed until the page answers: an Enter before that would be lost, and nobody told
+  const ready = useMounted();
   const [name, setName] = useState(label.english);
   const [said, setSaid] = useState<Said | null>(null);
   // The last name sent: Enter and then leaving the field send it once
@@ -44,6 +47,7 @@ export const LabelRow = ({ label }: { label: LabelName }) => {
           placeholder={t('placeholder')}
           lang="en"
           value={name}
+          readOnly={!ready}
           error={problem}
           onChange={(event) => {
             setName(event.currentTarget.value);
