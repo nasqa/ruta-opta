@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { Skeleton } from '@mantine/core';
+import { IconUser } from '@tabler/icons-react';
 import { getMyAccount } from '@/modules/accounts/server';
 import { LanguageSwitch, ThemeSwitch } from '@/modules/site-shell';
 import { getActor } from '@/shared/auth/actor';
@@ -14,11 +15,19 @@ const Bar = async () => {
   const [locale, t, actor, account] = await Promise.all([getLocale(), getTranslations('Desk'), getActor(), getMyAccount()]);
   if (!actor || !account || !can(actor, 'post:create')) return null;
 
+  const name = account.displayName ?? account.email;
+  const items = [
+    { href: paths.desk(locale), route: '/blog/desk', name: t('posts') },
+    ...(can(actor, 'taxonomy:manage') ? [{ href: paths.deskLabels(locale), route: '/blog/desk/labels', name: t('labels') }] : []),
+    ...(can(actor, 'team:view') ? [{ href: paths.deskTeam(locale), route: '/blog/desk/team', name: t('team') }] : []),
+  ];
+
   return (
     <>
-      <DeskNav label={t('title')} items={[{ href: paths.desk(locale), route: '/blog/desk', name: t('posts') }, ...(can(actor, 'team:view') ? [{ href: paths.deskTeam(locale), route: '/blog/desk/team', name: t('team') }] : [])]} />
-      <a className={`${styles.profile} t-label`} href={paths.account(locale)}>
-        {account.displayName ?? account.email}
+      <DeskNav label={t('title')} items={items} />
+      <a className={`${styles.profile} t-label`} href={paths.account(locale)} aria-label={name}>
+        <span>{name}</span>
+        <IconUser size={20} aria-hidden="true" />
       </a>
     </>
   );

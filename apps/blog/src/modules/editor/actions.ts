@@ -1,14 +1,16 @@
 'use server';
 
+import { updateTag } from 'next/cache';
 import { z } from 'zod';
 import { contentLocale } from '@/i18n/routing';
+import { tags } from '@/shared/cache-tags';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 import { formats, limits } from './constants';
 import { failure, moveStatus, returnToWriter, saveDraft } from './drafts';
-import type { HistoryResult, LabelResult, PreviewResult, SaveResult, StepResult, TrashResult, VersionResult } from './dto';
+import type { HistoryResult, LabelResult, NameResult, PreviewResult, SaveResult, StepResult, TrashResult, VersionResult } from './dto';
 import { listRevisions, readRevision, restoreRevision } from './history';
-import { createLabel, labelName } from './labels';
+import { createLabel, labelName, nameInEnglish } from './labels';
 import { previewCard } from './publish';
 import { cardText, reviewStep, step, withActor } from './steps';
 import { restorePost } from './trash';
@@ -72,6 +74,18 @@ export const addLabel = async (input: unknown): Promise<LabelResult> => {
   if (!parsed.success) return failure('invalid');
 
   return withActor<LabelResult>((actor) => createLabel(actor, parsed.data.name));
+};
+
+const nameInput = z.object({ id: z.uuid(), name: z.literal('').or(labelName) });
+
+export const nameLabelInEnglish = async (input: unknown): Promise<NameResult> => {
+  const parsed = nameInput.safeParse(input);
+  if (!parsed.success) return { status: 'error', error: 'invalid' };
+  const { id, name } = parsed.data;
+  const result = await withActor<NameResult>((actor) => nameInEnglish(actor, id, name));
+  if (result.status === 'ok') [tags.term(id), tags.termPosts(id), tags.slugs].forEach((tag) => updateTag(tag));
+
+  return result;
 };
 
 export const listVersions = async (input: unknown): Promise<HistoryResult> => {

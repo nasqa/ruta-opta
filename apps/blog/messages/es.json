@@ -66,6 +66,7 @@
   "Desk": {
     "title": "Escritorio",
     "posts": "Entradas",
+    "labels": "Etiquetas",
     "team": "Equipo",
     "write": "Escribir",
     "writeHint": "Atajo: N",
@@ -117,10 +118,10 @@
         "title": "Título",
         "status": "Estado",
         "words": "Palabras",
-        "reading": "Tiempo de\u00a0lectura",
+        "reading": "Tiempo de lectura",
         "updated": "Último cambio",
         "created": "Creación",
-        "submitted": "Enviada a\u00a0revisión",
+        "submitted": "Enviada a revisión",
         "author": "Autoría",
         "label": "Etiqueta",
         "published": "Primera publicación",
@@ -390,6 +391,24 @@
       "invalid": "Revisa los datos e inténtalo de nuevo.",
       "generic": "Algo falló. Inténtalo de nuevo.",
       "changed": "La descripción cambió mientras la mirabas. Ya está actualizada: léela y vuelve a revisarla."
+    }
+  },
+  "Labels": {
+    "title": "Etiquetas",
+    "intro": "Escribe cómo se llama cada etiqueta en las páginas en inglés. Si la dejas vacía, allí se ve en español.",
+    "empty": "Todavía no hay etiquetas. Se crean al escribirlas en una entrada.",
+    "field": "Nombre en inglés de {name}",
+    "placeholder": "Nombre en inglés",
+    "said": {
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "cleared": "Guardado. En inglés se verá el nombre en español.",
+      "taken": "Otra etiqueta usa o usó ese nombre. Escribe uno distinto.",
+      "invalid": "Usa de 2 a 40 letras.",
+      "notFound": "Esta etiqueta ya no existe. Recarga la página.",
+      "signIn": "Tu sesión terminó. Entra de nuevo para guardar.",
+      "forbidden": "Tu rol no permite cambiar etiquetas.",
+      "unavailable": "No pudimos guardar. Inténtalo de nuevo."
     }
   },
   "Team": {

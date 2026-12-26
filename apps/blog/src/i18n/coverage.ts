@@ -19,6 +19,7 @@ const namespaces: Record<Href, keyof Messages> = {
   '/blog/account': 'Account',
   '/blog/invite/[token]': 'Invite',
   '/blog/desk': 'Desk',
+  '/blog/desk/labels': 'Labels',
   '/blog/desk/team': 'Team',
   '/blog/desk/[id]/illustrations': 'Illustrations',
   '/blog/desk/new': 'Editor',

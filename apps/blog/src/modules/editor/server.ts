@@ -16,6 +16,7 @@ import { withdrawReasons } from './constants';
 import { selectDesk, selectTrash } from './desk-list';
 import { coverAltOf, failure, isEditorial, latestSubmitted, loadPost, missingFrom, ownerOf } from './drafts';
 import type { DeskPost, PostStatus, PostVersion, StepResult, TaxonomyOptions, TrashResult, WithdrawResult } from './dto';
+import { selectLabelNames } from './labels';
 import type { MediaPort } from './media-port';
 import { publish, unpublish } from './publish';
 import { missingFor } from './readiness';
@@ -38,6 +39,13 @@ export const listTrash = async () => {
   const actor = await getActor();
 
   return actor && selectTrash(actor);
+};
+
+// Null for whoever may not name them
+export const listLabelNames = async () => {
+  const actor = await getActor();
+
+  return actor && selectLabelNames(actor);
 };
 
 // Active labels and territories in the language of the posts, and the authors a byline can name

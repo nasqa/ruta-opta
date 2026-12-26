@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import en from '../messages/en.json';
 import es from '../messages/es.json';
 import { test } from './arrived';
 import { addPost, describe, fromMore, fromRow, openPost, paragraph, sendBack } from './desk-support';
@@ -156,6 +157,19 @@ test('the desk and the team', async ({ page }, info) => {
   await page.goto('/es/blog/escritorio/equipo');
   await expect(page.getByText('Mateo Sol')).toBeVisible();
   await fits(page, info, 'team');
+  // The three sections, the person, the language and the theme are whole on the narrowest phone too, in both languages
+  for (const [path, title] of [['/es/blog/escritorio/etiquetas', es.Labels.title], ['/en/blog/desk/labels', en.Labels.title]] as const)
+    for (const width of [320, 375, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+      await fits(page, info, `labels-${width}`);
+      const bar = await page.getByRole('banner').locator('a, button').filter({ visible: true }).evaluateAll((all) => all.map((each) => each.getBoundingClientRect().toJSON() as DOMRect));
+      const apart = (one: DOMRect, other: DOMRect) => one.right <= other.left + 1 || other.right <= one.left + 1 || one.bottom <= other.top + 1 || other.bottom <= one.top + 1;
+      expect(bar.length).toBeGreaterThanOrEqual(6);
+      expect(bar.every((one, index) => one.left >= 0 && one.right <= width && bar.slice(index + 1).every((other) => apart(one, other))), `the bar at ${width}: ${JSON.stringify(bar)}`).toBe(true);
+    }
+  if (size) await page.setViewportSize(size);
 });
 
 test('writing: the photo, the link, the drawer and the publish dialog', async ({ page, baseURL }, info) => {

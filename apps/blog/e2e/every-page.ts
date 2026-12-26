@@ -12,8 +12,8 @@ import { bodyOf, fixtures, grantRole, makeWriter, withDb } from './support';
 export const catalogs = { es, en };
 export type Language = keyof typeof catalogs;
 export const words = {
-  es: { page: 'pagina', topic: 'tema', territory: 'territorio', signIn: 'entrar', account: 'cuenta', invite: 'invitacion', desk: 'escritorio', team: 'equipo', new: 'nuevo', preview: 'vista-previa', illustrations: 'ilustraciones' },
-  en: { page: 'page', topic: 'topic', territory: 'territory', signIn: 'sign-in', account: 'account', invite: 'invite', desk: 'desk', team: 'team', new: 'new', preview: 'preview', illustrations: 'illustrations' },
+  es: { page: 'pagina', topic: 'tema', territory: 'territorio', signIn: 'entrar', account: 'cuenta', invite: 'invitacion', desk: 'escritorio', labels: 'etiquetas', team: 'equipo', new: 'nuevo', preview: 'vista-previa', illustrations: 'ilustraciones' },
+  en: { page: 'page', topic: 'topic', territory: 'territory', signIn: 'sign-in', account: 'account', invite: 'invite', desk: 'desk', labels: 'labels', team: 'team', new: 'new', preview: 'preview', illustrations: 'illustrations' },
 };
 
 export type Made = { own: string; sent: string };
@@ -46,6 +46,10 @@ export const visitsIn = (locale: Language): Record<string, Visit[]> => {
     '(desk)/blog/desk/(list)': [
       { as: 'writer', at: () => desk, shows: (page) => page.getByRole('searchbox', { name: t.Desk.search }).or(page.getByRole('textbox', { name: t.Desk.search })).first() },
       { as: 'nameless', at: () => desk, shows: asks },
+    ],
+    '(desk)/blog/desk/(list)/labels': [
+      { as: 'editor', at: () => `${desk}/${w.labels}`, shows: heading(t.Labels.title) },
+      { as: 'writer', at: () => `${desk}/${w.labels}`, shows: nowhere },
     ],
     '(desk)/blog/desk/(list)/team': [
       { as: 'editor', at: () => `${desk}/${w.team}`, shows: heading(t.Team.title) },
