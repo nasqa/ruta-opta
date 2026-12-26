@@ -39,7 +39,8 @@
       "done": "Hecho",
       "pending": "Pendiente"
     },
-    "table": "Tabla"
+    "table": "Tabla",
+    "writtenIn": "{language, select, es {En español} other {En inglés}}"
   },
   "Author": {
     "overline": "Autoría",
@@ -52,8 +53,8 @@
     "territory": "Territorio",
     "topicPlural": "Temas",
     "territoryPlural": "Territorios",
-    "postsHeading": "Entradas sobre {name}",
-    "empty": "Todavía no hay entradas en {name}.",
+    "postsHeading": "Entradas sobre <term>{name}</term>",
+    "empty": "Todavía no hay entradas en <term>{name}</term>.",
     "all": "Todas las entradas",
     "topicIntro": "Entradas del tema {name}.",
     "territoryIntro": "Entradas del territorio {name}."
@@ -454,6 +455,11 @@
   "SiteShell": {
     "home": "Ruta Opta, inicio",
     "signIn": "Entrar",
+    "languageNav": "Idioma",
+    "languages": {
+      "es": "Español",
+      "en": "English"
+    },
     "theme": {
       "press": "Tema: {current, select, auto {Automático} light {Claro} other {Oscuro}}. Cambiar a {next, select, auto {Automático} light {Claro} other {Oscuro}}",
       "now": "{current, select, auto {Automático: como tu dispositivo} light {Claro} other {Oscuro}}",

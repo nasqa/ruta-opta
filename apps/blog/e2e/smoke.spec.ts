@@ -22,16 +22,18 @@ const pages = [
   { name: 'the index', path: '/es/blog' },
   { name: 'a post', path: '/es/blog/first-steps-on-a-learning-path' },
   { name: 'an author', path: '/es/blog/@lena-brook' },
+  { name: 'the English index', path: '/en/blog' },
+  { name: 'an English topic', path: '/en/blog/topic/learning-paths' },
 ];
 
 for (const { name, path } of pages) {
-  test(`${name} renders in Spanish and loads every asset from the blog's own prefix`, async ({ page }) => {
+  test(`${name} renders in its language and loads every asset from the blog's own prefix`, async ({ page }) => {
     const problems = watchProblems(page);
     const paths = requestedPaths(page);
     const response = await page.goto(path, { waitUntil: 'networkidle' });
 
     expect(response?.status()).toBe(200);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.locator('html')).toHaveAttribute('lang', path.split('/')[1] ?? '');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const assets = paths.filter((requested) => /\.(js|css|woff2?)$/.test(requested));
     expect(assets.length).toBeGreaterThan(0);
@@ -51,7 +53,10 @@ test('every page says noindex until launch', async ({ request }) => {
   expect(response.headers()['x-robots-tag']).toContain('noindex');
 });
 
-test('the blog sets no cookie on a reader', async ({ page }) => {
+test('the blog sets no cookie on a reader, and neither does changing the language', async ({ page }) => {
   await page.goto('/es/blog');
+  await page.getByRole('link', { name: 'EN English' }).click();
+  await page.waitForURL('**/en/blog');
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   expect(await page.context().cookies()).toEqual([]);
 });

@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import es from '../messages/es.json';
+import { test } from './arrived';
 import { caretAfter, expectOutline, openPost, paragraph } from './desk-support';
 import { bodyOf } from './support';
 

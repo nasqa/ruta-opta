@@ -1,18 +1,17 @@
 import { getTranslations } from 'next-intl/server';
-import { hasLocale } from 'next-intl';
 import { rssFeed } from '@/modules/reader';
 import { listFeedPosts } from '@/modules/reader/server';
-import { routing } from '@/i18n/routing';
+import { contentLocale } from '@/i18n/routing';
 import { siteUrl } from '@/shared/env';
 import { paths } from '@/shared/paths';
 
-export const generateStaticParams = () => routing.locales.map((locale) => ({ locale }));
+export const generateStaticParams = () => [{ locale: contentLocale }];
 
-// An adapter: the module owns the reading and the XML, this only names the request's locale and answers. Prerendered per locale; publishing
+// An adapter: the module owns the reading and the XML, this only names the request's locale and answers. Only the language the posts are written in has a feed. Prerendered; publishing
 // invalidates tags.feed, which rebuilds it on the next request
 export const GET = async (_request: Request, { params }: RouteContext<'/[locale]/blog/feed.xml'>) => {
   const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) return new Response(null, { status: 404 });
+  if (locale !== contentLocale) return new Response(null, { status: 404 });
   const [t, entries] = await Promise.all([getTranslations({ locale, namespace: 'Site' }), listFeedPosts(locale)]);
   const body = rssFeed({
     title: t('name'),

@@ -54,11 +54,17 @@ jobs:
           retention-days: 14
 
   # The blog runs in its own job, in parallel: the landing's job already takes about 18 of its 30 minutes. Typecheck, lint and the tests above
-  # cover every workspace, so this one only builds, runs the e2e and checks the JS budget. Everything it talks to is local: PGlite, with every
-  # adapter a stand-in (apps/blog/.env.example), and no secret
-  blog:
+  # cover every workspace, so this one only builds, runs the e2e and checks the JS budget, side by side: one after the other they no longer fit in 30
+  # minutes. Everything it talks to is local: PGlite, with every adapter a stand-in (apps/blog/.env.example), and no secret
+  blog-parts:
+    name: blog-${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # Each one says its own result
+      fail-fast: false
+      matrix:
+        part: [e2e, budget]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -89,12 +95,11 @@ jobs:
       - run: npm run build -w apps/blog
       # WebKit for the iphone project (playwright.config.ts)
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run e2e -w apps/blog
-      - run: npm run budget -w apps/blog
+      - run: npm run ${{ matrix.part }} -w apps/blog
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: blog-e2e-and-budget-reports
+          name: blog-${{ matrix.part }}-reports
           path: |
             apps/blog/playwright-report
             apps/blog/test-results
@@ -103,3 +108,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
+
+  # The one check main requires for the blog: both parts passed. It always runs, because GitHub takes a skipped check for a passed one
+  blog:
+    needs: blog-parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.blog-parts.result }}

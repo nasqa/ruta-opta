@@ -134,15 +134,22 @@ test('workflows name a secret only to hand it to an environment variable, never 
   ]);
 });
 
-test('the check workflow builds, tests and budgets the blog in its own job', () => {
-  const blog = text.check.slice(text.check.indexOf('\n  blog:'));
-  assert.ok(blog.length > 0, 'no blog job');
-  for (const command of ['npm run db:migrate -w apps/blog', 'npm run db:seed -w apps/blog', 'npm run build -w apps/blog', 'npm run e2e -w apps/blog', 'npm run budget -w apps/blog']) {
+test('the check workflow builds, tests and budgets the blog in its own jobs, and the check named blog passes only when both did', () => {
+  const [, blog = '', gate = ''] = /\n {2}blog-parts:\n([\s\S]*?)\n {2}blog:\n([\s\S]*)$/.exec(text.check) ?? [];
+  assert.ok(blog && gate, 'no blog jobs');
+  for (const command of ['npm run db:migrate -w apps/blog', 'npm run db:seed -w apps/blog', 'npm run build -w apps/blog', 'npm run ${{ matrix.part }} -w apps/blog']) {
     assert.ok(blog.includes(`run: ${command}`) || blog.includes(`          ${command}`), `the blog job never runs ${command}`);
   }
   // Nothing outside this repository's stand-ins: no secret in the blog's job, and the database is the in-memory one
   assert.doesNotMatch(blog, /secrets\.(?!GITHUB_TOKEN)/);
   assert.match(blog, /local-db\.mjs --memory/);
+  assert.match(blog, /^ {8}part: \[e2e, budget\]$/m);
+  assert.doesNotMatch(blog, /continue-on-error/);
+  // main requires `blog`: a skipped check counts as passed on GitHub, so it always runs and asks for success by name
+  assert.match(gate, /^ {4}needs: blog-parts$/m);
+  assert.match(gate, /^ {4}if: always\(\)$/m);
+  assert.match(gate, /run: test "\$RESULT" = success/);
+  assert.match(gate, /RESULT: \$\{\{ needs\.blog-parts\.result \}\}/);
 });
 
 test('the migrate workflow waits instead of cancelling, runs on the blog migrations and the unpooled endpoint', () => {

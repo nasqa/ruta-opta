@@ -21,7 +21,8 @@ import { isInviteToken } from './invite-token';
 import { acceptInviteRecord, createInviteRecord, deleteInviteRecord, renewInviteRecord, revokeInviteRecord } from './invites';
 import { changeRole } from './team';
 
-const locale = routing.defaultLocale;
+// A Server Action has no route, so next-intl cannot read the language from the address: the page says its own
+const fromPage = z.object({ locale: z.enum(routing.locales) });
 
 // An editor or admin invites. The role is checked against what this actor may invite (editors: contributors only), the invitation is stored
 // with only its token's hash, and the link goes by mail; if the mail cannot be sent the row is removed, so no link exists that nobody holds.
@@ -29,20 +30,20 @@ const locale = routing.defaultLocale;
 export const createInvite = async (_state: InviteFormState, formData: FormData): Promise<InviteFormState> => {
   const actor = await getActor();
   if (!actor || !can(actor, 'team:view')) return { status: 'error', error: 'forbidden' };
-  const parsed = inviteInput.safeParse(Object.fromEntries(formData));
+  const parsed = inviteInput.extend(fromPage.shape).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { status: 'error', error: 'invalid' };
   if (!can(actor, 'invite:create', { role: parsed.data.role })) return { status: 'error', error: 'role' };
 
   const created = await createInviteRecord(actor, parsed.data);
   if (!created.ok) return { status: 'error', error: created.error };
 
-  const link = new URL(paths.invite(locale, created.token), siteUrl()).href;
+  const link = new URL(paths.invite(parsed.data.locale, created.token), siteUrl()).href;
   if (mailIsOff()) {
     refresh();
     return { status: 'link', email: parsed.data.email, link };
   }
   try {
-    await mail().send({ to: parsed.data.email, ...(await buildInviteMail(parsed.data.role, link)) });
+    await mail().send({ to: parsed.data.email, ...(await buildInviteMail(parsed.data.role, link, parsed.data.locale)) });
   } catch (error) {
     console.error(`invite: the mail was not sent (${error instanceof Error ? error.message : 'unknown'})`);
     await deleteInviteRecord(created.id);
@@ -67,13 +68,13 @@ export const revokeInvite = async (input: unknown): Promise<TeamResult> => {
 
 export const renewInvite = async (input: unknown): Promise<TeamResult> => {
   const actor = await getActor();
-  const parsed = idInput.safeParse(input);
+  const parsed = idInput.extend(fromPage.shape).safeParse(input);
   if (!actor || !can(actor, 'team:view') || !parsed.success) return { status: 'error', error: 'forbidden' };
   const renewed = await renewInviteRecord(actor, parsed.data.id);
   if (!renewed) return { status: 'error', error: 'missing' };
   refresh();
 
-  return { status: 'ok', link: new URL(paths.invite(locale, renewed.token), siteUrl()).href };
+  return { status: 'ok', link: new URL(paths.invite(parsed.data.locale, renewed.token), siteUrl()).href };
 };
 
 const memberInput = z.object({ id: z.uuid(), role: z.enum(['contributor', 'editor', 'admin', 'reader']) });
@@ -89,7 +90,7 @@ export const setMemberRole = async (input: unknown): Promise<TeamResult> => {
   return outcome === 'done' ? { status: 'ok' } : { status: 'error', error: outcome };
 };
 
-const acceptInput = bylineInput.extend({ token: z.string().refine(isInviteToken) });
+const acceptInput = bylineInput.extend(fromPage.shape).extend({ token: z.string().refine(isInviteToken) });
 
 // The person signs in first, sees which account will accept and how it will sign, and confirms: the link alone never changes a role, and a mail
 // scanner that opens it changes nothing. It ends on a blank sheet
@@ -98,7 +99,7 @@ export const acceptInvite = async (_state: BylineState, formData: FormData): Pro
   if (!parsed.success) return { status: 'error', error: 'invalid' };
   const actor = await getActor();
   if (!actor) return { status: 'error', error: 'signIn' };
-  const { token, ...byline } = parsed.data;
+  const { token, locale, ...byline } = parsed.data;
   const accepted = await acceptInviteRecord(actor.userId, byline, token);
   if (!accepted.ok) return accepted.error === 'handleTaken' ? { status: 'handleTaken', handle: accepted.handle } : { status: 'error', error: accepted.error };
   revalidateTag(tags.slugs, 'max');

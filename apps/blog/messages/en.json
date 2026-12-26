@@ -1,0 +1,960 @@
+{
+  "Site": {
+    "name": "Ruta Opta Blog",
+    "titleTemplate": "{page} · Ruta Opta Blog",
+    "description": "Stories, news and guides from the territories where Ruta Opta works."
+  },
+  "Common": {
+    "close": "Close",
+    "brand": "Ruta Opta",
+    "blog": "Blog"
+  },
+  "Staging": {
+    "notice": "Test site: forms send nothing. The real site is www.rutaopta.org."
+  },
+  "BlogIndex": {
+    "title": "Blog",
+    "intro": "Stories, news and guides from the territories where Ruta Opta works.",
+    "empty": "No posts have been published yet."
+  },
+  "Post": {
+    "by": "By",
+    "publishedOn": "Published on",
+    "updatedOn": "Updated on",
+    "all": "All posts",
+    "bodyRefused": "We can't show the text of this post right now.",
+    "formats": {
+      "story": "Story",
+      "news": "News",
+      "opinion": "Opinion",
+      "report": "Report",
+      "guide": "Guide"
+    },
+    "publisher": "Fundación Embajadores de la Paz",
+    "related": "Keep reading",
+    "read": "Read the post",
+    "minutes": "{minutes, number} min read",
+    "minutesSpoken": "{minutes, plural, one {# minute} other {# minutes}} to read",
+    "task": {
+      "done": "Done",
+      "pending": "To do"
+    },
+    "table": "Table",
+    "writtenIn": "{language, select, es {In Spanish} other {In English}}"
+  },
+  "Author": {
+    "overline": "Author",
+    "postsHeading": "Posts by {name}",
+    "empty": "{name} hasn't published any posts yet.",
+    "all": "All posts"
+  },
+  "Term": {
+    "topic": "Topic",
+    "territory": "Territory",
+    "topicPlural": "Topics",
+    "territoryPlural": "Territories",
+    "postsHeading": "Posts about <term>{name}</term>",
+    "empty": "There are no posts about <term>{name}</term> yet.",
+    "all": "All posts",
+    "topicIntro": "Posts on the topic {name}.",
+    "territoryIntro": "Posts about the territory {name}."
+  },
+  "NotFound": {
+    "title": "We couldn't find this page",
+    "home": "Go to the blog"
+  },
+  "Desk": {
+    "title": "Desk",
+    "posts": "Posts",
+    "team": "Team",
+    "write": "Write",
+    "writeHint": "Shortcut: N",
+    "filter": "Show",
+    "tab": "{name} <number>{count}</number>",
+    "tabs": {
+      "all": "All",
+      "drafts": "Drafts",
+      "review": "In review",
+      "published": "Published",
+      "unpublished": "Unpublished"
+    },
+    "search": "Search posts",
+    "empty": "There are no posts yet.",
+    "nothing": "No posts match.",
+    "clearSearch": "Clear search",
+    "notHere": "{count, plural, one {There is # post like this, but it was edited longer ago and is not} other {There are # posts like this, but they were edited longer ago and are not}} in this list.",
+    "notSearched": "None of the {shown, number} posts in this list match. {count, plural, one {There is # more, edited} other {There are # more, edited}} longer ago, which this search doesn't cover.",
+    "whole": "{name}: {date}",
+    "untitled": "Untitled",
+    "unknownDate": "Unknown date",
+    "status": {
+      "draft": "Draft",
+      "in_review": "In review",
+      "published": "Published",
+      "unpublished": "Unpublished",
+      "changed": "Unpublished changes",
+      "returned": "Returned"
+    },
+    "changedWhole": "Published, with unpublished changes",
+    "returnedWhole": "Draft that came back from review with a note",
+    "words": "{words, number}<unit> {words, plural, one {word} other {words}}</unit>",
+    "minutes": "{minutes, number} min",
+    "support": "{support, number}<unit> {support, plural, one {supporter} other {supporters}}</unit>",
+    "said": {
+      "created": "<unit>Created: </unit><when></when>",
+      "submitted": "<unit>Submitted: </unit><when></when>",
+      "published": "<unit>Published: </unit><when></when>",
+      "republished": "<unit>Last published: </unit><when></when>",
+      "unpublished": "<unit>Unpublished: </unit><when></when>"
+    },
+    "actions": "Options",
+    "look": {
+      "open": "Order and fields: {sort}, {way}",
+      "title": "Order and fields",
+      "list": "Show on each post",
+      "sort": "Sort by",
+      "columns": {
+        "title": "Title",
+        "status": "Status",
+        "words": "Words",
+        "reading": "Reading time",
+        "updated": "Last edited",
+        "created": "Created",
+        "submitted": "Submitted for review",
+        "author": "Author",
+        "label": "Label",
+        "published": "First published",
+        "republished": "Last published",
+        "unpublished": "Unpublished",
+        "support": "Supporters"
+      },
+      "numbers": {
+        "ascending": "Lowest to highest",
+        "descending": "Highest to lowest"
+      },
+      "dates": {
+        "ascending": "Oldest first",
+        "descending": "Newest first"
+      },
+      "states": {
+        "ascending": "In review first",
+        "descending": "Unpublished first"
+      },
+      "words": {
+        "ascending": "A to Z",
+        "descending": "Z to A"
+      },
+      "column": "{name} column: sort, move, resize or hide",
+      "titleColumn": "Title column: sort and resize",
+      "wider": "Make wider",
+      "narrower": "Make narrower",
+      "free": "Automatic width",
+      "sized": "{name}: {width} pixels wide.",
+      "freed": "{name}: automatic width.",
+      "left": "Move left",
+      "right": "Move right",
+      "hide": "Hide column",
+      "face": "{count, plural, =0 {Columns} one {Columns <quiet># hidden</quiet>} other {Columns <quiet># hidden</quiet>}}",
+      "button": "Columns: {count, plural, =0 {all visible} one {# hidden} other {# hidden}}",
+      "panel": "List columns",
+      "hidden": "{count, plural, =0 {All visible} one {# hidden} other {# hidden}}",
+      "before": "Move {name} one place earlier",
+      "after": "Move {name} one place later",
+      "sorted": "List sorted by {name}: {way}.",
+      "restored": "The list is back to its default view.",
+      "moved": "{name}: column {place} of {total}.",
+      "hid": "{name}: column hidden.",
+      "showed": "{name}: column visible.",
+      "reset": "Reset view"
+    },
+    "trash": "Move to trash",
+    "more": "More options: {title}",
+    "edit": "Edit",
+    "view": "View on the blog",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "unpublish": "Unpublish",
+    "unpublished": "Post unpublished",
+    "trashed": "Post moved to trash",
+    "undo": "Undo",
+    "failed": "We couldn't do that. Please try again.",
+    "beyond": "There are {total, number} posts. This list has {shown, number}: the ones waiting for review and the most recently edited. Search and sorting only cover these.",
+    "beyondTrash": "There are {total, number} posts in the trash. These are the {shown, number} deleted most recently.",
+    "bin": "Trash {count}",
+    "pages": {
+      "label": "Pages",
+      "range": "{from, number}–{to, number} of {total, number}",
+      "size": "Posts per page",
+      "previous": "Previous page",
+      "next": "Next page"
+    },
+    "trashedOn": "Moved to trash on {date}. Deleted for good after 30 days.",
+    "restore": "Restore",
+    "restoreLabel": "Restore: {title}",
+    "confirm": {
+      "title": "Move to trash?",
+      "text": "The post will no longer be visible on the blog. If you restore it, it comes back unpublished.",
+      "yes": "Move to trash"
+    },
+    "unpublishDialog": {
+      "title": "Unpublish this post?",
+      "text": "It will no longer be visible on the blog. You can publish it again at the same address.",
+      "yes": "Unpublish"
+    }
+  },
+  "SignIn": {
+    "title": "Sign in",
+    "sheetTitle": "Sign in to the blog",
+    "intro": "Sign in with your email or with Google. You don't need a password.",
+    "introGoogle": "Sign in with your Google account. You don't need a password.",
+    "fields": {
+      "email": {
+        "label": "Your email",
+        "placeholder": "name@email.com",
+        "error": "Check your email: something seems to be missing. Example: name@email.com."
+      }
+    },
+    "sendCode": "Send me a code",
+    "google": "Continue with Google",
+    "or": "or",
+    "code": {
+      "title": "Enter the code",
+      "sent": "We sent a 6-digit code to {email}. If the address is allowed to sign in, it arrives within a minute.",
+      "label": "6-digit code",
+      "digit": "Digit {n} of 6",
+      "wrong": "That code isn't valid or has expired. Check it or ask for a new one.",
+      "resend": "Send another code",
+      "change": "Use another email",
+      "checking": "Signing in…"
+    },
+    "captcha": {
+      "checking": "Checking that you're a person…",
+      "failed": "We couldn't check that you're a person. Reload the page and try again."
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again in a moment.",
+      "tooMany": "Too many attempts. Wait a minute and try again.",
+      "mail": "We couldn't send the code. Please try again later.",
+      "notAllowed": "This address isn't allowed to sign in yet.",
+      "emailNotVerified": "Google didn't confirm this email address, so we can't use it to sign you in.",
+      "unavailable": "Signing in with email isn't available right now."
+    },
+    "notice": "By continuing, you create an account on the Ruta Opta blog and agree to us processing your data as explained in the <privacy>data protection policy</privacy>. You must be 18 or older.",
+    "mail": {
+      "sender": "Ruta OPTA",
+      "subject": "Your code to sign in to the Ruta Opta blog",
+      "preheader": "It works for 5 minutes.",
+      "heading": "Your sign-in code",
+      "intro": "Enter this code in the window where you asked to sign in to the blog:",
+      "expires": "The code lasts 5 minutes and works only once.",
+      "ignore": "If it wasn't you, ignore this message: nothing will happen.",
+      "reason": "You received this email because someone asked to sign in to the Ruta Opta blog with this address.",
+      "organization": "Fundación Embajadores de la Paz · Armenia, Quindío, Colombia"
+    }
+  },
+  "Account": {
+    "title": "My account",
+    "email": "Your email",
+    "role": "Your role",
+    "roles": {
+      "reader": "Reader",
+      "contributor": "Contributor",
+      "editor": "Editor",
+      "admin": "Admin"
+    },
+    "handle": "Your author profile",
+    "signOut": "Sign out",
+    "signInPrompt": "Sign in to see your account.",
+    "signIn": "Sign in",
+    "delete": {
+      "title": "Delete my account",
+      "text": "This deletes your account, your sessions and the support you gave to posts. Any posts you have published stay on the blog under your author name.",
+      "open": "Delete my account…",
+      "confirmTitle": "Delete your account?",
+      "confirmText": "This can't be undone. Your email address, your sessions and the support you gave to posts are deleted now.",
+      "confirm": "Yes, delete my account",
+      "cancel": "Cancel",
+      "done": "Your account has been deleted.",
+      "home": "Back to the blog",
+      "failed": "We couldn't delete your account. Please try again."
+    },
+    "profile": "{name} (@{handle})"
+  },
+  "Invite": {
+    "title": "Invitation to the team",
+    "roles": {
+      "reader": "Reader",
+      "contributor": "Contributor",
+      "editor": "Editor",
+      "admin": "Admin"
+    },
+    "intro": "You've been invited to write for the Ruta Opta blog. Your role: {role}.",
+    "as": "You're accepting as <strong>{email}</strong>",
+    "changeAccount": "Use another account",
+    "accept": "Accept and start writing",
+    "unavailable": "This invitation doesn't exist, has expired or has already been used. Ask the person who invited you for a new one.",
+    "mail": {
+      "sender": "Ruta OPTA",
+      "subject": "You've been invited to write for the Ruta Opta blog",
+      "preheader": "Accept the invitation within 7 days.",
+      "heading": "You've been invited to the Ruta Opta blog",
+      "intro": "Someone on the team invited you to write for the blog. Your role: {role}.",
+      "accept": "Open the invitation and sign in with the account you prefer. The link lasts 7 days and works only once: don't share it.",
+      "ignore": "If you weren't expecting this invitation, ignore this message.",
+      "action": "Accept the invitation",
+      "fallback": "Button not working? Copy this link into your browser:",
+      "reason": "You received this email because someone on the team entered this address to invite you to the Ruta Opta blog.",
+      "organization": "Fundación Embajadores de la Paz · Armenia, Quindío, Colombia"
+    }
+  },
+  "Reactions": {
+    "label": "Support",
+    "number": "{count, number}",
+    "count": "{count, plural, =0 {Nobody supports this post yet} one {# person supports this post} other {# people support this post}}",
+    "errors": {
+      "tooFast": "You're going very fast. Wait a minute and try again.",
+      "failed": "We couldn't save your support. Please try again."
+    }
+  },
+  "Share": {
+    "group": "Support and share this post",
+    "whatsapp": "WhatsApp",
+    "whatsappName": "Share on WhatsApp (opens in a new tab)",
+    "share": "Share",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "failed": "Not copied"
+  },
+  "Illustrations": {
+    "title": "Illustrations",
+    "pageTitle": "Post illustrations",
+    "intro": "Each batch suggests three cut-paper illustrations based on the title and the summary. Choose one, describe it in words and ask an editor to review it before publishing.",
+    "usage": "You have used {used} of {cap} illustrations this month.",
+    "globalExhausted": "The whole blog's monthly allowance has run out. You can ask for more next month.",
+    "purposes": {
+      "cover": {
+        "title": "Cover",
+        "empty": "There are no cover suggestions yet.",
+        "request": "Suggest covers",
+        "more": "Generate more covers"
+      },
+      "section": {
+        "title": "Section images",
+        "empty": "There are no suggestions for a section yet.",
+        "request": "Suggest section images",
+        "more": "Generate more section images"
+      }
+    },
+    "batch": "Batch {number}",
+    "candidate": {
+      "alt": "Suggestion {number}",
+      "noImage": "No image",
+      "chosen": "Chosen",
+      "reviewed": "Reviewed",
+      "unreviewed": "Waiting for review",
+      "status": {
+        "pending": "In progress",
+        "failed": "Not generated",
+        "deferred": "On hold"
+      },
+      "deferred": "The image service isn't active yet. This is a sample image and can't be chosen.",
+      "failed": "This suggestion couldn't be generated. Ask for another batch."
+    },
+    "alt": {
+      "label": "Description for people who can't see the image",
+      "hint": "One sentence that says what the image shows. It's a draft: the public sees it only after an editor reviews it.",
+      "reviewAgain": "If you change the description or choose this image again, an editor has to review it again."
+    },
+    "actions": {
+      "choose": "Choose this one",
+      "save": "Save description",
+      "review": "Mark as reviewed"
+    },
+    "notices": {
+      "requested": "Three new suggestions have arrived.",
+      "chosen": "Image chosen.",
+      "reviewed": "Review saved."
+    },
+    "errors": {
+      "disabled": "Illustrations aren't active.",
+      "forbidden": "You don't have permission to do this.",
+      "notFound": "We couldn't find that post or that image.",
+      "rateLimited": "You've asked for many batches in a row. Wait a few minutes.",
+      "capAuthor": "You've already used this month's illustrations.",
+      "capGlobal": "The whole blog's monthly allowance has run out.",
+      "badConcepts": "We couldn't prepare suggestions for this post. Check the title and the summary, then try again.",
+      "notChoosable": "That suggestion can't be chosen.",
+      "altRequired": "Write the image description before reviewing it.",
+      "notSynced": "The illustration style isn't ready. Tell whoever manages the blog.",
+      "signIn": "Sign in to continue.",
+      "invalid": "Check the details and try again.",
+      "generic": "Something went wrong. Please try again.",
+      "changed": "The description changed while you were looking at it. It's now up to date: read it and review it again."
+    }
+  },
+  "Team": {
+    "title": "Team",
+    "roles": {
+      "reader": "Reader",
+      "contributor": "Contributor",
+      "editor": "Editor",
+      "admin": "Admin"
+    },
+    "form": {
+      "email": "Email address",
+      "role": "Role",
+      "submit": "Send invitation",
+      "submitLink": "Create invitation"
+    },
+    "sent": "Invitation sent to {email}.",
+    "link": {
+      "ready": "Link for {email}. It works only once, for whoever has it.",
+      "renewed": "New link. The previous one no longer works.",
+      "copy": "Copy link",
+      "copied": "Link copied"
+    },
+    "members": "People",
+    "you": "{name} (you)",
+    "handle": "@{handle}",
+    "roleOf": "Role of {name}",
+    "remove": "Remove",
+    "removeLabel": "Remove {name} from the team",
+    "removeTitle": "Remove {name} from the team?",
+    "removeText": "They will no longer have access to the desk. What they published stays on the blog under their name.",
+    "removeConfirm": "Remove from team",
+    "list": {
+      "title": "Pending invitations",
+      "open": "{role} · expires on {date}",
+      "expired": "{role} · expired on {date}",
+      "link": "Copy link",
+      "linkLabel": "Copy link for {email}",
+      "cancel": "Cancel",
+      "cancelLabel": "Cancel the invitation for {email}"
+    },
+    "errors": {
+      "invalid": "Enter a valid email address.",
+      "role": "You can't invite someone with that role.",
+      "alreadyInvited": "That address already has a pending invitation.",
+      "mail": "We couldn't send the invitation. It wasn't saved: please try again.",
+      "forbidden": "You don't have permission to do this.",
+      "missing": "That has already changed. Reload the page.",
+      "lastAdmin": "This is the only person who manages the blog. Give that role to someone else before changing it.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
+  "Pagination": {
+    "label": "Post pages",
+    "newer": "Newer posts",
+    "older": "Older posts",
+    "position": "Page {page} of {count}",
+    "titled": "{title}, page {page}"
+  },
+  "Breadcrumb": {
+    "label": "Breadcrumb"
+  },
+  "SiteShell": {
+    "home": "Ruta Opta, home",
+    "signIn": "Sign in",
+    "languageNav": "Language",
+    "languages": {
+      "es": "Español",
+      "en": "English"
+    },
+    "theme": {
+      "press": "Theme: {current, select, auto {Automatic} light {Light} other {Dark}}. Switch to {next, select, auto {Automatic} light {Light} other {Dark}}",
+      "now": "{current, select, auto {Automatic: same as your device} light {Light} other {Dark}}",
+      "row": "Theme: {current, select, auto {Automatic} light {Light} other {Dark}}"
+    },
+    "footer": {
+      "initiative": "Ruta Opta is an initiative of Fundación Embajadores de la Paz.",
+      "privacy": "Data protection policy",
+      "email": "privacy@rutaopta.org",
+      "mission": "We connect the talent of communities with opportunities in the Coffee Region, Valle del Cauca, Chocó and Nariño.",
+      "explore": "Explore",
+      "contact": "Contact",
+      "legal": "Legal",
+      "whatsapp": "WhatsApp +57 310 587 4657",
+      "whatsappNumber": "573105874657",
+      "infoEmail": "info@rutaopta.org",
+      "instagram": "Instagram @stepha_gestorasocial",
+      "instagramUrl": "https://www.instagram.com/stepha_gestorasocial/",
+      "place": "Armenia, Quindío, Colombia",
+      "rights": "© {year} Fundación Embajadores de la Paz"
+    },
+    "sections": {
+      "about": "Who we are",
+      "how": "How we work",
+      "tourism": "OPTA Turismo",
+      "infancia": "OPTA Childhood",
+      "allies": "Allies"
+    }
+  },
+  "Media": {
+    "errors": {
+      "signIn": "Your session has ended. Sign in again.",
+      "forbidden": "Your account can't upload images.",
+      "invalid": "We couldn't read that data. Choose the image again.",
+      "limit": "You've uploaded many images in a row. Wait a while and try again.",
+      "unavailable": "We couldn't save the image just now. Please try again in a moment.",
+      "missing": "The image didn't arrive complete. Please try again.",
+      "tooLarge": "The image file is too large. The maximum is 12 MB.",
+      "type": "Only JPG, PNG or WebP images are accepted.",
+      "mismatch": "The file isn't the type it says it is. Choose another image.",
+      "animated": "Animated images aren't accepted.",
+      "pixels": "The image has too many pixels. Make it smaller and try again.",
+      "small": "The image is too small. It needs at least 200 pixels on each side.",
+      "corrupt": "We couldn't open the image. Choose another one.",
+      "network": "We can't reach the server. Check your connection and try again.",
+      "file": "Choose a JPG, PNG or WebP image of up to 12 MB."
+    }
+  },
+  "Editor": {
+    "new": "New post",
+    "title": {
+      "label": "Title",
+      "placeholder": "Title"
+    },
+    "body": {
+      "label": "Post text",
+      "placeholder": "Write here, or press / to add something"
+    },
+    "addLabel": "Add label",
+    "cover": {
+      "add": "Add a cover, or drop it here",
+      "addPhone": "Add cover",
+      "uploading": "Uploading the cover",
+      "alt": "Cover description",
+      "altPlaceholder": "Describe the photo for people who can't see it",
+      "change": "Change cover",
+      "remove": "Remove cover"
+    },
+    "photo": {
+      "uploading": "Uploading the photo",
+      "retry": "Retry",
+      "alt": "Photo description",
+      "altPlaceholder": "Describe the photo for people who can't see it",
+      "caption": "Caption",
+      "captionPlaceholder": "Caption (optional)",
+      "useAsCover": "Use as cover",
+      "isCover": "Is the cover",
+      "remove": "Remove photo",
+      "described": "Has a description",
+      "missing": "The photo couldn't be loaded",
+      "undescribed": "Needs a description",
+      "more": "More photo options"
+    },
+    "pastedPhotos": "{count, plural, one {The photo that came with the text couldn't be brought in. Drag it in or copy it separately.} other {The # photos that came with the text couldn't be brought in. Drag them in or copy them separately.}}",
+    "droppedPhotos": "{count, plural, one {One photo is no longer available and wasn't saved.} other {# photos are no longer available and weren't saved.}}",
+    "tools": {
+      "label": "Text tools",
+      "undo": "Undo",
+      "redo": "Redo",
+      "style": "Style: {name}",
+      "noStyle": "Style",
+      "bold": "Bold",
+      "italic": "Italic",
+      "strike": "Strikethrough",
+      "highlight": "Highlight",
+      "link": "Link",
+      "bullets": "Bulleted list",
+      "numbers": "Numbered list",
+      "tasks": "Task list",
+      "outdent": "Decrease indent",
+      "indent": "Increase indent",
+      "photo": "Photo",
+      "clear": "Clear formatting",
+      "add": "Add",
+      "more": "More tools",
+      "styleTitle": "Text style",
+      "format": "Formatting",
+      "place": "Move and copy"
+    },
+    "blocks": {
+      "text": "Text",
+      "h2": "Subheading",
+      "h3": "Smaller subheading",
+      "bullets": "Bulleted list",
+      "numbers": "Numbered list",
+      "tasks": "Task list",
+      "quote": "Quote",
+      "callout": "Callout",
+      "photo": "Photo",
+      "table": "Table",
+      "divider": "Divider"
+    },
+    "blockHints": {
+      "text": "A regular paragraph",
+      "h2": "Opens a new part",
+      "h3": "Divides a part",
+      "bullets": "Points in no order",
+      "numbers": "Steps in order",
+      "tasks": "Things to do or already done",
+      "quote": "Someone's words",
+      "callout": "A notice or a fact set apart",
+      "photo": "From your computer or your gallery",
+      "table": "Data in rows and columns",
+      "divider": "A line between two parts"
+    },
+    "blockWords": {
+      "text": "plain text, paragraph",
+      "h2": "title, heading, h2",
+      "h3": "title, heading, h3",
+      "bullets": "points, bullets, unordered",
+      "numbers": "numbers, steps, ordered",
+      "tasks": "checkboxes, to do, checklist",
+      "quote": "quotation, blockquote",
+      "callout": "note, notice, highlight, box",
+      "photo": "image, picture",
+      "table": "rows, columns, grid",
+      "divider": "line, rule, separator"
+    },
+    "block": {
+      "menu": "Move or change this block",
+      "turnInto": "Turn into",
+      "moveUp": "Move {what} up",
+      "moveDown": "Move {what} down",
+      "duplicate": "Duplicate {what}",
+      "delete": "Delete {what}",
+      "moved": "Moved {direction, select, up {up} other {down}}. Position {at} of {total}.",
+      "duplicated": "Duplicated.",
+      "deleted": "Deleted.",
+      "edge": "It can't move any further.",
+      "what": {
+        "paragraph": "paragraph",
+        "heading": "subheading",
+        "blockquote": "quote",
+        "callout": "callout",
+        "table": "table",
+        "image": "photo",
+        "horizontalRule": "divider",
+        "list": "list",
+        "item": "item",
+        "several": "selection",
+        "task": "task",
+        "any": "block"
+      }
+    },
+    "keys": {
+      "mac": {
+        "Mod": "⌘",
+        "Shift": "⇧",
+        "Alt": "⌥",
+        "Tab": "⇥",
+        "Enter": "↩",
+        "ArrowUp": "↑",
+        "ArrowDown": "↓"
+      },
+      "pc": {
+        "Mod": "Ctrl",
+        "Shift": "Shift",
+        "Alt": "Alt",
+        "Tab": "Tab",
+        "Enter": "Enter",
+        "ArrowUp": "↑",
+        "ArrowDown": "↓"
+      },
+      "spokenMac": {
+        "Mod": "Command",
+        "Shift": "Shift",
+        "Alt": "Option",
+        "Tab": "Tab",
+        "Enter": "Return",
+        "ArrowUp": "up arrow",
+        "ArrowDown": "down arrow"
+      },
+      "spokenPc": {
+        "Mod": "Control",
+        "Shift": "Shift",
+        "Alt": "Alt",
+        "Tab": "Tab",
+        "Enter": "Enter",
+        "ArrowUp": "up arrow",
+        "ArrowDown": "down arrow"
+      }
+    },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "groups": {
+        "text": "Text",
+        "kinds": "Styles",
+        "blocks": "Blocks",
+        "rest": "Getting around"
+      },
+      "block": "Open the block menu",
+      "toolbar": "Go to the tools",
+      "help": "Show this list",
+      "slash": "Type / at the start of a word to add something.",
+      "formats": "There are no fonts, sizes or colors to choose, so every post reads the same way.",
+      "find": "Find and replace"
+    },
+    "find": {
+      "title": "Find and replace",
+      "find": "Find in the text",
+      "replace": "Replace with",
+      "count": "{at} of {total}",
+      "none": "None",
+      "previous": "Previous",
+      "next": "Next",
+      "change": "Replace",
+      "changeAll": "All",
+      "changed": "{count, plural, one {# change} other {# changes}}.",
+      "close": "Close search",
+      "changeAllSpoken": "Replace all"
+    },
+    "count": {
+      "all": "{words, plural, one {# word} other {# words}} · {minutes} min",
+      "selected": "{selected, number} of {words, plural, one {# word} other {# words}}"
+    },
+    "insert": {
+      "label": "Add to the text",
+      "open": "Add something",
+      "found": "{count, plural, =0 {Nothing with that name} one {# option} other {# options}}"
+    },
+    "link": {
+      "title": "Link",
+      "label": "Address",
+      "placeholder": "rutaopta.org",
+      "invalid": "Enter a web address, an email address or a phone number.",
+      "apply": "Apply",
+      "remove": "Remove link",
+      "edit": "Edit"
+    },
+    "facts": {
+      "title": "Text length",
+      "words": "Words",
+      "characters": "Characters",
+      "reading": "Reading time",
+      "minutes": "{minutes, number} min"
+    },
+    "details": {
+      "labels": "Labels",
+      "labelsPlaceholder": "Type and press Enter",
+      "labelFailed": "We couldn't create that label. Use 2 to 40 letters.",
+      "labelLimit": "You've created many labels in a row. Wait a while.",
+      "territories": "Territory",
+      "format": "Format",
+      "formats": {
+        "story": "Story",
+        "news": "News",
+        "opinion": "Opinion",
+        "report": "Report",
+        "guide": "Guide"
+      },
+      "authors": "Authors",
+      "addAuthor": "Add someone",
+      "moveUp": "Move up",
+      "moveUpLabel": "Move {name} up",
+      "moveDown": "Move down",
+      "moveDownLabel": "Move {name} down",
+      "remove": "Remove",
+      "removeLabel": "Remove {name} as an author",
+      "you": "{name} (you)",
+      "gone": "Author not available",
+      "summary": "Summary",
+      "summaryPlaceholder": "Taken from the first sentences"
+    },
+    "history": {
+      "title": "Versions",
+      "empty": "There are no earlier versions yet.",
+      "entry": "{kind} · {name}",
+      "kinds": {
+        "snapshot": "Saved",
+        "submitted": "Submitted for review",
+        "published": "Published",
+        "conflict": "Set aside after a simultaneous change"
+      },
+      "compare": "Compare versions",
+      "this": "That version",
+      "current": "What is there now",
+      "restore": "Restore this version"
+    },
+    "compare": {
+      "by": "{when} · {name}",
+      "untitled": "Untitled"
+    },
+    "conflict": {
+      "title": "This post changed somewhere else",
+      "mine": "Your text",
+      "other": "The saved text",
+      "keepMine": "Continue with my text",
+      "keepOther": "Continue with the saved one"
+    },
+    "signedOut": {
+      "text": "Your session has ended. Your text is still here: sign in on another tab and come back to save it.",
+      "signIn": "Sign in",
+      "retry": "I've signed in, save it"
+    },
+    "returned": "It was returned to you with a note",
+    "submitted": "Submitted for review.",
+    "review": {
+      "edit": "Edit",
+      "return": "Return",
+      "returnTitle": "Return with a note",
+      "note": "What is missing, or what would you change?",
+      "send": "Return",
+      "newer": "A newer version arrived while you were reading. Reload the page to see it."
+    },
+    "save": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "unsaved": "Saving…",
+      "failed": "Not saved. <more>Retrying…</more>",
+      "conflict": "Not saved",
+      "signedOut": "Not saved",
+      "trashed": "Not saved"
+    },
+    "status": {
+      "draft": "Draft",
+      "in_review": "In review",
+      "published": "Published",
+      "unpublished": "Unpublished",
+      "changed": "Edited"
+    },
+    "changedWhole": "Published, with unpublished changes",
+    "actions": {
+      "back": "Posts",
+      "properties": "Properties",
+      "preview": "Preview",
+      "submit": "Submit for review",
+      "submitAgain": "Submit changes",
+      "withdraw": "Withdraw from review",
+      "publish": "Publish",
+      "republish": "Publish changes",
+      "unpublish": "Unpublish",
+      "viewLive": "View live post",
+      "trash": "Move to trash",
+      "more": "More actions",
+      "illustrations": "Illustrations",
+      "close": "Close",
+      "short": {
+        "publish": "Publish",
+        "submit": "Submit",
+        "view": "View"
+      }
+    },
+    "publish": {
+      "missingTitle": "Before you continue",
+      "titles": {
+        "submit": "Submit for review",
+        "publish": "Publish post",
+        "republish": "Publish changes"
+      },
+      "confirm": {
+        "submit": "Submit for review",
+        "publish": "Publish now",
+        "republish": "Publish changes"
+      },
+      "missing": {
+        "title": "The title is missing",
+        "body": "The text is missing",
+        "authors": "The author is missing",
+        "alt": "Some photos have no description",
+        "coverAlt": "The cover description is missing",
+        "photos": "A photo is still uploading"
+      },
+      "fix": {
+        "title": "Write the title",
+        "body": "Write the text",
+        "authors": "Choose the author",
+        "alt": "Describe the photo",
+        "coverAlt": "Describe the cover"
+      },
+      "card": "How it will look when shared",
+      "cardLoading": "Preparing the preview…",
+      "cardFailed": "The preview couldn't be prepared. You can still publish.",
+      "address": "Permanent address: {address}",
+      "done": {
+        "title": "Your post is published",
+        "text": "It can now be read on the blog.",
+        "view": "View post",
+        "share": "Share",
+        "copy": "Copy link",
+        "copied": "Link copied"
+      }
+    },
+    "unpublishDialog": {
+      "title": "Unpublish this post?",
+      "text": "It will no longer be visible on the blog. You can publish it again at the same address.",
+      "confirm": "Unpublish"
+    },
+    "trashDialog": {
+      "title": "Move to trash?",
+      "text": "The post will no longer be visible on the blog. If you restore it, it comes back unpublished.",
+      "confirm": "Move to trash"
+    },
+    "preview": {
+      "title": "Preview",
+      "back": "Back to editing",
+      "untitled": "Untitled",
+      "meta": "By {names} · {date} · {minutes, number} min read"
+    },
+    "card": {
+      "by": "By {names}"
+    },
+    "errors": {
+      "signIn": "Your session has ended. Sign in again.",
+      "forbidden": "Your account can't do this.",
+      "notFound": "We couldn't find the post.",
+      "invalid": "We couldn't read the content. Check the text and try again.",
+      "conflict": "The post changed in the meantime. Reload the page to see the latest version.",
+      "incomplete": "Something is still missing before you can continue.",
+      "illustrations": "Some illustrations haven't been reviewed by an editor yet. They need a review before you publish.",
+      "unavailable": "We couldn't complete that just now. Please try again in a moment.",
+      "state": "The post's status has already changed. Reload the page.",
+      "limit": "You're going very fast. Wait a moment.",
+      "trashed": "The post is in the trash."
+    },
+    "withdraw": {
+      "title": "Withdraw photos",
+      "open": "Withdraw",
+      "openLabel": "Withdraw the photo: {alt}",
+      "dialogTitle": "Withdraw photo",
+      "dialogText": "The photo and all its copies are deleted, and it is removed from every post. This can't be undone. If the post is published, it has to be published again.",
+      "reason": {
+        "label": "Reason",
+        "consent_withdrawn": "Someone who appears in it asked for it",
+        "other": "Another reason"
+      },
+      "confirm": "Withdraw photo",
+      "cancel": "Cancel"
+    },
+    "warnings": {
+      "cleanup": "Done, but cleaning up the images or the cache didn't finish completely. Tell whoever manages the site."
+    },
+    "trashed": {
+      "text": "Someone moved this post to the trash. Your text is still here.",
+      "recover": "Restore it and save"
+    },
+    "emptyTask": "Task with no text",
+    "table": {
+      "label": "Table options",
+      "rowBelow": "Row below",
+      "rowAbove": "Row above",
+      "columnRight": "Column to the right",
+      "columnLeft": "Column to the left",
+      "header": "Headings in the first row",
+      "deleteRow": "Delete row",
+      "deleteColumn": "Delete column",
+      "deleteTable": "Delete table",
+      "groups": {
+        "row": "Row",
+        "column": "Column",
+        "table": "Table"
+      }
+    }
+  },
+  "Byline": {
+    "question": "How do you sign your posts?",
+    "label": "Your name as an author",
+    "handle": "Your page will be @{handle}, and it can't be changed later.",
+    "submit": "Continue",
+    "taken": "That address already belongs to someone else. Yours will be @{handle}: confirm if that works for you, or adjust your name.",
+    "errors": {
+      "invalid": "Enter a name of 2 to 80 letters.",
+      "unavailable": "This invitation has expired or has already been used. Ask the person who invited you for a new one.",
+      "signIn": "Your session has ended. Reload the page and sign in again.",
+      "forbidden": "Your account can't write posts.",
+      "generic": "Something went wrong. Please try again."
+    }
+  }
+}

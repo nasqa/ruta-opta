@@ -37,12 +37,13 @@ export const SheetGroup = ({ title, children }: { title?: string; children: Reac
   );
 };
 
-type ItemProps = { icon: Icon; label: string; pressed?: boolean; off?: boolean; danger?: boolean; onClick: () => void };
+// `lang` is for a label in another language than the page's
+type ItemProps = { icon: Icon; label: string; lang?: string; pressed?: boolean; off?: boolean; danger?: boolean; onClick: () => void };
 
 // An entry of a sheet: the icon of the toolbar with its name beside it, tall enough for a thumb
-export const SheetItem = ({ icon: Icon, label, pressed, off, danger, onClick }: ItemProps) => (
+export const SheetItem = ({ icon: Icon, label, lang, pressed, off, danger, onClick }: ItemProps) => (
   <button type="button" className={`${styles.item} t-body-md`} aria-pressed={pressed} disabled={off} data-danger={danger || undefined} onClick={onClick}>
     <Icon size={iconSize} aria-hidden="true" />
-    <span>{label}</span>
+    <span lang={lang}>{label}</span>
   </button>
 );

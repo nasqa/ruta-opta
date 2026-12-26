@@ -10,11 +10,11 @@ export type GoogleResult = { url: string } | 'captcha' | 'tooMany' | 'generic';
 const giveUpAfterMs = 30_000;
 
 // The token of an invitation goes in a header of our own requests, so it reaches no address, no log line and no other site
-const post = async (doFetch: Fetch, path: string, body: unknown, { captchaToken, invite }: { captchaToken?: string; invite?: string } = {}) => {
+const post = async (doFetch: Fetch, path: string, body: unknown, { captchaToken, invite, language }: { captchaToken?: string; invite?: string; language?: string } = {}) => {
   try {
     const response = await doFetch(`/api/auth${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(captchaToken && { 'x-captcha-response': captchaToken }), ...(invite && { 'x-invite-token': invite }) },
+      headers: { 'Content-Type': 'application/json', ...(captchaToken && { 'x-captcha-response': captchaToken }), ...(invite && { 'x-invite-token': invite }), ...(language && { 'x-page-language': language }) },
       body: JSON.stringify(body),
       credentials: 'same-origin',
       signal: AbortSignal.timeout(giveUpAfterMs),
@@ -30,8 +30,9 @@ const post = async (doFetch: Fetch, path: string, body: unknown, { captchaToken,
 const field = (data: unknown, name: string) => (typeof data === 'object' && data !== null && name in data ? (data as Record<string, unknown>)[name] : undefined);
 const codeOf = (data: unknown) => String(field(data, 'code') ?? '');
 
-export const sendCode = async (email: string, captchaToken: string, doFetch: Fetch = fetch, invite?: string): Promise<SendCodeResult> => {
-  const { status, data } = await post(doFetch, '/email-otp/send-verification-otp', { email, type: 'sign-in' }, { captchaToken, invite });
+// `language` is the page's: the e-mail comes in it
+export const sendCode = async (email: string, captchaToken: string, doFetch: Fetch = fetch, invite?: string, language?: string): Promise<SendCodeResult> => {
+  const { status, data } = await post(doFetch, '/email-otp/send-verification-otp', { email, type: 'sign-in' }, { captchaToken, invite, language });
   if (status === 200) return 'sent';
   if (codeOf(data) === 'CAPTCHA_FAILED') return 'captcha';
   if (status === 429) return 'tooMany';

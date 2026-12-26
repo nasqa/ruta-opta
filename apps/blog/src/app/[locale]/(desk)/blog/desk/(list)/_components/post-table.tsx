@@ -5,6 +5,7 @@ import { useClipboard, useHotkeys } from '@mantine/hooks';
 import { IconCopy, IconExternalLink, IconPencil, IconTrash, IconWorldOff } from '@tabler/icons-react';
 import { useFormatter, useLocale, useNow, useTimeZone, useTranslations } from 'next-intl';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { contentLocale } from '@/i18n/routing';
 import { ActionsMenu, type DeskItem, type DeskList, minutesFor, PostState, Sheet, type TrashList } from '@/modules/editor';
 import { undoTrash } from '@/modules/editor/actions';
 import { trashPost, unpublishPost } from '../../_components/desk-actions';
@@ -343,13 +344,13 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
                   return (
                     <div key={item.id} role="row" className={table.row}>
                       <div role="cell" className={table.cell} data-column="title">
-                        <PostLink href={links.post.replace('id-placeholder', item.id)} name={name} thumbnail={item.thumbnail} />
+                        <PostLink href={links.post.replace('id-placeholder', item.id)} name={name} lang={item.title ? contentLocale : undefined} thumbnail={item.thumbnail} />
                       </div>
                       {columns.map((id) => {
                         const cell = byId[id].cell(item);
 
                         return (
-                          <div key={id} role="cell" className={`${table.cell} t-body-sm`} data-column={id} data-cut={byId[id].cut} data-extra={!card.has(id) || undefined} data-states={id === 'status' ? states : undefined} data-end={byId[id].order === 'numbers' || undefined} data-same={(id === 'author' && oneAuthor) || undefined}>
+                          <div key={id} role="cell" lang={id === 'label' ? contentLocale : undefined} className={`${table.cell} t-body-sm`} data-column={id} data-cut={byId[id].cut} data-extra={!card.has(id) || undefined} data-states={id === 'status' ? states : undefined} data-end={byId[id].order === 'numbers' || undefined} data-same={(id === 'author' && oneAuthor) || undefined}>
                             {cell && draw(cell)}
                           </div>
                         );
@@ -370,7 +371,9 @@ export const PostTable = ({ items: initial, beyond, initialView, addressed, init
           {trash.map((item) => (
             <li key={item.id} className={styles.row}>
               <div className={styles.what}>
-                <span className="t-title">{item.title || t('untitled')}</span>
+                <span lang={item.title ? contentLocale : undefined} className="t-title">
+                  {item.title || t('untitled')}
+                </span>
                 <span className={`${styles.quiet} t-body-sm`}>{t('trashedOn', { date: format.dateTime(new Date(item.deletedAt), { day: 'numeric', month: 'short', year: 'numeric' }) })}</span>
               </div>
               <Button className={styles.restore} type="button" size="compact-md" variant="default" aria-label={t('restoreLabel', { title: item.title || t('untitled') })} onClick={() => void restore(item.id)}>

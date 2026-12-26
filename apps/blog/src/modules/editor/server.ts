@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { updateTag } from 'next/cache';
 import { cache } from 'react';
 import { z } from 'zod';
-import { routing } from '@/i18n/routing';
+import { contentLocale } from '@/i18n/routing';
 import { type Actor, can, getActor } from '@/shared/auth/actor';
 import { db } from '@/shared/db/client';
 import { newId } from '@/shared/db/ids';
@@ -28,8 +28,6 @@ import { discardAccountUploads as discardUploads, withdrawImage } from './withdr
 export type { MediaPort } from './media-port';
 
 // Everything here answers for the signed-in person: a post is visible to its creator, to its listed authors, and to editors and admins
-const locale = 'es';
-
 // The posts this person works with, and the ones they may still bring back (desk-list.ts)
 export const listDesk = async () => {
   const actor = await getActor();
@@ -42,13 +40,13 @@ export const listTrash = async () => {
   return actor && selectTrash(actor);
 };
 
-// Active labels and territories in the post's language, and the authors a byline can name
+// Active labels and territories in the language of the posts, and the authors a byline can name
 export const getTaxonomyOptions = async (): Promise<TaxonomyOptions> => {
   const [termRows, authorRows] = await Promise.all([
     db()
       .select({ id: terms.id, kind: terms.kind, name: termTranslations.name })
       .from(terms)
-      .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
+      .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, contentLocale)))
       .where(eq(terms.status, 'active'))
       .orderBy(asc(terms.sortOrder), asc(termTranslations.name)),
     db().select({ id: authors.id, handle: authors.handle, name: authors.displayName }).from(authors).where(isNull(authors.retiredAt)).orderBy(asc(authors.displayName)),
@@ -72,7 +70,7 @@ const imagesFor = async (postId: string, mediaIds: string[]) => {
 
   return rows.flatMap((row) => {
     const widest = canonicalVariant(row.variants);
-    return widest ? [{ id: row.id, alt: row.alt, upload: row.kind === 'upload', size: { width: widest.width, height: widest.height }, src: paths.deskMedia(routing.defaultLocale, postId, previewFile(row.id, widest)) }] : [];
+    return widest ? [{ id: row.id, alt: row.alt, upload: row.kind === 'upload', size: { width: widest.width, height: widest.height }, src: paths.deskMedia(postId, previewFile(row.id, widest)) }] : [];
   });
 };
 
@@ -195,7 +193,7 @@ export const getVersion = async (id: string, which: 'draft' | 'submitted'): Prom
       : db()
           .select({ id: terms.id, kind: terms.kind, name: termTranslations.name, slug: termTranslations.slug })
           .from(terms)
-          .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, locale)))
+          .innerJoin(termTranslations, and(eq(termTranslations.termId, terms.id), eq(termTranslations.locale, contentLocale)))
           .where(and(inArray(terms.id, termIds), eq(terms.status, 'active')))
           .orderBy(asc(terms.kind), asc(terms.sortOrder), asc(termTranslations.name)),
   ]);
@@ -209,7 +207,7 @@ export const getVersion = async (id: string, which: 'draft' | 'submitted'): Prom
     body: version.body,
     cover: version.coverMediaId ? { mediaId: version.coverMediaId, alt: version.coverAlt ?? '' } : null,
     authors: authorIds.flatMap((authorId) => authorRows.find((author) => author.id === authorId) ?? []),
-    terms: termRows.map((term) => ({ ...term, primary: term.id === primaryTopicId })).sort((a, b) => Number(b.primary) - Number(a.primary)),
+    terms: termRows.map((term) => ({ ...term, locale: contentLocale, primary: term.id === primaryTopicId })).sort((a, b) => Number(b.primary) - Number(a.primary)),
     publishedAt: row.firstPublishedAt?.toISOString() ?? null,
   };
 };

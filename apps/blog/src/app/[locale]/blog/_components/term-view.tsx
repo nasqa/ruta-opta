@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { Locale } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { notFound, permanentRedirect } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { ActionLink, Breadcrumb, JsonLd, Pagination, PostList, breadcrumbList, collectionPage, listingMetadata, type Crumb } from '@/modules/reader';
 import { findCurrentSlug, getTermBySlug, listTermPosts, type TermPage } from '@/modules/reader/server';
 import { siteUrl } from '@/shared/env';
@@ -52,7 +53,10 @@ export const TermView = async ({ kind, slug, locale, page }: { kind: Kind; slug:
   const term = await termOrRedirect(kind, slug, locale, page);
   const [t, tIndex, tSite, { posts, pageCount }] = await Promise.all([getTranslations('Term'), getTranslations('BlogIndex'), getTranslations('Site'), listTermPosts(locale, term.id, page)]);
   if (page > pageCount) notFound();
-  const crumbs: Crumb[] = [{ name: tIndex('title'), href: paths.index(locale) }, { name: term.name }];
+  // A name nobody has translated is in the language of the posts
+  const lang = term.locale === locale ? undefined : term.locale;
+  const named = { name: term.name, term: (name: ReactNode) => <span lang={lang}>{name}</span> };
+  const crumbs: Crumb[] = [{ name: tIndex('title'), href: paths.index(locale) }, { name: term.name, lang }];
   const collection = collectionPage({
     name: term.name,
     // The same description as the page's metadata
@@ -70,11 +74,13 @@ export const TermView = async ({ kind, slug, locale, page }: { kind: Kind; slug:
       <Breadcrumb crumbs={crumbs} />
       <header className={styles.head}>
         <p className={`${styles.meta} t-overline`}>{t(kind)}</p>
-        <h1 className="story-title">{term.name}</h1>
-        {term.description && <p className="t-body-lg">{term.description}</p>}
+        <h1 lang={lang} className="story-title">
+          {term.name}
+        </h1>
+        {term.description && <p lang={lang} className="t-body-lg">{term.description}</p>}
       </header>
-      <h2 className="t-heading-md">{t('postsHeading', { name: term.name })}</h2>
-      {posts.length > 0 ? <PostList posts={posts} /> : <p className="t-body-lg">{t('empty', { name: term.name })}</p>}
+      <h2 className="t-heading-md">{t.rich('postsHeading', named)}</h2>
+      {posts.length > 0 ? <PostList posts={posts} /> : <p className="t-body-lg">{t.rich('empty', named)}</p>}
       <Pagination page={page} pageCount={pageCount} hrefOf={(target) => termPath(kind, locale, term.slug, target)} />
       <ActionLink href={paths.index(locale)}>{t('all')}</ActionLink>
     </section>

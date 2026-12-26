@@ -1,63 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { globSync } from 'node:fs';
-import { join, sep } from 'node:path';
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import es from '../messages/es.json';
-import { addPost, enterAs, openPost, paragraph } from './desk-support';
-import { bodyOf, expect, fixtures, grantRole, makeWriter, test, titleOf, withDb } from './support';
+import { enterAs, openPost, paragraph } from './desk-support';
+import { catalogs, make, pageFiles, visitsIn, words as addresses } from './every-page';
+import { bodyOf, expect, test, titleOf, withDb } from './support';
 import { choiceOf, schemeOf, themeButton, themeLabel, words } from './theme-support';
 
-// Every page of the blog lets the person choose light or dark, the desk as much as the reader's pages. The pages are the page.tsx files themselves: a new one
-// that this table does not visit fails the first test
-const desk = '/es/blog/escritorio';
-
-type Made = { own: string; sent: string };
-type Visit = { at: (made: Made) => string; as?: 'writer' | 'editor' | 'nameless'; shows: (page: Page) => Locator; bar?: true };
-
-const heading = (name?: string) => (page: Page) => page.getByRole('heading', { level: 1, name }).filter({ visible: true });
-const nowhere = heading(es.NotFound.title);
-const asks = heading(es.Byline.question);
-const visits: Record<string, Visit[]> = {
-  '[...rest]': [{ at: () => '/es/nothing-here', shows: nowhere }],
-  blog: [{ at: () => '/es/blog', shows: heading() }],
-  'blog/page/[page]': [{ at: () => '/es/blog/pagina/2', shows: heading() }],
-  'blog/[slug]': [
-    { at: () => `/es/blog/${fixtures.posts.cover}`, shows: heading() },
-    { at: () => `/es/blog/@${fixtures.authors.lena}`, shows: heading() },
-    { at: () => '/es/blog/a-post-nobody-wrote', shows: nowhere },
-  ],
-  'blog/[slug]/page/[page]': [{ at: () => `/es/blog/@${fixtures.authors.lena}/pagina/2`, shows: heading() }],
-  'blog/topic/[slug]': [{ at: () => `/es/blog/tema/${fixtures.topics.learning}`, shows: heading() }],
-  'blog/topic/[slug]/page/[page]': [{ at: () => `/es/blog/tema/${fixtures.topics.learning}/pagina/2`, shows: heading() }],
-  'blog/territory/[slug]': [{ at: () => `/es/blog/territorio/${fixtures.territories.quindio}`, shows: heading() }],
-  'blog/territory/[slug]/page/[page]': [{ at: () => `/es/blog/territorio/${fixtures.territories.quindio}/pagina/2`, shows: heading() }],
-  'blog/sign-in': [{ at: () => '/es/blog/entrar', shows: heading() }],
-  'blog/account': [{ as: 'writer', at: () => '/es/blog/cuenta', shows: heading() }],
-  'blog/invite/[token]': [{ at: () => '/es/blog/invitacion/not-an-invitation', shows: heading() }],
-  '(desk)/blog/desk/(list)': [
-    { as: 'writer', at: () => desk, shows: (page) => page.getByRole('searchbox', { name: es.Desk.search }).or(page.getByRole('textbox', { name: es.Desk.search })).first() },
-    { as: 'nameless', at: () => desk, shows: asks },
-  ],
-  '(desk)/blog/desk/(list)/team': [
-    { as: 'editor', at: () => `${desk}/equipo`, shows: heading(es.Team.title) },
-    { as: 'writer', at: () => `${desk}/equipo`, shows: nowhere },
-  ],
-  '(desk)/blog/desk/new': [
-    { as: 'writer', at: () => `${desk}/nuevo`, shows: bodyOf, bar: true },
-    { as: 'nameless', at: () => `${desk}/nuevo`, shows: asks },
-  ],
-  '(desk)/blog/desk/[id]': [
-    { as: 'writer', at: ({ own }) => `${desk}/${own}`, shows: bodyOf, bar: true },
-    { as: 'editor', at: ({ sent }) => `${desk}/${sent}`, shows: (page) => page.getByRole('button', { name: es.Editor.actions.publish, exact: true }), bar: true },
-    { as: 'nameless', at: ({ own }) => `${desk}/${own}`, shows: asks },
-    { as: 'writer', at: () => `${desk}/${randomUUID()}`, shows: nowhere },
-  ],
-  '(desk)/blog/desk/[id]/preview': [{ as: 'writer', at: ({ own }) => `${desk}/${own}/vista-previa`, shows: (page) => page.getByRole('link', { name: es.Editor.preview.back }) }],
-  '(desk)/blog/desk/[id]/illustrations': [{ as: 'writer', at: ({ own }) => `${desk}/${own}/ilustraciones`, shows: heading(es.Illustrations.pageTitle) }],
-};
-
-const root = join(__dirname, '..', 'src', 'app', '[locale]');
-const pageFiles = globSync('**/page.tsx', { cwd: root }).map((file) => file.split(sep).slice(0, -1).join('/'));
+// Every page of the blog lets the person choose light or dark, the desk as much as the reader's pages: the table is every-page.ts
+const visits = visitsIn('es');
 
 // On a phone the writing bars keep it in their "…", as a row with its words in sight; anywhere else it is a button of the bar that says them for a moment
 const inSheet = (page: Page, bar: boolean) => bar && (page.viewportSize()?.width ?? 0) <= 768;
@@ -94,26 +44,9 @@ const pressOnce = async (page: Page, bar: boolean) => {
   await whole(page, themeLabel(page));
 };
 
-const make = async (page: Page, info: TestInfo): Promise<Made & Record<'writer' | 'editor' | 'nameless', string>> => {
-  // What tells them apart comes first: makeWriter cuts a handle at 30 signs
-  const emailOf = (who: string) => `${info.retry}-${info.repeatEachIndex}-${who}-${info.project.name}@example.test`;
-  const [writer, editor, nameless] = [emailOf('writer'), emailOf('editor'), emailOf('nameless')];
-  await makeWriter(writer, 'contributor', 'Persona de Prueba');
-  await makeWriter(editor, 'editor', 'Otra Persona');
-  grantRole(nameless, 'contributor');
-  const own = await addPost(writer, `Everywhere ${info.project.name}`);
-  const sent = await addPost(writer, `Everywhere sent ${info.project.name}`);
-  await withDb(async (db) => {
-    await db.query("update posts set status = 'in_review' where id = $1", [sent]);
-    await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select gen_random_uuid(), id, 'submitted', title, summary, body, format, draft_taxonomy from posts where id = $1", [sent]);
-  });
-
-  return { writer, editor, nameless, own, sent };
-};
-
 test('every page.tsx is in the table of this spec', () => {
   expect(pageFiles.length).toBeGreaterThan(0);
-  expect(Object.keys(visits).toSorted(), 'a page.tsx was added or taken away: add its address here, so its light and dark are checked').toEqual(pageFiles.toSorted());
+  expect(Object.keys(visits).toSorted(), 'a page.tsx was added or taken away: add its address to every-page.ts, so its light and dark are checked').toEqual(pageFiles.toSorted());
 });
 
 test('every page has one switch, whole in the window, that changes the page', async ({ page, baseURL }, info) => {
@@ -170,21 +103,21 @@ test('choosing it while a text is not saved yet neither reloads the page nor los
   await expect.poll(async () => JSON.stringify((await withDb((db) => db.query('select body from posts where title = $1', [`${title} cambiado`]))).rows)).toContain('Palabras sin guardar.');
 });
 
-test('the writing bar stays whole with its longest words: a published post with changes, saved, saving and not saved', async ({ page, baseURL }, info) => {
+for (const locale of ['es', 'en'] as const) test(`the writing bar stays whole with its longest words (${locale}): a published post with changes, saved, saving and not saved`, async ({ page, baseURL }, info) => {
   test.slow();
-  const { id } = await openPost(page, info, baseURL, 'theme-bar', [paragraph('palabra '.repeat(1240))], 'editor');
+  const { id } = await openPost(page, info, baseURL, `theme-bar-${locale}`, [paragraph('palabra '.repeat(1240))], 'editor');
   const revision = randomUUID();
   await withDb(async (db) => {
     await db.query("insert into post_revisions (id, post_id, kind, title, summary, body, format, taxonomy) select $2, id, 'published', title || ' before', summary, body, format, draft_taxonomy from posts where id = $1", [id, revision]);
     await db.query("update posts set status = 'published', slug = $2, published_revision_id = $3, last_published_at = now() - interval '10 years', first_published_at = now() - interval '10 years' where id = $1", [id, `theme-bar-${id}`, revision]);
   });
-  await page.reload();
-  await expect(bodyOf(page)).toBeVisible();
+  await page.goto(`/${locale}/blog/${addresses[locale].desk}/${id}`);
+  await expect(bodyOf(page, locale)).toBeVisible();
   const save = page.getByTestId('save-state').filter({ visible: true });
   const whole = async (state: string) => {
     for (const width of info.project.name.includes('desktop') ? [780, 992, 1024, 1279, 1280] : [320, 375, 390, 414]) {
       await page.setViewportSize({ width, height: 760 });
-      await expect(page.locator('header [data-status]').filter({ visible: true })).toContainText(es.Editor.status.changed);
+      await expect(page.locator('header [data-status]').filter({ visible: true })).toContainText(catalogs[locale].Editor.status.changed);
       await expect(save).toHaveAttribute('data-state', state);
       const { cut, over, met, room } = await page.locator('header').filter({ has: page.locator('[data-status]'), visible: true }).evaluate((bar) => {
         const parts = [...bar.querySelectorAll<HTMLElement>('a, button, [data-status], [data-testid="save-state"], [data-testid="count"]')].filter((each) => each.checkVisibility() && each.getBoundingClientRect().width > 1);
@@ -211,16 +144,16 @@ test('the writing bar stays whole with its longest words: a published post with 
   };
   await whole('saved');
   let answer: 'hold' | 'fail' = 'hold';
-  await page.route('**/escritorio/**', (route) => (route.request().method() !== 'POST' ? route.continue() : answer === 'fail' ? route.abort() : undefined));
-  await titleOf(page).press('End');
+  await page.route(`**/${addresses[locale].desk}/**`, (route) => (route.request().method() !== 'POST' ? route.continue() : answer === 'fail' ? route.abort() : undefined));
+  await titleOf(page, locale).press('End');
   await page.keyboard.type(' más');
   await expect(save).toHaveAttribute('data-state', /saving|unsaved/);
   await expect(save).toHaveAttribute('data-state', 'saving');
   await whole('saving');
   answer = 'fail';
   await page.reload();
-  await expect(bodyOf(page)).toBeVisible();
-  await titleOf(page).press('End');
+  await expect(bodyOf(page, locale)).toBeVisible();
+  await titleOf(page, locale).press('End');
   await page.keyboard.type(' otra');
   await expect(save).toHaveAttribute('data-state', 'failed', { timeout: 15_000 });
   await whole('failed');

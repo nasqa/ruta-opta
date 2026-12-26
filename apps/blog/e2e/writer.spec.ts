@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Browser, chromium, expect, type Page, test, type TestInfo, webkit } from '@playwright/test';
+import { type Browser, chromium, expect, type Page, type TestInfo, webkit } from '@playwright/test';
 import sharp from 'sharp';
 import es from '../messages/es.json';
 import { cleanupToken } from '../scripts/e2e-data.mjs';
+import { test } from './arrived';
 import { addPost, closePublished, describe, enterAs, fromMore, fromRow, openPost, openProperties, paragraph, postOf, sendBack } from './desk-support';
 import { address, bodyOf, dropFile, grantRole, makeWriter, newVisitor, photo, primaryOf, saved, serveMedia, signIn, signInOnThisPage, standInDir, titleOf, wcagViolations, withDb } from './support';
 
@@ -435,6 +436,8 @@ test.describe('the desk', () => {
     // Moved without a drag, from the header's own menu, which stays open for the next step: the focus is still on the column when it closes, and where it went is said
     await grip(columns.reading).focus();
     await page.keyboard.press('Enter');
+    // Mantine puts the focus in the menu a moment after it is drawn, and until then has nowhere to give it back to: no person is that quick, a test is
+    await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
     const left = page.getByRole('menuitem', { name: es.Desk.look.left });
     await left.press('Enter');
     await expect(left).toBeFocused();

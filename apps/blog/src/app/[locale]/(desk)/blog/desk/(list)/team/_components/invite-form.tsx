@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Select, TextInput } from '@mantine/core';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { initialInviteState } from '@/modules/accounts';
 import { createInvite } from '@/modules/accounts/actions';
@@ -13,10 +13,12 @@ type Role = 'contributor' | 'editor' | 'admin';
 // delivery is how the invitation reaches the person: by mail, or (mail off) as a link for the inviter to pass on
 export const InviteForm = ({ roles, delivery }: { roles: Role[]; delivery: 'mail' | 'link' }) => {
   const t = useTranslations('Team');
+  const locale = useLocale();
   const [state, action, pending] = useActionState(createInvite, initialInviteState);
 
   return (
     <form action={action} noValidate className={styles.form}>
+      <input type="hidden" name="locale" value={locale} />
       <div className={styles.fields}>
         <TextInput className={styles.email} name="email" type="email" inputMode="email" autoComplete="off" label={t('form.email')} required withAsterisk={false} />
         <Select

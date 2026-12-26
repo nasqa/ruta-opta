@@ -2,6 +2,7 @@ import 'server-only';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, addOAuthServerContext, createAuthMiddleware, getIP, getOAuthState } from 'better-auth/api';
+import { type Locale, hasLocale } from 'next-intl';
 import { nextCookies } from 'better-auth/next-js';
 import { emailOTP } from 'better-auth/plugins';
 import { captcha } from '../adapters/captcha';
@@ -116,8 +117,14 @@ const noTokens = { accessToken: null, refreshToken: null, idToken: null, accessT
 // function, which a reader meets by asking again; a failure is logged and changes neither the answer nor the time
 const codeRequestMs = 1500;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const deliverCode = (email: string, otp: string) =>
-  buildSignInMail(otp)
+// The language of the page that asked, which the sign-in sheet sends (/api/auth has none in its address)
+const pageLanguage = (headers: Headers | undefined) => {
+  const language = headers?.get('x-page-language');
+
+  return hasLocale(routing.locales, language) ? language : routing.defaultLocale;
+};
+const deliverCode = (email: string, otp: string, locale: Locale) =>
+  buildSignInMail(otp, locale)
     .then((message) => mail().send({ to: email, ...message }))
     .catch((error: unknown) => console.error(`auth: the sign-in code was not sent (${error instanceof Error ? error.message : 'unknown'})`));
 
@@ -137,7 +144,7 @@ const emailCode = emailOTP({
     if (type !== 'sign-in') return;
     const floor = pause(codeRequestMs);
     const known = ctx ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-    if (known || mayCreateAccount(email, signUpPolicy) || (await invited(ctx?.headers, type))) void deliverCode(email, otp);
+    if (known || mayCreateAccount(email, signUpPolicy) || (await invited(ctx?.headers, type))) void deliverCode(email, otp, pageLanguage(ctx?.headers));
     await floor;
   },
 });
@@ -181,6 +188,8 @@ export const auth = betterAuth({
     updateAccountOnSignIn: false,
     accountLinking: { enabled: true, trustedProviders: ['google'] },
   },
+  // Where a return from Google that lost its state ends. Every other one goes back to the page it came from, in its language (errorCallbackURL): this one
+  // no longer knows it
   onAPIError: { errorURL: new URL(paths.signIn(routing.defaultLocale), siteUrl()).href },
   databaseHooks: {
     // Addresses are lowercase everywhere (invites compare against this column); the profile picture is not used, so it is not kept

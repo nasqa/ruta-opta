@@ -42,6 +42,8 @@ type PostListProps = { posts: PostListItem[]; headingLevel?: 2 | 3; layout?: 'ro
 export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = false }: PostListProps) => {
   const locale = useLocale();
   const t = useTranslations('Post');
+  // A post in another language than the page's says so, to the eye and to whatever reads it aloud
+  const other = (post: PostListItem) => (post.locale === locale ? {} : { lang: post.locale });
   const cards = layout !== 'rows';
   const related = layout === 'related';
   const bare = related ? posts.filter((post) => !post.cover) : [];
@@ -67,14 +69,17 @@ export const PostList = ({ posts, headingLevel = 2, layout = 'rows', lead = fals
                   </div>
                 )}
                 <div className={styles.text}>
-                  <p className={`${styles.format} t-overline`}>{t(`formats.${post.format}`)}</p>
+                  <p className={`${styles.format} t-overline`}>
+                    {t(`formats.${post.format}`)}
+                    {post.locale !== locale && <span className={styles.written}>{t('writtenIn', { language: post.locale })}</span>}
+                  </p>
                   <Heading className={`${styles.title} ${leads ? 'story-title' : 't-heading-sm'}`}>
-                    <a href={paths.post(locale, post.slug)} data-post="" className={styles.open}>
+                    <a href={paths.post(post.locale, post.slug)} {...other(post)} hrefLang={post.locale === locale ? undefined : post.locale} data-post="" className={styles.open}>
                       {post.title}
                     </a>
                   </Heading>
                   {/* Under a post a card is a way on, not a page of the blog: its title and what it takes to read it */}
-                  {!related && <p className={`${styles.summary} ${leads ? 't-body-lg' : 't-body-md'}`}>{post.summary}</p>}
+                  {!related && <p {...other(post)} className={`${styles.summary} ${leads ? 't-body-lg' : 't-body-md'}`}>{post.summary}</p>}
                   <PostMeta authors={related ? undefined : post.authors} publishedAt={post.publishedAt} minutes={post.minutes} compact />
                   {/* For the eyes: the title already names the link */}
                   {leads && (

@@ -1,0 +1,50 @@
+/* The landing's (apps/landing/src/modules/site-shell/site-header.module.css) */
+.switch {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.language {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--control-height-lg);
+  min-block-size: var(--control-height-lg);
+  /* It reaches into the bar's padding, so the line is no taller with it */
+  margin-block: calc(-1 * var(--space-2));
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  text-underline-offset: var(--space-2);
+}
+
+.language[aria-current] {
+  color: var(--color-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--color-action-solid);
+  text-decoration-thickness: var(--border-width-state);
+}
+
+.language:hover {
+  color: var(--color-text-primary);
+}
+
+.language:focus-visible {
+  outline: var(--focus-width-normal) solid var(--color-focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.dot {
+  flex: none;
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-border-subtle);
+}
+
+/* A phone's bar has room for one: the other language */
+@media (max-width: 48em) {
+  .language[aria-current],
+  .dot {
+    display: none;
+  }
+}

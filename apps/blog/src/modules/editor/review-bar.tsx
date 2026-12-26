@@ -1,14 +1,14 @@
 'use client';
 
 import { Button, Textarea } from '@mantine/core';
-import { IconArrowBackUp, IconPencil } from '@tabler/icons-react';
+import { IconArrowBackUp, IconLanguage, IconPencil } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { returnPost } from './actions';
 import { limits } from './constants';
 import dialog from './dialog.module.css';
 import type { StepResult } from './dto';
-import { EditorBar, type ThemeSlots } from './editor-bar';
+import { EditorBar, type OtherLanguage, type ThemeSlots } from './editor-bar';
 import bar from './editor-bar.module.css';
 import { PublishDialog } from './publish-dialog';
 import { announcePublished } from './published-news';
@@ -24,13 +24,14 @@ type Props = {
   // `live` has `slug-placeholder` where the post's slug goes, known only once it is published
   links: { desk: string; edit: string; live: string };
   theme: ThemeSlots;
+  language: OtherLanguage;
 };
 
 const ready = () => Promise.resolve(true);
 
 // The bar over a submitted text: publish exactly what is on the screen, or send it back with a note. Once published there is nothing to review, the route draws the editor
 // in its place, and that one gives the news
-export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAction, links, theme }: Props) => {
+export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAction, links, theme, language }: Props) => {
   const t = useTranslations('Editor');
   const [open, setOpen] = useState<'publish' | 'return' | null>(null);
   const [note, setNote] = useState('');
@@ -79,6 +80,7 @@ export const ReviewBar = ({ postId, revisionId, title, everPublished, publishAct
               { id: 'edit', icon: IconPencil, label: t('review.edit'), run: () => window.location.assign(links.edit) },
               { id: 'return', icon: IconArrowBackUp, label: t('review.return'), run: () => setOpen('return') },
             ],
+            [{ id: 'language', icon: IconLanguage, label: language.name, lang: language.language, run: () => window.location.assign(language.self) }],
           ],
         }}
         primary={
