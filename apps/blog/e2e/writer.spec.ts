@@ -436,8 +436,8 @@ test.describe('the desk', () => {
     // Moved without a drag, from the header's own menu, which stays open for the next step: the focus is still on the column when it closes, and where it went is said
     await grip(columns.reading).focus();
     await page.keyboard.press('Enter');
-    // The menu has taken the focus: keys that come within the few milliseconds it takes to open, faster than anyone's, leave Mantine without a place to give it back to
-    await expect(page.getByRole('menuitem').first()).toBeFocused();
+    // Mantine puts the focus in the menu a moment after it is drawn, and until then has nowhere to give it back to: no person is that quick, a test is
+    await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
     const left = page.getByRole('menuitem', { name: es.Desk.look.left });
     await left.press('Enter');
     await expect(left).toBeFocused();
